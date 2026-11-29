@@ -748,8 +748,8 @@ local function Panel(parent, x, y, w, h)
     return p
 end
 
-local function Btn(parent, w, h, text, gold, iconName, template)
-    local b = CreateFrame("Button", nil, parent, template)
+local function Btn(parent, w, h, text, gold, iconName)
+    local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
     local fill = gold and { 0.34, 0.27, 0.13 } or { 0.08, 0.15, 0.24 }
     local rim = gold and { 0.96, 0.80, 0.42 } or { 0.55, 0.72, 0.85 }
@@ -776,14 +776,17 @@ local function Btn(parent, w, h, text, gold, iconName, template)
         b.label:SetPoint("CENTER", 10, 0)
     end
     local base = gold and C.GOLD_HI or C.TEXT_HI
-    b:SetScript("OnEnter", function(self)
-        self.label:SetTextColor(1, 1, 1)
-        aura:SetAlpha(0.22)
-    end)
-    b:SetScript("OnLeave", function(self)
-        self.label:SetTextColor(base[1], base[2], base[3])
-        aura:SetAlpha(0)
-    end)
+    function b:SetHover(on)
+        if on then
+            self.label:SetTextColor(1, 1, 1)
+            aura:SetAlpha(0.22)
+        else
+            self.label:SetTextColor(base[1], base[2], base[3])
+            aura:SetAlpha(0)
+        end
+    end
+    b:SetScript("OnEnter", function(self) self:SetHover(true) end)
+    b:SetScript("OnLeave", function(self) self:SetHover(false) end)
     return b
 end
 
@@ -1791,55 +1794,122 @@ local function BuildHero(art)
         GameTooltip:Show()
     end)
     U.mapBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    U.queueBtn = Btn(hero, 170, 36, "ENTRAR NA FILA", false, "DIconQueue", "SecureActionButtonTemplate")
+    -- Botão comum dentro da ficha: colocar SecureActionButtonTemplate aqui tornava
+    -- AzaathUISheet inteiro protegido e impedia abrir/fechar Santuário/Talentos em combate.
+    -- O clique seguro da Blizzard usa um overlay flutuante em UIParent ao passar o mouse.
+    U.queueBtn = Btn(hero, 170, 36, "ENTRAR NA FILA", false, "DIconQueue")
     U.queueBtn:SetPoint("TOPRIGHT", -71, -26)
     U.queueBtn:RegisterForClicks("AnyUp")
-    U.queueBtn:SetAttribute("useOnKeyDown", false)
     local function ResolveLFGButton()
         for _, name in ipairs({ "LFDMicroButton", "LFGMicroButton" }) do
             local btn = _G[name]
             if btn and btn.Click then return name end
         end
     end
-    local function SyncQueueAttr(self)
+    local function SyncQueueAttr(overlay)
         local shown = (_G.PVEFrame and _G.PVEFrame:IsShown())
             or (_G.LFGParentFrame and _G.LFGParentFrame:IsShown())
             or (_G.LFDParentFrame and _G.LFDParentFrame:IsShown())
         if _G.InCombatLockdown and _G.InCombatLockdown() then return shown, nil end
         local target = (not shown) and ResolveLFGButton() or nil
-        self:SetAttribute("type1", target and "macro" or nil)
-        self:SetAttribute("macrotext1", target and ("/click " .. target) or nil)
+        if overlay then
+            overlay:SetAttribute("type1", target and "macro" or nil)
+            overlay:SetAttribute("macrotext1", target and ("/click " .. target) or nil)
+        end
         return shown, target
     end
-    SyncQueueAttr(U.queueBtn)
-    U.queueBtn:SetScript("PreClick", function(self)
-        local shown, target = SyncQueueAttr(self)
-        self.azAlreadyOpen = shown and true or false
-        self.azViaBlizz = (self:GetAttribute("type1") ~= nil) or (target ~= nil)
-    end)
-    U.queueBtn:HookScript("OnClick", function(self)
-        PlayClick()
-        if not self.azAlreadyOpen and not self.azViaBlizz then
-            if _G.PVEFrame_ToggleFrame then _G.PVEFrame_ToggleFrame("GroupFinderFrame")
-            elseif _G.ToggleLFGParentFrame then _G.ToggleLFGParentFrame()
-            elseif _G.ToggleLFDParentFrame then _G.ToggleLFDParentFrame()
-            elseif _G.ToggleLFG then _G.ToggleLFG()
-            elseif Azaath.MicroMenuAPI and Azaath.MicroMenuAPI.ToggleGroupFinder then
-                Azaath.MicroMenuAPI.ToggleGroupFinder("LeftButton")
-            end
-        end
-        local sheet = Azaath:GetModule("Sheet")
-        if sheet and sheet.Close then sheet:Close() end
-    end)
-    U.queueBtn:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    local function ShowQueueTooltip(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_TOP")
         GameTooltip:SetText("Localizador de Grupos", 1, 0.85, 0.35)
         local key = _G.GetBindingKey and (_G.GetBindingKey("TOGGLEGROUPFINDER") or _G.GetBindingKey("TOGGLELFGPARENT"))
         local suffix = (key and key ~= "") and format(" (%s)", key) or " (tecla I)"
         GameTooltip:AddLine("Abre o painel do Localizador de Grupos da Blizzard" .. suffix .. ".", 0.9, 0.9, 0.9, true)
         GameTooltip:Show()
+    end
+    local function RunQueueFallback(alreadyOpen, viaBlizz)
+        PlayClick()
+        if not alreadyOpen and not viaBlizz then
+            if _G.PVEFrame_ToggleFrame then pcall(_G.PVEFrame_ToggleFrame, "GroupFinderFrame")
+            elseif _G.ToggleLFGParentFrame then pcall(_G.ToggleLFGParentFrame)
+            elseif _G.ToggleLFDParentFrame then pcall(_G.ToggleLFDParentFrame)
+            elseif _G.ToggleLFG then pcall(_G.ToggleLFG)
+            elseif Azaath.MicroMenuAPI and Azaath.MicroMenuAPI.ToggleGroupFinder then
+                pcall(Azaath.MicroMenuAPI.ToggleGroupFinder, "LeftButton")
+            end
+        end
+        local sheet = Azaath:GetModule("Sheet")
+        if sheet and sheet.Close then sheet:Close() end
+    end
+    local function DetachQueueSecure()
+        local o = U.queueSecure
+        if not o or (_G.InCombatLockdown and _G.InCombatLockdown()) then return end
+        o.owner = nil
+        o:Hide()
+        o:ClearAllPoints()
+        o:SetAttribute("type1", nil)
+        o:SetAttribute("macrotext1", nil)
+    end
+    U.DetachQueueSecure = DetachQueueSecure
+    local function EnsureQueueSecure()
+        if U.queueSecure or (_G.InCombatLockdown and _G.InCombatLockdown()) then return U.queueSecure end
+        local o = CreateFrame("Button", "AzaathUIDungeonQueueSecure", UIParent, "SecureActionButtonTemplate")
+        o:SetFrameStrata("DIALOG")
+        o:SetFrameLevel(200)
+        o:RegisterForClicks("AnyUp", "AnyDown")
+        o:SetAttribute("useOnKeyDown", false)
+        o:Hide()
+        o:SetScript("OnEnter", function(self)
+            local owner = self.owner
+            if owner and owner.SetHover then owner:SetHover(true) end
+            ShowQueueTooltip(owner or self)
+        end)
+        o:SetScript("OnLeave", function(self)
+            local owner = self.owner
+            if owner and owner.SetHover then owner:SetHover(false) end
+            GameTooltip:Hide()
+            DetachQueueSecure()
+        end)
+        o:SetScript("PreClick", function(self)
+            local shown, target = SyncQueueAttr(self)
+            self.azAlreadyOpen = shown and true or false
+            self.azViaBlizz = (self:GetAttribute("type1") ~= nil) or (target ~= nil)
+        end)
+        o:SetScript("PostClick", function(self, _, down)
+            if down then return end
+            DetachQueueSecure()
+            RunQueueFallback(self.azAlreadyOpen, self.azViaBlizz)
+        end)
+        U.queueSecure = o
+        return o
+    end
+    local function AttachQueueSecure(owner)
+        if (_G.InCombatLockdown and _G.InCombatLockdown()) or not owner or not owner:IsVisible() then return end
+        local o = EnsureQueueSecure()
+        if not o then return end
+        local l, t = owner:GetLeft(), owner:GetTop()
+        if not (l and t) then return end
+        local s = owner:GetEffectiveScale() / o:GetEffectiveScale()
+        o:ClearAllPoints()
+        o:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * s, t * s)
+        o:SetSize(owner:GetWidth() * s, owner:GetHeight() * s)
+        o.owner = owner
+        SyncQueueAttr(o)
+        o:Show()
+    end
+    U.queueBtn:SetScript("OnClick", function()
+        local shown = SyncQueueAttr(nil)
+        RunQueueFallback(shown and true or false, false)
     end)
-    U.queueBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    U.queueBtn:HookScript("OnEnter", function(self)
+        ShowQueueTooltip(self)
+        AttachQueueSecure(self)
+    end)
+    U.queueBtn:HookScript("OnLeave", function()
+        if not (U.queueSecure and U.queueSecure:IsShown() and U.queueSecure:IsMouseOver()) then
+            GameTooltip:Hide()
+        end
+    end)
+    U.queueBtn:SetScript("OnHide", DetachQueueSecure)
     U.favBtn = CreateFrame("Button", nil, hero)
     U.favBtn:SetSize(36, 36)
     U.favBtn:SetPoint("TOPRIGHT", -26, -26)
@@ -2298,11 +2368,22 @@ local function BuildPageImpl(parent, cw, ch)
     BuildLoot(art)
 
     local ev, pending = CreateFrame("Frame", nil, parent), 0
-    for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
+    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+                         "GET_ITEM_INFO_RECEIVED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
                          "GROUP_ROSTER_UPDATE", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", function()
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            if U.DetachQueueSecure then U.DetachQueueSecure() end
+            return
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            local o = U.queueSecure
+            if o and o:IsShown() and (not U.queueBtn or not U.queueBtn:IsVisible() or not o:IsMouseOver()) then
+                if U.DetachQueueSecure then U.DetachQueueSecure() end
+            end
+            return
+        end
         pending = 0.2
         for _, d in ipairs(catalog or {}) do d._usable = nil; d._extra = nil end
     end)

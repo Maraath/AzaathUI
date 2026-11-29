@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.5
+
+### English (enUS)
+
+#### Fixes
+- **Character Sheet (`Sanctuary`, `Talents`, `Grimoire`, etc.) in Combat:** Fixed a bug that prevented opening or closing the Character Sheet (`AzaathUISheet`) and its tabs while in combat (`InCombatLockdown`). Moved the Dungeons tab's secure Group Finder action (`U.queueBtn`) to a floating `UIParent` overlay (`AzaathUIDungeonQueueSecure`) so `AzaathUISheet` remains unprotected and can always be opened or closed with `ESC`, keybinds, or the close button inside or outside combat.
+
+---
+
+### Português (ptBR)
+
+#### Correções
+- **Ficha do Personagem (`Santuário`, `Talentos`, `Grimório`, etc.) em Combate:** Corrigido um bug que impedia abrir ou fechar a ficha do personagem (`AzaathUISheet`) e suas abas durante o combate (`InCombatLockdown`). A ação segura do botão do Localizador de Grupos na aba Masmorras (`U.queueBtn`) foi movida para um overlay flutuante em `UIParent` (`AzaathUIDungeonQueueSecure`), mantendo `AzaathUISheet` desprotegido para abrir e fechar normalmente com `ESC`, atalhos ou o botão de fechar dentro ou fora de combate.
+
 ## 0.1.4
 
 ### English (enUS)
