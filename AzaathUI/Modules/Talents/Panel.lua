@@ -6,7 +6,7 @@
 
 local _, Azaath = ...
 local U = Azaath.TalentsUI
-local _G, format, ipairs, min = _G, string.format, ipairs, math.min
+local _G, format, ipairs, max, min = _G, string.format, ipairs, math.max, math.min
 local pairs, pcall, random, sin = pairs, pcall, math.random, math.sin
 local tostring, tsort, wipe = tostring, table.sort, wipe
 local AURA_TEX, AZ_BRIGHT, At, CORE_X = U.AURA_TEX, U.AZ_BRIGHT, U.At, U.CORE_X
@@ -74,38 +74,6 @@ local function ButtonLight(btn, w, h, col)
     return A
 end
 
--- Realce interno de botão (preenchimento suave + borda luminosa de 1px) para
--- destacar estados acionáveis como Purificar (vermelho leve) e Selar (azul azaath).
-local function ButtonTint(btn, w, h, col)
-    local T = { a = 0 }
-    local fill = Tex(btn, "BACKGROUND", WHITE8, "ADD", 0)
-    fill:SetSize(w, h)
-    fill:SetPoint("CENTER", btn, "CENTER")
-    fill:SetVertexColor(col[1], col[2], col[3], 1)
-    fill:SetAlpha(0)
-    local edges = {}
-    local function edge(p1, p2, ew, eh)
-        local e = Tex(btn, "BORDER", WHITE8, "ADD", 0)
-        e:SetSize(ew, eh)
-        e:SetPoint(p1, fill, p1)
-        e:SetPoint(p2, fill, p2)
-        e:SetVertexColor(col[1], col[2], col[3], 1)
-        e:SetAlpha(0)
-        edges[#edges + 1] = e
-    end
-    edge("TOPLEFT", "TOPRIGHT", w, 1)
-    edge("BOTTOMLEFT", "BOTTOMRIGHT", w, 1)
-    edge("TOPLEFT", "BOTTOMLEFT", 1, h)
-    edge("TOPRIGHT", "BOTTOMRIGHT", 1, h)
-    function T:SetAlpha(a)
-        self.a = a
-        fill:SetAlpha(a * 0.22)
-        for _, e in ipairs(edges) do e:SetAlpha(a * 0.55) end
-    end
-    function T:GetAlpha() return self.a end
-    return T
-end
-
 -- Texto de botão: Cinzel sem o espaçamento largo, sombra macia logo abaixo
 local function ButtonText(parent, size, col)
     local fs = Text(parent, Azaath.media.fontCinzel or Azaath.media.fontTitleB, size, col, "CENTER")
@@ -115,15 +83,57 @@ local function ButtonText(parent, size, col)
     return fs
 end
 
--- Card do talento: arte de tools/card-concept (896x1200) escalada para 300px de
--- largura na arte do Crisol. CX/CY convertem coordenadas da arte do card.
+--------------------------------------------------------------------------------
+-- Card do talento (painel da direita)
+--------------------------------------------------------------------------------
+-- A arte fixa (coroa, corpo, molduras) vem de Media/Talents/TalentBG.tga; textos,
+-- emblema, graus e botão são desenhados aqui, nas coordenadas do card: 300x577 a
+-- partir de (1040,123) na arte do Crisol. Descrição longa = emblema menor, para o
+-- texto continuar no mesmo tamanho — a leitura vem antes do enfeite.
 local CS = 300 / 540
-local function CX(x) return 1040 + (x - 180) * CS end
-local function CY(y) return 100 + y * CS end
-local CARD_TEX, CARD_GLOW_TEX, PIP_TEX = TAL .. "TalentBG", TAL .. "TalentArtIcons", TAL .. "TalentBtnApply"
-local PLAQUE_COL = { 0.88, 0.80, 0.60 }
-local DESC_BOX = { top = CY(786), bottom = CY(886), w = 420 * CS }
+local CARD_X, CARD_Y = 1040, 123
+local CARD_W, CARD_TEX_V = 300, 985 / 1024
+local CARD_CX = CARD_X + CARD_W / 2
+local META_X = 124
+local HERO_TOP, HERO_FLOOR = 177, 73
+local EFF_X, EFF_W = 29, 258
+local REQ_X, REQ_W = 30, 252
+local REQ_PANEL_X, REQ_PANEL_W = 20, 271
+local HINT_Y = 458
+local BTN_X, BTN_Y, BTN_W, BTN_H = 16, 472, 268, 44
+local SUB_BTN_Y, SUB_BTN_W, SUB_BTN_H = 533, 130, 28
+local ICON_MAX = 52
+local ICON_STEPS = { 1.0, 0.93, 0.86, 0.79, 0.72, 0.66 }
+local BODY_SIZE, BODY_MIN = 14, 11.5
+local LAB_H, RULE_H, REQ_GAP = 13, 19, 8
 local MAX_RANK_PIPS = 5
+
+-- paleta do card
+local PLAQUE_COL = { 0.90, 0.81, 0.60 }
+local NAME_COL   = { 0.95, 0.97, 0.99 }
+local MUTED_COL  = { 0.60, 0.68, 0.76 }
+local GOLD_TXT   = { 1.00, 0.85, 0.61 }
+local CYAN_TXT   = { 0.55, 0.91, 1.00 }
+local RED_TXT    = { 1.00, 0.62, 0.56 }
+local REQ_COL    = { 1.00, 0.82, 0.76 }
+local BTN_TXT    = { 0.92, 0.99, 1.00 }
+local TONE = { cyan = CYAN_TXT, gold = GOLD_TXT, red = RED_TXT, off = MUTED_COL }
+
+local BG_TEX, GLOW_TEX = TAL .. "TalentBG", TAL .. "TalentArtIcons"
+local BTN_TEX, PIP_TEX = TAL .. "TalentBtn", TAL .. "TalentPips"
+local RING_TEX, RUNE_TEX = TAL .. "TalentEmbRing", TAL .. "TalentEmbRunes"
+local FLANK_TEX, RULE_TEX, BAR_TEX = TAL .. "TalentFlank", TAL .. "TalentRule", TAL .. "TalentBar"
+local BTN_UV = {
+    cyan = { 0, 90 / 512 }, gold = { 128 / 512, 218 / 512 }, off = { 256 / 512, 346 / 512 },
+    red = { 0, 248 / 512, 384 / 512, 440 / 512 },
+    blue = { 256 / 512, 504 / 512, 384 / 512, 440 / 512 },
+}
+
+-- posiciona no espaço do card (x da esquerda, y do topo, em pixels da arte)
+local function Put(f, x, y, point)
+    f:ClearAllPoints()
+    f:SetPoint(point or "LEFT", U.rightF, "TOPLEFT", CARD_X + x, -(CARD_Y + y))
+end
 
 local function BuildRight()
     U.rightF = CreateFrame("Frame", nil, U.art)
@@ -131,97 +141,146 @@ local function BuildRight()
     U.rightF:SetFrameLevel(U.art:GetFrameLevel() + 5)
 
     local fontCinzel = Azaath.media.fontCinzel or Azaath.media.fontTitleB
-    local fontBody   = Azaath.media.fontCard or Azaath.media.font
+    local fontTitle = Azaath.media.fontTitleB or fontCinzel
+    local fontBody = Azaath.media.fontCardR or Azaath.media.fontCard or Azaath.media.font
     local blocks = {}
     local function Block(r) blocks[#blocks + 1] = r; return r end
 
-    -- o card (coroa, moldura, placa, círculo rúnico, pílulas, caixa, botões)
-    right.card = Tex(U.rightF, "BACKGROUND", CARD_TEX, "BLEND", 1)
-    right.card:SetSize(560 * CS, 1090 * CS)
-    right.card:SetTexCoord(0, 1, 0, 997 / 1024)
-    At(right.card, U.rightF, CX(170), CY(40), "TOPLEFT")
-    -- brilho das runas (coroa e círculo) por cima, pulsando
-    right.cardGlow = Tex(U.rightF, "BORDER", CARD_GLOW_TEX, "ADD", 1)
-    right.cardGlow:SetSize(560 * CS, 1090 * CS)
-    right.cardGlow:SetTexCoord(0, 1, 0, 997 / 1024)
-    At(right.cardGlow, U.rightF, CX(170), CY(40), "TOPLEFT")
+    -- arte do card e o brilho das runas da coroa (pulsa)
+    right.card = Block(Tex(U.rightF, "BACKGROUND", BG_TEX, "BLEND", 1))
+    right.card:SetSize(CARD_W, 577)
+    right.card:SetTexCoord(0, 1, 0, CARD_TEX_V)
+    At(right.card, U.rightF, CARD_X, CARD_Y, "TOPLEFT")
+    right.cardGlow = Block(Tex(U.rightF, "BORDER", GLOW_TEX, "ADD", 1))
+    right.cardGlow:SetSize(CARD_W, 577)
+    right.cardGlow:SetTexCoord(0, 1, 0, CARD_TEX_V)
+    At(right.cardGlow, U.rightF, CARD_X, CARD_Y, "TOPLEFT")
 
-    -- placa: "ARMAS • CÍRCULO 1"
-    right.kindL = Block(Text(U.rightF, fontCinzel, 12, PLAQUE_COL, "RIGHT"))
-    right.kindR = Block(Text(U.rightF, fontCinzel, 12, PLAQUE_COL, "LEFT"))
-    right.kindDot = Block(Tex(U.rightF, "OVERLAY", MEDIA .. "Disc"))
-    right.kindDot:SetSize(3.5, 3.5)
-    right.kindDot:SetVertexColor(PLAQUE_COL[1], PLAQUE_COL[2], PLAQUE_COL[3], 1)
+    -- placa (senda · círculo) e estado, com filetes que seguem a largura do texto
+    right.kind = Block(Text(U.rightF, fontCinzel, 9.5, PLAQUE_COL, "CENTER"))
+    right.state = Block(Text(U.rightF, fontCinzel, 8.6, CYAN_TXT, "CENTER"))
+    right.flank = {}
+    for i = 1, 4 do
+        local t = Block(Tex(U.rightF, "OVERLAY", FLANK_TEX, "BLEND", 2))
+        t:SetVertexColor(0.88, 0.80, 0.60, 1)
+        right.flank[i] = t
+    end
 
-    right.name = Block(Text(U.rightF, fontCinzel, 14, { 0.90, 0.93, 0.96 }, "CENTER"))
-    At(right.name, U.rightF, PANEL_X, CY(326))
+    -- nome
+    right.name = Block(Text(U.rightF, fontTitle, 19, NAME_COL, "CENTER"))
+    right.name:SetWidth(272)
+    right.name:SetWordWrap(false)
 
-    -- emblema: ícone no poço do círculo rúnico, com raios e brilho da árvore
+    -- emblema: raios, brilho, aro, runas e o ícone do talento
     right.iconHolder = CreateFrame("Frame", nil, U.rightF)
-    right.iconHolder:SetSize(140, 140)
-    At(right.iconHolder, U.rightF, EMBLEM_X, EMBLEM_Y)
+    right.iconHolder:SetSize(98, 98)
+    At(right.iconHolder, U.rightF, CARD_X + 63, CARD_Y + 226)
     right.rays = Tex(right.iconHolder, "BACKGROUND", MEDIA .. "Rays", "ADD", 1)
     right.rays:SetPoint("CENTER")
-    right.rays:SetSize(205 * CS, 205 * CS)
+    right.rays:SetSize(196, 196)
     right.glow = Tex(right.iconHolder, "BACKGROUND", MEDIA .. "Glow", "ADD", 2)
     right.glow:SetPoint("CENTER")
-    right.glow:SetSize(175 * CS, 175 * CS)
-    right.icon = Tex(right.iconHolder, "ARTWORK", nil)
+    right.glow:SetSize(168, 168)
+    right.ring = Tex(right.iconHolder, "ARTWORK", RING_TEX, "BLEND", 1)
+    right.ring:SetPoint("CENTER")
+    right.ring:SetSize(98, 98)
+    right.runes = Tex(right.iconHolder, "ARTWORK", RUNE_TEX, "ADD", 1)
+    right.runes:SetPoint("CENTER")
+    right.runes:SetSize(98, 98)
+    right.icon = Tex(right.iconHolder, "ARTWORK", nil, nil, 2)
     right.icon:SetPoint("CENTER")
-    right.icon:SetSize(136 * CS, 136 * CS)
+    right.icon:SetSize(ICON_MAX, ICON_MAX)
     right.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     CircleMask(right.iconHolder, right.icon)
-    -- véu quente/da árvore por cima do ícone (o da arte é banhado de luz)
-    right.iconSheen = Tex(right.iconHolder, "ARTWORK", MEDIA .. "Glow", "ADD", 2)
+    right.iconSheen = Tex(right.iconHolder, "OVERLAY", MEDIA .. "Glow", "ADD", 1)
     right.iconSheen:SetPoint("CENTER")
-    right.iconSheen:SetSize(150 * CS, 150 * CS)
-    right.flash = Tex(right.iconHolder, "OVERLAY", MEDIA .. "Glow", "ADD", 3)
+    right.iconSheen:SetSize(60, 60)
+    right.flash = Tex(right.iconHolder, "OVERLAY", MEDIA .. "Glow", "ADD", 2)
     right.flash:SetPoint("CENTER")
-    right.flash:SetSize(160, 160)
+    right.flash:SetSize(120, 120)
     right.flash:SetVertexColor(0.65, 0.98, 1.00, 1)
     right.flash:SetAlpha(0)
+    right.iconD, right.raysD, right.glowD = ICON_MAX, 196, 168
 
-    -- losangos de grau sobre o círculo (acesos = pontos)
-    right.pips = {}
+    -- grau: rótulo, número, máximo e os losangos
+    right.rankLab = Block(Text(U.rightF, fontCinzel, 8, MUTED_COL, "LEFT"))
+    right.rankLab:SetText(Tracked("GRAU"))
+    right.rankNum = Block(Text(U.rightF, fontTitle, 23, GOLD_TXT, "LEFT"))
+    right.rankMax = Block(Text(U.rightF, fontCinzel, 12, MUTED_COL, "LEFT"))
+    right.pips, right.pipGlow = {}, {}
     for i = 1, MAX_RANK_PIPS do
         local p = Block(Tex(U.rightF, "OVERLAY", PIP_TEX, "BLEND", 3))
-        p:SetSize(44 * CS, 44 * CS)
+        p:SetSize(11, 11)
         right.pips[i] = p
-    end
-    right.pipGlow = {}
-    for i = 1, MAX_RANK_PIPS do
-        right.pipGlow[i] = LiveAura(U.rightF, "OVERLAY", 2, 64 * CS, 64 * CS, { 1, 0.78, 0.32 })
+        right.pipGlow[i] = LiveAura(U.rightF, "OVERLAY", 2, 30, 30, { 1, 0.78, 0.32 })
     end
 
-    right.rankLine = Block(Text(U.rightF, fontCinzel, 11.5, { 0.74, 0.77, 0.80 }, "CENTER"))
-    At(right.rankLine, U.rightF, PANEL_X, CY(670))
+    -- tipo (passiva/ativa) e custo
+    right.tagDia = Block(Tex(U.rightF, "OVERLAY", PIP_TEX, "BLEND", 3))
+    right.tagDia:SetSize(5, 5)
+    right.tagDia:SetTexCoord(0, 0.25, 0, 1)
+    right.kindChip = Block(Text(U.rightF, fontCinzel, 8, GOLD_TXT, "LEFT"))
+    right.costDia = Block(Tex(U.rightF, "OVERLAY", PIP_TEX, "BLEND", 3))
+    right.costDia:SetSize(6, 6)
+    right.costDia:SetTexCoord(0.75, 1, 0, 1)
+    right.cost = Block(Text(U.rightF, fontCinzel, 7.4, MUTED_COL, "LEFT"))
 
-    -- pílulas pintadas: a dourada leva Passiva/Ativa, a ciano o estado
-    right.pillKind = Block(Text(U.rightF, fontCinzel, 10, { 0.96, 0.90, 0.72 }, "CENTER"))
-    At(right.pillKind, U.rightF, CX(310), CY(729.5))
-    right.pillState = Block(Text(U.rightF, fontCinzel, 10, { 0.88, 0.96, 1.00 }, "CENTER"))
-    At(right.pillState, U.rightF, CX(515), CY(729.5))
-
-    -- caixa da descrição: motivo do bloqueio (vermelho) + efeito, centrados
-    right.reqText = Block(Text(U.rightF, fontBody, 11, LOCK_COL, "CENTER"))
-    right.reqText:SetWidth(DESC_BOX.w)
-    right.reqText:SetWordWrap(true)
-    right.desc = Block(Text(U.rightF, fontBody, 11, DESC_COL, "CENTER"))
-    right.desc:SetWidth(DESC_BOX.w)
+    -- bloco do efeito: barra de estado, rótulos, corpo, régua e requisitos
+    right.effBar = Block(Tex(U.rightF, "ARTWORK", BAR_TEX, "ADD", 4))
+    right.effBar:SetWidth(2)
+    right.effLab = Block(Text(U.rightF, fontCinzel, 8, GOLD_TXT, "LEFT"))
+    right.rule = Block(Tex(U.rightF, "ARTWORK", RULE_TEX, "BLEND", 4))
+    right.rule:SetSize(EFF_W, 16)
+    right.nextLab = Block(Text(U.rightF, fontCinzel, 8, CYAN_TXT, "LEFT"))
+    right.desc = Block(Text(U.rightF, fontBody, BODY_SIZE, DESC_COL, "LEFT"))
+    right.desc:SetWidth(EFF_W)
     right.desc:SetWordWrap(true)
-    if right.desc.SetSpacing then right.desc:SetSpacing(1.5) end
+    right.next = Block(Text(U.rightF, fontBody, BODY_SIZE, DESC_COL, "LEFT"))
+    right.next:SetWidth(EFF_W)
+    right.next:SetWordWrap(true)
+    if right.desc.SetSpacing then right.desc:SetSpacing(2); right.next:SetSpacing(2) end
+    -- requisitos: um cartão próprio (fundo escuro + fio vermelho), com o texto
+    -- dentro das bordas — nada de sobra escura atrás das letras
+    right.reqFill = Block(Tex(U.rightF, "ARTWORK", WHITE8, "BLEND", 0))
+    right.reqFill:SetVertexColor(0.20, 0.055, 0.065, 1)
+    right.reqFill.realAlpha = 1
+    right.reqEdge = {}
+    for i = 1, 4 do
+        local e = Block(Tex(U.rightF, "OVERLAY", WHITE8, "BLEND", 2))
+        e:SetVertexColor(0.95, 0.50, 0.42, 0.30)
+        right.reqEdge[i] = e
+    end
+    right.reqLab = Block(Text(U.rightF, fontCinzel, 8, RED_TXT, "LEFT"))
+    right.reqText = Block(Text(U.rightF, fontBody, 12, REQ_COL, "LEFT"))
+    right.reqText:SetWidth(REQ_W)
+    right.reqText:SetWordWrap(true)
 
-    -- INFUNDIR AZAATH (+1), com os cristais das pontas acendendo
+    -- fio decorativo entre o fim do texto e o atalho (preenche o vazio do card)
+    right.tailBar = Block(Tex(U.rightF, "ARTWORK", BAR_TEX, "ADD", 3))
+    right.tailBar:SetWidth(1)
+    right.tailBar.realAlpha = 0.55
+    right.tailDia = Block(Tex(U.rightF, "OVERLAY", PIP_TEX, "BLEND", 3))
+    right.tailDia:SetSize(6, 6)
+    right.tailDia:SetTexCoord(0, 0.25, 0, 1)
+    right.tailDia.realAlpha = 0.85
+
+    -- atalho acima do botão
+    right.hint = Block(Text(U.rightF, fontCinzel, 8, MUTED_COL, "CENTER"))
+
+    -- botão principal: prato na cor do estado, cristais e realce
     right.imbuirBtn = CreateFrame("Button", nil, U.rightF)
-    right.imbuirBtn:SetSize(370 * CS, 60 * CS)
+    right.imbuirBtn:SetSize(BTN_W, BTN_H)
     right.imbuirBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    At(right.imbuirBtn, U.rightF, PANEL_X, CY(955))
-    right.imbuirGlow = ButtonLight(right.imbuirBtn, 290 * CS, 38 * CS, CYAN)
-    right.imbuirText = ButtonText(right.imbuirBtn, 13, CREAM)
+    Put(right.imbuirBtn, BTN_X, BTN_Y, "TOPLEFT")
+    right.imbuirPlate = Tex(right.imbuirBtn, "BACKGROUND", BTN_TEX, "BLEND", 1)
+    right.imbuirPlate:SetAllPoints(right.imbuirBtn)
+    right.imbuirPlate:SetTexCoord(0, 1, 0, 90 / 512)
+    right.imbuirGlow = ButtonLight(right.imbuirBtn, 250, 44, CYAN)
+    right.imbuirText = ButtonText(right.imbuirBtn, 12.5, CREAM)
     right.crystals = {}
-    for i, x in ipairs({ 272, 628 }) do
-        local g = LiveAura(U.rightF, "OVERLAY", 4, 62 * CS, 62 * CS, CYAN)
-        g:Place(U.rightF, CX(x), CY(955))
+    for i, x in ipairs({ 27, 273 }) do
+        local g = LiveAura(U.rightF, "OVERLAY", 4, 26, 26, CYAN)
+        g:Place(U.rightF, CARD_X + x, CARD_Y + BTN_Y + BTN_H / 2)
         right.crystals[i] = g
     end
     right.imbuirBtn:SetScript("OnEnter", function(self) self.hover = true end)
@@ -231,62 +290,94 @@ local function BuildRight()
         if button == "RightButton" then U.RefundNode(U.selKey) else U.ImbueNode(U.selKey) end
     end)
 
-    right.removeBtn = CreateFrame("Button", nil, U.rightF)
-    right.removeBtn:SetSize(120, 12)
-    At(right.removeBtn, U.rightF, PANEL_X, CY(1008))
-    right.removeText = Text(right.removeBtn, fontBody, 9, { 0.95, 0.65, 0.32 }, "CENTER")
-    right.removeText:SetPoint("CENTER")
-    right.removeText:SetText("Retirar 1 ponto")
-    right.removeBtn:SetScript("OnEnter", function() right.removeText:SetTextColor(1, 0.82, 0.55) end)
-    right.removeBtn:SetScript("OnLeave", function() right.removeText:SetTextColor(0.95, 0.65, 0.32) end)
-    right.removeBtn:SetScript("OnClick", function() if U.selKey then U.RefundNode(U.selKey) end end)
+    -- rodapé do card: PURIFICAR FLUXO (vermelho) | SELAR INFUSÃO (azul)
+    local function MakeSubBtn(x, uv, glowCol, textCol, label, tipTitle, tipBody, onClick)
+        local b = CreateFrame("Button", nil, U.rightF)
+        b:SetSize(SUB_BTN_W, SUB_BTN_H)
+        Put(b, x, SUB_BTN_Y, "TOPLEFT")
+        local plate = Tex(b, "BACKGROUND", BTN_TEX, "BLEND", 1)
+        plate:SetAllPoints(b)
+        plate:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+        local glow = ButtonLight(b, SUB_BTN_W - 8, SUB_BTN_H - 2, glowCol)
+        local fs = ButtonText(b, 8.6, textCol)
+        fs.fixed = Tracked(label)
+        fs:SetText(fs.fixed)
+        b:SetScript("OnEnter", function(self)
+            self.hover = true
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(tipTitle, 1, 0.85, 0.35)
+            GameTooltip:AddLine(tipBody, 0.85, 0.90, 0.95, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.hover = false
+            GameTooltip:Hide()
+        end)
+        b:SetScript("OnClick", onClick)
+        return b, plate, glow, fs
+    end
+    right.purgeBtn, right.purgePlate, right.purgeGlow, right.purgeText = MakeSubBtn(
+        BTN_X, BTN_UV.red, PURGE_RED, { 1.00, 0.84, 0.82 }, "PURIFICAR FLUXO",
+        "Purificar fluxo", "Desfaz a prévia: devolve todos os pontos ainda não selados.",
+        function() if U.UndoAll then U.UndoAll() end end)
+    right.sealBtn, right.sealPlate, right.sealGlow, right.sealText = MakeSubBtn(
+        BTN_X + BTN_W - SUB_BTN_W, BTN_UV.blue, { 0.28, 0.66, 1.00 }, { 0.86, 0.94, 1.00 }, "SELAR INFUSÃO",
+        "Selar infusão", "Aprende de vez os pontos da prévia.",
+        function() if U.ApplyAll then U.ApplyAll() end end)
 
     right.blocks = blocks
 end
 
-local function LayoutKind(l, r)
-    local maxW = 250 * CS
-    local size = 12
-    repeat
-        right.kindL:SetFont(right.kindL.baseFont, size, "")
-        right.kindR:SetFont(right.kindR.baseFont, size, "")
-        right.kindL:SetText(l)
-        right.kindR:SetText(r)
-        local total = (right.kindL:GetStringWidth() or 0) + 14 + (right.kindR:GetStringWidth() or 0)
-        size = size - 0.5
-    until total <= maxW or size < 8
-    local wl = right.kindL:GetStringWidth() or 0
-    local total = wl + 14 + (right.kindR:GetStringWidth() or 0)
-    local x0 = PANEL_X - total / 2
-    local y = CY(267)
-    At(right.kindL, U.rightF, x0 + wl, y, "RIGHT")
-    At(right.kindDot, U.rightF, x0 + wl + 7, y + 0.5)
-    At(right.kindR, U.rightF, x0 + wl + 14, y, "LEFT")
+-- filetes em volta de um texto centralizado (placa e estado)
+local function Flanks(fs, i, y)
+    local w = (fs:GetStringWidth() or 0) / 2
+    local gap = 9
+    local l, r = right.flank[i], right.flank[i + 1]
+    local lw = min(32, max(10, 74 - w))
+    l:SetSize(lw, 8)
+    l:SetTexCoord(1, 0, 0, 1)
+    l:ClearAllPoints()
+    l:SetPoint("RIGHT", U.rightF, "TOPLEFT", CARD_CX - w - gap, -(CARD_Y + y))
+    r:SetSize(lw, 8)
+    r:SetTexCoord(0, 1, 0, 1)
+    r:ClearAllPoints()
+    r:SetPoint("LEFT", U.rightF, "TOPLEFT", CARD_CX + w + gap, -(CARD_Y + y))
+    l:SetShown(w > 6)
+    r:SetShown(w > 6)
 end
 
--- losangos: tantos quantos o grau máximo, acesos até o grau atual
-local function LayoutPips(r, col)
+-- losangos: tantos quantos o grau máximo; dourado = grau, ciano = prévia,
+-- tracejado = o próximo ponto
+local function LayoutPips(r)
     local n = r and min(MAX_RANK_PIPS, r.max) or 0
     for i = 1, MAX_RANK_PIPS do
         local p, g = right.pips[i], right.pipGlow[i]
         if i <= n then
-            local x = PANEL_X + (i - (n + 1) / 2) * 45 * CS
-            At(p, U.rightF, x, CY(625))
-            g:Place(U.rightF, x, CY(625))
+            local x, y = META_X + 5 + (i - 1) * 17, 228
+            Put(p, x, y, "CENTER")
             local lit = i <= r.rank
-            p:SetTexCoord(lit and 0 or 0.5, lit and 0.5 or 1, 0, 1)
-            if lit and i > r.baseRank then
-                p:SetVertexColor(0.55, 0.95, 1.00, 1) -- ponto na prévia
+            local stagedPip = lit and i > r.baseRank
+            if lit then
+                -- célula 0 = aceso dourado, 3 = aceso ciano (ponto na prévia)
+                if stagedPip then p:SetTexCoord(0.75, 1, 0, 1) else p:SetTexCoord(0, 0.25, 0, 1) end
+                p:SetVertexColor(1, 1, 1, 1)
+                g:SetColor(stagedPip and AZ_BRIGHT or { 1, 0.78, 0.32 })
+            elseif i == r.rank + 1 and r.rank < r.max then
+                p:SetTexCoord(0.5, 0.75, 0, 1) -- tracejado: para onde o ponto vai
+                p:SetVertexColor(0.78, 0.94, 1.00, 1)
                 g:SetColor(AZ_BRIGHT)
             else
+                p:SetTexCoord(0.25, 0.5, 0, 1)
                 p:SetVertexColor(1, 1, 1, 1)
-                g:SetColor({ 1, 0.78, 0.32 })
+                g:SetColor({ 0.35, 0.35, 0.35 })
             end
-            g.lit = lit
+            g.lit = lit or i == r.rank + 1
             p:Show()
+            g:Place(U.rightF, CARD_X + x, CARD_Y + y)
         else
             p:Hide()
             g.lit = false
+            g:Place(U.rightF, -400, -400)
         end
     end
 end
@@ -312,132 +403,278 @@ local function LockReason(r)
     return table.concat(reasons, "\n")
 end
 
--- motivo + descrição centrados na caixa; encolhem juntos até caber
-local function LayoutDesc(reason, text)
-    local avail = DESC_BOX.bottom - DESC_BOX.top - 8
-    local size = right.desc.baseSize
-    local function apply()
-        right.reqText:SetFont(right.reqText.baseFont, size, "")
-        right.desc:SetFont(right.desc.baseFont, size, "")
-        right.reqText:SetText(reason)
-        right.desc:SetText(text)
-        local h = (right.desc:GetStringHeight() or 0)
-        if reason ~= "" then h = h + (right.reqText:GetStringHeight() or 0) + 3 end
-        return h
+-- números do texto em dourado (só quando o texto não traz cor própria)
+local function Mark(s)
+    s = s or ""
+    if s:find("|c", 1, true) then return s end
+    return (s:gsub("(%d+[%d%.,]*%s?%%?)", "|cffffd9a0%1|r"))
+end
+
+-- coloca o texto do corpo e devolve a altura ocupada
+local function Body(fs, size, text, w)
+    fs:SetFont(fs.baseFont, size, fs.baseFlags)
+    fs:SetText(text or "")
+    fs:SetWidth(w or EFF_W)
+    return fs:GetStringHeight() or 0
+end
+
+-- mede o bloco do efeito nesta fonte: altura total + alturas de cada parte
+local function Measure(o, size)
+    local dh = Body(right.desc, size, o.effect)
+    local h = LAB_H + dh
+    local nh = 0
+    if o.next then
+        nh = Body(right.next, size, o.next)
+        h = h + RULE_H + LAB_H + nh
     end
-    local h = apply()
-    while size > 7.5 and h > avail do
+    local rh = 0
+    if o.req then
+        rh = Body(right.reqText, max(11.5, size - 1.5), o.req, REQ_W)
+        h = h + REQ_GAP + 17 + rh + 8 + 8
+    end
+    return h, dh, nh, rh
+end
+
+-- desenha o bloco medido a partir de effTop
+local function Place(o, effTop, dh, nh, rh)
+    local cy = effTop
+    Put(right.effLab, EFF_X, cy + 6)
+    cy = cy + LAB_H
+    Put(right.desc, EFF_X, cy, "TOPLEFT")
+    cy = cy + dh
+    if o.next then
+        right.rule:ClearAllPoints()
+        right.rule:SetPoint("LEFT", U.rightF, "TOPLEFT", CARD_X + 16, -(CARD_Y + cy + RULE_H / 2))
+        cy = cy + RULE_H
+        Put(right.nextLab, EFF_X, cy + 6)
+        cy = cy + LAB_H
+        Put(right.next, EFF_X, cy, "TOPLEFT")
+        cy = cy + nh
+    end
+    if o.req then
+        local top = cy + REQ_GAP
+        local bottom = top + 17 + rh + 8
+        right.reqFill:ClearAllPoints()
+        right.reqFill:SetPoint("TOPLEFT", U.rightF, "TOPLEFT", CARD_X + REQ_PANEL_X, -(CARD_Y + top))
+        right.reqFill:SetPoint("BOTTOMRIGHT", U.rightF, "TOPLEFT", CARD_X + REQ_PANEL_X + REQ_PANEL_W, -(CARD_Y + bottom))
+        -- fios do cartão acompanham o fundo
+        local e = right.reqEdge
+        e[1]:ClearAllPoints(); e[1]:SetPoint("TOPLEFT", right.reqFill, "TOPLEFT", 0, 0)
+        e[1]:SetPoint("TOPRIGHT", right.reqFill, "TOPRIGHT", 0, 0); e[1]:SetHeight(1)
+        e[2]:ClearAllPoints(); e[2]:SetPoint("BOTTOMLEFT", right.reqFill, "BOTTOMLEFT", 0, 0)
+        e[2]:SetPoint("BOTTOMRIGHT", right.reqFill, "BOTTOMRIGHT", 0, 0); e[2]:SetHeight(1)
+        e[3]:ClearAllPoints(); e[3]:SetPoint("TOPLEFT", right.reqFill, "TOPLEFT", 0, 0)
+        e[3]:SetPoint("BOTTOMLEFT", right.reqFill, "BOTTOMLEFT", 0, 0); e[3]:SetWidth(1)
+        e[4]:ClearAllPoints(); e[4]:SetPoint("TOPRIGHT", right.reqFill, "TOPRIGHT", 0, 0)
+        e[4]:SetPoint("BOTTOMRIGHT", right.reqFill, "BOTTOMRIGHT", 0, 0); e[4]:SetWidth(1)
+        Put(right.reqLab, REQ_X, top + 11)
+        Put(right.reqText, REQ_X, top + 17, "TOPLEFT")
+        cy = bottom + 8
+    end
+    right.effBar:ClearAllPoints()
+    right.effBar:SetPoint("TOPLEFT", U.rightF, "TOPLEFT", CARD_X + 16, -(CARD_Y + effTop + 6))
+    right.effBar:SetPoint("BOTTOMLEFT", U.rightF, "TOPLEFT", CARD_X + 16, -(CARD_Y + cy + 2))
+    return cy
+end
+
+-- escolhe o tamanho do emblema (e, se ainda faltar, da fonte) para o texto caber
+local function LayoutCard(o)
+    local size, effTop, avail = BODY_SIZE, 0, 0
+    local h, dh, nh, rh, iconS = 0, 0, 0, 0, 1
+    for _, s in ipairs(ICON_STEPS) do
+        iconS = s
+        local heroH = max(ICON_MAX * s * 1.885, HERO_FLOOR)
+        effTop = HERO_TOP + heroH + 8
+        avail = HINT_Y - 14 - effTop
+        h, dh, nh, rh = Measure(o, size)
+        if h <= avail then break end
+    end
+    while size > BODY_MIN and h > avail do
         size = size - 0.5
-        h = apply()
+        h, dh, nh, rh = Measure(o, size)
     end
-    local top = (DESC_BOX.top + DESC_BOX.bottom) / 2 - h / 2
-    right.reqText:ClearAllPoints()
-    right.desc:ClearAllPoints()
-    if reason ~= "" then
-        right.reqText:SetPoint("TOP", U.rightF, "TOPLEFT", PANEL_X, -top)
-        right.desc:SetPoint("TOP", right.reqText, "BOTTOM", 0, -3)
-    else
-        right.desc:SetPoint("TOP", U.rightF, "TOPLEFT", PANEL_X, -top)
+    if h > avail and o.next then
+        o.next = nil
+        h, dh, nh, rh = Measure(o, size)
     end
+
+    local d = ICON_MAX * iconS
+    local box = d * 1.885
+    local rays, glow = box * 1.33, box * 0.80
+    right.iconD, right.raysD, right.glowD = d, rays, glow
+    right.icon:SetSize(d, d)
+    right.rays:SetSize(rays, rays)
+    right.glow:SetSize(glow, glow)
+    right.iconSheen:SetSize(d * 1.15, d * 1.15)
+    right.flash:SetSize(box * 1.15, box * 1.15)
+    right.ring:SetSize(box, box)
+    right.runes:SetSize(box, box)
+    right.iconHolder:SetSize(box, box)
+    right.iconHolder:ClearAllPoints()
+    right.iconHolder:SetPoint("CENTER", U.rightF, "TOPLEFT", CARD_X + 63, -(CARD_Y + HERO_TOP + max(box, HERO_FLOOR) / 2))
+
+    FitText(right.kind, Tracked(o.plaque), 250, 7.4)
+    Put(right.kind, 150, 110, "CENTER")
+    Flanks(right.kind, 1, 110)
+
+    FitText(right.name, Upper(o.name), 252, 12.5)
+    Put(right.name, 150, 132, "CENTER")
+
+    FitText(right.state, Tracked(o.state), 236, 7.2)
+    local tone = TONE[o.tone] or CYAN_TXT
+    right.state:SetTextColor(tone[1], tone[2], tone[3], 1)
+    Put(right.state, 150, 165.5, "CENTER")
+    Flanks(right.state, 3, 165.5)
+
+    right.rankNum:SetText(o.rank)
+    right.rankMax:SetText("/" .. o.max)
+    Put(right.rankLab, META_X, 185)
+    Put(right.rankNum, META_X, 205)
+    Put(right.rankMax, META_X + (right.rankNum:GetStringWidth() or 0) + 1, 209)
+    LayoutPips(o.rec)
+
+    FitText(right.kindChip, Tracked(o.kind), 58, 6.4)
+    Put(right.tagDia, META_X + 2, 243, "CENTER")
+    Put(right.kindChip, META_X + 8, 243)
+    local cx = META_X + 13 + (right.kindChip:GetStringWidth() or 0)
+    FitText(right.cost, Tracked("CUSTO " .. o.cost), 104, 6.4)
+    Put(right.costDia, cx + 3, 243, "CENTER")
+    Put(right.cost, cx + 8, 243)
+
+    right.effLab:SetText(Tracked(o.effLab))
+    right.nextLab:SetText(Tracked("PRÓXIMO GRAU"))
+    right.reqLab:SetText(Tracked("REQUISITOS"))
+    right.effBar:SetVertexColor(tone[1], tone[2], tone[3], 1)
+    right.rule:SetVertexColor(0.72, 0.78, 0.84, 1)
+    local cyEnd = Place(o, effTop, dh, nh, rh)
+
+    -- fio de ligação até o atalho, só quando sobra altura
+    local tailTop, tailBottom = cyEnd + 12, HINT_Y - 18
+    local hasTail = tailBottom - tailTop > 18
+    right.tailBar:SetShown(hasTail)
+    right.tailDia:SetShown(hasTail)
+    if hasTail then
+        right.tailBar:SetAlpha(right.tailBar.realAlpha)
+        right.tailBar:SetVertexColor(0.72, 0.80, 0.88, 1)
+        right.tailBar:ClearAllPoints()
+        right.tailBar:SetPoint("TOPLEFT", U.rightF, "TOPLEFT", CARD_CX, -(CARD_Y + tailTop))
+        right.tailBar:SetPoint("BOTTOMLEFT", U.rightF, "TOPLEFT", CARD_CX, -(CARD_Y + tailBottom))
+        right.tailDia:SetAlpha(right.tailDia.realAlpha)
+        Put(right.tailDia, 150, tailTop - 2, "CENTER")
+    end
+
+    right.reqLab:SetShown(o.req ~= nil)
+    right.reqText:SetShown(o.req ~= nil)
+    right.reqFill:SetShown(o.req ~= nil)
+    for i = 1, 4 do right.reqEdge[i]:SetShown(o.req ~= nil) end
+    right.nextLab:SetShown(o.next ~= nil)
+    right.next:SetShown(o.next ~= nil)
+    right.rule:SetShown(o.next ~= nil)
+
+    right.hint:SetText(Upper(o.hint or ""))
+    Put(right.hint, 150, HINT_Y, "CENTER")
+
+    local uv = BTN_UV[o.btnTone] or BTN_UV.cyan
+    right.imbuirPlate:SetTexCoord(0, 1, uv[1], uv[2])
+    right.imbuirPlate:SetAlpha(o.btnTone == "off" and 0.9 or 1)
+    FitText(right.imbuirText, Tracked(o.btn), 238, 9.5)
+    local bcol = o.btnTone == "gold" and GOLD_TXT or (o.btnTone == "off" and MUTED_COL or BTN_TXT)
+    right.imbuirText:SetTextColor(bcol[1], bcol[2], bcol[3], 1)
+
+    FitText(right.purgeText, right.purgeText.fixed, 116, 6.6)
+    FitText(right.sealText, right.sealText.fixed, 116, 6.6)
 end
 
 U.UpdateRight = function(reveal)
     local key = U.hovKey or U.selKey
     local r = U.treeData and key and U.treeData.byKey[key]
-    right.removeBtn:Hide()
     if not r then
-        LayoutKind("CRISOL DE AZAATH", "TALENTOS")
-        FitText(right.name, "NÚCLEO PRIMORDIAL", 440 * CS, 10)
-        LayoutPips(nil)
-        right.rankLine:SetText("")
-        right.pillKind:SetText("")
-        right.pillState:SetText("")
+        right.purgeBtn:Hide()
+        right.sealBtn:Hide()
+        LayoutCard({
+            plaque = "CRISOL DE AZAATH · TALENTOS", name = "NÚCLEO PRIMORDIAL",
+            state = "", tone = "cyan", rank = "", max = "", kind = "", cost = "1 ESSÊNCIA",
+            effLab = "EFEITO", effect = "Passe o mouse sobre um medalhão para ver o que ele faz.",
+            hint = "", btn = "", btnTone = "off", rec = nil,
+        })
         right.icon:SetTexture(nil)
-        LayoutDesc("", "Passe o mouse sobre um medalhão para ver o que ele faz.")
-        right.imbuirText:SetText("")
+        right.rankNum:SetText("")
+        right.rankMax:SetText("")
+        right.kindChip:SetText("")
+        right.cost:SetText("")
+        for i = 1, MAX_RANK_PIPS do right.pips[i]:Hide() end
+        right.lockedGlow = true
+        if reveal then
+            anim.rightReveal = { t = 0 }
+            for _, blk in ipairs(right.blocks) do blk:SetAlpha(0) end
+        elseif not anim.rightReveal then
+            for _, blk in ipairs(right.blocks) do blk:SetAlpha(blk.realAlpha or 1) end
+        end
         return
     end
+    right.purgeBtn:Show()
+    right.sealBtn:Show()
 
     local tabInfo = U.treeData.tabs[r.tab]
     local tabName = tabInfo and tabInfo.name or ("Senda " .. r.tab)
     local col = TREE_COLORS[r.tab] or CYAN
     local curDesc, nextDesc = DescFor(r)
-
-    LayoutKind(Upper(tabName), r.cap and "TALENTO PRIMORDIAL" or format("CÍRCULO %d", r.tier))
-    FitText(right.name, Upper(r.name), 440 * CS, 10)
+    local st = NodeState(r)
     local staged = r.rank - r.baseRank
-    if staged > 0 then
-        right.rankLine:SetText(format("GRAU %d / %d  |cff52e6ff(+%d)|r", r.rank, r.max, staged))
-    else
-        right.rankLine:SetText(format("GRAU %d / %d", r.rank, r.max))
+
+    local tone = "cyan"
+    local stateTxt = "SEM ESSÊNCIAS LIVRES"
+    if st == "max" then tone, stateTxt = "gold", "GRAU MÁXIMO"
+    elseif st == "locked" then tone, stateTxt = "red", "BLOQUEADO"
+    elseif st == "buy" then stateTxt = "PRONTO PARA INFUNDIR" end
+    if staged > 0 then stateTxt = stateTxt .. "   +" .. staged .. " NA PRÉVIA" end
+
+    local effect = (r.rank == 0 and "Ao infundir: " or "") .. (curDesc ~= "" and curDesc or "-")
+    local nextTxt = nil
+    if nextDesc and nextDesc ~= "" and r.rank < r.max then nextTxt = nextDesc end
+    local reason = (st == "locked") and LockReason(r) or nil
+
+    local sel = U.treeData.byKey[U.selKey or ""] or r
+    local sst = NodeState(sel)
+    local btn, btnTone, hint = "SEM ESSÊNCIAS", "off", "clique esquerdo infunde · direito devolve 1 ponto"
+    if sst == "buy" then btn, btnTone = "INFUNDIR  +1", "cyan"
+    elseif sst == "max" then btn, btnTone, hint = "GRAU MÁXIMO", "gold", "clique direito devolve 1 ponto"
+    elseif sst == "locked" then btn, btnTone, hint = "BLOQUEADO", "off", "cumpra os requisitos para liberar este talento"
     end
 
-    local st = NodeState(r)
-    LayoutPips(r, col)
+    right.sealText.fixed = Tracked(staged > 0 and format("SELAR INFUSÃO (%d)", staged) or "SELAR INFUSÃO")
+    right.sealText:SetTextColor(staged > 0 and 0.92 or 0.80, staged > 0 and 0.97 or 0.88,
+        staged > 0 and 1.00 or 0.98, 1)
+
+    LayoutCard({
+        rec = r,
+        plaque = Upper(tabName) .. " · " .. (r.cap and "TALENTO PRIMORDIAL" or format("CÍRCULO %d", r.tier)),
+        name = Upper(r.name),
+        state = stateTxt, tone = tone,
+        rank = tostring(r.rank), max = tostring(r.max),
+        kind = r.passive == true and "PASSIVA" or (r.passive == false and "ATIVA" or "TALENTO"),
+        cost = "1 ESSÊNCIA",
+        effLab = r.rank > 0 and format("EFEITO · GRAU %d", r.rank) or "EFEITO ATUAL",
+        effect = Mark(effect), next = nextTxt and Mark(nextTxt) or nil, req = reason and Mark(reason) or nil,
+        hint = hint, btn = btn, btnTone = btnTone,
+    })
+
     right.icon:SetTexture(r.icon)
     right.icon:SetDesaturated(st == "locked")
     right.icon:SetVertexColor(st == "locked" and 0.55 or 1, st == "locked" and 0.55 or 1, st == "locked" and 0.58 or 1, 1)
     right.glow:SetVertexColor(col[1], col[2], col[3], 1)
     right.rays:SetVertexColor(col[1], col[2], col[3], 1)
     right.iconSheen:SetVertexColor(col[1], col[2], col[3], 1)
+    right.runes:SetVertexColor(col[1], col[2], col[3], 1)
+    right.ring:SetVertexColor(0.93, 0.80, 0.56, 1)
     right.lockedGlow = (st == "locked")
-
-    if r.passive == true then
-        FitText(right.pillKind, "PASSIVA", 92 * CS, 7)
-    elseif r.passive == false then
-        FitText(right.pillKind, "ATIVA", 92 * CS, 7)
-    else
-        FitText(right.pillKind, "TALENTO", 92 * CS, 7)
-    end
-    local stTxt
-    if st == "max" then stTxt = "GRAU MÁXIMO"
-    elseif st == "buy" then stTxt = "PRONTO PARA INFUNDIR"
-    elseif st == "locked" then stTxt = "BLOQUEADO"
-    else stTxt = "SEM ESSÊNCIAS LIVRES" end
-    FitText(right.pillState, stTxt, 235 * CS, 7)
-    if st == "locked" then
-        right.pillState:SetTextColor(1.00, 0.62, 0.55)
-    elseif st == "max" then
-        right.pillState:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    else
-        right.pillState:SetTextColor(0.88, 0.96, 1.00)
-    end
-
-    local reason = (st == "locked") and LockReason(r) or ""
-    local text
-    if r.rank == 0 then
-        text = "Ao infundir: " .. (curDesc ~= "" and curDesc or "-")
-    else
-        text = curDesc
-        if nextDesc and nextDesc ~= "" and r.rank < r.max then
-            text = text .. "\n|cff66e6ffPróximo grau:|r " .. nextDesc
-        end
-    end
-    LayoutDesc(reason, text)
-
-    local sel = U.treeData.byKey[U.selKey or ""] or r
-    local sst = NodeState(sel)
-    if sst == "buy" then
-        FitText(right.imbuirText, "INFUNDIR AZAATH (+1)", 280 * CS, 9)
-        right.imbuirText:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
-    elseif sst == "max" then
-        FitText(right.imbuirText, "GRAU MÁXIMO", 280 * CS, 9)
-        right.imbuirText:SetTextColor(GOLD[1], GOLD[2], GOLD[3], 0.9)
-    elseif sst == "locked" then
-        FitText(right.imbuirText, "BLOQUEADO", 280 * CS, 9)
-        right.imbuirText:SetTextColor(0.62, 0.66, 0.70, 0.9)
-    else
-        FitText(right.imbuirText, "SEM ESSÊNCIAS", 280 * CS, 9)
-        right.imbuirText:SetTextColor(0.62, 0.66, 0.70, 0.9)
-    end
-    if sel.canRefund and CanRemovePoint(sel) then right.removeBtn:Show() end
 
     if reveal then
         anim.rightReveal = { t = 0 }
         anim.iconPop = { t = 0 }
         for _, blk in ipairs(right.blocks) do blk:SetAlpha(0) end
     elseif not anim.rightReveal then
-        for _, blk in ipairs(right.blocks) do blk:SetAlpha(1) end
+        for _, blk in ipairs(right.blocks) do blk:SetAlpha(blk.realAlpha or 1) end
     end
 end
 
@@ -446,15 +683,16 @@ end
 --------------------------------------------------------------------------------
 
 U.UpdateTotals = function()
-    if not U.topF then return end
+    if not (U.topF and right.sealText and right.purgeText) then return end
     local unspent = U.treeData and U.treeData.unspent or 0
     local staged = U.treeData and U.treeData.staged or 0
     FitText(top.points, Tracked(format("%d %s DE AZAATH", unspent, Plural(unspent, "ESSÊNCIA", "ESSÊNCIAS"))), 190, 9)
     FitText(top.spec, Tracked(U.specMode == 1 and "ESPECIALIZAÇÃO PRINCIPAL" or "ESPECIALIZAÇÃO SECUNDÁRIA"), 170, 7)
 
-    FitText(bottom.sealText, staged > 0 and format("SELAR INFUSÃO (%d)", staged) or "SELAR INFUSÃO", 126, 9)
-    bottom.sealText:SetTextColor(staged > 0 and 0.90 or 0.62, staged > 0 and 0.98 or 0.66, staged > 0 and 1 or 0.70)
-    bottom.purgeText:SetTextColor(staged > 0 and 0.98 or 0.62, staged > 0 and 0.82 or 0.66, staged > 0 and 0.82 or 0.70)
+    FitText(right.sealText, right.sealText.fixed, 116, 6.6)
+    FitText(right.purgeText, right.purgeText.fixed, 116, 6.6)
+    right.sealText:SetTextColor(staged > 0 and 0.92 or 0.80, staged > 0 and 0.97 or 0.88,
+        staged > 0 and 1.00 or 0.98, 1)
     bottom.stagedText:SetText(staged > 0 and format("%d %s na prévia, ainda não %s", staged,
         Plural(staged, "ponto", "pontos"), Plural(staged, "selado", "selados")) or "")
 end
@@ -538,41 +776,10 @@ local function BuildBottom()
     U.bottomF:SetAllPoints(U.art)
     U.bottomF:SetFrameLevel(U.art:GetFrameLevel() + 5)
 
-    bottom.purgeBtn = CreateFrame("Button", nil, U.bottomF)
-    bottom.purgeBtn:SetSize(258 * CS, 58 * CS)
-    At(bottom.purgeBtn, U.bottomF, CX(311.5), CY(1089))
-    bottom.purgeTint = ButtonTint(bottom.purgeBtn, 242 * CS, 44 * CS, PURGE_RED)
-    bottom.purgeGlow = ButtonLight(bottom.purgeBtn, 240 * CS, 46 * CS, PURGE_RED)
-    bottom.purgeText = ButtonText(bottom.purgeBtn, 12, { 0.80, 0.81, 0.84 })
-    FitText(bottom.purgeText, "PURIFICAR FLUXO", 225 * CS, 9)
-    bottom.purgeBtn:SetScript("OnEnter", function(self)
-        self.hover = true
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Purificar fluxo", 1, 0.85, 0.35)
-        GameTooltip:AddLine("Desfaz a prévia: devolve todos os pontos ainda não selados.", 0.85, 0.90, 0.95, true)
-        GameTooltip:Show()
-    end)
-    bottom.purgeBtn:SetScript("OnLeave", function(self) self.hover = false; GameTooltip:Hide() end)
-    bottom.purgeBtn:SetScript("OnClick", UndoAll)
-
-    bottom.sealBtn = CreateFrame("Button", nil, U.bottomF)
-    bottom.sealBtn:SetSize(258 * CS, 58 * CS)
-    At(bottom.sealBtn, U.bottomF, CX(588.5), CY(1089))
-    bottom.sealTint = ButtonTint(bottom.sealBtn, 242 * CS, 44 * CS, CYAN)
-    bottom.sealGlow = ButtonLight(bottom.sealBtn, 240 * CS, 46 * CS, CYAN)
-    bottom.sealText = ButtonText(bottom.sealBtn, 12, WHITE)
-    bottom.sealBtn:SetScript("OnEnter", function(self)
-        self.hover = true
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Selar infusão", 1, 0.85, 0.35)
-        GameTooltip:AddLine("Aprende de vez os pontos da prévia.", 0.85, 0.90, 0.95, true)
-        GameTooltip:Show()
-    end)
-    bottom.sealBtn:SetScript("OnLeave", function(self) self.hover = false; GameTooltip:Hide() end)
-    bottom.sealBtn:SetScript("OnClick", ApplyAll)
-
+    -- Purificar/Selar moram dentro do card (BuildRight); aqui fica só o rodapé
+    -- com o resumo da prévia e o FECHAR.
     bottom.stagedText = Text(U.bottomF, Azaath.media.fontCard or Azaath.media.font, 9.5, CYAN, "RIGHT")
-    At(bottom.stagedText, U.bottomF, 1338, 734, "RIGHT")
+    At(bottom.stagedText, U.bottomF, 1338, 712, "RIGHT")
 
     bottom.closeBtn = CreateFrame("Button", nil, U.bottomF)
     bottom.closeBtn:SetSize(110, 22)
@@ -584,6 +791,8 @@ local function BuildBottom()
     bottom.closeBtn:SetScript("OnLeave", function() bottom.closeText:SetTextColor(0.74, 0.78, 0.82) end)
     bottom.closeBtn:SetScript("OnClick", function() M:Close() end)
 end
+
+U.UndoAll, U.ApplyAll = UndoAll, ApplyAll
 
 --------------------------------------------------------------------------------
 -- Seleção, Infundir e Retirar
@@ -670,4 +879,4 @@ end
 
 -- compartilhado com os outros arquivos de Modules/Talents/
 U.BuildBottom, U.BuildRight, U.CS, U.ProcessApplyQueue = BuildBottom, BuildRight, CS, ProcessApplyQueue
-U.buttonLights = buttonLights
+U.buttonLights, U.LockReason = buttonLights, LockReason

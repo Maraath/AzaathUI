@@ -67,9 +67,10 @@ local TREES = {
 }
 local ICON_R = { normal = 16, single = 18, cap = 21 } -- raio do ícone por tipo de medalhão
 
--- Painel do talento
+-- Painel do talento: o card ocupa 300x577 a partir de (1040,123); o emblema
+-- fica no canto de cima, à esquerda do grau (ver Modules/Talents/Panel.lua).
 local PANEL_X = 1190
-local EMBLEM_X, EMBLEM_Y = 1190, 100 + 506 * 300 / 540 -- centro do ícone no card (tools/card-concept)
+local EMBLEM_X, EMBLEM_Y = 1103, 349
 
 -- Estado do módulo
 

@@ -232,9 +232,7 @@ R.silentKinds = { victory = true }
 -- as vozes dele. gap = intervalo mínimo entre duas vozes da mesma habilidade (o Executar é usado em
 -- sequência no fim da luta: gritar em todo golpe soava artificial).
 R.castSounds = {
-    -- (o Executar teve falas às vezes até 24/11; o usuário pediu para tirar. Campos aceitos: lines, chance, gap)
-    -- Luz de Elluna: "Testemunhem o poder de Eluna", em todo uso
-    { file = "CastElune",        ids = {},              names = { "Luz de Elluna", "Luz de Elune", "Luz de Eluna" } },
+    -- (o Executar teve falas até 24/11 e a Luz de Eluna até 28/11; o usuário pediu para tirar ambas)
 }
 function R.CastSoundFor(name)
     if not name then return nil end
@@ -645,8 +643,6 @@ driver:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
         R.pending = nil
         if not R.sawSent then R.PlayCast(name); R.PlaySfx(name, "sent") end -- reserva: cliente sem UNIT_SPELLCAST_SENT
         R.PlaySfx(name, "hit")
-        -- câmera por habilidade: aqui o nome já foi resolvido mesmo com spellID secreto
-        if name and Azaath.ActionCam and Azaath.ActionCam.OnSpellMove then Azaath.ActionCam.OnSpellMove(name) end
         local k = R.names[name or ""]
         if k == "shout" then
             R.shoutExpire = GetTime() + R.shoutDur
@@ -720,7 +716,11 @@ SlashCmdList.AZAATHROT = function(msg)
         Azaath:Print("Rotação: tocando os efeitos (Golpe Heroico, Subjugar, Executar, Cutilada, Batida, Brado de Batalha, Intimidador, Desmoralizador).")
         return
     end
-    if msg == "vozes" then -- ouve as 5 vozes (variação sorteada, ambiente atual), uma a cada 2,8 s
+    if msg == "vozes" then -- ouve as vozes configuradas (variação sorteada, ambiente atual), uma a cada 2,8 s
+        if #R.castSounds == 0 then
+            Azaath:Print("Rotação: nenhuma voz configurada.")
+            return
+        end
         local was = M.db.castSounds
         for i, d in ipairs(R.castSounds) do
             C_Timer.After((i - 1) * 2.8, function()

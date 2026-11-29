@@ -46,25 +46,19 @@ local function HideTooltip() GameTooltip:Hide() end
 --------------------------------------------------------------------------------
 -- Postura
 --------------------------------------------------------------------------------
--- Skin Azaath: moldura dourada na postura ativa, de aço nas outras (abas CF1/CF2 do conceito)
-local function AzaathTabTex(name)
-    return Azaath.media.path .. "Azaath\\" .. name
-end
--- Skin Black Desert: losangos pequenos em zigue-zague acima dos direcionais;
+-- Arte Black Desert (losango): usada pela barra de postura no layout split;
 -- a postura ativa ganha o aro dourado (parado)
 local BDO_SR = 18 -- meia-diagonal do losango da postura
-local BDO_SR_SPLIT = 21 -- Opção 2: losangos um pouco maiores, lado a lado
-local SPLIT_STANCE_SIZE, SPLIT_STANCE_GAP = 36, 6 -- Opção 2 fora da skin BDO
--- Losangos da postura: Opção 1 (BDO) e Opção 2 (split), em qualquer skin; a Opção 4 (Reforged) tem as abas dela
+local BDO_SR_SPLIT = 21 -- losangos um pouco maiores, lado a lado
+local SPLIT_STANCE_SIZE, SPLIT_STANCE_GAP = 36, 6 -- layout split sem o losango disponível
+-- Losangos da postura no layout split (arte Black Desert)
 local function IsBDOStance()
-    if Azaath.IsReforgedBars and Azaath.IsReforgedBars() then return false end
     local ab = Azaath.db and Azaath.db.actionbars
     local l = ab and ab.layout
-    return (l == "bdo" or l == "split") and Azaath.BDO_BAR ~= nil and Azaath.BDOSkinButton ~= nil
+    return l == "split" and Azaath.BDO_BAR ~= nil and Azaath.BDOSkinButton ~= nil
 end
 
-local function UpdateAzaathRing(b)
-    if b.azaathRing then b.azaathRing:SetTexture(AzaathTabTex(b:GetChecked() and "TabGold" or "TabSteel")) end
+local function UpdateStanceRing(b)
     local t = b.bdo
     if t then
         if b:GetChecked() then
@@ -82,7 +76,7 @@ local function UpdateStanceButton(b)
         b.icon:Hide()
         b.cooldown:Hide()
         b:SetChecked(false)
-        UpdateAzaathRing(b)
+        UpdateStanceRing(b)
         return
     end
 
@@ -100,7 +94,7 @@ local function UpdateStanceButton(b)
     if b:GetChecked() ~= shouldCheck then
         b:SetChecked(shouldCheck)
     end
-    UpdateAzaathRing(b)
+    UpdateStanceRing(b)
 
     local start, duration, enable, modRate = GetShapeshiftFormCooldown(b.index)
     local isSecret = Azaath.AnySecret(start, duration)
@@ -184,10 +178,8 @@ local function LayoutStanceBar()
 
     if showCount > 0 then
         local bs, sp = db.buttonSize, db.spacing
-        local A = Azaath.AZAATH
-        if Azaath.IsReforgedBars and Azaath.IsReforgedBars() and A then
-            local t1, t2 = A.tabs[1], A.tabs[2]
-            bs, sp = t1.w, t2.x - t1.x - t1.w
+        if Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar then
+            bs, sp = 30, 6
         end
         if IsBDOStance() then
             local d = BDO_SR + Azaath.BDO_BAR.wgap
@@ -283,40 +275,6 @@ local function CreateStanceBar(anchor)
     UpdateStanceHotkeys()
 end
 
--- Azaath: posturas no lugar das abas CF1/CF2, em cima do painel esquerdo
-local function AzaathStanceStyle(b)
-    if b.azaathRing then return end
-    local inset = 4
-    b:SetBackdropColor(0, 0, 0, 0.85)
-    if b.SetBackdropBorderColor then b:SetBackdropBorderColor(0, 0, 0, 0) end
-    for _, t in ipairs({ b.icon, b.cdOverlay, b.cooldown }) do
-        t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
-        t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
-    end
-    if b.hatch then b.hatch:SetAlpha(0) end
-    local ck = b.GetCheckedTexture and b:GetCheckedTexture()
-    if ck then ck:SetAlpha(0) end -- a moldura dourada marca a ativa
-    local ring = b.textLayer:CreateTexture(nil, "ARTWORK")
-    ring:SetAllPoints(b)
-    b.azaathRing = ring
-    -- atalho ("CF1") numa faixa escura no alto do ícone, como no conceito
-    local band = b.textLayer:CreateTexture(nil, "BACKGROUND")
-    band:SetTexture(Azaath.media.blank)
-    band:SetPoint("TOPLEFT", b, "TOPLEFT", inset + 3, -(inset + 3))
-    band:SetPoint("TOPRIGHT", b, "TOPRIGHT", -(inset + 3), -(inset + 3))
-    band:SetHeight(15)
-    if Azaath.Gradient then Azaath.Gradient(band, "VERTICAL", 0, 0, 0, 0.15, 0, 0, 0, 0.75) else band:SetVertexColor(0, 0, 0, 0.6) end
-    b.hotkey:SetFont(Azaath.media.fontCardR or Azaath.media.font, 14, "")
-    b.hotkey:SetTextColor(0.93, 0.90, 0.82)
-    b.hotkey:SetShadowOffset(1, -1)
-    b.hotkey:SetShadowColor(0, 0, 0, 1)
-    b.hotkey:ClearAllPoints()
-    b.hotkey:SetPoint("TOP", b, "TOP", 0, -(inset + 3))
-    b.hotkey:SetJustifyH("CENTER")
-    UpdateAzaathRing(b)
-end
-
 --------------------------------------------------------------------------------
 -- Pet
 --------------------------------------------------------------------------------
@@ -354,6 +312,9 @@ local function SkinPetButton(b, index, size, spacing)
             end
             if cd.SetDrawEdge then
                 pcall(cd.SetDrawEdge, cd, true)
+            end
+            if cd.SetSwipeColor then
+                pcall(cd.SetSwipeColor, cd, 0, 0, 0, 0.45)
             end
         end
     end
@@ -426,7 +387,7 @@ local function BDOPetSkin(b)
         cd:ClearAllPoints()
         cd:SetAllPoints(b)
         if cd.SetSwipeTexture then pcall(cd.SetSwipeTexture, cd, BDOTexP("Mask")) end
-        if cd.SetSwipeColor then pcall(cd.SetSwipeColor, cd, 0.235, 0.133, 0.44, 0.72) end -- roxo da recarga
+        if cd.SetSwipeColor then pcall(cd.SetSwipeColor, cd, 0.235, 0.133, 0.44, 0.45) end -- roxo translúcido da recarga
         if cd.SetDrawEdge then pcall(cd.SetDrawEdge, cd, false) end
     end
     local hotkey = _G[name .. "HotKey"]
@@ -615,22 +576,26 @@ function M:ApplyLayout()
                     local size = sdb.buttonSize or 28
                     local spacing = sdb.spacing or 3
                     stanceBar:SetScale((sdb.scale and sdb.scale > 0) and sdb.scale or 1)
-                    -- Opção 4: abas CF1/CF2 pintadas no painel esquerdo (barra 2)
-                    local hud = Azaath.IsReforgedBars and Azaath.IsReforgedBars() and _G.AzaathUIBar2
-                    local A = Azaath.AZAATH
-                    if hud and A then
-                        local t1, t2 = A.tabs[1], A.tabs[2]
-                        size, spacing = t1.w, t2.x - t1.x - t1.w
-                        stanceBar:SetScale(hud:GetScale())
-                    end
                     local split = Azaath.IsSplitLayout(self.db.layout) and not IsBDOStance()
                     if split then size, spacing = SPLIT_STANCE_SIZE, SPLIT_STANCE_GAP end
-                    local bdoSplit = Azaath.IsSplitLayout(self.db.layout) and IsBDOStance() -- Opção 2 na skin BDO: 2 losangos lado a lado, à esquerda
+                    local blizz = Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar
+                    if blizz then size, spacing = 30, 6 end
+                    local bdoSplit = Azaath.IsSplitLayout(self.db.layout) and IsBDOStance() -- layout split: losangos lado a lado, à esquerda
                     stanceBar:SetHeight(size)
                     stanceBar:ClearAllPoints()
-                    if hud and A then
-                        stanceBar:SetPoint("BOTTOMLEFT", hud, "TOPLEFT", 10, 4) -- em cima da faixa esquerda, alinhada aos botões
-                        for _, b in ipairs(stanceButtons) do AzaathStanceStyle(b) end
+                    if blizz and (stanceAnchor or (ab and ab.blizzAnchors)) then
+                        local bSc = (Azaath.db.actionbars and Azaath.db.actionbars.scale) or 1
+                        stanceBar:SetScale(bSc > 0 and bSc or 1)
+                        local sa = ab and ab.blizzAnchors and ab.blizzAnchors.stance
+                        if sa and sa.frame then
+                            stanceBar:SetPoint(sa.point, sa.frame, sa.relPoint, (sa.x or 0) + (sdb.offsetX or 0), (sa.y or 6) + (sdb.offsetY or 0))
+                        else
+                            stanceBar:SetPoint("BOTTOMLEFT", stanceAnchor, "TOPLEFT", sdb.offsetX or 0, 6 + (sdb.offsetY or 0))
+                        end
+                        for _, b in ipairs(stanceButtons) do
+                            b:SetSize(size, size)
+                            blizz.SkinButton(b, size)
+                        end
                     elseif IsBDOStance() and stanceAnchor then
                         -- centralizada acima dos direcionais da barra 1
                         local d = BDO_SR + Azaath.BDO_BAR.wgap
@@ -646,7 +611,7 @@ function M:ApplyLayout()
                     else
                         stanceBar:SetPoint("BOTTOMRIGHT", Azaath.root, "BOTTOM", -4 + (sdb.offsetX or 0), 14 + (sdb.offsetY or 0))
                     end
-                    if not hud and Azaath.ClampToScreen then Azaath.ClampToScreen(stanceBar) end
+                    if Azaath.ClampToScreen then Azaath.ClampToScreen(stanceBar) end
                     local bdo = IsBDOStance() and stanceAnchor
                     local d = BDO_SR + (Azaath.BDO_BAR and Azaath.BDO_BAR.wgap or 2)
                     for i, b in ipairs(stanceButtons) do
@@ -663,6 +628,7 @@ function M:ApplyLayout()
                             b:SetWidth(size)
                             b:SetHeight(size)
                             b:SetPoint("LEFT", stanceBar, "LEFT", (i - 1) * (size + spacing), 0)
+                            if Azaath.StyleCooldown and not blizz then Azaath.StyleCooldown(b, size) end
                         end
                     end
                     LayoutStanceBar()
@@ -684,7 +650,14 @@ function M:ApplyLayout()
                     local size = pdb.buttonSize or 28
                     local spacing = pdb.spacing or 3
                     local bdo = IsBDOStance() and petAnchor
-                    petBar:SetScale((pdb.scale and pdb.scale > 0) and pdb.scale or 1)
+                    local blizz = Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar
+                    local pa = blizz and ab and ab.blizzAnchors and ab.blizzAnchors.pet
+                    if blizz then
+                        local bSc = (Azaath.db.actionbars and Azaath.db.actionbars.scale) or 1
+                        petBar:SetScale(bSc > 0 and bSc or 1)
+                    else
+                        petBar:SetScale((pdb.scale and pdb.scale > 0) and pdb.scale or 1)
+                    end
                     petBar:ClearAllPoints()
                     if bdo then
                         -- acima do lado esquerdo dos direcionais (a postura fica no centro)
@@ -698,6 +671,8 @@ function M:ApplyLayout()
                     end
                     if bdo then
                         -- já ancorada acima
+                    elseif pa and pa.frame then
+                        petBar:SetPoint(pa.point, pa.frame, pa.relPoint, (pa.x or 0) + (pdb.offsetX or 0), (pa.y or 6) + (pdb.offsetY or 0))
                     elseif petAnchor then
                         if isAz then
                             petBar:SetPoint("BOTTOMLEFT", petAnchor, "TOPLEFT", pdb.offsetX or 0, GAP + (pdb.offsetY or 0))

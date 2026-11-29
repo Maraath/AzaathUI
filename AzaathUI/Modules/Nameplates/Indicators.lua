@@ -12,7 +12,6 @@ local pairs, ipairs, pcall, tonumber, type = pairs, ipairs, pcall, tonumber, typ
 local max, min = math.max, math.min
 
 local TEX = NP.MEDIA
-local PIN_TEX = "Interface\\AddOns\\AzaathUI\\Media\\MapFrame\\"
 local Indicators = {}
 
 function Indicators:Create(f)
@@ -43,7 +42,7 @@ function Indicators:Create(f)
     f.serviceIcon = sf -- compatibilidade com Depth.lua e âncoras
 end
 
--- Ícone de utilidade para NPCs amigáveis (mantém todos os ícones de serviço + pinos de quest do AzaathUI)
+-- Ícone de utilidade para NPCs amigáveis (mantém todos os ícones de serviço do AzaathUI)
 function NP.UpdateServiceIcon(f)
     if not f.active or not f.serviceFrame then return end
     local cfg = f.cfg.serviceIcon
@@ -51,17 +50,9 @@ function NP.UpdateServiceIcon(f)
     local want = (NP.db.general.utilityNPCs ~= false) and (cfg and cfg.enabled ~= false) and f.kind == "friendlynpc" and f.unit
     local util = want and NP.DetectNPCUtility and NP.DetectNPCUtility(f.unit) or nil
     if util and util.icon then
-        local wm = util.pin and Azaath:GetModule("WorldMap")
-        local pin = util.pin and not (wm and wm.db and wm.db.blizzQuestPins) and NP.NPC_QUEST_PIN[util.pin]
-        if pin then
-            sf.icon:SetTexture(PIN_TEX .. pin[1])
-            sf.icon:SetTexCoord(0, 1, 0, 1)
-            sf.bg:Hide(); sf.border:SetShown(false)
-        else
-            sf.icon:SetTexture(util.icon)
-            sf.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            sf.bg:Show(); sf.border:SetShown(true)
-        end
+        sf.icon:SetTexture(util.icon)
+        sf.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        sf.bg:Show(); sf.border:SetShown(true)
         sf:Show()
     else
         sf:Hide()
@@ -261,7 +252,7 @@ function NP.UpdateRaidMark(f)
     end
 end
 
-local QUEST_TEX = { default = TEX .. "quest-exclamation.png", kill = TEX .. "quest-kill.png", item = TEX .. "quest-loot.png" }
+local QUEST_TEX = { default = TEX .. "quest-exclamation.png", kill = TEX .. "quest-kill-s.png", item = TEX .. "quest-loot-s.png" }
 function NP.UpdateQuestIcon(f)
     if not f.active then return end
     local ind = NP.Prof(f).indicators

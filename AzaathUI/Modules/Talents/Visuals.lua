@@ -56,7 +56,7 @@ local function BuildAmbient()
     ambient.coreGlow  = G(CORE_X, CORE_Y + 10, 300, 320, { 0.20, 0.80, 1.00 }, "BORDER", 1)
     ambient.coreHeart = G(CORE_X, CORE_Y, 130, 150, { 0.65, 0.98, 1.00 }, "ARTWORK", 1)
     ambient.vialGlow  = G(447, 197, 90, 90, CYAN, "BORDER", 2)
-    ambient.panelGlow = G(EMBLEM_X, EMBLEM_Y, 230, 230, CYAN, "BORDER", 2)
+    ambient.panelGlow = G(EMBLEM_X, EMBLEM_Y, 130, 130, CYAN, "BORDER", 2)
     -- Núcleo Primordial ao selar: clarão, raios, duas auras vivas e ondas de choque
     ambient.coreFlare = G(CORE_X, CORE_Y, 300, 330, { 0.50, 0.96, 1.00 }, "ARTWORK", 3)
     ambient.coreFlare:SetAlpha(0)

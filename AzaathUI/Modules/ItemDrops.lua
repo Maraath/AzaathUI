@@ -13,7 +13,7 @@ local M = Azaath:NewModule("ItemDrops")
 
 local _G = _G
 local pcall, type, ipairs, pairs, tonumber = pcall, type, ipairs, pairs, tonumber
-local band = bit.band
+local band, bor = bit.band, bit.bor
 
 local parsed = false
 local sources = {}     -- [key] = { key, name, map, x, y }
@@ -112,6 +112,67 @@ function M:DisplayName(e)
         if type(n) == "string" and n ~= "" then return n end
     end
     return e.name
+end
+
+local function AddZoneEntry(entry, mapID)
+    if not (mapID and mapID > 0) then return end
+    local zl = byZone[mapID]
+    if not zl then zl = {}; byZone[mapID] = zl end
+    for _, ex in ipairs(zl) do
+        if ex == entry then return end
+    end
+    zl[#zl + 1] = entry
+end
+
+local function AttachLearnedSource(id, rec, src, resort)
+    if not (id and src and src.name) then return false end
+    if not src.normName then src.normName = NormSearch(src.name) end
+    local e = items[id]
+    if not e then
+        if not (rec and rec.name) then return false end
+        local normName = NormSearch(rec.name)
+        e = {
+            id = id, quality = rec.quality or 1, reqLevel = rec.reqLevel or 0, iLvl = rec.iLvl or 0,
+            classID = rec.classID or 0, subclassID = rec.subclassID or 0, invType = rec.invType or 0, kindMask = 1,
+            name = rec.name, sortName = normName, searchKey = normName, list = { src },
+        }
+        items[id] = e
+        sortedItems[#sortedItems + 1] = e
+        AddZoneEntry(e, src.map)
+        if resort then
+            table.sort(sortedItems, CompareEntries)
+            if src.map and byZone[src.map] then table.sort(byZone[src.map], CompareEntries) end
+        end
+        return true
+    end
+    -- Substitui placeholder world_boe se aprendeu uma fonte real; evita duplicar fonte já conhecida
+    for i = #e.list, 1, -1 do
+        if e.list[i].kind == "world_boe" then table.remove(e.list, i) end
+    end
+    for _, s in ipairs(e.list) do
+        if s.name == src.name and (s.vendor == true) == (src.vendor == true) then
+            return false
+        end
+    end
+    e.list[#e.list + 1] = src
+    e.kindMask = bor(e.kindMask or 0, 1)
+    AddZoneEntry(e, src.map)
+    if resort and src.map and byZone[src.map] then table.sort(byZone[src.map], CompareEntries) end
+    return true
+end
+
+local function ApplyLearnedTable()
+    local learned = _G.AzaathUIDB and _G.AzaathUIDB.learnedDrops
+    if type(learned) ~= "table" then return end
+    for id, rec in pairs(learned) do
+        if type(rec) == "table" then
+            if type(rec.srcs) == "table" then
+                for _, src in ipairs(rec.srcs) do AttachLearnedSource(id, rec, src, false) end
+            elseif rec.src then
+                AttachLearnedSource(id, rec, rec.src, false)
+            end
+        end
+    end
 end
 
 local function EnsureParsed()
@@ -233,6 +294,15 @@ local function EnsureParsed()
                     chance   = 100,
                 }
                 if qMap > 0 then zoneSeen[qMap] = true end
+            elseif kind == "w" then
+                local wName = pt and "Saque Mundial / Mundo Aberto" or "World Drop / Open World"
+                list[#list + 1] = {
+                    kind     = "world_boe",
+                    name     = wName,
+                    normName = "saque mundial mundo aberto world drop boe",
+                    map      = 0, x = 0, y = 0,
+                    chance   = 0,
+                }
             elseif kind == "i" then
                 local zoneID = tonumber(p1) or 0
                 local ch = tonumber(p2) or 0
@@ -317,27 +387,7 @@ local function EnsureParsed()
         Azaath.ItemDropsRaw = nil
     end
 
-    local learned = _G.AzaathUIDB and _G.AzaathUIDB.learnedDrops
-    if type(learned) == "table" then
-        for id, rec in pairs(learned) do
-            if type(rec) == "table" and rec.name and rec.src and not items[id] then
-                if rec.src.name and not rec.src.normName then rec.src.normName = NormSearch(rec.src.name) end
-                local normName = NormSearch(rec.name)
-                local entry = {
-                    id = id, quality = rec.quality or 1, reqLevel = rec.reqLevel or 0, iLvl = rec.iLvl or 0,
-                    classID = rec.classID or 0, subclassID = rec.subclassID or 0, invType = rec.invType or 0, kindMask = 1,
-                    name = rec.name, sortName = normName, searchKey = normName, list = { rec.src },
-                }
-                items[id] = entry
-                sortedItems[#sortedItems + 1] = entry
-                if rec.src.map and rec.src.map > 0 then
-                    local zl = byZone[rec.src.map]
-                    if not zl then zl = {}; byZone[rec.src.map] = zl end
-                    zl[#zl + 1] = entry
-                end
-            end
-        end
-    end
+    ApplyLearnedTable()
 
     table.sort(sortedItems, CompareEntries)
     for _, zl in pairs(byZone) do
@@ -570,58 +620,98 @@ function M:ToggleFavorite(id)
     return true
 end
 
--- Auto-aprendizado de drops ao saquear
-local lootFrame = CreateFrame("Frame")
-lootFrame:SetScript("OnEvent", function()
-    if not (_G.GetNumLootItems and _G.GetLootSlotInfo and _G.GetLootSlotLink) then return end
-    local srcName = (_G.UnitExists and _G.UnitExists("target") and _G.UnitName("target")) or "Saque"
+-- Auto-aprendizado de drops ao saquear (LOOT_OPENED) e vendedores ao abrir loja (MERCHANT_SHOW)
+local function PlayerMapCoord()
     local CMap = _G.C_Map
     local mapID = CMap and CMap.GetBestMapForUnit and Safe(CMap.GetBestMapForUnit, "player")
     local pos = mapID and CMap.GetPlayerMapPosition and Safe(CMap.GetPlayerMapPosition, mapID, "player")
     local px, py = pos and pos:GetXY()
-    if not (mapID and px and py) then return end
+    if not (mapID and px and py) then return nil end
+    return mapID, math.floor(px * 1000 + 0.5) / 10, math.floor(py * 1000 + 0.5) / 10
+end
 
+local function SaveLearnedSource(itemID, itemName, iq, ilvl, req, cid, scid, src)
+    local recMeta = {
+        name = itemName, quality = iq or 1, reqLevel = req or 0, iLvl = ilvl or 0,
+        classID = cid or 0, subclassID = scid or 0,
+    }
+    if not AttachLearnedSource(itemID, recMeta, src, true) then return end
+    if _G.AzaathUIDB then
+        _G.AzaathUIDB.learnedDrops = _G.AzaathUIDB.learnedDrops or {}
+        local dbRec = _G.AzaathUIDB.learnedDrops[itemID]
+        if type(dbRec) ~= "table" then
+            dbRec = {
+                name = itemName, quality = recMeta.quality, reqLevel = recMeta.reqLevel, iLvl = recMeta.iLvl,
+                classID = recMeta.classID, subclassID = recMeta.subclassID, srcs = {},
+            }
+            _G.AzaathUIDB.learnedDrops[itemID] = dbRec
+        end
+        if type(dbRec.srcs) ~= "table" then
+            dbRec.srcs = dbRec.src and { dbRec.src } or {}
+            dbRec.src = nil
+        end
+        dbRec.srcs[#dbRec.srcs + 1] = src
+    end
+end
+
+local lootFrame = CreateFrame("Frame")
+lootFrame:SetScript("OnEvent", function(_, event)
+    local mapID, rx, ry = PlayerMapCoord()
+    if not mapID then return end
     EnsureParsed()
+    local GI = (_G.C_Item and _G.C_Item.GetItemInfo) or _G.GetItemInfo
+
+    if event == "MERCHANT_SHOW" then
+        if not (_G.GetMerchantNumItems and _G.GetMerchantItemLink) then return end
+        local npcName = (_G.UnitExists and _G.UnitExists("npc") and _G.UnitName("npc"))
+            or (_G.UnitExists and _G.UnitExists("target") and _G.UnitName("target"))
+        if not npcName or npcName == "" then return end
+        local n = Safe(_G.GetMerchantNumItems) or 0
+        for i = 1, n do
+            local link = Safe(_G.GetMerchantItemLink, i)
+            local itemID = link and tonumber(link:match("item:(%d+)"))
+            if itemID then
+                local itemName, _, iq, ilvl, req, _, _, _, _, _, _, cid, scid = Safe(GI, link or itemID)
+                if itemName and (iq or 0) >= 1 then
+                    SaveLearnedSource(itemID, itemName, iq, ilvl, req, cid, scid, {
+                        kind     = "world",
+                        vendor   = true,
+                        name     = npcName,
+                        normName = NormSearch(npcName),
+                        map      = mapID,
+                        x        = rx,
+                        y        = ry,
+                        chance   = 0,
+                    })
+                end
+            end
+        end
+        return
+    end
+
+    if not (_G.GetNumLootItems and _G.GetLootSlotInfo and _G.GetLootSlotLink) then return end
+    local srcName = (_G.UnitExists and _G.UnitExists("target") and _G.UnitName("target")) or "Saque"
     local n = Safe(_G.GetNumLootItems) or 0
     for i = 1, n do
         local _, itemName, _, _, lootQ = Safe(_G.GetLootSlotInfo, i)
         local link = Safe(_G.GetLootSlotLink, i)
         local itemID = link and tonumber(link:match("item:(%d+)"))
-        if itemID and itemName and not items[itemID] then
-            local _, _, iq, ilvl, req, _, _, _, _, _, _, cid, scid = Safe((_G.C_Item and _G.C_Item.GetItemInfo) or _G.GetItemInfo, link or itemID)
-            local src = {
+        if itemID and itemName then
+            local _, _, iq, ilvl, req, _, _, _, _, _, _, cid, scid = Safe(GI, link or itemID)
+            SaveLearnedSource(itemID, itemName, iq or lootQ, ilvl, req, cid, scid, {
                 kind     = "world",
                 name     = srcName,
                 normName = NormSearch(srcName),
                 map      = mapID,
-                x        = math.floor(px * 1000 + 0.5) / 10,
-                y        = math.floor(py * 1000 + 0.5) / 10,
+                x        = rx,
+                y        = ry,
                 chance   = 100,
-            }
-            local normName = NormSearch(itemName)
-            local entry = {
-                id = itemID, quality = iq or lootQ or 1, reqLevel = req or 0, iLvl = ilvl or 0,
-                classID = cid or 0, subclassID = scid or 0, invType = 0, kindMask = 1,
-                name = itemName, sortName = normName, searchKey = normName, list = { src },
-            }
-            items[itemID] = entry
-            sortedItems[#sortedItems + 1] = entry
-            table.sort(sortedItems, CompareEntries)
-            local zl = byZone[mapID]
-            if not zl then zl = {}; byZone[mapID] = zl end
-            zl[#zl + 1] = entry
-            table.sort(zl, CompareEntries)
-            if _G.AzaathUIDB then
-                _G.AzaathUIDB.learnedDrops = _G.AzaathUIDB.learnedDrops or {}
-                _G.AzaathUIDB.learnedDrops[itemID] = {
-                    name = itemName, quality = entry.quality, reqLevel = entry.reqLevel, iLvl = entry.iLvl,
-                    classID = entry.classID, subclassID = entry.subclassID, src = src,
-                }
-            end
+            })
         end
     end
 end)
 Azaath.SafeRegister(lootFrame, "LOOT_OPENED")
+Azaath.SafeRegister(lootFrame, "MERCHANT_SHOW")
 
 --------------------------------------------------------------------------------
 -- /azscan: pergunta ao cliente quais itens do banco existem no Forever

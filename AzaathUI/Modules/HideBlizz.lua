@@ -316,6 +316,13 @@ function Hide.actionBars()
 end
 
 function Hide.playerFrame()
+    -- Se o quadro de pet da Azaath estiver desligado, solta o PetFrame antes de
+    -- ocultar o PlayerFrame para não esconder o pet padrão junto (na 3.3.5 ele é filho).
+    local pet = _G.PetFrame
+    if pet and not Azaath.HideBlizzOn("petFrame") and pet.GetParent and pet:GetParent() == PlayerFrame then
+        Raw(pet, "SetParent", UIParent)
+    end
+
     Disable(PlayerFrame)
     Silence("PlayerFrameHealthBar", "PlayerFrameManaBar")
 
@@ -326,6 +333,16 @@ function Hide.playerFrame()
     Azaath.SafeRegister(PlayerFrame, "UNIT_ENTERED_VEHICLE")
     Azaath.SafeRegister(PlayerFrame, "UNIT_EXITING_VEHICLE")
     Azaath.SafeRegister(PlayerFrame, "UNIT_EXITED_VEHICLE")
+end
+
+function Hide.petFrame()
+    local pf = _G.PetFrame
+    if pf then
+        KeepVanished(pf, { unitWatch = true })
+        if pf.healthbar and pf.healthbar.UnregisterAllEvents then pcall(pf.healthbar.UnregisterAllEvents, pf.healthbar) end
+        if pf.manabar and pf.manabar.UnregisterAllEvents then pcall(pf.manabar.UnregisterAllEvents, pf.manabar) end
+    end
+    Silence("PetFrameHealthBar", "PetFrameManaBar", "PetFrameHappiness", "PetCastingBarFrame")
 end
 
 -- No cliente moderno as barras do quadro de alvo ficam aninhadas (sem nome global), então o Silence por
@@ -397,6 +414,7 @@ function Hide.targetFrame()
 end
 
 -- Indicadores que vivem dentro do MinimapCluster e seriam perdidos junto com ele.
+-- Quando o minimapa próprio da Azaath está ativo, ele mesmo desenha o ícone de correio.
 local RESCUED_INDICATORS = { "MiniMapBattlefieldFrame", "MiniMapLFGFrame", "MiniMapMailFrame" }
 
 function Hide.minimap()
@@ -413,7 +431,16 @@ function Hide.minimap()
     Disable("GameTimeFrame")
     Disable("MinimapNorthTag")
 
-    -- Resgata fila de BG/LFG e correio para um pequeno contêiner no canto superior direito.
+    local customMinimap = Azaath.db and Azaath.db.minimap and Azaath.db.minimap.enabled
+    if customMinimap then
+        Disable("MiniMapMailFrame")
+        local indMail = MinimapCluster and MinimapCluster.IndicatorFrame and MinimapCluster.IndicatorFrame.MailFrame
+        if indMail and indMail.UnregisterAllEvents then
+            pcall(indMail.UnregisterAllEvents, indMail)
+        end
+    end
+
+    -- Resgata fila de BG/LFG (e correio legado quando o minimapa próprio estiver desligado).
     local holder = CreateFrame("Frame", "AzaathUIIndicators", Azaath.root)
     holder:SetWidth(1)
     holder:SetHeight(1)
@@ -426,16 +453,18 @@ function Hide.minimap()
 
     local prev
     for _, name in ipairs(RESCUED_INDICATORS) do
-        local f = _G[name]
-        if f then
-            f:SetParent(holder)
-            f:ClearAllPoints()
-            if prev then
-                f:SetPoint("TOPRIGHT", prev, "TOPLEFT", -4, 0)
-            else
-                f:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
+        if not (customMinimap and name == "MiniMapMailFrame") then
+            local f = _G[name]
+            if f then
+                f:SetParent(holder)
+                f:ClearAllPoints()
+                if prev then
+                    f:SetPoint("TOPRIGHT", prev, "TOPLEFT", -4, 0)
+                else
+                    f:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
+                end
+                prev = f
             end
-            prev = f
         end
     end
 end
@@ -448,7 +477,7 @@ function Hide.buffs()
 end
 
 -- Ordem determinística de aplicação.
-local ORDER = { "actionBars", "playerFrame", "targetFrame", "minimap", "buffs" }
+local ORDER = { "actionBars", "playerFrame", "targetFrame", "petFrame", "minimap", "buffs" }
 
 --------------------------------------------------------------------------------
 -- Ciclo de vida

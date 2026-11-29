@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Cinzel;src:url(../../AzaathUI/Media/Fonts/Cinzel-Regular.ttf)}
+@font-face{font-family:PT;src:url(../../AzaathUI/Media/Fonts/PTSans-Regular.ttf)}
+@font-face{font-family:PTB;src:url(../../AzaathUI/Media/Fonts/PTSans-Bold.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#03060b}
+body{font-family:PT,sans-serif;color:#dfe9f2;-webkit-font-smoothing:antialiased}
+#b{position:relative;width:1920px;height:1080px;background:
+ radial-gradient(1000px 500px at 50% -10%,rgba(30,110,150,.25),transparent 70%),
+ radial-gradient(800px 500px at 90% 80%,rgba(90,40,140,.12),transparent 70%),
+ linear-gradient(180deg,#050a12,#03060b)}
+.kicker{position:absolute;top:44px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:5px;color:#7fd0e6;text-transform:uppercase}
+h1{position:absolute;top:64px;left:0;right:0;text-align:center;font-family:Cinzel;font-weight:400;font-size:42px;letter-spacing:6px;
+ background:linear-gradient(180deg,#fff6dc,#e9c98a 55%,#b1833c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{position:absolute;top:124px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:2.6px;color:#8ea3b6;text-transform:uppercase}
+.frame{position:absolute;top:200px;width:900px;height:507px;border:1px solid rgba(160,180,200,.22);box-shadow:0 24px 60px rgba(0,0,0,.75);overflow:hidden}
+.frame img{width:100%;height:100%;object-fit:cover;display:block}
+.frame.old{left:30px;filter:saturate(.72) brightness(.82)}
+.frame.new{left:990px;border-color:rgba(232,196,120,.65);box-shadow:0 0 0 1px rgba(110,225,255,.18),0 26px 70px rgba(0,0,0,.85),0 0 60px rgba(70,190,230,.12)}
+.lbl{position:absolute;top:172px;font-family:Cinzel;font-size:12px;letter-spacing:3.6px}
+.lbl.old{left:30px;color:#8fa2b3}
+.lbl.new{left:990px;color:#f2d79c}
+.lbl.new:after{content:"";position:absolute;left:0;bottom:-8px;width:60px;height:1px;background:linear-gradient(90deg,#f2d79c,transparent)}
+.lbl.old:after{content:"";position:absolute;left:0;bottom:-8px;width:34px;height:1px;background:rgba(143,162,179,.5)}
+.chips{position:absolute;top:748px;left:30px;right:30px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.chip{position:relative;height:78px;padding:12px 14px 10px 44px;border:1px solid rgba(140,170,200,.16);background:linear-gradient(180deg,rgba(12,28,46,.75),rgba(6,14,24,.7))}
+.chip b{display:block;font-size:11.5px;letter-spacing:.8px;color:#e9f1f8;font-weight:600}
+.chip span{display:block;margin-top:4px;font-size:9.5px;line-height:13px;color:#8096a9}
+.chip i{position:absolute;left:13px;top:13px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-style:normal;
+ font-family:Cinzel;font-size:9.5px;color:#e8c478;border:1px solid rgba(232,196,120,.45);transform:rotate(45deg)}
+.chip i em{transform:rotate(-45deg);font-style:normal}
+.foot{position:absolute;left:0;right:0;bottom:30px;text-align:center;font-size:9px;letter-spacing:2.4px;color:#667c90;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="b">
+  <div class="kicker">Conceito · aba Drops</div>
+  <h1>O RELICÁRIO</h1>
+  <div class="sub">Reformulação de layout, hierarquia e leitura da origem</div>
+
+  <div class="lbl old">ANTES</div>
+  <div class="frame old"><img src="before.png" alt=""></div>
+
+  <div class="lbl new">DEPOIS · PROPOSTA</div>
+  <div class="frame new"><img src="final.png" alt=""></div>
+
+  <div class="chips">
+    <div class="chip"><i><em>1</em></i><b>Uma barra de comando</b><span>Busca, zona, nível, raridade e origem no mesmo lugar.</span></div>
+    <div class="chip"><i><em>2</em></i><b>Rail de categorias</b><span>11 famílias com ícone e contagem, sem árvore de 20 linhas.</span></div>
+    <div class="chip"><i><em>3</em></i><b>Card de relíquia</b><span>Ícone grande, iLvl, chefe, zona e chance de drop.</span></div>
+    <div class="chip"><i><em>4</em></i><b>Códice com jornada</b><span>Zona → raide → chefe, com % e atalho de mapa.</span></div>
+    <div class="chip"><i><em>5</em></i><b>Provador no contexto</b><span>O 3D abre no próprio códice, sem tirar a grade da tela.</span></div>
+    <div class="chip"><i><em>6</em></i><b>Efeitos com propósito</b><span>Halo de raridade, brilho e moldura guiando o olhar.</span></div>
+  </div>
+
+  <div class="foot">Nada foi alterado no addon · arte conceitual para aprovação</div>
+</div>
+</body>
+</html>

@@ -2044,8 +2044,12 @@ local function EnsureSecureOverlay()
     o:SetScript("PostClick", function(self, _, down)
         if down then return end
         local owner, kind = self.owner, self.kind
-        if kind == "med" and owner and ui.onMedClick then
-            ui.onMedClick(owner)
+        if kind == "med" and owner then
+            if owner.isMobileMed then
+                M:MobileSelectProf(owner.prof)
+            elseif ui.onMedClick then
+                ui.onMedClick(owner)
+            end
         elseif kind == "stop" then
             StopCraftAction()
         end
@@ -2153,6 +2157,7 @@ local function FlushRefresh()
         elseif state.activeProf then LoadFromCache(state.activeProf) end
     end
     if ui.art and ui.art:IsVisible() then M:Refresh() end
+    if Azaath.SheetUI and Azaath.SheetUI.MobileRefresh then Azaath.SheetUI.MobileRefresh("professions") end
 end
 
 function M:QueueRefresh(rescan)
@@ -2175,6 +2180,68 @@ function M:Refresh()
         state.selectedRecipe = state.liveRecipes[1] and state.liveRecipes[1].name or nil
     end
     self:RefreshView()
+end
+
+function M:GetMobileState()
+    if #state.professions == 0 then ScanPlayerProfessions() end
+    if state.activeMode == "cached" or #state.liveRecipes == 0 then
+        if not ScanTradeSkill() and GetNumCrafts and (GetNumCrafts() or 0) > 0 then ScanCraft() end
+    end
+    if #state.liveRecipes == 0 then
+        for _, p in ipairs(state.professions) do
+            if LoadFromCache(p.name) or (p.spellName and LoadFromCache(p.spellName)) then
+                state.activeProf = p.name
+                break
+            end
+        end
+    end
+    if not (state.selectedRecipe and state.liveByName[state.selectedRecipe]) then
+        state.selectedRecipe = state.liveRecipes[1] and state.liveRecipes[1].name or nil
+    end
+    return state
+end
+
+function M:MobileSelectProf(prof)
+    if not prof then return end
+    state.activeProf = prof.name
+    state.category = nil
+    if not prof.hasWindow then
+        state.activeMode = "cached"
+        wipe(state.liveRecipes)
+        wipe(state.liveByName)
+        state.selectedRecipe = nil
+    elseif LoadFromCache(prof.name) or (prof.spellName and LoadFromCache(prof.spellName)) then
+        state.selectedRecipe = state.liveRecipes[1] and state.liveRecipes[1].name or nil
+    end
+    if prof.hasWindow and C_Timer and C_Timer.After then
+        C_Timer.After(0.08, function()
+            SuppressBlizzFrame(_G.TradeSkillFrame)
+            SuppressBlizzFrame(_G.ProfessionsFrame)
+            SuppressBlizzFrame(_G.CraftFrame)
+            ScanTradeSkill()
+            if (state.activeMode == "cached" or #state.liveRecipes == 0) and GetNumCrafts and (GetNumCrafts() or 0) > 0 then ScanCraft() end
+            if #state.liveRecipes == 0 and prof.skillLineID and _G.C_TradeSkillUI and _G.C_TradeSkillUI.OpenTradeSkill
+               and not (InCombatLockdown and InCombatLockdown()) then
+                pcall(_G.C_TradeSkillUI.OpenTradeSkill, prof.skillLineID)
+            end
+            if Azaath.SheetUI and Azaath.SheetUI.MobileRefresh then Azaath.SheetUI.MobileRefresh("professions") end
+        end)
+    end
+end
+
+function M:MobileAttachProf(owner)
+    if owner then AttachSecure(owner, "med") else DetachSecure() end
+end
+
+function M:MobileSelectRecipe(rec)
+    if rec then SelectRecipe(rec) end
+end
+
+function M:MobileCraft(rec, qty)
+    if not rec then return end
+    state.selectedRecipe = rec.name
+    state.craftQty = qty or 1
+    DoCraftSelected()
 end
 
 --------------------------------------------------------------------------------

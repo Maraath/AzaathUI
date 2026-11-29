@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.1.4
+
+### English (enUS)
+
+#### New Features
+- **Illustrated Tutorial (`/azaath tutorial`):** Added an interactive 18-chapter guided tour covering the Character Sheet (Sanctuary, Grimoire, Talents, Professions, Reliquary, Dungeons), action bars, nameplates, unit frames, bags, world/combat, modules, shortcuts, and conclusion. Opens automatically once per character (never during combat), uses real interface screenshots with numbered callouts, applies live visual previews for bars/plates/frames/bags, includes a live Action Camera toggle and `AZAATH_MOUSELOOK` keybind picker, and marks reload-required changes with an **Apply & Reload** button.
+- **Compact Windowed Character Sheet ("Mobile" Mode):** Added a dedicated `950x620` windowed layout for the Character Sheet (`C`) with full Azaath styling across all main and extra tabs, plus a quick toggle between fullscreen Sanctuary and windowed mode.
+- **Smart Action Bar Editing (`/azaath edit`):** Action bars 1–4 (`AzaathUIBar1`–`4`) can now be dragged and resized independently in Edit Mode, with a floating bar panel for active bar count (1–4) and horizontal/vertical orientation, plus per-bar button size, buttons-per-row/column (`cols`), and scale in the Inspector. Bar 4 uses slots 73–84, and the `split` glass strip adapts cleanly to vertical layouts.
+- **Modular Blizzard Bar & Player Frame Replica:**
+  - **Blizzard Action Bars:** Can now be detached (`blizzAttached = false`) into independent draggable/scalable modules (Main Bar, Bars 2–4, Micro Menu, Bags + Keyring) while preserving Azaath cooldowns, range indicators, procs, and rotation assist.
+  - **Blizzard Player Frame (`BlizzPlayerFrame`):** Custom Azaath-built replica featuring sculpted Paladin Silver Hand frame art (`paladin`, `auto`, or `none`) alongside standard Blizzard atlas fallback.
+- **Pet Frame (`PetFrame`):** Added an editable pet unit frame matching the active character skin (`modern` or `bdo`), complete with pet happiness indicator and damage modifier tooltip.
+- **Ammo Counter (`AmmoFrame`):** Added a compact, editable diamond + pill counter tracking equipped/bagged arrows, bullets, or thrown weapons with a configurable low-ammo alert.
+- **Combo Points:** Added Rogue/Druid combo points to Modern unit frames, BDO HUD (animated blades), and enemy nameplates.
+
+#### Visual & UI Redesigns
+- **Options Codex (`/azaath`) & Setup Wizard (`/azaath setup`):** Reorganized options into 5 macro-domains (*Panel & Theme*, *Combat & HUD*, *Camera & Action*, *World & Questing*, *Bags, Loot & Chat*) with 14 focused modules, a 1-click AzaathUI vs. Blizzard module grid, hero banners, inline keybind capture, and collapsible size/position drawers. Expanded Setup Wizard to 8 sessions with 2x2 profile presets, a 22-module catalog, snapshot/revert on skip, and an interactive summary.
+- **Reliquary / Drops Tab (`SheetDrops`):** Full 1920x1080 "Espólio" redesign with origin/level/rarity filters, category tree, 3x4 item card grid, embedded live `ItemCard` details with "Where to Obtain" and drop-chance rings, 3D dressing room toggle, and automatic learning of looted drops (`LOOT_OPENED`) and visited vendors (`MERCHANT_SHOW`).
+- **Dungeons Tab (`SheetDungeons`):** Complete overhaul with HD dungeon artwork, an 11-row dungeon catalog, hero panel with boss rail, class-matched and filterable loot cards with drop-chance rings, favorites ("My List"), and an integrated quests view.
+- **Character Sheet (`Sanctuary`, `Grimoire`, `Talents`):** New top **Fio** navigation bar with animated blue-flame Azaath emblem and active-tab flame; enhanced hover halos on Sanctuary equipment orbs; 4x resolution alchemy diagram and crisper typography/page arrows in Grimoire; refined Crucible talent card focused on readability.
+- **Minimap:** Rebuilt as a faithful Blizzard-style round minimap (top header bar with tracking menu, zone, clock, calendar, metallic ring with rotating north arrow, day/night button, and mail indicator) plus an optional square mode with bronze frame and `+`/`-` zoom buttons.
+
+#### Improvements & Fixes
+- **Action Camera:** Replaced `CombatCamera` and `CameraMoves` with critically-damped springs in `CameraDirector` (smooth shoulder, pitch, head damping, asymmetric hit-stop zoom, and distance attenuation); updated default mouse-look clicks (`BUTTON1` target mouseover, `BUTTON2` start attack), added configurable target menu key (`'`), soft-target enemy/interact range sliders, and Mouse Look `/ping` support.
+- **Action Bars & Combat Safety:** Helpful spells/buffs on Azaath bars now smartly target `player` or friendly `target` without leaking onto soft targets; fixed Blizzard hotkey boxes overlapping the XP bar.
+- **Quest Tracker & World Map:** Added clickable secure quest item buttons with cooldown and range indicators in the Quest Tracker; added `+`/`-` zoom controls, persistent user zoom memory, and Scarlet Monastery wing / Forever dungeon coordinate resolution on the World Map.
+- **Nameplates & Loot Beam:** Improved pt-BR quest objective classification (kill vs. loot matching against the quest log), customizable target rising embers, separate visibility toggles for own pet, ally pets, and companions/critters, and enhanced multi-effect pooling/live config updates in Loot Beam.
+- **Inventory:** Added Unified Bags mode, native "Sort All Bags" button, and safer secure clicking for targeted items/spells (armor kits, enchants, feed pet).
+- **Skins & Cleanup:** Removed legacy **Azaath Reforged** (`azaath` / `AzaathHUD`) and **Losyx** (`bdo` action bars) skins (old profiles migrate automatically to `modern` / `az`), keeping **Modern**, **Black Desert (BDO)**, and **Blizzard**. Removed unused `TryhardRoutes` and legacy textures/audio; updated QuestDB, ItemDrops, Dungeons, and Map data; fixed `HealthBar_OnValueChanged` secret-value taint in `Compat.lua`.
+
+---
+
+### Português (ptBR)
+
+#### Novidades
+- **Tutorial Ilustrado (`/azaath tutorial`):** Novo passeio guiado em 18 capítulos cobrindo a Ficha do Personagem (Santuário, Grimório, Talentos, Ofícios, Relicário, Masmorras), barras de ação, placas de nome, quadros de vida, mochila, mundo/combate, módulos, atalhos e conclusão. Abre automaticamente na primeira vez por personagem (nunca em combate), usa prints reais com marcadores numerados, aplica prévias ao vivo para barras/placas/quadros/mochila, traz seletor de tecla do mouse look (`AZAATH_MOUSELOOK`) e interruptor da Câmera Action, e marca alterações que exigem recarga com o botão **Aplicar e recarregar**.
+- **Ficha de Personagem em Modo Janela Dedicada ("Mobile"):** Novo modo compacto (`950x620`) para a Ficha do Personagem (`C`), mantendo o visual autêntico do Azaath em todas as abas principais e extras, com alternância rápida entre tela cheia e janela.
+- **Edição Inteligente das Barras de Ação (`/azaath edit`):** As barras 1–4 (`AzaathUIBar1`–`4`) agora podem ser arrastadas e redimensionadas livremente no Modo de Edição, com painel flutuante para quantidade de barras (1–4) e orientação (horizontal/vertical), além de tamanho de botão, botões por linha/coluna (`cols`) e escala no Inspetor. A barra 4 usa os slots 73–84 e a faixa de vidro do layout `split` se adapta automaticamente à vertical.
+- **Réplica Modular da Barra e Quadro Blizzard:**
+  - **Barras Blizzard:** Agora podem ser desacopladas (`blizzAttached = false`) em módulos independentes e arrastáveis (Barra Principal, Barras 2–4, Micromenu, Bolsas + Chaveiro), preservando recargas, alcance, procs e assistente de rotação do Azaath.
+  - **Quadro do Jogador Blizzard (`BlizzPlayerFrame`):** Réplica própria feita pelo Azaath com arte esculpida do Punho de Prata para Paladinos (`paladin`, `auto` ou `none`) e fallback para os atlas padrão da Blizzard.
+- **Quadro do Ajudante (`PetFrame`):** Novo quadro de pet editável que acompanha a skin selecionada (`modern` ou `bdo`), com ícone de felicidade do pet e tooltip com modificador de dano.
+- **Contador de Munições (`AmmoFrame`):** Novo contador compacto e editável (Losango + Pílula) para flechas, balas ou armas de arremesso equipadas/nas bolsas, com alerta configurável de munição baixa.
+- **Pontos de Combo:** Adicionados pontos de combo (Ladino/Druida) nos quadros de unidade Modern, na HUD BDO (lâminas animadas) e nas placas de nome dos inimigos.
+
+#### Reformulações Visuais e de Interface
+- **Códice de Opções (`/azaath`) e Assistente (`/azaath setup`):** Opções reorganizadas em 5 macro-domínios (*Painel & Tema*, *Combate & HUD*, *Câmera & Ação*, *Mundo & Exploração*, *Mochila, Loot & Chat*) com 14 módulos sem redundâncias, grade de 1 clique AzaathUI x Blizzard, banners de destaque, captura direta de atalhos e gavetas recolhíveis de medidas e posição. Assistente ampliado para 8 sessões com perfis em grade 2x2, catálogo de 22 módulos, restauração ao pular sessão e resumo interativo.
+- **Aba Relicário / Espólio (`SheetDrops`):** Reformulação completa em 1920x1080 com filtros por origem, nível e raridade, árvore de categorias, grade 3x4 de cartas, `ItemCard` ao vivo integrado com "Onde Obter" e anéis de chance de drop, alternância do Provador 3D e auto-aprendizado ao saquear (`LOOT_OPENED`) e visitar vendedores (`MERCHANT_SHOW`).
+- **Aba Masmorras (`SheetDungeons`):** Novo visual com arte em HD das masmorras, catálogo de 11 locais, painel de herói com trilha de chefes, cartões de espólio filtráveis por classe e raridade com anéis de chance, favoritos ("Minha lista") e aba integrada de missões.
+- **Ficha do Personagem (`Sanctuary`, `Grimoire`, `Talents`):** Novo menu superior **Fio** com emblema Azaath em chamas azuis animado e chama na aba ativa; halos de foco aprimorados nos orbes do Santuário; diagrama alquímico em 4x de resolução e setas/títulos mais legíveis no Grimório; card do Crisol de Talentos refinado para priorizar leitura.
+- **Minimapa:** Reconstruído como réplica fiel do minimapa redondo da Blizzard (barra superior com lupa de rastreamento, zona, relógio, calendário, anel metálico com seta norte giratória, botão dia/noite e correio), com modo quadrado opcional com moldura de bronze e botões `+`/`-` de zoom.
+
+#### Melhorias e Correções
+- **Câmera Action:** Substituídos `CombatCamera` e `CameraMoves` por molas criticamente amortecidas no `CameraDirector` (ombro, inclinação, amortecimento de cabeça, zoom assimétrico de hit-stop e atenuação por distância); novos cliques padrão no Mouse Look (`BUTTON1` seleciona sob a mira, `BUTTON2` inicia ataque), tecla configurável para menu do alvo (`'`), sliders de alcance SoftTarget e suporte a `/ping` no Mouse Look.
+- **Barras de Ação e Segurança em Combate:** Magias benéficas/buffs nas barras Azaath agora escolhem inteligentemente `player` ou `target` amigo sem vazar para alvos suaves; corrigidas as caixinhas de tecla da skin Blizzard que sobrepunham a barra de XP.
+- **Rastreador de Missões e Mapa-Múndi:** Botões clicáveis seguros para itens de missão (`QuestSpecialItem`) com recarga e alcance no rastreador; botões discretos de zoom (`+`/`-`), memória do último zoom escolhido pelo usuário e resolução das alas do Monastério Escarlate / masmorras do Forever no Mapa-Múndi.
+- **Placas de Nome e Facho de Saque:** Classificação aprimorada de objetivos em pt-BR (matar vs. saquear conferindo com o diário), centelhas de alvo editáveis, filtros separados para próprio pet, pets aliados e mascotes/criaturas, e atualizações ao vivo e pool de efeitos no Facho de Saque.
+- **Mochila:** Novo modo Unificado (todas as bolsas juntas), botão nativo "Organizar tudo" (`SortBags`) e clique seguro aprimorado para itens/feitiços que miram itens (kits de armadura, encantamentos, alimentar ajudante).
+- **Skins e Limpeza:** Removidas as antigas skins **Azaath Reforged** (`azaath` / `AzaathHUD`) e **Losyx** (barras `bdo`), migrando perfis antigos automaticamente para `modern` / `az` e mantendo **Modern**, **Black Desert (BDO)** e **Blizzard**. Removidos `TryhardRoutes` e texturas/áudios sem uso; bases `QuestDB`, `ItemDrops`, `Dungeons` e mapa atualizadas; corrigida contaminação de valores secretos em `HealthBar_OnValueChanged` no `Compat.lua`.
+
 ## 0.1.3
 
 - Releases are now packaged and uploaded to CurseForge automatically from GitHub.

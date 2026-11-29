@@ -389,15 +389,19 @@ function IS.Apply(M)
 
     -- abas: no canto superior direito, sublinhado com brilho azul
     local tabs = ui.viewTabs
-    if tabs[1] then
-        tabs[1]:ClearAllPoints()
-        tabs[1]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -pad, -17)
+    for _, t in ipairs(tabs) do t:ClearAllPoints() end
+    if tabs[#tabs] then
+        tabs[#tabs]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -pad, -17)
     end
-    for _, t in ipairs(tabs) do
+    for i = #tabs, 1, -1 do
+        local t = tabs[i]
         -- abas um pouco menores: dividem a linha com o título e o contador
         local fnt = t.text:GetFont()
         if fnt then pcall(t.text.SetFont, t.text, fnt, 11, "") end
         t:SetWidth((t.text:GetStringWidth() or 50) + 12)
+        if i < #tabs then
+            t:SetPoint("RIGHT", tabs[i + 1], "LEFT", -6, 0)
+        end
         t.under:SetTexture(T("AzGlow"))
         t.under:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3], 1)
         t.under:SetHeight(6)
@@ -415,12 +419,11 @@ function IS.Apply(M)
 
     -- ordenação em caixas, alinhada com a busca
     local sb = ui.sortButtons
+    for _, b in ipairs(sb) do b:ClearAllPoints() end
     if sb[#sb] then
-        sb[#sb]:ClearAllPoints()
         sb[#sb]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(pad + 5), -(L.searchY + (L.rowH - 15) / 2))
     end
-    for i = 1, #sb - 1 do
-        sb[i]:ClearAllPoints()
+    for i = #sb - 1, 1, -1 do
         sb[i]:SetPoint("RIGHT", sb[i + 1], "LEFT", -14, 0)
     end
     for _, b in ipairs(sb) do
@@ -441,7 +444,15 @@ function IS.Apply(M)
     local s = ui.search
     s:ClearAllPoints()
     s:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -L.searchY)
-    s:SetPoint("RIGHT", ui.sortLabel, "LEFT", -14, 0)
+    if ui.sortBagsBtn then
+        ui.sortBagsBtn:ClearAllPoints()
+        ui.sortBagsBtn:SetSize(108, L.rowH)
+        ui.sortBagsBtn:SetPoint("RIGHT", ui.sortLabel, "LEFT", -10, 0)
+        IS.Button(ui.sortBagsBtn, ui.sortBagsText, COL.gold)
+        s:SetPoint("RIGHT", ui.sortBagsBtn, "LEFT", -8, 0)
+    else
+        s:SetPoint("RIGHT", ui.sortLabel, "LEFT", -14, 0)
+    end
     s:SetHeight(L.rowH)
     s:SetBackdropColor(COL.box[1], COL.box[2], COL.box[3], 0.95)
     s:SetBackdropBorderColor(COL.tealD[1], COL.tealD[2], COL.tealD[3], 1)

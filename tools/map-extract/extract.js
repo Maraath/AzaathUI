@@ -16,7 +16,6 @@ const PRODUCT = process.env.WOW_PRODUCT || "wowf";
 const ROOT = path.resolve(__dirname, "../..");
 const OUT_DIRS = [
   path.join(ROOT, "AzaathUI/Data/Map"),
-  path.join(WOW, "_forever_/Interface/AddOns/AzaathUI/Data/Map"),
 ];
 
 // FileDataIDs das tabelas (DB2 não têm nome no ROOT do cliente)
@@ -236,8 +235,7 @@ function waterLayer(w, a, size, makeImage) {
 function buildMinimap(casc, opts = {}) {
   const os = require("os");
   const { makeImage, readBLP, writeBLP } = require("./imagecodec.js");
-  const mediaDirs = [path.join(ROOT, "AzaathUI/Media/MapTerrain"),
-    path.join(WOW, "_forever_/Interface/AddOns/AzaathUI/Media/MapTerrain")];
+  const mediaDirs = [path.join(ROOT, "AzaathUI/Media/MapTerrain")];
   for (const d of mediaDirs) {
     try { fs.mkdirSync(d, { recursive: true }); for (const f of fs.readdirSync(d)) if (f.endsWith(".blp")) fs.unlinkSync(path.join(d, f)); }
     catch (e) { console.warn("  AVISO:", d, e.message); }
@@ -251,8 +249,7 @@ function buildMinimap(casc, opts = {}) {
     "Azaath.MapData.MinimapTiles = {"];
   const lodLines = ["Azaath.MapData.MinimapLOD = {"];
   const waterLines = ["Azaath.MapData.MinimapWater = {"];
-  const waterDirs = [path.join(ROOT, "AzaathUI/Media/MapWater"),
-    path.join(WOW, "_forever_/Interface/AddOns/AzaathUI/Media/MapWater")];
+  const waterDirs = [path.join(ROOT, "AzaathUI/Media/MapWater")];
   for (const d of waterDirs) {
     try { fs.mkdirSync(d, { recursive: true }); for (const f of fs.readdirSync(d)) if (f.endsWith(".blp")) fs.unlinkSync(path.join(d, f)); }
     catch (e) { console.warn("  AVISO:", d, e.message); }

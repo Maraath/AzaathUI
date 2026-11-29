@@ -112,8 +112,10 @@ NP.DEFAULTS = {
         friendlyOnlyGroup = false,
         friendlyGroupOrHurt = false,
         friendlyNpcImportant = false,
+        friendlyNpcHideMyPet = false,
         friendlyNpcHidePets = false,
         friendlyNpcOnlyFocused = false,
+        showCompanionNames = false,
         plainTitles = false,
         hideInstanceNPCs = true,
         hideInstancePets = false,
@@ -410,7 +412,7 @@ NP.DEFAULTS = {
     },
 
     classResources = {
-        enabled = false, onlyAttackable = true, onlyInCombat = false,
+        enabled = true, onlyAttackable = true, onlyInCombat = false,
         castInFront = false,
         anchor = { side = 4, x = 0, y = -18 },
         width = 18, height = 5, spacing = 2,
@@ -522,6 +524,11 @@ NP.DEFAULTS = {
             classColor = false, glowClassColor = false, glowThreat = false,
         },
         targetOverlay = { enabled = false, color = { 1, 0.96, 0.82, 1 }, alpha = 0.14 },
+        targetEmbers  = {
+            enabled = true, style = "spark", count = 12, size = 6,
+            rise = 20, speed = 1.0, alpha = 0.92, offsetY = -1,
+            color = { 1, 0.55, 0.08, 1 },
+        },
         hover         = { enabled = true, alpha = 0.14, nameOnly = false },
         raidMark      = { enabled = true, size = 20, scale = 1.2, anchor = { side = 8, x = 0, y = 16 } },
         quest         = { enabled = true, byType = true, size = 16, anchor = { side = 2, x = -2, y = 0 } },
@@ -596,18 +603,39 @@ function NP.InitDatabase()
     root.npProfiles = root.npProfiles or {}
     if not root.npProfiles.Default then
         root.npProfiles.Default = NP.CopyTable(NP.DEFAULTS)
-    else
-        -- garante chaves novas em perfis antigos
-        local function FillMissing(dst, src)
-            for k, v in pairs(src) do
-                if dst[k] == nil then
-                    dst[k] = NP.CopyTable(v)
-                elseif type(v) == "table" and type(dst[k]) == "table" then
-                    FillMissing(dst[k], v)
+        root.npProfiles.Default._v8TargetEmbersInit = true
+        if root.npProfiles.Default.style and root.npProfiles.Default.style.barStyle == "modern" then
+            root.npProfiles.Default.indicators.targetEmbers.enabled = false
+        end
+    end
+    local function FillMissing(dst, src)
+        for k, v in pairs(src) do
+            if dst[k] == nil then
+                dst[k] = NP.CopyTable(v)
+            elseif type(v) == "table" and type(dst[k]) == "table" then
+                FillMissing(dst[k], v)
+            end
+        end
+    end
+    local function InitCompanionPref(prof)
+        if type(prof) == "table" and type(prof.general) == "table" and prof.general.showCompanionNames == nil and _G.GetCVarBool then
+            local ok, cur = pcall(_G.GetCVarBool, "UnitNameNonCombatCreatureName")
+            if ok and cur ~= nil then prof.general.showCompanionNames = cur and true or false end
+        end
+    end
+    for _, prof in pairs(root.npProfiles) do
+        if type(prof) == "table" then
+            InitCompanionPref(prof)
+            local hadEmbers = prof.indicators and prof.indicators.targetEmbers ~= nil
+            FillMissing(prof, NP.DEFAULTS)
+            if not prof._v8TargetEmbersInit then
+                prof._v8TargetEmbersInit = true
+                if not hadEmbers and prof.indicators and prof.indicators.targetEmbers
+                    and prof.style and prof.style.barStyle == "modern" then
+                    prof.indicators.targetEmbers.enabled = false
                 end
             end
         end
-        FillMissing(root.npProfiles.Default, NP.DEFAULTS)
     end
 
     local charKey = (_G.UnitName and _G.UnitName("player") or "Player") .. "-" .. (_G.GetRealmName and _G.GetRealmName() or "Realm")
@@ -627,6 +655,13 @@ function NP.InitDatabase()
         NP.db.general.enabled = legacy.enabled ~= false
         NP.db.general.utilityNPCs = legacy.utilityNPCs ~= false
         NP.db.general.hideWorldNames = legacy.hideWorldNames ~= false
+        if legacy.pets == false then
+            NP.db.general.friendlyNpcHideMyPet = true
+            NP.db.general.friendlyNpcHidePets = true
+        end
+        if legacy.showMyPet == false then NP.db.general.friendlyNpcHideMyPet = true end
+        if legacy.showAllyPets == false then NP.db.general.friendlyNpcHidePets = true end
+        if legacy.showCompanions ~= nil then NP.db.general.showCompanionNames = legacy.showCompanions == true end
         if legacy.style == "azaath" then
             NP.ApplyBarStylePreset("azaath", true)
         elseif legacy.style == "zerker" then
@@ -725,8 +760,31 @@ function NP.InitDatabase()
         NP.db._v7SoftTargetFix = true
         NP.db.general.softTarget = false
     end
+    if not NP.db._v8ComboPointsDefault then
+        NP.db._v8ComboPointsDefault = true
+        local npCfg = Azaath.db and Azaath.db.nameplates
+        local on = (not npCfg) or (npCfg.comboPoints ~= false)
+        if NP.db.classResources then NP.db.classResources.enabled = on end
+        NP.ApplyBarStylePreset(NP.db.style and NP.db.style.barStyle or "azaath_ink", true)
+    end
 
     NP.InvalidateUnitProfiles()
+    NP.SyncLegacyFromProfile()
+end
+
+function NP.SyncLegacyFromProfile()
+    local cfg = Azaath.db and Azaath.db.nameplates
+    local g = NP.db and NP.db.general
+    if not (cfg and g) then return end
+    cfg.enabled = g.enabled ~= false
+    cfg.utilityNPCs = g.utilityNPCs ~= false
+    cfg.hideWorldNames = g.hideWorldNames ~= false
+    cfg.showMyPet = not g.friendlyNpcHideMyPet
+    cfg.showAllyPets = not g.friendlyNpcHidePets
+    cfg.showCompanions = g.showCompanionNames == true
+    if NP.db.classResources then
+        cfg.comboPoints = NP.db.classResources.enabled ~= false
+    end
 end
 
 -- Predefinições de estilo de barra (integra as skins existentes do AzaathUI às novas regras)
@@ -765,6 +823,7 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         ind.targetBorder.enabled = false
         ind.targetGlow.glowOn = false
         ind.targetGlow.marksOn = false
+        if ind.targetEmbers then ind.targetEmbers.enabled = true end
         en.healthWidth = 114
         en.healthHeight = (styleKey == "azaath_ink") and 6 or 7
         en.name.font = "Cinzel"
@@ -776,6 +835,16 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         en.level.box = false
         ep.name.font = "Cinzel"
         ep.name.tracked = true
+        if NP.db.classResources then
+            local cr = NP.db.classResources
+            cr.style = "gems"
+            cr.mfSize = 11
+            cr.mfWidth = 1
+            cr.mfSpacing = 2
+            cr.anchor = { side = 4, x = 0, y = -18 }
+            cr.colors.comboPoints = { 0.92, 0.24, 0.18, 1 }
+            cr.colors.comboPointsDruid = { 1, 0.48, 0.14, 1 }
+        end
     elseif styleKey == "bdo" then
         st.healthTexture = "BDO Barra"
         st.healthBgTexture = "BDO Fundo"
@@ -788,6 +857,7 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         ind.targetBorder.enabled = false
         ind.targetGlow.glowOn = false
         ind.targetGlow.marksOn = false
+        if ind.targetEmbers then ind.targetEmbers.enabled = true end
         en.healthWidth = 114
         en.healthHeight = 10
         en.name.font = "Noto Sans SemiBold"
@@ -797,6 +867,16 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         en.healthText.enabled = false
         en.level.enabled = false
         ep.name.tracked = false
+        if NP.db.classResources then
+            local cr = NP.db.classResources
+            cr.style = "blades"
+            cr.mfSize = 9
+            cr.mfWidth = 1.15
+            cr.mfSpacing = 2
+            cr.anchor = { side = 4, x = 0, y = -12 }
+            cr.colors.comboPoints = { 0.96, 0.72, 0.20, 1 }
+            cr.colors.comboPointsDruid = { 0.96, 0.36, 0.15, 1 }
+        end
     elseif styleKey == "bdo_pill" then
         st.healthTexture = "BDO Pílula"
         st.healthBgTexture = "BDO Trilho"
@@ -809,6 +889,7 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         ind.targetBorder.enabled = false
         ind.targetGlow.glowOn = false
         ind.targetGlow.marksOn = false
+        if ind.targetEmbers then ind.targetEmbers.enabled = true end
         en.healthWidth = 92
         en.healthHeight = 5
         en.name.font = "Noto Sans SemiBold"
@@ -818,6 +899,16 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         en.healthText.enabled = false
         en.level.enabled = false
         ep.name.tracked = false
+        if NP.db.classResources then
+            local cr = NP.db.classResources
+            cr.style = "orbs"
+            cr.mfSize = 9
+            cr.mfWidth = 1
+            cr.mfSpacing = 2
+            cr.anchor = { side = 4, x = 0, y = -10 }
+            cr.colors.comboPoints = { 0.96, 0.72, 0.20, 1 }
+            cr.colors.comboPointsDruid = { 1, 0.45, 0.14, 1 }
+        end
     else -- "modern"
         st.healthTexture = "AzNP Smooth"
         st.healthBgTexture = "AzNP Solid"
@@ -832,6 +923,7 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         ind.targetGlow.glowShape = "square"
         ind.targetGlow.glowSize = 2
         ind.targetGlow.marksOn = true
+        if ind.targetEmbers then ind.targetEmbers.enabled = false end
         en.healthWidth = 160
         en.healthHeight = 14
         en.name.font = "Noto Sans SemiBold"
@@ -841,6 +933,17 @@ function NP.ApplyBarStylePreset(styleKey, silent)
         en.healthText.enabled = true
         en.level.enabled = false
         ep.name.tracked = false
+        if NP.db.classResources then
+            local cr = NP.db.classResources
+            cr.style = "bars"
+            cr.width = 20
+            cr.height = 5
+            cr.spacing = 2
+            cr.matchHealthWidth = true
+            cr.anchor = { side = 4, x = 0, y = -10 }
+            cr.colors.comboPoints = { 0.92, 0.24, 0.18, 1 }
+            cr.colors.comboPointsDruid = { 1, 0.48, 0.14, 1 }
+        end
     end
     NP.InvalidateUnitProfiles()
     if not silent and NP.RefreshAll then

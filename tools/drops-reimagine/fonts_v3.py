@@ -1,0 +1,15 @@
+﻿import io
+p = r"D:\ProjectAzaath\AzaathUI\Modules\SheetDrops.lua"
+s = io.open(p, encoding="utf-8").read()
+s = s.replace('c.title = H.Txt(c, F.CB, 14.5, C.CREAM, "CENTER")', 'c.title = H.Txt(c, F.CB, 15.5, C.CREAM, "CENTER")')
+s = s.replace('c.sub = H.Txt(c, F.B, 10, { 0.80, 0.78, 0.70 }, "CENTER")', 'c.sub = H.Txt(c, F.B, 11.5, { 0.80, 0.78, 0.70 }, "CENTER")')
+s = s.replace('c.stats = H.Txt(c, F.CB, 10, C.GOLD_HI, "CENTER")', 'c.stats = H.Txt(c, F.CB, 11.5, C.GOLD_HI, "CENTER")')
+s = s.replace('c.tag = H.Txt(c, F.CB, 10.5, C.CYAN)', 'c.tag = H.Txt(c, F.CB, 11, C.CYAN)')
+s = s.replace('c.src = H.Txt(c, F.B, 10.5, C.TEXT_HI)', 'c.src = H.Txt(c, F.B, 11, C.TEXT_HI)')
+s = s.replace('c.pctText = H.Txt(c.pctFrame, F.CB, 11.5, { 0.62, 0.98, 0.95 }, "CENTER")', 'c.pctText = H.Txt(c.pctFrame, F.CB, 12, { 0.62, 0.98, 0.95 }, "CENTER")')
+s = s.replace('b.label = H.Txt(b, F.B, 9, C.TEXT_HI)', 'b.label = H.Txt(b, F.B, 9.5, C.TEXT_HI)')
+s = s.replace('b.count = H.Txt(b, F.CB, 8.5, C.MUTED, "RIGHT")', 'b.count = H.Txt(b, F.CB, 9, C.MUTED, "RIGHT")')
+s = s.replace('local b = H.Pill(st, 80, 26, "", 10.5, C.TEXT_HI, "PillN")', 'local b = H.Pill(st, 80, 26, "", 11, C.TEXT_HI, "PillN")')
+s = s.replace('    U.stripPath:SetWidth(190)', '    U.stripPath:SetWidth(190)\n    U.stripPath:SetWordWrap(false)')
+io.open(p, "w", encoding="utf-8").write(s)
+print("ok")

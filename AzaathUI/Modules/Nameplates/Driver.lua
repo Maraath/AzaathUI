@@ -271,7 +271,7 @@ local function SmallPlateScale(f)
     if not (s and s.enabled) or not f.unit then return 1 end
     if f.kind == "friendlynpc" then
         if not s.friendlyMinions then return 1 end
-        local minion = (_G.UnitIsMinion and NP.Truthy(_G.UnitIsMinion(f.unit), false)) or NP.IsPet(f.unit)
+        local minion = (_G.UnitIsMinion and NP.Truthy(_G.UnitIsMinion(f.unit), false)) or (NP.IsFriendlyPet and NP.IsFriendlyPet(f.unit))
         return minion and max(0.3, min(1, tonumber(s.scale) or 0.7)) or 1
     end
     if f.kind ~= "enemynpc" then return 1 end
@@ -322,7 +322,18 @@ local function FriendlyHidden(f)
     if f.isTarget or f.isSoftTarget or f.isMouseover then return false end
     if f.kind == "friendlyplayer" and g.friendlyOnlyFocused then return true end
     if g.friendlyOnlyGroup and not g.friendlyGroupOrHurt and f.kind == "friendlyplayer" and f.unit and not NP.IsGroupMate(f.unit) then return true end
-    if f.kind == "friendlynpc" and g.friendlyNpcHidePets and f.unit and NP.IsPet(f.unit) and not NP.Truthy(UnitIsUnit(f.unit, "pet"), false) then return true end
+    if f.kind == "friendlynpc" and f.unit then
+        if NP.IsCompanion and NP.IsCompanion(f.unit) then
+            if not g.showCompanionNames then return true end
+            return g.friendlyNpcOnlyFocused and true or false
+        end
+        if NP.IsFriendlyPet and NP.IsFriendlyPet(f.unit) and not (NP.IsMyQuestUnit and NP.IsMyQuestUnit(f.unit)) then
+            local mine = NP.IsMyPet and NP.IsMyPet(f.unit)
+            if mine and g.friendlyNpcHideMyPet then return true end
+            if not mine and g.friendlyNpcHidePets then return true end
+            return g.friendlyNpcOnlyFocused and true or false
+        end
+    end
     if f.kind == "friendlynpc" and (g.friendlyNpcImportant or g.friendlyNpcOnlyFocused) then
         if g.friendlyNpcImportant and f.unit and ((NP.DetectNPCUtility and NP.DetectNPCUtility(f.unit)) or (NP.IsMyQuestUnit and NP.IsMyQuestUnit(f.unit))) then
             return false
@@ -655,6 +666,9 @@ function NP.ApplyWorldNames()
     if on and g.hideWorldNames then
         for _, n in ipairs(WORLD_NAME_CVARS) do SetCVarSafe(n, "0") end
     end
+    if on and g.showCompanionNames ~= nil then
+        SetCVarSafe("UnitNameNonCombatCreatureName", g.showCompanionNames and "1" or "0")
+    end
 end
 
 function M:ApplyNamePlateSize()
@@ -685,7 +699,8 @@ function M:ApplyCVars()
     SetCVarSafe("nameplateShowFriends", "1")
     SetCVarSafe("nameplateShowFriendlyPlayers", "1")
     SetCVarSafe("nameplateShowFriendlyNPCs", (g.utilityNPCs ~= false) and "1" or "0")
-    SetCVarSafe("nameplateShowFriendlyMinions", "1")
+    local wantMinions = (not g.friendlyNpcHideMyPet) or (not g.friendlyNpcHidePets) or g.showCompanionNames
+    SetCVarSafe("nameplateShowFriendlyMinions", wantMinions and "1" or "0")
     SetCVarSafe("nameplateOccludedAlphaMult", g.fadeOccluded and tostring(g.occludedAlpha or 0.4) or "1")
 end
 
@@ -828,6 +843,31 @@ _G.SlashCmdList["AZAATHNP"] = function(msg)
             Azaath:Print("Cor aplicada ao NPC " .. id .. " (" .. (_G.UnitName("target") or "") .. ")")
         end
         NP.RefreshAll(true)
+    elseif cmd == "quest" then
+        -- diagnóstico: o que a tooltip e o diário dizem do alvo (mob de missão de drop/matar)
+        local u = "target"
+        if not _G.UnitExists(u) then Azaath:Print("Selecione o mob."); return end
+        local S = function(v) if NP.IsSecret(v) then return "<secreto>" end return tostring(v) end
+        local QL, TI = _G.C_QuestLog, _G.C_TooltipInfo
+        Azaath:Print("npc " .. S(NP.NpcID(u)) .. " | relacionado=" .. S(QL and QL.UnitIsRelatedToActiveQuest and select(2, pcall(QL.UnitIsRelatedToActiveQuest, u))))
+        local ok, data = pcall(TI.GetUnit, u)
+        if ok and type(data) == "table" and type(data.lines) == "table" then
+            if _G.TooltipUtil and _G.TooltipUtil.SurfaceArgs then pcall(_G.TooltipUtil.SurfaceArgs, data) end
+            for i, l in ipairs(data.lines) do
+                Azaath:Print(("tt%d tipo=%s id=%s ok=%s %s"):format(i, S(l.type), S(l.id or l.questID), S(l.completed), S(l.leftText)))
+            end
+        end
+        local q = NP.IsMyQuestUnit and { NP.IsMyQuestUnit(u) } or {}
+        Azaath:Print("resultado: quest=" .. S(q[1]) .. " prog=" .. S(q[2]) .. " tipo=" .. S(q[3]))
+        local n = QL and QL.GetNumQuestLogEntries and QL.GetNumQuestLogEntries() or 0
+        for i = 1, n do
+            local info = QL.GetInfo(i)
+            if info and not info.isHeader then
+                for _, o in ipairs(QL.GetQuestObjectives(info.questID) or {}) do
+                    if not o.finished then Azaath:Print(("diario %s [%s] %s"):format(S(info.questID), S(o.type), S(o.text))) end
+                end
+            end
+        end
     elseif cmd == "perf" then
         if NP.Perf.on then NP.Perf.on = false; Azaath:Print("Profiler encerrado."); return end
         wipe(NP.Perf.data); NP.Perf.on = true

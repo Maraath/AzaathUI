@@ -74,20 +74,28 @@ local function BuildReticlePreline(supportMode)
     return "/target [@mouseover,harm,nodead][@softenemy,harm,nodead][@focus,harm,nodead]\n"
 end
 
+AC.INTERACT_MACRO = "/interact"
+
 local function BuildClickCastMacro(entry, supportMode)
     local val = entry and entry.value or ""
     if val == "" then return "" end
 
     if val == "TARGETMOUSEOVER" then
+        -- o que está exatamente sob a mira (o da frente) vence a seleção suave
+        if supportMode then
+            return "/target [@mouseover,help][@softfriend,help][@mouseover,exists][@softenemy,exists]"
+        end
         return "/target [@mouseover,exists][@softenemy,exists][@softfriend,exists]"
     elseif val == "INTERACTMOUSEOVER" then
-        return "/interact"
+        return AC.INTERACT_MACRO
     elseif val == "CLEARTARGET" then
         return "/cleartarget"
     elseif val == "FOLLOW" then
         return "/follow [@mouseover,help,nodead][@target,help,nodead]"
     elseif val == "STARTATTACK" then
-        return BuildReticlePreline(supportMode) .. "/startattack"
+        -- só ataca o alvo atual; escolhe pela mira apenas se não houver inimigo vivo selecionado
+        return "/startattack [harm,nodead]\n/stopmacro [harm,nodead]\n"
+            .. "/target [@mouseover,harm,nodead][@softenemy,harm,nodead]\n/startattack"
     elseif val == "PETATTACK" then
         return BuildReticlePreline(supportMode) .. "/petattack"
     elseif val == "MACRO" then
@@ -116,6 +124,13 @@ for i, info in ipairs(CLICKCAST_KEYS) do
     ClickCastFrames[info.slot] = f
 end
 
+-- Ping na mira (Mouse Look)
+local PingMouseKeys = {}
+local PingBtn = CreateFrame("Button", "AzaathUIPingBtn", UIParent, "SecureActionButtonTemplate")
+PingBtn:SetAttribute("type", "macro")
+PingBtn:SetAttribute("macrotext", "/ping [@mouseover,harm][@softenemy,exists][@softinteract,exists][@mouseover,help,nodead]")
+PingBtn:RegisterForClicks("AnyDown")
+
 -- Target Lock (Focus)
 local FocusOverrideOwner = CreateFrame("Frame", "AzaathUIFocusOverrideOwner", UIParent)
 local ToggleFocusBtn = CreateFrame("Button", "AzaathUIToggleFocusBtn", FocusOverrideOwner, "SecureActionButtonTemplate")
@@ -130,6 +145,20 @@ local CycleFocusPrevBtn = CreateFrame("Button", "AzaathUICycleFocusPrevBtn", Foc
 CycleFocusPrevBtn:SetAttribute("type", "macro")
 CycleFocusPrevBtn:RegisterForClicks("AnyDown")
 
+-- Tecla de interação do jogo passa a interagir com tudo sob a mira
+local InteractOverrideOwner = CreateFrame("Frame", "AzaathUIInteractOverrideOwner", UIParent)
+local InteractBtn = CreateFrame("Button", "AzaathUIInteractBtn", InteractOverrideOwner, "SecureActionButtonTemplate")
+InteractBtn:SetAttribute("type", "macro")
+InteractBtn:RegisterForClicks("AnyDown")
+
+-- Menu do alvo (como clicar com o direito no quadro de alvo), tecla configurável
+-- Tecla própria (padrão '), separada da interação: o F fica 100% nativo.
+local TargetMenuOwner = CreateFrame("Frame", "AzaathUITargetMenuOwner", UIParent)
+local TargetMenuBtn = CreateFrame("Button", "AzaathUITargetMenuBtn", TargetMenuOwner, "SecureActionButtonTemplate")
+TargetMenuBtn:SetAttribute("type", "togglemenu")
+TargetMenuBtn:SetAttribute("unit", "target")
+TargetMenuBtn:RegisterForClicks("AnyDown")
+
 -- Support Mode
 local SupportOverrideOwner = CreateFrame("Frame", "AzaathUISupportOverrideOwner", UIParent)
 local SupportModeBtn = CreateFrame("Button", "AzaathUISupportModeBtn", SupportOverrideOwner, "SecureActionButtonTemplate")
@@ -139,6 +168,8 @@ SupportModeBtn:SetScript("PostClick", function()
     if not db then return end
     db.supportModeActive = not db.supportModeActive
     AC.RefreshClickCastBindings()
+    local ab = Azaath:GetModule("ActionBars", true)
+    if ab and ab.RefreshUnitDrivers then ab:RefreshUnitDrivers() end
     if AC.UpdateVignette then AC.UpdateVignette() end
     if AC.UpdateCrosshairReaction then AC.UpdateCrosshairReaction() end
 end)
@@ -156,10 +187,31 @@ function AC.RefreshClickCastBindings()
             for _, info in ipairs(CLICKCAST_KEYS) do
                 pcall(SetMouselookOverrideBinding, info.key, nil)
             end
+            for k in pairs(PingMouseKeys) do
+                pcall(SetMouselookOverrideBinding, k, nil)
+                PingMouseKeys[k] = nil
+            end
         end
         ClearOverrideBindings(FocusOverrideOwner)
         ClearOverrideBindings(SupportOverrideOwner)
+        ClearOverrideBindings(InteractOverrideOwner)
+        ClearOverrideBindings(TargetMenuOwner)
         return
+    end
+
+    -- migração única: esquerdo seleciona o alvo, direito faz o auto-ataque
+    if not db.clickSchemeV2 then
+        db.clickSchemeV2 = true
+        local function Apply(t)
+            if t and t.button1 and t.button2 then
+                t.button1.value, t.button1.enabled = "TARGETMOUSEOVER", true
+                t.button2.value, t.button2.enabled = "STARTATTACK", true
+            end
+        end
+        Apply(db.bindings)
+        if db.chars then
+            for _, c in pairs(db.chars) do Apply(c.bindings) end
+        end
     end
 
     local bindings = AC.GetBindingsTable()
@@ -180,6 +232,26 @@ function AC.RefreshClickCastBindings()
             end
         elseif SetMouselookOverrideBinding then
             pcall(SetMouselookOverrideBinding, info.key, nil)
+        end
+    end
+
+    -- Ping da Blizzard: em Mouse Look o TOGGLEPINGLISTENER não dispara (não há cursor);
+    -- a tecla vira um /ping na mira. Só para teclas de mouse do ping.
+    if SetMouselookOverrideBinding then
+        local k1, k2 = GetBindingKey("TOGGLEPINGLISTENER")
+        local want = {}
+        for _, k in ipairs({ k1 or false, k2 or false }) do
+            if k and k:match("BUTTON%d") then want[k] = true end
+        end
+        for k in pairs(PingMouseKeys) do
+            if not want[k] then
+                pcall(SetMouselookOverrideBinding, k, nil)
+                PingMouseKeys[k] = nil
+            end
+        end
+        for k in pairs(want) do
+            PingMouseKeys[k] = true
+            pcall(SetMouselookOverrideBinding, k, "CLICK AzaathUIPingBtn:LeftButton")
         end
     end
 
@@ -205,12 +277,65 @@ function AC.RefreshClickCastBindings()
         BindFocusKey("AZAATH_CYCLEFOCUS_PREV", CycleFocusPrevBtn)
     end
 
+    -- Interação: as teclas de INTERACTTARGET/INTERACTMOUSEOVER usam a macro ampla
+    -- (desligado: no Mouse Look não há mouseover, e a tecla nativa interage melhor)
+    ClearOverrideBindings(InteractOverrideOwner)
+
+    -- Menu do alvo
+    ClearOverrideBindings(TargetMenuOwner)
+    if db.targetMenuKey == "F" then db.targetMenuKey = "'" end  -- F agora é só interação
+    local menuKey = db.targetMenuKey
+    if type(menuKey) == "string" and menuKey ~= "" and SetOverrideBindingClick then
+        SetOverrideBindingClick(TargetMenuOwner, false, menuKey, TargetMenuBtn:GetName(), "LeftButton")
+    end
+
     -- Support Mode keybind override
     ClearOverrideBindings(SupportOverrideOwner)
     if GetBindingKey and SetOverrideBindingClick then
         local k1, k2 = GetBindingKey("AZAATH_SUPPORTMODE")
         if k1 then SetOverrideBindingClick(SupportOverrideOwner, false, k1, SupportModeBtn:GetName(), "LeftButton") end
         if k2 then SetOverrideBindingClick(SupportOverrideOwner, false, k2, SupportModeBtn:GetName(), "LeftButton") end
+    end
+end
+
+function AC.EnsureDefaultKeybindings()
+    if InCombatLockdown() then return end
+    local db = AC.DB()
+    if not db or db.defaultKeysBoundV1 then return end
+    db.defaultKeysBoundV1 = true
+
+    local GetBindingAction = _G.GetBindingAction
+    local SetBinding       = _G.SetBinding
+    if not (GetBindingKey and SetBinding) then return end
+
+    local changed = false
+    local function IsFree(key, allowCmd)
+        if not GetBindingAction then return true end
+        local act = GetBindingAction(key)
+        return not act or act == "" or (allowCmd and act == allowCmd)
+    end
+
+    if not GetBindingKey("INTERACTTARGET") and not GetBindingKey("INTERACTMOUSEOVER") then
+        if IsFree("F", "INTERACTTARGET") then
+            if SetBinding("F", "INTERACTTARGET") then changed = true end
+        end
+    end
+
+    if not GetBindingKey("AZAATH_RADIALMENU") then
+        if IsFree("G") then
+            if SetBinding("G", "AZAATH_RADIALMENU") then changed = true end
+        end
+    end
+
+    if not GetBindingKey("AZAATH_TOGGLEFOCUS") then
+        if IsFree("BUTTON3") then
+            if SetBinding("BUTTON3", "AZAATH_TOGGLEFOCUS") then changed = true end
+        end
+    end
+
+    if changed and _G.SaveBindings then
+        local set = _G.GetCurrentBindingSet and _G.GetCurrentBindingSet() or 2
+        pcall(_G.SaveBindings, set)
     end
 end
 

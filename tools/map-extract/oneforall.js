@@ -124,12 +124,31 @@ function readOneForAll() {
       for (const k of Object.keys(v || {})) if (Number(k) > 0) recipeDrops.set(Number(k), (v[k] || []).map(Number).filter((x) => x > 0));
     }
   }
-  // nome do que a receita fabrica: recipeItemID -> "Wisdom's Leather Gloves"
+  // nome do que a receita fabrica e metadados de ofício: recipeItemID -> nome, craftedItemID -> { prof, skill, recipeID }
+  const PROF_ID = {
+    Alchemy: 1, Blacksmithing: 2, Enchanting: 3, Engineering: 4,
+    Leatherworking: 5, Tailoring: 6, Jewelcrafting: 7, Cooking: 11, "First Aid": 12,
+  };
   const recipeMakes = new Map();
+  const crafts = new Map();
   const pf = path.join(OFA_DIR, "ProfessionData.lua");
   if (fs.existsSync(pf)) {
     for (const m of fs.readFileSync(pf, "utf8").matchAll(/\["((?:\\.|[^"])+)"\]\s*=\s*\{[^}]*?recipeItemID\s*=\s*(\d+)/g)) {
       if (!recipeMakes.has(Number(m[2]))) recipeMakes.set(Number(m[2]), m[1].replace(/\\(.)/g, "$1"));
+    }
+    for (const [, tbl] of readAssigns(pf, /FLT\.(PROFESSION_DATA)\s*=\s*/g)) {
+      for (const profName of Object.keys(tbl || {})) {
+        const prof = PROF_ID[profName];
+        if (!prof) continue;
+        const recs = tbl[profName] || {};
+        for (const k of Object.keys(recs)) {
+          const r = recs[k];
+          const cid = r && Number(r.craftedItemID);
+          if (cid > 0 && !crafts.has(cid)) {
+            crafts.set(cid, { prof, skill: Number(r.requiredSkill) || 0, recipeID: Number(r.recipeItemID) || 0 });
+          }
+        }
+      }
     }
   }
 
@@ -137,7 +156,7 @@ function readOneForAll() {
     const b = chances[dungeon] && chances[dungeon][boss];
     return b && Number(b[item]) > 0 ? Number(b[item]) : 0;
   };
-  return { dungeons, chance, recipeDrops, recipeMakes };
+  return { dungeons, chance, recipeDrops, recipeMakes, crafts };
 }
 
 // Fatia de equipamento a partir do texto "Legs, Cloth" / "Two-Hand, Axe" (só quando o ItemDB não sabe)

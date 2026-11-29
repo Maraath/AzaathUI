@@ -74,6 +74,8 @@ local MOUSE_BINDING_BUTTON = {
 --------------------------------------------------------------------------------
 local WATCHED_FRAMES = {
     -- Janelas nativas da AzaathUI
+    "AzaathUISetup",
+    "AzaathUITutorial",
     "AzaathUIConfig",
     "AzaathUIEditor",
     "AzaathUIEditorInspector",
@@ -488,9 +490,22 @@ end
 --------------------------------------------------------------------------------
 -- Lógica principal de bloqueio/desbloqueio
 --------------------------------------------------------------------------------
+function AC.HasMouseLookUnlockMethod()
+    local db = AC.DB()
+    if db and db.ctrlToggle then return true end
+    if GetBindingKey then
+        local k1, k2 = GetBindingKey(MOUSE_LOOK_BINDING)
+        if (k1 and k1 ~= "") or (k2 and k2 ~= "") then
+            return true
+        end
+    end
+    return false
+end
+
 function AC.ShouldFreeLookBeOff()
     local db = AC.DB()
     if not db or not db.enabled then return true end
+    if not AC.HasMouseLookUnlockMethod() then return true end
 
     local condLock = EvalCustomCondition(db.customLockCondition)
     if not condLock or not db.customLockConditionOnce then
@@ -543,6 +558,9 @@ local function HandleFreeLookUIState(isLocking)
         AC.ClearMouseLookCamera()
     end
     if AC.UpdateVignette then AC.UpdateVignette() end
+    if AC.SyncInteractCVarsForMouseLook then
+        AC.SyncInteractCVarsForMouseLook(isLocking)
+    end
 end
 
 local cameraSpeedRestoreScheduled = false
@@ -553,6 +571,7 @@ end
 
 local function StartFreeLookFresh()
     local db = AC.DB()
+    AC.SyncCursorCenteredYPos()
     if db and db.crosshair and AC.BeginCameraSpeedDip(CENTERING_DIP_SPEED) then
         if not cameraSpeedRestoreScheduled and C_Timer and C_Timer.After then
             cameraSpeedRestoreScheduled = true
@@ -566,10 +585,7 @@ local function StartFreeLookFresh()
     MouselookStart()
     azMouselookActive = true
     if C_Timer and C_Timer.After then
-        C_Timer.After(0, function()
-            AC.SetCursorFreelookCenteringCVar(false)
-            HandleFreeLookUIState(true)
-        end)
+        C_Timer.After(0, function() HandleFreeLookUIState(true) end)
     else
         HandleFreeLookUIState(true)
     end
@@ -632,6 +648,9 @@ function AC.ReconcileFreeLook()
     if AC.ShouldFreeLookBeOff() then
         if IsMouselooking() and azMouselookActive then
             AC.UnlockFreeLook()
+        elseif azMouselookActive and not IsMouselooking() then
+            azMouselookActive = false
+            HandleFreeLookUIState(false)
         end
     else
         if not IsMouselooking() then

@@ -1629,6 +1629,57 @@ local function LayoutHudDividers(p)
     end
 end
 
+local function UpdatePlayerCombo(f)
+    if not (f and f.key == "player") then return end
+    if not Azaath.GetComboPointsState then return end
+    local active, cur, mx, isDruid = Azaath.GetComboPointsState()
+    if not active then
+        if f.comboBar then f.comboBar:Hide() end
+        return
+    end
+    local cb = f.comboBar
+    if not cb then
+        cb = CreateFrame("Frame", nil, f)
+        cb:SetFrameLevel(f:GetFrameLevel() + 5)
+        cb.pips = {}
+        for i = 1, 10 do
+            local p = CreateFrame("StatusBar", nil, cb)
+            p:SetMinMaxValues(i - 1, i)
+            p:SetValue(0)
+            p:SetStatusBarTexture(UnitFrameTex("HudFill"))
+            local bg = p:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            bg:SetTexture(UnitFrameTex("HudEmpty"))
+            bg:SetVertexColor(1, 1, 1, 0.92)
+            PixelBorder(p, p, { HUD.OUTLINE[1], HUD.OUTLINE[2], HUD.OUTLINE[3], HUD.OUTLINE[4] })
+            p:Hide()
+            cb.pips[i] = p
+        end
+        f.comboBar = cb
+    end
+    local totalW = math.max(120, f:GetWidth() or 320)
+    local gap, h = 4, 6
+    local w = (totalW - gap * (mx - 1)) / mx
+    local r, g, b = isDruid and 1.00 or 0.92, isDruid and 0.48 or 0.24, isDruid and 0.14 or 0.18
+    cb:ClearAllPoints()
+    cb:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 5)
+    cb:SetSize(totalW, h)
+    for i = 1, 10 do
+        local p = cb.pips[i]
+        if i <= mx then
+            p:ClearAllPoints()
+            p:SetPoint("LEFT", cb, "LEFT", (i - 1) * (w + gap), 0)
+            p:SetSize(w, h)
+            p:SetStatusBarColor(r, g, b, 1)
+            p:SetValue(cur)
+            p:Show()
+        else
+            p:Hide()
+        end
+    end
+    cb:Show()
+end
+
 -- Uma barra da HUD: fundo escuro (BACKGROUND), preenchimento Azaath (ARTWORK),
 -- moldura de ferro ardósia e divisórias (OVERLAY, num frame acima do preenchimento)
 local function StyleHud(f)
@@ -2064,7 +2115,7 @@ function M:ApplyLayout()
             local pf = frames.player
             if pf then
                 -- skin Azaath/BDO: vida/recurso/XP vivem na HUD própria
-                if not pCfg.enabled or (Azaath.IsAzaath and Azaath.IsAzaath()) or (Azaath.IsBDO and Azaath.IsBDO()) then
+                if not pCfg.enabled or (Azaath.IsBDO and Azaath.IsBDO()) then
                     pf:Hide()
                     if pf.health and pf.health.fader then
                         pf.health.fader:SetScript("OnUpdate", nil)
@@ -2101,6 +2152,7 @@ function M:ApplyLayout()
                     if Azaath.ClampToScreen then Azaath.ClampToScreen(pf) end
                     Refresh(pf, true)
                     UpdatePlayerFade(pf)
+                    UpdatePlayerCombo(pf)
                 end
             end
         end
@@ -2190,15 +2242,22 @@ events:SetScript("OnEvent", function(_, event, unit)
                 fn(f)
             end
         end
+        if (unit == "player" or (frames.player and unit == frames.player.displayUnit))
+            and (event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER") then
+            UpdatePlayerCombo(frames.player)
+        end
+    elseif event == "UNIT_COMBO_POINTS" or event == "UPDATE_SHAPESHIFT_FORM" then
+        UpdatePlayerCombo(frames.player)
     elseif event == "PLAYER_TARGET_CHANGED" then
         UpdateTarget()
+        UpdatePlayerCombo(frames.player)
     elseif event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
-        if unit == "player" then UpdatePlayerUnit() end
+        if unit == "player" then UpdatePlayerUnit(); UpdatePlayerCombo(frames.player) end
     elseif event == "PLAYER_ENTERING_WORLD" then
         playerInCombat = UnitAffectingCombat("player") and true or false
         UpdatePlayerUnit(true)
         UpdateTarget()
-        if frames.player then UpdatePlayerFade(frames.player) end
+        if frames.player then UpdatePlayerFade(frames.player); UpdatePlayerCombo(frames.player) end
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
         -- InCombatLockdown() ainda é falso durante PLAYER_REGEN_DISABLED: usa o evento
         playerInCombat = (event == "PLAYER_REGEN_DISABLED")
@@ -2247,6 +2306,7 @@ function M:OnEnable()
     Azaath.SafeRegister(events, "UNIT_EXITED_VEHICLE")
     Azaath.SafeRegister(events, "PLAYER_REGEN_DISABLED")
     Azaath.SafeRegister(events, "PLAYER_REGEN_ENABLED")
+    if Azaath.RegisterComboEvents then Azaath.RegisterComboEvents(events) end
 
     UpdatePlayerUnit(true)
     UpdateTarget()

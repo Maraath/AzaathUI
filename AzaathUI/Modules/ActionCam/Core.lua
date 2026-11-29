@@ -51,6 +51,9 @@ SilenceExperimentalCVarPopup()
 local function ApplyAll()
     local db = AC.DB()
     if not db then return end
+    db.reticlePrecision = nil
+    db.softInteractAssist = nil
+    db.strictInteractV1 = nil
     if not db.enabled then
         if AC.IsMouselooking and AC.IsMouselooking() then
             AC.UnlockFreeLook()
@@ -59,7 +62,7 @@ local function ApplyAll()
         if AC.UpdateVignette then AC.UpdateVignette() end
         if AC.UpdateAllyCycleHUD then AC.UpdateAllyCycleHUD() end
         if AC.UpdateFocusNameplateMarker then AC.UpdateFocusNameplateMarker() end
-        if AC.ResetBDOCamera then AC.ResetBDOCamera() end
+        if AC.Cam and AC.Cam.ClearAll then AC.Cam.ClearAll() end
         AC.RefreshClickCastBindings()
         AC.RefreshRadialBindings()
         AC.RestorePriorCVars()
@@ -71,7 +74,12 @@ local function ApplyAll()
     AC.ApplyReticleCVars()
     AC.ApplyMouseLookSpeed()
     AC.ApplyDynamicPitch()
-    AC.ApplyBDOCameraInertia()
+    if not db.shoulderFollowsMouseLook or (AC.IsMouseLookCameraChromeActive and AC.IsMouseLookCameraChromeActive()) then
+        AC.SetShoulderOffset(tonumber(db.shoulderOffset) or 0, true)
+    else
+        AC.SetShoulderOffset(0, true)
+    end
+    AC.ApplyBaseCameraCVars()
     AC.ApplyMinCameraZoom()
     AC.SyncTargetFocusFromFocusUnit()
     AC.RefreshClickCastBindings()
@@ -109,11 +117,9 @@ function M:OnEnable()
         "UPDATE_MOUSEOVER_UNIT",
         "UNIT_SPELLCAST_START",
         "UNIT_SPELLCAST_STOP",
-        "UNIT_SPELLCAST_SUCCEEDED",
         "UNIT_SPELLCAST_CHANNEL_START",
         "UNIT_SPELLCAST_CHANNEL_STOP",
         "UNIT_SPELLCAST_INTERRUPTED",
-        "UNIT_COMBAT",
         "NAME_PLATE_UNIT_ADDED",
         "NAME_PLATE_UNIT_REMOVED",
         "GROUP_ROSTER_UPDATE",
@@ -125,17 +131,19 @@ function M:OnEnable()
 
     eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         if event == "PLAYER_ENTERING_WORLD" then
+            if AC.EnsureDefaultKeybindings then AC.EnsureDefaultKeybindings() end
             ApplyAll()
         elseif event == "PLAYER_REGEN_ENABLED" then
             AC.FlushPendingClickCastRefresh()
             AC.RefreshRadialBindings()
+            if AC.SyncInteractCVarsForMouseLook and AC.IsMouselooking and AC.IsMouselooking() then
+                AC.SyncInteractCVarsForMouseLook(true)
+            end
             if AC.UpdateCrosshairReaction then AC.UpdateCrosshairReaction() end
             if AC.UpdateVignette then AC.UpdateVignette() end
-            if AC.OnBDOCombatState then AC.OnBDOCombatState(false) end
         elseif event == "PLAYER_REGEN_DISABLED" then
             if AC.UpdateCrosshairReaction then AC.UpdateCrosshairReaction() end
             if AC.UpdateVignette then AC.UpdateVignette() end
-            if AC.OnBDOCombatState then AC.OnBDOCombatState(true) end
             if AC.UpdateCameraSituation then AC.UpdateCameraSituation() end
         elseif event == "PLAYER_FOCUS_CHANGED" then
             AC.SyncTargetFocusFromFocusUnit()
@@ -157,26 +165,10 @@ function M:OnEnable()
         elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
             if arg1 == "player" then
                 if AC.UpdateCrosshairCastFeedback then AC.UpdateCrosshairCastFeedback(true) end
-                if AC.StartBDOCastFocus then AC.StartBDOCastFocus() end
-                if event == "UNIT_SPELLCAST_CHANNEL_START" and AC.OnSpellChannel then
-                    local ok, chName = pcall(_G.UnitChannelInfo, "player")
-                    if ok and chName and not Azaath.IsSecret(chName) then AC.OnSpellChannel(true, chName) end
-                end
-            end
-        elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-            if arg1 == "player" and AC.EndBDOCastFocus then
-                AC.EndBDOCastFocus(true)
-                if AC.OnSpellMove then AC.OnSpellMove(AC.SpellNameSafe(arg3)) end
             end
         elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" then
             if arg1 == "player" then
                 if AC.UpdateCrosshairCastFeedback then AC.UpdateCrosshairCastFeedback(false) end
-                if AC.EndBDOCastFocus then AC.EndBDOCastFocus(false) end
-                if event == "UNIT_SPELLCAST_CHANNEL_STOP" and AC.OnSpellChannel then AC.OnSpellChannel(false) end
-            end
-        elseif event == "UNIT_COMBAT" then
-            if AC.OnBDOUnitCombat then
-                AC.OnBDOUnitCombat(arg1, arg2, arg3)
             end
         elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
             if AC.UpdateFocusNameplateMarker then AC.UpdateFocusNameplateMarker() end
@@ -198,7 +190,6 @@ function M:OnEnable()
         if not db or not db.enabled then return end
         AC.ReconcileFreeLook()
         if AC.UpdateCameraSituation then AC.UpdateCameraSituation() end
-        if AC.UpdateBDOMovement then AC.UpdateBDOMovement() end
         if AC.UpdateCrosshairReaction then AC.UpdateCrosshairReaction() end
         if AC.UpdateVignette then AC.UpdateVignette() end
         if AC.UpdateFocusNameplateMarker then AC.UpdateFocusNameplateMarker() end
@@ -217,7 +208,9 @@ local function DiagName(unit)
     local n = _G.UnitName(unit)
     if Azaath.IsSecret(n) then return "secreto" end
     local friend = _G.UnitIsFriend and _G.UnitIsFriend("player", unit)
+    local dead = _G.UnitIsDeadOrGhost and _G.UnitIsDeadOrGhost(unit)
     return tostring(n) .. (Azaath.IsSecret(friend) and "" or (friend and "(amigo)" or "(hostil)"))
+        .. ((not Azaath.IsSecret(dead) and dead) and "(morto)" or "")
 end
 
 local function DiagFoci()
@@ -250,17 +243,33 @@ if Azaath.commands then
     Azaath.commands.mira = function()
         local db = AC.DB()
         if not db then return end
+        local uiW = _G.UIParent and _G.UIParent:GetWidth() or 0
+        local uiH = _G.UIParent and _G.UIParent:GetHeight() or 0
         db.aimDiag = {
             date("%H:%M:%S") .. " CVars: Interact=" .. CVarV("SoftTargetInteract") .. " IRange=" .. CVarV("SoftTargetInteractRange")
                 .. " IArc=" .. CVarV("SoftTargetInteractArc") .. " Friend=" .. CVarV("SoftTargetFriend")
-                .. " Enemy=" .. CVarV("SoftTargetEnemy") .. " reticle=" .. tostring(db.reticleTargeting)
-                .. " hud=" .. tostring(db.interactionHUD),
+                .. " Enemy=" .. CVarV("SoftTargetEnemy") .. " ERange=" .. CVarV("SoftTargetEnemyRange")
+                .. " reticle=" .. tostring(db.reticleTargeting) .. " precision=" .. tostring(db.reticlePrecision)
+                .. " hud=" .. tostring(db.interactionHUD) .. " Y=" .. tostring(db.crosshairY)
+                .. " scale=" .. tostring(db.crosshairScale) .. " CurY=" .. CVarV("CursorCenteredYPos")
+                .. string.format(" UI=%.0fx%.0f", uiW, uiH),
         }
-        Azaath:Print("diagnóstico da mira por 15 s: entre no Mouse Look (V) e mire em NPCs aliados; depois /reload.")
+        Azaath:Print("diagnóstico da mira por 15 s: entre no Mouse Look (V) e mire nos alvos; depois /reload.")
         local last, t0 = nil, GetTime()
         local ticker
         ticker = C_Timer.NewTicker(0.25, function()
+            local cx, cy = _G.GetCursorPosition and _G.GetCursorPosition()
+            local uiScale = _G.UIParent and _G.UIParent:GetEffectiveScale() or 1
+            local curStr = (cx and cy) and string.format("%.1f,%.1f", cx / uiScale, cy / uiScale) or "?"
+            local ch = _G.AzaathUICrosshairFrame
+            local chStr = "?"
+            if ch and ch.GetCenter then
+                local fx, fy = ch:GetCenter()
+                local fs = ch:GetScale() or 1
+                if fx and fy then chStr = string.format("%.1f,%.1f", fx * fs, fy * fs) end
+            end
             local line = "ml=" .. tostring(_G.IsMouselooking and _G.IsMouselooking())
+                .. " cur=" .. curStr .. " ch=" .. chStr
                 .. " mouseover=" .. DiagName("mouseover") .. " softinteract=" .. DiagName("softinteract")
                 .. " softfriend=" .. DiagName("softfriend") .. " softenemy=" .. DiagName("softenemy")
                 .. " target=" .. DiagName("target") .. " foco=" .. DiagFoci()
@@ -274,4 +283,6 @@ if Azaath.commands then
             end
         end)
     end
+    _G.SLASH_AZAATHMIRA1 = "/mira"
+    _G.SlashCmdList.AZAATHMIRA = function() Azaath.commands.mira() end
 end

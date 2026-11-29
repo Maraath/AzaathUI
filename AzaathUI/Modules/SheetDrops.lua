@@ -1,18 +1,14 @@
 --[[----------------------------------------------------------------------------
     AzaathUI - Modules/SheetDrops.lua
-    Quinta aba do Santuário ("Drops"): O Relicário de Azaath
-      * Interface 1920x1080 escalonada usando as molduras, filigranas douradas,
-        aros de metal escuro (SlotBezel / SlotRimLine), feixes luminosos
-        (ClassicGlassH), gemas de CraftRings e ícones de SkillsIcons.
-      * Todos os filtros originais (Busca, Todo o Mundo / Zona Atual, Origens,
-        Categorias, Nível e Raridade) + Filtro em cascata por Tipo de Peça
-        (ex.: Placa > Capacete).
-      * Catálogo expansível: por padrão o Provador 3D fica oculto e o catálogo
-        ocupa todo o centro (3 colunas x 4 linhas = 12 cartas). Ao clicar em
-        "PROVADOR 3D", o catálogo retrai (2 colunas x 4 linhas = 8 cartas) e
-        exibe o modelo 3D no pedestal entre o catálogo e o códice.
-      * Motor de animação suave em OnUpdate para hover de cartas, mini-cards
-        de categorias, pílulas de filtro, fontes e botões de ação.
+    Quinta aba do Santuário ("Drops"): ESPÓLIO
+      * Arte nova (1920x1080): busca, escopo e origens na primeira linha;
+        nível e raridade na segunda; árvore de categorias à esquerda;
+        grade 3x4 de cartas no centro; à direita, direto sobre o fundo,
+        o card do item + ONDE OBTER + CHANCE DE DROP (sem moldura).
+      * O card do item lê o tooltip do cliente (dano/armadura, atributos,
+        efeitos, vínculo, requisito e preço de venda).
+      * O Provador 3D continua disponível: o botão no rodapé do card abre o
+        palco do modelo entre a lista reduzida (1 coluna) e o card de detalhes.
 ------------------------------------------------------------------------------]]
 
 local ADDON_NAME, Azaath = ...
@@ -40,6 +36,9 @@ local C = {
     GREEN   = { 0.32, 0.92, 0.48 },
 }
 
+C.cyan, C.cyanHi = C.CYAN, { 0.86, 0.96, 1.00 }
+C.gold, C.goldHi, C.cream = C.GOLD, C.GOLD_HI, C.CREAM
+
 local QUALITY_COLORS = {
     [0] = { 0.62, 0.62, 0.62 },
     [1] = { 0.95, 0.95, 0.95 },
@@ -59,26 +58,26 @@ local QUALITY_NAMES = {
 }
 
 local ORIGIN_FILTERS = {
-    { key = 0, text = "Todas Origens" },
-    { key = 1, text = "Mundo Aberto" },
-    { key = 2, text = "Masmorra/Raide" },
-    { key = 4, text = "Craftável" },
-    { key = 8, text = "Quests" },
+    { key = 0, text = "Todas Origens",  w = 152 },
+    { key = 1, text = "Mundo Aberto",   w = 150 },
+    { key = 2, text = "Masmorra/Raide", w = 172 },
+    { key = 4, text = "Craftável",      w = 126 },
+    { key = 8, text = "Quests",         w = 70 },
 }
 
 local LEVEL_FILTERS = {
-    { key = "all",   text = "Nv: Todos" },
-    { key = "1-20",  text = "1–20" },
-    { key = "21-40", text = "21–40" },
-    { key = "41-59", text = "41–59" },
-    { key = "60",    text = "60" },
+    { key = "all",   text = "Nv: Todos", w = 142 },
+    { key = "1-20",  text = "1–20",      w = 86 },
+    { key = "21-40", text = "21–40",     w = 96 },
+    { key = "41-59", text = "41–59",     w = 96 },
+    { key = "60",    text = "60",        w = 66 },
 }
 
 local QUALITY_FILTERS = {
-    { q = 0, text = "Todas",    gem = "GemTrivial", col = { 0.78, 0.84, 0.88 } },
-    { q = 2, text = "Incomum+", gem = "GemEasy",    col = { 0.28, 0.94, 0.44 } },
-    { q = 3, text = "Raro+",    gem = "GemTrivial", col = { 0.28, 0.68, 1.00 }, tint = { 0.25, 0.68, 1.00 } },
-    { q = 4, text = "Épico",    gem = "GemTrivial", col = { 0.80, 0.48, 1.00 }, tint = { 0.80, 0.42, 1.00 } },
+    { q = 0, text = "Todas",    gem = "GemTrivial", col = { 0.78, 0.84, 0.88 }, w = 106 },
+    { q = 2, text = "Incomum+", gem = "GemEasy",    col = { 0.28, 0.94, 0.44 }, w = 132 },
+    { q = 3, text = "Raro+",    gem = "GemTrivial", col = { 0.28, 0.68, 1.00 }, tint = { 0.25, 0.68, 1.00 }, w = 106 },
+    { q = 4, text = "Épico",    gem = "GemTrivial", col = { 0.80, 0.48, 1.00 }, tint = { 0.80, 0.42, 1.00 }, w = 104 },
 }
 
 -- Atlas de CraftFrames / CraftRings (idêntico a Professions.lua)
@@ -119,7 +118,7 @@ for i, k in ipairs({
     SKL_ICON[k] = i - 1
 end
 
-local MAX_CARDS = 12 -- 3 cols x 4 rows (expandido) ou 2 cols x 4 rows (com Provador 3D)
+local MAX_CARDS = 12 -- 3 cols x 4 rows (expandido) ou 1 col x 4 rows (com Provador 3D)
 local TREE_W, TREE_ROW_H, TREE_ROWS = 290, 30, 25 -- árvore de categorias (Azaath.ItemCats)
 local MAX_SRCS  = 3  -- cartões de fonte visíveis por página no Códice (com rolagem)
 
@@ -130,8 +129,8 @@ local U = {
     zoneOnly    = false,
     armor       = "all",
     slot        = "all",
-    cat         = "all",   -- ramo escolhido na árvore de categorias
-    expanded    = {},      -- ramos abertos
+    cat         = "weapon.1h", -- ramo escolhido na árvore de categorias
+    expanded    = { weapon = true, ["weapon.1h"] = true }, -- ramos abertos
     treeOff     = 0,
     counts      = {},      -- itens por ramo, com os outros filtros aplicados
     origin      = 0,
@@ -139,6 +138,8 @@ local U = {
     minQuality  = 0,
     selectedID  = nil,
     showTryOn   = false,
+    sortMode    = "chance",
+    detailOff   = 0,
     onlyPiece   = false,
     modelFacing = 0,
     lastList    = {},
@@ -258,7 +259,7 @@ local function ScanItemStats(itemID)
     end
     local lines = {}
     local n = scanTip:NumLines() or 0
-    for i = 2, min(n, 10) do
+    for i = 2, min(n, 22) do
         local fs = _G["AzaathUIDropsScanTipTextLeft" .. i]
         local txt = fs and fs:GetText()
         if txt and txt ~= "" then
@@ -360,7 +361,7 @@ local function ShowItemTooltip(owner, entry)
         end
         for k, s in ipairs(entry.list or {}) do
             if k > 3 then break end
-            local ch = s.vendor and "Loja" or (s.chance and s.chance > 0 and format("%.1f%%", s.chance) or "?")
+            local ch = s.vendor and "Loja" or (s.kind == "world_boe" and "BoE") or (s.chance and s.chance > 0 and format("%.1f%%", s.chance) or "?")
             GameTooltip:AddLine(format("%s (%s)", s.name, ch), 0.68, 0.74, 0.80)
         end
     end
@@ -639,35 +640,1455 @@ function H.Pill(parent, w, h, text, size, col, skinKey, scale, hoverKind)
 end
 
 --------------------------------------------------------------------------------
--- Atualização do Provador 3D & Códice da Relíquia
+-- Página "Espólio" — arte conceitual nova da aba Drops
+-- Layout 1920x1080: busca/origens/nível/raridade no topo, árvore à esquerda,
+-- grade de 3x4 no centro e, à direita, card + onde obter + chance de drop.
 --------------------------------------------------------------------------------
-local function UpdateTryOn(entry, meta)
+local DM = MEDIA_ROOT .. "Drops\\"
+local TEX = {
+    bg          = DM .. "DropBG",
+    search      = DM .. "DropSearch",
+    pill        = DM .. "DropPill",
+    pillOn      = DM .. "DropPillOn",
+    pillHover   = DM .. "DropPillHover",
+    panel       = DM .. "DropPanel",
+    row         = DM .. "DropRow",
+    rowSel      = DM .. "DropRowSel",
+    rowHover    = DM .. "DropRowHover",
+    card        = DM .. "DropCard",
+    cardOn      = DM .. "DropCardOn",
+    cardHover   = DM .. "DropCardHover",
+    cardAura    = DM .. "DropCardAura",
+    cardRarity  = DM .. "DropCardRarity",
+    head        = DM .. "DropHead",
+    body        = DM .. "DropBody",
+    box         = DM .. "DropBox",
+    slot        = DM .. "DropSlot",
+    slotFrame   = DM .. "DropSlotFrame",
+    slotRim     = DM .. "DropSlotRim",
+    saved       = DM .. "DropSaved",
+    savedOn     = DM .. "DropSavedOn",
+    actionBtn   = DM .. "DropActionBtn",
+    actionBtnOn = DM .. "DropActionBtnOn",
+    rings       = DM .. "DropRings",
+    icons       = DM .. "DropIcons",
+}
+
+-- parte útil de cada canvas (potência de 2) usada por SetTexCoord
+local UV = {
+    search    = { 940 / 1024, 88 / 128 },
+    pill      = { 448 / 512, 136 / 256 },
+    row       = { 568 / 1024, 56 / 64 },
+    rowSel    = { 584 / 1024, 72 / 128 },
+    card      = { 748 / 1024, 432 / 512 },
+    cardOn    = { 748 / 1024, 432 / 512 },
+    slotFrame = { 116 / 128, 116 / 128 },
+    slotRim   = { 124 / 128, 124 / 128 },
+    head      = { 804 / 1024, 172 / 256 },
+    body      = { 804 / 1024, 1268 / 2048 },
+    box       = { 192 / 256, 192 / 256 },
+    saved     = { 608 / 1024, 108 / 128 },
+    actionBtn = { 788 / 1024, 116 / 128 },
+    panel     = { 1, 1 },
+}
+
+local G = {
+    top = 92, row2 = 148, row2h = 34,
+    sideX = 36, sideY = 204, sideW = 300, sideH = 834,
+    treeY = 288, treeRow = 29, treeRows = 25,
+    centerX = 352, centerW = 1044, headY = 204,
+    cardY = 252, cardW = 338, cardH = 180, gapX = 15, gapY = 10,
+    panelX = 1414, panelW = 478,
+    detailX = 1452, detailW = 402, detailTopY = 92, detailY = 252, headH = 86, detailH = 740, cardViewH = 426,
+    srcY = 710, srcH = 88,
+    chanceY = 828, chanceH = 94,
+    tryY = 944, tryH = 46,
+    tryX = 712, tryYStage = 252, tryW = 684, tryHStage = 750,
+}
+
+local PaintTree, PaintCards, PaintDetail, PaintDetailLines, PaintSources, UpdateChance
+local BuildDetailData, UpdateFilterVisuals, UpdateTryOn, DoDivider, TreeRowsVisible
+
+local ICON = {
+    search = 0, globe = 1, chevron = 2, star = 3, diamond = 4, shield = 5, box = 6, coin = 7,
+    skull = 8, pin = 9, close = 10, sword = 11, coinGold = 8, coinSilver = 9, coinCopper = 10,
+}
+
+--------------------------------------------------------------------------------
+-- Helpers de textura / texto
+--------------------------------------------------------------------------------
+local function AddTex(parent, layer, sub, path, uv)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
+    t:SetTexture(path)
+    if uv then t:SetTexCoord(0, uv[1], 0, uv[2]) end
+    return t
+end
+
+local function SetIcon(tex, idx)
+    local col, row = idx % 8, floor(idx / 8)
+    tex:SetTexture(TEX.icons)
+    tex:SetTexCoord(col / 8, (col + 1) / 8, row / 8, (row + 1) / 8)
+end
+
+local function SetRing(tex, pct)
+    local i = max(0, min(25, floor((pct or 0) * 25 + 0.5)))
+    local col, row = i % 8, floor(i / 8)
+    tex:SetTexture(TEX.rings)
+    tex:SetTexCoord(col / 8, (col + 1) / 8, row / 8, (row + 1) / 8)
+    return i
+end
+
+local function Lbl(parent, text, font, size, color, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(font or U.fonts.B, size or 14, "")
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 0.92)
+    if text then fs:SetText(text) end
+    return fs
+end
+
+local function GradientTex(parent, x, y, w, h, stops, layer, sub)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+    t:SetPoint("TOPLEFT", x, y)
+    t:SetSize(w, h)
+    if #stops == 2 then
+        Azaath.Gradient(t, "VERTICAL", stops[1][1], stops[1][2], stops[1][3], stops[1][4],
+            stops[2][1], stops[2][2], stops[2][3], stops[2][4])
+    else
+        Azaath.Gradient(t, "HORIZONTAL", stops[1][1], stops[1][2], stops[1][3], stops[1][4],
+            stops[2][1], stops[2][2], stops[2][3], stops[2][4])
+    end
+    return t
+end
+
+-- 9 fatias a partir das texturas novas (canvas POT informado em px)
+local function NineSlice(f, path, cw, ch, u1, v1, m, layer, sub)
+    local L, SL = layer or "BACKGROUND", sub or 1
+    local sk = { t = {}, s = 1 }
+    for i = 1, 9 do sk.t[i] = f:CreateTexture(nil, L, nil, SL) end
+    local ml, mt, mr, mb = m, m, m, m
+    local u0, uEnd = 0, u1
+    local v0, vEnd = 0, v1
+    local u = { u0, u0 + ml * 2 / cw, uEnd - mr * 2 / cw, uEnd }
+    local v = { v0, v0 + mt * 2 / ch, vEnd - mb * 2 / ch, vEnd }
+    for i = 1, 9 do
+        local cx, cy = (i - 1) % 3 + 1, floor((i - 1) / 3) + 1
+        sk.t[i]:SetTexture(path)
+        sk.t[i]:SetTexCoord(u[cx], u[cx + 1], v[cy], v[cy + 1])
+    end
+    local dl, dt, dr, db = ml, mt, mr, mb
+    sk.t[1]:SetPoint("TOPLEFT", 0, 0); sk.t[1]:SetSize(dl, dt)
+    sk.t[3]:SetPoint("TOPRIGHT", 0, 0); sk.t[3]:SetSize(dr, dt)
+    sk.t[7]:SetPoint("BOTTOMLEFT", 0, 0); sk.t[7]:SetSize(dl, db)
+    sk.t[9]:SetPoint("BOTTOMRIGHT", 0, 0); sk.t[9]:SetSize(dr, db)
+    sk.t[2]:SetPoint("TOPLEFT", sk.t[1], "TOPRIGHT"); sk.t[2]:SetPoint("BOTTOMRIGHT", sk.t[3], "BOTTOMLEFT")
+    sk.t[8]:SetPoint("TOPLEFT", sk.t[7], "TOPRIGHT"); sk.t[8]:SetPoint("BOTTOMRIGHT", sk.t[9], "BOTTOMLEFT")
+    sk.t[4]:SetPoint("TOPLEFT", sk.t[1], "BOTTOMLEFT"); sk.t[4]:SetPoint("BOTTOMRIGHT", sk.t[7], "TOPRIGHT")
+    sk.t[6]:SetPoint("TOPLEFT", sk.t[3], "BOTTOMLEFT"); sk.t[6]:SetPoint("BOTTOMRIGHT", sk.t[9], "TOPRIGHT")
+    sk.t[5]:SetPoint("TOPLEFT", sk.t[1], "BOTTOMRIGHT"); sk.t[5]:SetPoint("BOTTOMRIGHT", sk.t[9], "TOPLEFT")
+    return sk
+end
+
+-- pílula de vidro com pontas fixas (3 fatias) e folga externa para sombra/brilho
+local function GlassPill(parent, w, h, text, size, on, font)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    local sc = h / 44
+    local pad = 12 * sc
+    local cap = min(36 * sc, (w + 2 * pad) * 0.5 - 0.5)
+    local uEnd, vEnd = UV.pill[1], UV.pill[2]
+    local uCap = 72 / 512
+    local uMid0, uMid1 = 220 / 512, 228 / 512
+
+    local function make3(layer, sub, blend)
+        local t = {
+            b:CreateTexture(nil, layer, nil, sub),
+            b:CreateTexture(nil, layer, nil, sub),
+            b:CreateTexture(nil, layer, nil, sub),
+        }
+        if blend then for i = 1, 3 do t[i]:SetBlendMode(blend) end end
+        t[1]:SetPoint("TOPLEFT", b, "TOPLEFT", -pad, pad)
+        t[1]:SetSize(cap, h + 2 * pad)
+        t[3]:SetPoint("TOPRIGHT", b, "TOPRIGHT", pad, pad)
+        t[3]:SetSize(cap, h + 2 * pad)
+        t[2]:SetPoint("TOPLEFT", t[1], "TOPRIGHT")
+        t[2]:SetPoint("BOTTOMRIGHT", t[3], "BOTTOMLEFT")
+        return t
+    end
+
+    local function apply3(t, path)
+        t[1]:SetTexture(path); t[1]:SetTexCoord(0, uCap, 0, vEnd)
+        t[2]:SetTexture(path); t[2]:SetTexCoord(uMid0, uMid1, 0, vEnd)
+        t[3]:SetTexture(path); t[3]:SetTexCoord(uEnd - uCap, uEnd, 0, vEnd)
+    end
+
+    b.tex = make3("BACKGROUND", 1)
+    b.hl = make3("BORDER", 2, "ADD")
+    apply3(b.hl, TEX.pillHover)
+    for i = 1, 3 do b.hl[i]:Hide() end
+
+    b.label = Lbl(b, text or "", font or U.fonts.B, size or 14, C.CREAM, "CENTER")
+    b.label:SetPoint("CENTER", 0, 0)
+    b.label:SetWidth(max(12, w - 12))
+    b.label:SetWordWrap(false)
+
+    function b:SetOn(state)
+        self.on = state and true or false
+        apply3(self.tex, self.on and TEX.pillOn or TEX.pill)
+        if self.hovered then
+            self.label:SetTextColor(1, 1, 1)
+            for i = 1, 3 do self.hl[i]:SetAlpha(self.on and 0.45 or 0.85); self.hl[i]:Show() end
+        else
+            local col = self.on and C.cyanHi or C.CREAM
+            self.label:SetTextColor(col[1], col[2], col[3])
+        end
+    end
+    b:SetOn(on)
+    b:SetScript("OnEnter", function(self)
+        self.hovered = true
+        self.label:SetTextColor(1, 1, 1)
+        for i = 1, 3 do self.hl[i]:SetAlpha(self.on and 0.45 or 0.85); self.hl[i]:Show() end
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.hovered = false
+        local col = self.on and C.cyanHi or C.CREAM
+        self.label:SetTextColor(col[1], col[2], col[3])
+        for i = 1, 3 do self.tex[i]:SetAlpha(1); self.hl[i]:Hide() end
+    end)
+    b:SetScript("OnMouseDown", function(self)
+        for i = 1, 3 do
+            self.tex[i]:SetAlpha(0.84)
+            if self.hovered then self.hl[i]:SetAlpha(0.25) end
+        end
+    end)
+    b:SetScript("OnMouseUp", function(self)
+        for i = 1, 3 do
+            self.tex[i]:SetAlpha(1)
+            if self.hovered then self.hl[i]:SetAlpha(self.on and 0.45 or 0.85) end
+        end
+    end)
+    return b
+end
+
+local function GlassBox(parent, w, h, layer, sub)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(w, h)
+    NineSlice(f, TEX.box, 256, 256, UV.box[1], UV.box[2], 7, layer or "BACKGROUND", sub or 1)
+    return f
+end
+
+local function GoldRule(parent, w, y)
+    local t = parent:CreateTexture(nil, "ARTWORK", nil, 2)
+    t:SetTexture(MEDIA_ROOT .. "Talents\\TalentRule")
+    t:SetTexCoord(0, 1, 0.15, 0.85)
+    t:SetSize(w, 12)
+    t:SetPoint("TOPLEFT", 14, -y)
+    t:SetVertexColor(0.62, 0.76, 0.86, 0.55)
+    return t
+end
+
+local function ScrollTree(delta)
+    U.treeOff = max(0, (U.treeOff or 0) - delta * 2)
+    PaintTree()
+end
+
+local function ScrollCatalog(delta)
+    local vis = (U.cols and U.cols * 4) or 12
+    local maxOff = max(0, #(U.lastList or {}) - vis)
+    U.offset = min(maxOff, max(0, (U.offset or 0) - delta * (U.cols or 3)))
+    PaintCards()
+end
+
+--------------------------------------------------------------------------------
+-- Barra superior (busca, escopo, origens, nível, raridade)
+--------------------------------------------------------------------------------
+local function BuildTopBar(art)
+    -- busca
+    local sb = CreateFrame("EditBox", nil, art)
+    sb:SetSize(470, 44)
+    sb:SetPoint("TOPLEFT", G.sideX, -G.top)
+    sb:SetAutoFocus(false)
+    sb:SetFont(U.fonts.B, 15, "")
+    sb:SetTextColor(0.96, 0.98, 1)
+    sb:SetTextInsets(38, 14, 0, 0)
+    sb:SetMaxLetters(60)
+    AddTex(sb, "BACKGROUND", 1, TEX.search, UV.search):SetAllPoints()
+    local glass = sb:CreateTexture(nil, "ARTWORK")
+    SetIcon(glass, ICON.search)
+    glass:SetSize(18, 18)
+    glass:SetPoint("LEFT", 14, 0)
+    glass:SetVertexColor(0.66, 0.74, 0.80)
+    local ph = Lbl(sb, "Buscar equipamento, chefe, zona ou receita...", U.fonts.B, 15, C.MUTED)
+    ph:SetPoint("LEFT", 38, 0)
+    sb.placeholder = ph
+    sb:SetScript("OnTextChanged", function(self)
+        local txt = self:GetText() or ""
+        ph:SetShown(txt == "")
+        U.query = txt
+        U.offset = 0
+        U.searchDirty = true
+    end)
+    sb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    sb:SetScript("OnEditFocusGained", function() U.searchFocus = true end)
+    sb:SetScript("OnEditFocusLost", function() U.searchFocus = false end)
+    U.searchBox = sb
+
+    -- escopo
+    local zone = GlassPill(art, 152, 44, "Todo o Mundo", 15, false)
+    zone:SetPoint("TOPLEFT", 518, -G.top)
+    local globe = zone:CreateTexture(nil, "ARTWORK")
+    SetIcon(globe, ICON.globe)
+    globe:SetSize(17, 17)
+    globe:SetPoint("LEFT", 18, 0)
+    globe:SetVertexColor(0.50, 0.83, 0.94)
+    zone.label:ClearAllPoints()
+    zone.label:SetPoint("LEFT", globe, "RIGHT", 9, 0)
+    zone.label:SetWidth(110)
+    zone.label:SetJustifyH("LEFT")
+    zone:SetScript("OnClick", function()
+        PlayClick()
+        U.zoneOnly = not U.zoneOnly
+        U.offset = 0
+        M:Refresh()
+    end)
+    U.zoneBtn = zone
+
+    -- origens
+    U.btns.origin = {}
+    local ox = 686
+    for i, d in ipairs(ORIGIN_FILTERS) do
+        local b = GlassPill(art, d.w or 150, 44, d.text, 15, false)
+        b:SetPoint("TOPLEFT", ox, -G.top)
+        b.val = d.key
+        b:SetScript("OnClick", function(self)
+            PlayClick()
+            U.origin = self.val
+            U.offset = 0
+            M:Refresh()
+        end)
+        U.btns.origin[i] = b
+        ox = ox + (d.w or 150) + 10
+    end
+
+    -- nível
+    local lvl = Lbl(art, "NÍVEL:", U.fonts.C, 15, C.goldHi)
+    lvl:SetPoint("TOPLEFT", G.sideX, -(G.row2 + 6))
+    U.btns.level = {}
+    local lx = 108
+    for i, d in ipairs(LEVEL_FILTERS) do
+        local b = GlassPill(art, d.w, G.row2h, d.text, 14, false)
+        b:SetPoint("TOPLEFT", lx, -G.row2)
+        b.val = d.key
+        b:SetScript("OnClick", function(self)
+            PlayClick()
+            U.level = self.val
+            U.offset = 0
+            M:Refresh()
+        end)
+        U.btns.level[i] = b
+        lx = lx + d.w + 10
+    end
+
+    -- raridade
+    local rar = Lbl(art, "RARIDADE:", U.fonts.C, 15, C.goldHi)
+    rar:SetPoint("TOPLEFT", 660, -(G.row2 + 6))
+    U.btns.qual = {}
+    local qx = 790
+    for i, d in ipairs(QUALITY_FILTERS) do
+        local b = GlassPill(art, d.w, G.row2h, d.text, 14, false)
+        b:SetPoint("TOPLEFT", qx, -G.row2)
+        b.val = d.q
+        b.col = d.col
+        local gem = b:CreateTexture(nil, "ARTWORK")
+        H.AtlasTex(gem, d.gem)
+        gem:SetSize(13, 15)
+        gem:SetPoint("LEFT", 14, 0)
+        if d.tint then gem:SetVertexColor(d.tint[1], d.tint[2], d.tint[3]) end
+        b.label:ClearAllPoints()
+        b.label:SetPoint("LEFT", gem, "RIGHT", 6, 0)
+        b.label:SetWidth(d.w - 40)
+        b.label:SetJustifyH("LEFT")
+        b:SetScript("OnClick", function(self)
+            PlayClick()
+            U.minQuality = self.val
+            U.offset = 0
+            M:Refresh()
+        end)
+        U.btns.qual[i] = b
+        qx = qx + d.w + 10
+    end
+
+    local sep = art:CreateTexture(nil, "ARTWORK")
+    sep:SetColorTexture(1, 1, 1, 1)
+    sep:SetPoint("TOPLEFT", G.sideX, -196)
+    sep:SetSize(1360, 1)
+    Azaath.Gradient(sep, "HORIZONTAL", 0.58, 0.74, 0.86, 0.22, 0.58, 0.74, 0.86, 0.02)
+end
+
+--------------------------------------------------------------------------------
+-- Árvore de categorias
+--------------------------------------------------------------------------------
+local function BuildSidebar(art)
+    local p = CreateFrame("Frame", nil, art)
+    p:SetPoint("TOPLEFT", G.sideX, -G.sideY)
+    p:SetSize(G.sideW, G.sideH)
+    U.sidePanel = p
+
+    NineSlice(p, TEX.panel, 128, 128, 1, 1, 6, "BACKGROUND", 0)
+
+    -- itens salvos
+    local saved = CreateFrame("Button", nil, p)
+    saved:SetSize(G.sideW - 12, 38)
+    saved:SetPoint("TOPLEFT", 6, -6)
+    saved.bg = AddTex(saved, "BACKGROUND", 1, TEX.saved, UV.saved)
+    saved.bg:SetPoint("TOPLEFT", -8, 8)
+    saved.bg:SetPoint("BOTTOMRIGHT", 8, -8)
+    saved.on = AddTex(saved, "BACKGROUND", 2, TEX.savedOn, UV.saved)
+    saved.on:SetPoint("TOPLEFT", -8, 8)
+    saved.on:SetPoint("BOTTOMRIGHT", 8, -8)
+    saved.on:Hide()
+    saved.hl = AddTex(saved, "BORDER", 3, TEX.savedOn, UV.saved)
+    saved.hl:SetBlendMode("ADD")
+    saved.hl:SetPoint("TOPLEFT", -8, 8)
+    saved.hl:SetPoint("BOTTOMRIGHT", 8, -8)
+    saved.hl:SetAlpha(0.28)
+    saved.hl:Hide()
+    local st = saved:CreateTexture(nil, "ARTWORK")
+    SetIcon(st, ICON.star)
+    st:SetSize(16, 16)
+    st:SetPoint("LEFT", 14, 0)
+    st:SetVertexColor(0.98, 0.88, 0.64)
+    local stTxt = Lbl(saved, "Itens salvos", U.fonts.B, 16, C.cream)
+    stTxt:SetPoint("LEFT", st, "RIGHT", 8, 0)
+    saved:SetScript("OnClick", function()
+        PlayClick()
+        U.cat = "fav"
+        U.offset = 0
+        M:Refresh()
+    end)
+    saved:SetScript("OnEnter", function(self)
+        stTxt:SetTextColor(1, 1, 1)
+        self.hl:Show()
+    end)
+    saved:SetScript("OnLeave", function(self)
+        stTxt:SetTextColor(C.cream[1], C.cream[2], C.cream[3])
+        self.hl:Hide()
+        self.bg:SetAlpha(1); self.on:SetAlpha(1)
+    end)
+    saved:SetScript("OnMouseDown", function(self) self.bg:SetAlpha(0.84); self.on:SetAlpha(0.84) end)
+    saved:SetScript("OnMouseUp", function(self) self.bg:SetAlpha(1); self.on:SetAlpha(1) end)
+    U.savedBtn = saved
+
+    -- todas as categorias
+    local allRow = CreateFrame("Button", nil, p)
+    allRow:SetSize(G.sideW - 16, 32)
+    allRow:SetPoint("TOPLEFT", 8, -48)
+    allRow.selBg = allRow:CreateTexture(nil, "BACKGROUND", nil, 1)
+    allRow.selBg:SetTexture(TEX.rowSel)
+    allRow.selBg:SetTexCoord(0, UV.rowSel[1], 0, UV.rowSel[2])
+    allRow.selBg:SetPoint("TOPLEFT", -4, 4)
+    allRow.selBg:SetPoint("BOTTOMRIGHT", 4, -4)
+    allRow.selBg:Hide()
+    allRow.hl = allRow:CreateTexture(nil, "BACKGROUND", nil, 2)
+    allRow.hl:SetTexture(TEX.rowHover)
+    allRow.hl:SetTexCoord(0, UV.row[1], 0, UV.row[2])
+    allRow.hl:SetAllPoints()
+    allRow.hl:Hide()
+    local allLbl = Lbl(allRow, "Todas as categorias", U.fonts.B, 16, { 0.90, 0.93, 0.96 })
+    allLbl:SetPoint("LEFT", 18, 0)
+    local allN = Lbl(allRow, "", U.fonts.B, 15, C.MUTED, "RIGHT")
+    allN:SetPoint("RIGHT", -11, 0)
+    allRow.count = allN
+    allRow:SetScript("OnClick", function()
+        PlayClick()
+        U.cat = "all"
+        U.offset = 0
+        M:Refresh()
+    end)
+    allRow:SetScript("OnEnter", function(self)
+        allLbl:SetTextColor(1, 1, 1)
+        if U.cat ~= "all" then self.hl:Show() end
+    end)
+    allRow:SetScript("OnLeave", function(self)
+        allLbl:SetTextColor(U.cat == "all" and 1 or 0.90, U.cat == "all" and 1 or 0.93, U.cat == "all" and 1 or 0.96)
+        self.hl:Hide()
+    end)
+    U.allRow = allRow
+
+    -- linhas da árvore
+    U.treeBtns = {}
+    for i = 1, G.treeRows do
+        local r = CreateFrame("Button", nil, p)
+        r:SetSize(G.sideW - 16, G.treeRow - 1)
+        r:SetPoint("TOPLEFT", 8, -(84 + (i - 1) * G.treeRow))
+        r.bg = AddTex(r, "BACKGROUND", 1, TEX.row, UV.row)
+        r.bg:SetAllPoints()
+        r.hl = AddTex(r, "BACKGROUND", 2, TEX.rowHover, UV.row)
+        r.hl:SetAllPoints()
+        r.hl:Hide()
+        r.selBg = AddTex(r, "BACKGROUND", 3, TEX.rowSel, UV.rowSel)
+        r.selBg:SetPoint("TOPLEFT", -4, 4)
+        r.selBg:SetPoint("BOTTOMRIGHT", 4, -4)
+        r.sign = Lbl(r, "", U.fonts.B, 15, { 0.81, 0.85, 0.89 })
+        r.sign:SetPoint("LEFT", 12, 0)
+        r.sign:SetWidth(16)
+        r.sign:SetJustifyH("CENTER")
+        r.label = Lbl(r, "", U.fonts.B, 15, { 0.86, 0.90, 0.94 })
+        r.label:SetPoint("LEFT", 34, 0)
+        r.label:SetWidth(190)
+        r.label:SetWordWrap(false)
+        r.count = Lbl(r, "", U.fonts.B, 15, C.MUTED, "RIGHT")
+        r.count:SetPoint("RIGHT", -11, 0)
+        r:SetScript("OnClick", function(self)
+            local n = self.node
+            if not n then return end
+            PlayClick()
+            if n.kids then
+                if U.cat == n.key then U.expanded[n.key] = not U.expanded[n.key] else U.expanded[n.key] = true end
+            end
+            U.cat = n.key
+            U.offset = 0
+            M:Refresh()
+        end)
+        r:EnableMouseWheel(true)
+        r:SetScript("OnMouseWheel", function(_, delta) ScrollTree(delta) end)
+        r:SetScript("OnEnter", function(self)
+            self.hovered = true
+            if self.label then self.label:SetTextColor(1, 1, 1) end
+            if self.hl and not (self.node and U.cat == self.node.key) then self.hl:Show() end
+        end)
+        r:SetScript("OnLeave", function(self)
+            self.hovered = false
+            if self.hl then self.hl:Hide() end
+            PaintTree()
+        end)
+        U.treeBtns[i] = r
+    end
+
+    p:EnableMouseWheel(true)
+    p:SetScript("OnMouseWheel", function(_, delta)
+        U.treeOff = max(0, U.treeOff - delta * 2)
+        PaintTree()
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- Cartões do catálogo
+--------------------------------------------------------------------------------
+local function CreateCard(art)
+    local c = CreateFrame("Button", nil, art)
+    c:SetSize(G.cardW, G.cardH)
+    c.bg = AddTex(c, "BACKGROUND", 0, TEX.card, UV.card)
+    c.bg:SetPoint("TOPLEFT", -18, 18)
+    c.bg:SetPoint("BOTTOMRIGHT", 18, -18)
+    c.on = AddTex(c, "BACKGROUND", 0, TEX.cardOn, UV.cardOn)
+    c.on:SetPoint("TOPLEFT", -18, 18)
+    c.on:SetPoint("BOTTOMRIGHT", 18, -18)
+    c.on:Hide()
+
+    c.rarWash = AddTex(c, "BACKGROUND", 2, TEX.cardRarity, UV.card)
+    c.rarWash:SetBlendMode("ADD")
+    c.rarWash:SetPoint("TOPLEFT", -18, 18)
+    c.rarWash:SetPoint("BOTTOMRIGHT", 18, -18)
+    c.rarWash:SetAlpha(0.22)
+
+    c.selAura = AddTex(c, "BORDER", 1, TEX.cardAura, UV.card)
+    c.selAura:SetBlendMode("ADD")
+    c.selAura:SetPoint("TOPLEFT", -18, 18)
+    c.selAura:SetPoint("BOTTOMRIGHT", 18, -18)
+    c.selAura:SetAlpha(0.55)
+    c.selAura:Hide()
+
+    c.selGlint = c:CreateTexture(nil, "OVERLAY", nil, 3)
+    c.selGlint:SetTexture(UF_MEDIA .. "ClassicGlassH")
+    c.selGlint:SetBlendMode("ADD")
+    c.selGlint:SetSize(96, 5)
+    c.selGlint:SetVertexColor(0.72, 0.96, 1.0, 0.70)
+    c.selGlint:SetPoint("TOP", c, "TOP", 0, 1)
+    c.selGlint:Hide()
+
+    c.hl = AddTex(c, "BORDER", 2, TEX.cardHover, UV.card)
+    c.hl:SetBlendMode("ADD")
+    c.hl:SetPoint("TOPLEFT", -18, 18)
+    c.hl:SetPoint("BOTTOMRIGHT", 18, -18)
+    c.hl:Hide()
+
+    c.slot = AddTex(c, "ARTWORK", 1, TEX.slot)
+    c.slot:SetSize(62, 62)
+    c.slot:SetPoint("TOPLEFT", 14, -15)
+    c.icon = c:CreateTexture(nil, "ARTWORK", nil, 2)
+    c.icon:SetSize(58, 58)
+    c.icon:SetPoint("TOPLEFT", c.slot, "TOPLEFT", 2, -2)
+    c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    c.slotFrame = AddTex(c, "ARTWORK", 3, TEX.slotFrame, UV.slotFrame)
+    c.slotFrame:SetAllPoints(c.icon)
+    c.slotRim = AddTex(c, "OVERLAY", 1, TEX.slotRim, UV.slotRim)
+    c.slotRim:SetAllPoints(c.slot)
+
+    c.name = Lbl(c, "", U.fonts.SB, 17, C.cream)
+    c.name:SetPoint("TOPLEFT", 90, -14)
+    c.name:SetWidth(G.cardW - 168)
+    c.name:SetWordWrap(false)
+    c.sub = Lbl(c, "", U.fonts.B, 14, { 0.85, 0.89, 0.93 })
+    c.sub:SetPoint("TOPLEFT", 90, -43)
+    c.sub:SetWidth(G.cardW - 168)
+    c.sub:SetWordWrap(false)
+
+    local il = GlassBox(c, 68, 24, "BACKGROUND", 3)
+    il:SetPoint("TOPLEFT", 90, -70)
+    c.ilvl = Lbl(il, "", U.fonts.B, 12.5, { 0.91, 0.86, 0.74 }, "CENTER")
+    c.ilvl:SetPoint("CENTER", 0, 0)
+
+    c.ring = c:CreateTexture(nil, "ARTWORK", nil, 3)
+    c.ring:SetSize(54, 54)
+    c.ring:SetPoint("TOPRIGHT", -12, -12)
+    c.ring:SetVertexColor(1, 1, 1, 0.95)
+    c.pct = Lbl(c, "", U.fonts.SB, 13.5, C.cyanHi, "CENTER")
+    c.pct:SetPoint("CENTER", c.ring, "CENTER", 0, 5)
+    c.cap = Lbl(c, "", U.fonts.B, 8.5, { 0.56, 0.85, 0.93 }, "CENTER")
+    c.cap:SetPoint("CENTER", c.ring, "CENTER", 0, -9)
+
+    c.favStar = c:CreateTexture(nil, "ARTWORK", nil, 2)
+    SetIcon(c.favStar, ICON.star)
+    c.favStar:SetSize(12, 12)
+    c.favStar:SetPoint("BOTTOMLEFT", 13, 12)
+    c.favStar:SetVertexColor(0.59, 0.66, 0.73)
+    c.favTxt = Lbl(c, "Favoritar", U.fonts.B, 13, { 0.81, 0.85, 0.89 })
+    c.favTxt:SetPoint("LEFT", c.favStar, "RIGHT", 6, 0)
+
+    c.tag = GlassBox(c, 80, 23, "BACKGROUND", 3)
+    c.tag:SetPoint("BOTTOMRIGHT", -12, 7)
+    c.tagTxt = Lbl(c.tag, "", U.fonts.B, 11.5, C.cyanHi, "CENTER")
+    c.tagTxt:SetPoint("CENTER", 0, 0)
+    c.tagTxt:SetWidth(74)
+
+    c:EnableMouseWheel(true)
+    c:SetScript("OnMouseWheel", function(_, delta) ScrollCatalog(delta) end)
+    c:SetScript("OnEnter", function(self)
+        self.hovered = true
+        if self.rec then ShowItemTooltip(self, self.rec.entry) end
+        if self.qc then
+            self.name:SetTextColor(min(1, self.qc[1] + 0.18), min(1, self.qc[2] + 0.18), min(1, self.qc[3] + 0.18))
+        end
+        self.hl:SetAlpha(self.isSelected and 0.45 or 0.85)
+        self.hl:Show()
+        self.rarWash:SetAlpha(0.32)
+        self.slotRim:SetAlpha(0.92)
+    end)
+    c:SetScript("OnLeave", function(self)
+        self.hovered = false
+        GameTooltip:Hide()
+        if self.qc then self.name:SetTextColor(self.qc[1], self.qc[2], self.qc[3]) end
+        self.hl:Hide()
+        self.rarWash:SetAlpha(self.isSelected and 0.28 or 0.20)
+        self.slotRim:SetAlpha(self.isSelected and 0.85 or 0.62)
+        self.bg:SetAlpha(1); self.on:SetAlpha(1)
+    end)
+    c:SetScript("OnMouseDown", function(self) self.bg:SetAlpha(0.86); self.on:SetAlpha(0.86) end)
+    c:SetScript("OnMouseUp", function(self) self.bg:SetAlpha(1); self.on:SetAlpha(1) end)
+    c:SetScript("OnClick", function(self)
+        if not self.rec then return end
+        PlayClick()
+        if _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") then
+            LinkItemToChat(self.rec.entry)
+            return
+        end
+        U.selectedID = self.rec.entry.id
+        U.detailOff = 0
+        PaintCards()
+    end)
+    c:Hide()
+    return c
+end
+
+local function BuildCatalog(art)
+    local t = Lbl(art, "ESPÓLIO", U.fonts.CB, 21, C.cream)
+    t:SetPoint("TOPLEFT", G.centerX, -G.headY)
+    U.title = t
+    U.titleCount = Lbl(art, "", U.fonts.B, 15, { 0.50, 0.83, 0.94 })
+    U.titleCount:SetPoint("LEFT", t, "RIGHT", 13, -2)
+
+    U.sortBtn = GlassPill(art, 156, 34, "MAIOR %", 14, false)
+    U.sortBtn:SetPoint("TOPLEFT", 1240, -(G.headY + 2))
+    local chev = U.sortBtn:CreateTexture(nil, "ARTWORK")
+    SetIcon(chev, ICON.chevron)
+    chev:SetSize(11, 11)
+    chev:SetPoint("RIGHT", -14, 0)
+    chev:SetVertexColor(0.81, 0.86, 0.90)
+    U.sortBtn.label:ClearAllPoints()
+    U.sortBtn.label:SetPoint("LEFT", 18, 0)
+    U.sortBtn.label:SetWidth(106)
+    U.sortBtn.label:SetJustifyH("LEFT")
+    U.sortBtn:SetScript("OnClick", function()
+        PlayClick()
+        if U.sortMode == "chance" then U.sortMode = "chanceAsc"
+        elseif U.sortMode == "chanceAsc" then U.sortMode = "name"
+        else U.sortMode = "chance" end
+        U.offset = 0
+        M:Refresh()
+    end)
+
+    -- rolagem do catálogo (fica abaixo dos cards; o clique continua neles)
+    local wheel = CreateFrame("Frame", nil, art)
+    wheel:SetPoint("TOPLEFT", G.centerX, -G.cardY)
+    wheel:SetSize(G.centerW, 4 * (G.cardH + G.gapY) - G.gapY)
+    wheel:EnableMouseWheel(true)
+    wheel:SetScript("OnMouseWheel", function(_, delta) ScrollCatalog(delta) end)
+    wheel:SetFrameLevel(max(0, art:GetFrameLevel() - 1))
+    U.wheel = wheel
+
+
+    U.cards = {}
+    for i = 1, MAX_CARDS do
+        U.cards[i] = CreateCard(art)
+    end
+
+    U.emptyList = Lbl(art, "Nenhuma relíquia encontrada com estes filtros.", U.fonts.C, 18, C.MUTED, "CENTER")
+    U.emptyList:SetPoint("TOPLEFT", G.centerX + 20, -520)
+    U.emptyList:SetWidth(600)
+    U.emptyList:SetWordWrap(true)
+    U.emptyList:Hide()
+
+
+    U.scrollTrack = art:CreateTexture(nil, "ARTWORK")
+    U.scrollTrack:SetColorTexture(1, 1, 1, 0.06)
+    U.scrollThumb = art:CreateTexture(nil, "ARTWORK")
+    U.scrollThumb:SetColorTexture(C.cyan[1], C.cyan[2], C.cyan[3], 0.85)
+    U.scrollThumb:SetWidth(4)
+end
+
+--------------------------------------------------------------------------------
+-- Painel direito: card de detalhes, onde obter e chance (sem moldura)
+--------------------------------------------------------------------------------
+local function BuildDetail(art)
+    local f = CreateFrame("Frame", nil, art)
+    f:SetPoint("TOPLEFT", G.panelX, 0)
+    f:SetSize(G.panelW, 1080)
+    U.panel = f
+
+    -- O card do item é o MESMO card do addon (Modules/ItemCard.lua).
+    -- Um recorte de 402x440 acomoda o card (o miolo rola quando o item tem muitas linhas).
+    local view = CreateFrame("Frame", nil, f)
+    view:SetPoint("TOPLEFT", G.detailX - G.panelX, -G.detailY)
+    view:SetSize(G.detailW, G.cardViewH)
+    if view.SetClipsChildren then view:SetClipsChildren(true) end
+    U.cardView = view
+
+    local function ScrollCard(delta)
+        local maxOff = max(0, (U.cardH or 0) - (U.cardViewH or G.cardViewH))
+        U.cardOff = min(maxOff, max(0, (U.cardOff or 0) - delta * 28))
+        if U.itemCard then
+            U.itemCard:ClearAllPoints()
+            U.itemCard:SetPoint("TOPLEFT", view, "TOPLEFT", U.cardX or 0, U.cardOff or 0)
+        end
+    end
+    view:EnableMouseWheel(true)
+    view:SetScript("OnMouseWheel", function(_, delta) ScrollCard(delta) end)
+
+    local IC = Azaath:GetModule("ItemCard")
+    if IC and IC.NewPanelCard then
+        U.itemCard = IC:NewPanelCard(view)
+        U.itemCard:EnableMouseWheel(true)
+        U.itemCard:SetScript("OnMouseWheel", function(_, delta) ScrollCard(delta) end)
+    end
+    U.cardMsg = Lbl(view, "", U.fonts.B, 13, C.MUTED, "CENTER")
+    U.cardMsg:SetPoint("TOP", view, "TOP", 0, -46)
+    U.cardMsg:SetWidth(G.detailW - 40)
+    U.cardMsg:Hide()
+
+    -- ONDE OBTER
+    DoDivider(f, "ONDE OBTER", G.srcY - 14)
+    local srcBox = GlassBox(f, G.detailW - 28, G.srcH, "ARTWORK", 3)
+    U.srcBox = srcBox
+    srcBox:SetPoint("TOPLEFT", G.detailX - G.panelX + 14, -G.srcY)
+    U.srcSlot = AddTex(srcBox, "ARTWORK", 4, TEX.slot)
+    U.srcSlot:SetSize(56, 56)
+    U.srcSlot:SetPoint("TOPLEFT", 12, -16)
+    U.srcIcon = srcBox:CreateTexture(nil, "ARTWORK", nil, 5)
+    U.srcIcon:SetSize(32, 32)
+    U.srcIcon:SetPoint("CENTER", U.srcSlot, "CENTER", 0, 0)
+    U.srcTag = GlassBox(srcBox, 108, 26, "BACKGROUND", 2)
+    U.srcTag:SetPoint("TOPRIGHT", -12, -12)
+    U.srcTagTxt = Lbl(U.srcTag, "", U.fonts.B, 13.5, { 0.96, 0.88, 0.68 }, "CENTER")
+    U.srcTagTxt:SetPoint("CENTER", 0, 0)
+    U.srcTagTxt:SetWidth(98)
+    U.srcName = Lbl(srcBox, "", U.fonts.SB, 19, { 0.96, 0.98, 1.00 })
+    U.srcName:SetPoint("TOPLEFT", 80, -10)
+    U.srcName:SetWidth(G.detailW - 216)
+    U.srcName:SetWordWrap(false)
+    U.srcL1 = Lbl(srcBox, "", U.fonts.B, 15.5, { 0.82, 0.88, 0.94 })
+    U.srcL1:SetPoint("TOPLEFT", U.srcName, "BOTTOMLEFT", 0, -4)
+    U.srcL1:SetWidth(G.detailW - 120)
+    U.srcL1:SetWordWrap(false)
+    U.srcL2 = Lbl(srcBox, "", U.fonts.B, 14, { 0.70, 0.78, 0.86 })
+    U.srcL2:SetPoint("TOPLEFT", U.srcL1, "BOTTOMLEFT", 0, -2)
+    U.srcL2:SetWidth(G.detailW - 120)
+    U.srcL2:SetWordWrap(false)
+
+    -- CHANCE DE DROP
+    DoDivider(f, "CHANCE DE DROP", G.chanceY - 14)
+    local chanceBox = GlassBox(f, G.detailW - 28, G.chanceH, "ARTWORK", 3)
+    chanceBox:SetPoint("TOPLEFT", G.detailX - G.panelX + 14, -G.chanceY)
+    U.chanceRing = chanceBox:CreateTexture(nil, "ARTWORK", nil, 4)
+    U.chanceRing:SetSize(68, 68)
+    U.chanceRing:SetPoint("TOPLEFT", 12, -13)
+    U.chancePct = Lbl(chanceBox, "", U.fonts.SB, 17, { 0.96, 0.98, 1.00 }, "CENTER")
+    U.chancePct:SetPoint("CENTER", U.chanceRing, "CENTER", 0, 0)
+    U.chanceLabel = Lbl(chanceBox, "", U.fonts.SB, 19, { 0.96, 0.98, 1.00 })
+    U.chanceLabel:SetPoint("TOPLEFT", 92, -13)
+    U.chanceLabel:SetWidth(G.detailW - 134)
+    U.chanceLabel:SetWordWrap(false)
+    U.chanceSub = Lbl(chanceBox, "", U.fonts.B, 15.5, { 0.80, 0.86, 0.92 })
+    U.chanceSub:SetPoint("TOPLEFT", U.chanceLabel, "BOTTOMLEFT", 0, -4)
+    U.chanceSub:SetWidth(G.detailW - 134)
+    U.chanceSub:SetWordWrap(false)
+    local barBg = chanceBox:CreateTexture(nil, "ARTWORK", nil, 2)
+    barBg:SetColorTexture(0.06, 0.12, 0.18, 0.95)
+    barBg:SetPoint("TOPLEFT", 92, -68)
+    barBg:SetSize(G.detailW - 28 - 104, 9)
+    U.chanceBarBg = barBg
+    U.chanceBar = chanceBox:CreateTexture(nil, "ARTWORK", nil, 3)
+    U.chanceBar:SetColorTexture(1, 1, 1, 1)
+    U.chanceBar:SetPoint("TOPLEFT", barBg, "TOPLEFT", 0, 0)
+    U.chanceBar:SetHeight(9)
+    Azaath.Gradient(U.chanceBar, "HORIZONTAL", 0.56, 0.91, 1.0, 1, 0.31, 0.78, 0.91, 1)
+
+    -- botão do provador 3D
+    local tb = CreateFrame("Button", nil, f)
+    tb:SetSize(G.detailW - 28, G.tryH)
+    tb:SetPoint("TOPLEFT", G.detailX - G.panelX + 14, -G.tryY)
+    tb.bg = AddTex(tb, "BACKGROUND", 1, TEX.actionBtn, UV.actionBtn)
+    tb.bg:SetPoint("TOPLEFT", -10, 10)
+    tb.bg:SetPoint("BOTTOMRIGHT", 10, -10)
+    tb.on = AddTex(tb, "BACKGROUND", 2, TEX.actionBtnOn, UV.actionBtn)
+    tb.on:SetPoint("TOPLEFT", -10, 10)
+    tb.on:SetPoint("BOTTOMRIGHT", 10, -10)
+    tb.on:Hide()
+    tb.hl = AddTex(tb, "BORDER", 3, TEX.actionBtnOn, UV.actionBtn)
+    tb.hl:SetBlendMode("ADD")
+    tb.hl:SetPoint("TOPLEFT", -10, 10)
+    tb.hl:SetPoint("BOTTOMRIGHT", 10, -10)
+    tb.hl:SetAlpha(0.30)
+    tb.hl:Hide()
+    tb.txt = Lbl(tb, "PROVADOR 3D", U.fonts.C, 16, { 0.96, 0.90, 0.75 }, "CENTER")
+    tb.txt:SetPoint("CENTER", tb, "CENTER", 13, 0)
+    local ti = tb:CreateTexture(nil, "ARTWORK", nil, 2)
+    SetIcon(ti, ICON.box)
+    ti:SetSize(20, 20)
+    ti:SetPoint("RIGHT", tb.txt, "LEFT", -10, 0)
+    ti:SetVertexColor(0.95, 0.87, 0.66)
+    tb:SetScript("OnEnter", function(self)
+        self.txt:SetTextColor(1, 1, 1)
+        self.hl:Show()
+    end)
+    tb:SetScript("OnLeave", function(self)
+        local col = U.showTryOn and C.cyanHi or { 0.95, 0.89, 0.74 }
+        self.txt:SetTextColor(col[1], col[2], col[3])
+        self.hl:Hide()
+        self.bg:SetAlpha(1); self.on:SetAlpha(1)
+    end)
+    tb:SetScript("OnMouseDown", function(self) self.bg:SetAlpha(0.84); self.on:SetAlpha(0.84) end)
+    tb:SetScript("OnMouseUp", function(self) self.bg:SetAlpha(1); self.on:SetAlpha(1) end)
+    tb:SetScript("OnClick", function()
+        PlayClick()
+        U.showTryOn = not U.showTryOn
+        if U.showTryOn and U.selectedID and U.lastList then
+            for idx = 1, #U.lastList do
+                if U.lastList[idx].entry.id == U.selectedID then
+                    if idx < (U.offset or 0) + 1 or idx > (U.offset or 0) + 4 then
+                        U.offset = max(0, min(max(0, #U.lastList - 4), idx - 1))
+                    end
+                    break
+                end
+            end
+        end
+        M:Refresh()
+    end)
+    U.tryBtn = tb
+end
+
+local function DoDividerImpl(f, text, y)
+    local px = G.detailX - G.panelX
+    local lbl = Lbl(f, text, U.fonts.C, 15, C.cream, "CENTER")
+    lbl:SetPoint("TOPLEFT", px, -(y - 10))
+    lbl:SetWidth(G.detailW)
+    local half = lbl:GetStringWidth() / 2 + 14
+    local lineW = max(16, G.detailW / 2 - half - 16)
+    local l = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    l:SetPoint("TOPLEFT", px + 16, -y)
+    l:SetSize(lineW, 1)
+    l:SetColorTexture(0.59, 0.74, 0.86, 0.22)
+    local r = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    r:SetPoint("TOPRIGHT", f, "TOPLEFT", px + G.detailW - 16, -y)
+    r:SetSize(lineW, 1)
+    r:SetColorTexture(0.59, 0.74, 0.86, 0.22)
+    return lbl
+end
+DoDivider = DoDividerImpl
+
+--------------------------------------------------------------------------------
+-- Provador 3D (entre a lista reduzida e o card de detalhes)
+--------------------------------------------------------------------------------
+local function BuildTryOn(art)
+    local st = CreateFrame("Frame", nil, art)
+    st:SetPoint("TOPLEFT", G.tryX, -G.tryYStage)
+    st:SetSize(G.tryW, G.tryHStage)
+    st:SetFrameLevel(art:GetFrameLevel() + 3)
+    st:EnableMouse(true)
+    st:Hide()
+    U.tryOnStage = st
+
+    local bg = st:CreateTexture(nil, "BACKGROUND", nil, 0)
+    bg:SetColorTexture(1, 1, 1, 1)
+    bg:SetAllPoints()
+    Azaath.Gradient(bg, "VERTICAL", 0.031, 0.067, 0.110, 0.985, 0.024, 0.051, 0.086, 0.99)
+    NineSlice(st, TEX.panel, 128, 128, 1, 1, 6, "BORDER", 1)
+
+    local hdr = Lbl(st, "PROVADOR 3D", U.fonts.C, 18, C.goldHi, "CENTER")
+    hdr:SetPoint("TOP", 0, -16)
+    st.itemSub = Lbl(st, "", U.fonts.SB, 15, C.goldHi, "CENTER")
+    st.itemSub:SetPoint("TOP", hdr, "BOTTOM", 0, -6)
+    st.itemSub:SetWidth(G.tryW - 60)
+    st.itemSub:SetWordWrap(false)
+
+    local aura = st:CreateTexture(nil, "BACKGROUND", nil, 1)
+    aura:SetTexture(MEDIA_ROOT .. "Glow")
+    aura:SetBlendMode("ADD")
+    aura:SetSize(480, 480)
+    aura:SetPoint("CENTER", 0, 10)
+    aura:SetVertexColor(0.30, 0.85, 1.0, 0.22)
+    st.aura = aura
+
+    local okM, model = pcall(CreateFrame, "DressUpModel", nil, st)
+    if not okM or not model or not model.TryOn then
+        if model and model.Hide then pcall(model.Hide, model) end
+        okM, model = pcall(CreateFrame, "PlayerModel", nil, st)
+    end
+    local isGlobalModel = okM and (model == _G.DressUpModel)
+    if okM and model then
+        model:EnableMouse(true)
+        model:EnableMouseWheel(true)
+        local origScripts = {}
+        if isGlobalModel and model.GetScript then
+            for _, ev in ipairs({ "OnMouseDown", "OnMouseUp", "OnUpdate", "OnMouseWheel" }) do
+                origScripts[ev] = model:GetScript(ev)
+            end
+        end
+        model:SetScript("OnMouseDown", function(self)
+            self.dragX = _G.GetCursorPosition and _G.GetCursorPosition() or nil
+        end)
+        model:SetScript("OnMouseUp", function(self) self.dragX = nil end)
+        model:SetScript("OnUpdate", function(self)
+            if not (self.dragX and _G.GetCursorPosition) then return end
+            local x = _G.GetCursorPosition()
+            U.modelFacing = U.modelFacing + (x - self.dragX) * 0.018
+            self.dragX = x
+            if self.SetFacing then pcall(self.SetFacing, self, U.modelFacing) end
+        end)
+        model:SetScript("OnMouseWheel", function(self, delta)
+            U.modelZoom = max(0.6, min(1.6, (U.modelZoom or 1.0) - delta * 0.08))
+            if self.SetCamDistanceScale then pcall(self.SetCamDistanceScale, self, U.modelZoom) end
+        end)
+        st.model = model
+        st.unitDirty = true
+        if isGlobalModel then
+            local savedParent = model:GetParent()
+            st:HookScript("OnShow", function()
+                model:SetParent(st)
+                model:ClearAllPoints()
+                model:SetSize(520, 580)
+                model:SetPoint("TOP", st, "TOP", 0, -88)
+                model:SetFrameLevel(st:GetFrameLevel() + 2)
+                model:Show()
+                st.unitDirty = true
+                UpdateTryOn(U.selEntry, U.selMeta)
+            end)
+            st:HookScript("OnHide", function()
+                if model:GetParent() == st then
+                    for ev, fn in pairs(origScripts) do model:SetScript(ev, fn) end
+                    model:SetParent(savedParent or UIParent)
+                    model:ClearAllPoints()
+                    model:SetAllPoints()
+                end
+            end)
+        else
+            model:SetSize(520, 580)
+            model:SetPoint("TOP", st, "TOP", 0, -88)
+            model:SetFrameLevel(st:GetFrameLevel() + 2)
+            model:Show()
+            st:HookScript("OnShow", function()
+                model:Show()
+                st.unitDirty = true
+                UpdateTryOn(U.selEntry, U.selMeta)
+            end)
+            st:HookScript("OnHide", function() model:Hide() end)
+        end
+    end
+
+    st.noEquip = Lbl(st, "Visualização disponível apenas para armas e armaduras", U.fonts.B, 12, C.MUTED, "CENTER")
+    st.noEquip:SetPoint("TOP", st.itemSub, "BOTTOM", 0, -6)
+    st.noEquip:Hide()
+
+    st.cmpText = Lbl(st, "", U.fonts.B, 12, C.TEXT_HI, "CENTER")
+    st.cmpText:SetPoint("BOTTOM", st, "BOTTOM", 0, 58)
+    st.cmpText:SetWidth(G.tryW - 48)
+    st.cmpText:SetWordWrap(false)
+
+    local bar = CreateFrame("Frame", nil, st)
+    bar:SetPoint("BOTTOM", st, "BOTTOM", 0, 16)
+    bar:SetSize(412, 36)
+
+    local rotL = GlassPill(bar, 44, 34, "<", 14, false); rotL:SetPoint("LEFT", 0, 0)
+    local spin = GlassPill(bar, 90, 34, "GIRAR", 11, false); spin:SetPoint("LEFT", rotL, "RIGHT", 8, 0)
+    local rotR = GlassPill(bar, 44, 34, ">", 14, false); rotR:SetPoint("LEFT", spin, "RIGHT", 8, 0)
+    local only = GlassPill(bar, 104, 34, "SÓ A PEÇA", 11, false); only:SetPoint("LEFT", rotR, "RIGHT", 10, 0)
+    local close = GlassPill(bar, 96, 34, "FECHAR", 11, false); close:SetPoint("LEFT", only, "RIGHT", 8, 0)
+    U.tryOnly = only
+
+    rotL:SetScript("OnClick", function()
+        PlayClick()
+        U.modelFacing = U.modelFacing - 0.55
+        if st.model and st.model.SetFacing then pcall(st.model.SetFacing, st.model, U.modelFacing) end
+    end)
+    rotR:SetScript("OnClick", function()
+        PlayClick()
+        U.modelFacing = U.modelFacing + 0.55
+        if st.model and st.model.SetFacing then pcall(st.model.SetFacing, st.model, U.modelFacing) end
+    end)
+    spin:SetScript("OnClick", function()
+        PlayClick()
+        U.modelFacing = U.modelFacing + math.pi
+        if st.model and st.model.SetFacing then pcall(st.model.SetFacing, st.model, U.modelFacing) end
+    end)
+    st.onlyBtn = only
+    only:SetScript("OnClick", function()
+        PlayClick()
+        U.onlyPiece = not U.onlyPiece
+        only:SetOn(U.onlyPiece)
+        st.unitDirty = true
+        UpdateTryOn(U.selEntry, U.selMeta)
+    end)
+    close:SetScript("OnClick", function()
+        PlayClick()
+        U.showTryOn = false
+        M:Refresh()
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- Pintura (filtros, árvore, cards, detalhe)
+--------------------------------------------------------------------------------
+local function TranslateQuality(q)
+    local n = QUALITY_NAMES[q] or ""
+    if n == "Épico" then return "ÉPICO" end
+    if n == "Raro" then return "RARO" end
+    if n == "Incomum" then return "INCOMUM" end
+    if n == "Comum" then return "COMUM" end
+    if n == "Lendário" then return "LENDÁRIO" end
+    return Azaath.Upper(n)
+end
+
+function PaintTree()
+    local Cats = Azaath.ItemCats
+    local idr = Azaath:GetModule("ItemDrops")
+    local pt = not (idr and idr.IsPt) or idr.IsPt()
+    local rows = TreeRowsVisible()
+    U.treeRows = rows
+    U.treeOff = min(max(0, #rows - G.treeRows), max(0, U.treeOff or 0))
+    for i = 1, G.treeRows do
+        local r, n = U.treeBtns[i], rows[i + U.treeOff]
+        r.node = n
+        if n then
+            local special = n.key == "all" or n.key == "fav"
+            local d = special and 0 or (n.depth + 1)
+            local label = n.key == "fav" and (pt and "Itens salvos" or "Saved items")
+                or n.key == "all" and (pt and "Todas as categorias" or "All categories")
+                or Cats.Label(n, pt)
+            r.label:SetText(label)
+            local cnt = U.counts and U.counts[n.key] or 0
+            r.count:SetText(cnt > 0 and tostring(cnt) or "")
+            local sel = U.cat == n.key
+            local top = special or n.depth == 0
+            r.bg:SetShown(top and not sel)
+            r.selBg:SetShown(sel)
+            if r.hl then r.hl:SetShown(r.hovered and not sel) end
+            if n.kids then
+                r.sign:SetText(U.expanded[n.key] and "−" or "+")
+            else
+                r.sign:SetText("−")
+            end
+            local indent = (d - 1) * 14
+            r.sign:ClearAllPoints(); r.sign:SetPoint("LEFT", 12 + indent, 0)
+            r.label:ClearAllPoints(); r.label:SetPoint("LEFT", 34 + indent, 0)
+            if sel then
+                r.label:SetTextColor(1, 1, 1)
+            elseif r.hovered then
+                r.label:SetTextColor(1, 1, 1)
+            else
+                r.label:SetTextColor(0.86, 0.90, 0.94)
+            end
+            r.count:SetTextColor(sel and 0.92 or 0.58, sel and 0.96 or 0.65, sel and 1 or 0.73)
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    if U.allRow then
+        local n = U.counts and U.counts["all"] or 0
+        local onAll = U.cat == "all"
+        U.allRow.count:SetText(n > 0 and tostring(n) or "")
+        U.allRow.selBg:SetShown(onAll)
+        if U.allRow.hl and onAll then U.allRow.hl:Hide() end
+        U.allRow.count:SetTextColor(onAll and 0.92 or 0.58, onAll and 0.96 or 0.65, onAll and 1 or 0.73)
+    end
+    if U.savedBtn then
+        local on = U.cat == "fav"
+        if U.savedBtn.on then U.savedBtn.on:SetShown(on) end
+        if U.savedBtn.bg then U.savedBtn.bg:SetShown(not on) end
+    end
+end
+
+function PaintCards()
+    local list = U.lastList or {}
+    local cols = U.showTryOn and 1 or 3
+    U.cols = cols
+    local vis = cols * 4
+    U.visibleCards = vis
+    local maxOff = max(0, #list - vis)
+    U.offset = min(maxOff, max(0, U.offset or 0))
+
+    local selectedEntry
+    if #list > 0 then
+        for i = 1, #list do
+            if list[i].entry.id == U.selectedID then selectedEntry = list[i].entry break end
+        end
+        if not selectedEntry then
+            selectedEntry = list[1].entry
+            U.selectedID = selectedEntry.id
+            U.detailOff = 0
+        end
+    end
+    U.selEntry = selectedEntry
+
+    local visibleIDs = {}
+    for i = 1, MAX_CARDS do
+        local c = U.cards[i]
+        local rec = (vis > 0 and i <= vis) and list[U.offset + i] or nil
+        if rec then
+            local it, src = rec.entry, rec.best
+            visibleIDs[it.id] = true
+            local meta = GetItemMeta(it.id, it.quality)
+            local qc = QUALITY_COLORS[meta.quality] or QUALITY_COLORS[1]
+            local col, row = (i - 1) % cols, floor((i - 1) / cols)
+            c.rec = rec
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", G.centerX + col * (G.cardW + G.gapX), -(G.cardY + row * (G.cardH + G.gapY)))
+            c.icon:SetTexture(meta.icon)
+            c.qc = qc
+            c.name:SetText(ItemName(it, meta))
+            c.name:SetTextColor(qc[1], qc[2], qc[3])
+            local slotStr = (meta.slot and meta.slot ~= "" and meta.slot) or meta.subType or meta.type or ""
+            local subStr = (meta.subType and meta.subType ~= "" and meta.subType) or meta.type or ""
+            c.sub:SetText(subStr .. (slotStr ~= "" and (" · " .. slotStr) or ""))
+            local ilvl = meta.iLevel or it.iLvl or 0
+            c.ilvl:SetText("iLvl " .. ilvl)
+            local ch = (src and src.kind == "craft" and 100) or (src and src.vendor and 0) or (src and src.chance) or 0
+            local pct = (ch or 0) / 100
+            SetRing(c.ring, pct)
+            if src and src.vendor and not src.chance then
+                c.pct:SetText("LOJA")
+                c.cap:SetText("")
+            elseif src and src.kind == "craft" and not src.chance then
+                c.pct:SetText("100%")
+                c.cap:SetText("OFÍCIO")
+            else
+                c.pct:SetText(format("%.1f%%", (src and src.chance) or 0))
+                c.cap:SetText(TranslateQuality(meta.quality))
+            end
+            c.pct:SetTextColor(0.90, 0.96, 1)
+            -- local da fonte
+            local tag, tagCol = "MUNDO", C.cyanHi
+            if src then
+                if src.kind == "craft" then tag, tagCol = "OFÍCIO", C.goldHi
+                elseif src.kind == "quest" then tag, tagCol = "MISSÃO", { 0.40, 0.90, 0.55 }
+                elseif src.vendor then tag, tagCol = "LOJA", C.cyanHi
+                elseif src.kind == "instance" then tag, tagCol = "MASMORRA", { 0.62, 0.72, 0.80 }
+                elseif src.kind == "recipe" then tag, tagCol = "RECEITA", C.goldHi end
+            end
+            local locName = (src and src.name) or ""
+            if src and src.kind == "instance" and src.map then locName = MapName(src.map) end
+            if #locName > 18 then locName = locName:sub(1, 17) .. "…" end
+            c.tagTxt:SetText(locName ~= "" and locName or tag)
+            c.tagTxt:SetTextColor(tagCol[1], tagCol[2], tagCol[3])
+            c.tag:SetWidth(max(64, c.tagTxt:GetStringWidth() + 18))
+            c.tagTxt:SetWidth(max(58, c.tag:GetWidth() - 6))
+
+            local idr = Azaath:GetModule("ItemDrops")
+            local fav = idr and idr:IsFavorite(it.id)
+            c.favStar:SetVertexColor(fav and 0.97 or 0.55, fav and 0.87 or 0.62, fav and 0.64 or 0.69)
+            local sel = U.selectedID == it.id
+            c.isSelected = sel
+            c.rarWash:SetVertexColor(qc[1], qc[2], qc[3])
+            c.rarWash:SetAlpha(c.hovered and 0.32 or (sel and 0.28 or 0.20))
+            c.slotRim:SetVertexColor(qc[1], qc[2], qc[3])
+            c.slotRim:SetAlpha(c.hovered and 0.92 or (sel and 0.85 or 0.62))
+            c.on:SetShown(sel)
+            c.bg:SetShown(not sel)
+            c.selAura:SetShown(sel)
+            c.selGlint:SetShown(sel)
+            if U.art then c:SetFrameLevel(U.art:GetFrameLevel() + (sel and 2 or 1)) end
+            c:Show()
+        else
+            c.rec = nil
+            c:Hide()
+        end
+    end
+
+    U.visibleIDs = visibleIDs
+    U.emptyList:ClearAllPoints()
+    if U.showTryOn then
+        U.emptyList:SetPoint("TOPLEFT", G.centerX + 14, -520)
+        U.emptyList:SetWidth(G.cardW - 28)
+    else
+        U.emptyList:SetPoint("TOPLEFT", G.centerX + 20, -520)
+        U.emptyList:SetWidth(G.centerW - 40)
+    end
+    U.emptyList:SetShown(#list == 0)
+    local totTxt = (U.lastTotal and U.lastTotal > #list) and format("%d+ de %d itens", #list, U.lastTotal)
+        or format("%d %s", #list, #list == 1 and "item" or "itens")
+    U.titleCount:SetText("· " .. totTxt)
+
+    if U.wheel then
+        U.wheel:SetWidth(U.showTryOn and (G.cardW + 14) or G.centerW)
+    end
+
+    -- rolagem do catálogo
+    if U.scrollTrack then
+        local trackH = 4 * (G.cardH + G.gapY) - G.gapY
+        local trackX = U.showTryOn and (G.centerX + G.cardW + 6) or (G.centerX + G.centerW - 2)
+        U.scrollTrack:ClearAllPoints()
+        U.scrollTrack:SetPoint("TOPLEFT", trackX, -G.cardY)
+        U.scrollTrack:SetSize(4, trackH)
+        if vis > 0 and #list > vis then
+            local th = max(30, floor(trackH * vis / #list))
+            local prog = maxOff > 0 and (U.offset / maxOff) or 0
+            U.scrollThumb:SetHeight(th)
+            U.scrollThumb:ClearAllPoints()
+            U.scrollThumb:SetPoint("TOPLEFT", U.scrollTrack, "TOPLEFT", 0, -floor((trackH - th) * prog))
+            U.scrollTrack:Show(); U.scrollThumb:Show()
+        else
+            U.scrollTrack:Hide(); U.scrollThumb:Hide()
+        end
+    end
+
+    PaintDetail(selectedEntry)
+end
+
+local function FormatNum(n)
+    n = tonumber(n) or 0
+    return tostring(n)
+end
+
+function PaintDetail(entry)
+    local card = U.itemCard
+    if not entry then
+        if card then card:Hide() end
+        if U.cardMsg then U.cardMsg:Hide() end
+        U.selEntry, U.selMeta, U.lastDetailID = nil, nil, nil
+        return
+    end
+
+    if U.lastDetailID ~= entry.id then
+        U.lastDetailID = entry.id
+        U.cardOff = 0
+    end
+
+    local meta = GetItemMeta(entry.id, entry.quality)
+    U.selEntry, U.selMeta = entry, meta
+    U.codex = { entry = entry, meta = meta }
+
+    local link = meta.link or ("item:" .. entry.id)
+    local IC = Azaath:GetModule("ItemCard")
+    local h = (card and IC and IC.FillPanelCard) and IC:FillPanelCard(card, link) or nil
+    if not h then
+        if card then card:Hide() end
+        if U.cardView then
+            U.cardViewH = G.cardViewH
+            U.cardView:ClearAllPoints()
+            U.cardView:SetPoint("TOPLEFT", G.detailX - G.panelX, -G.detailY)
+            U.cardView:SetSize(G.detailW, G.cardViewH)
+        end
+        if _G.C_Item and _G.C_Item.RequestLoadItemDataByID then
+            Safe(_G.C_Item.RequestLoadItemDataByID, entry.id)
+        end
+        U.cardMsg:SetText("Carregando o item…")
+        U.cardMsg:Show()
+    else
+        U.cardMsg:Hide()
+        -- Mantém em detailY quando cabe; se tiver mais linhas, expande para cima até detailTopY.
+        local fullScale = G.detailW / 300
+        local fullH = h * fullScale
+        local bottomY = G.detailY + G.cardViewH
+        local maxViewH = bottomY - G.detailTopY
+        local viewTop, viewH
+        if fullH <= G.cardViewH then
+            viewTop, viewH = G.detailY, G.cardViewH
+        elseif fullH <= maxViewH then
+            viewH = fullH
+            viewTop = bottomY - viewH
+        else
+            viewTop, viewH = G.detailTopY, maxViewH
+        end
+        U.cardViewH = viewH
+        U.cardView:ClearAllPoints()
+        U.cardView:SetPoint("TOPLEFT", G.detailX - G.panelX, -viewTop)
+        U.cardView:SetSize(G.detailW, viewH)
+
+        local s = min(fullScale, viewH / max(1, h))
+        if s < 0.94 then s = 0.94 end
+        card:SetScale(s)
+        U.cardH = h * s
+        U.cardX = (G.detailW - 300 * s) / 2
+        U.cardOff = min(U.cardOff or 0, max(0, U.cardH - viewH))
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", U.cardView, "TOPLEFT", U.cardX, U.cardOff)
+        card:SetFrameLevel(U.panel:GetFrameLevel() + 6)
+        card:Show()
+    end
+
+    PaintSources(entry)
+    UpdateChance(entry)
+    UpdateTryOn(entry, meta)
+end
+
+function PaintSources(entry)
+    local src = entry and entry.list and entry.list[1]
+    if not src then
+        U.srcName:SetText("Fonte não registrada")
+        U.srcL1:SetText("O banco ainda não conhece a origem deste item.")
+        U.srcL2:SetText("")
+        U.srcTag:Hide()
+        U.srcIcon:SetTexture(nil)
+        return
+    end
+    U.srcTag:Show()
+    U.srcName:SetText(src.name or "Fonte desconhecida")
+    local dent = (src.map and src.map > 0) and MapName(src.map) or nil
+    local areaName = (src.area and src.area > 0) and Safe(_G.C_Map.GetAreaInfo, src.area) or nil
+    if src.kind == "craft" then
+        U.srcL1:SetText("Ofício" .. (src.sub and (": " .. src.sub) or ""))
+        U.srcL2:SetText(src.name or "")
+    elseif src.vendor then
+        U.srcL1:SetText("Vendedor" .. (dent and (": " .. dent) or ""))
+        U.srcL2:SetText(areaName or "")
+    elseif src.kind == "quest" then
+        U.srcL1:SetText("Missão" .. (dent and (": " .. dent) or ""))
+        U.srcL2:SetText(areaName or "")
+    elseif src.kind == "instance" then
+        U.srcL1:SetText("Masmorra: " .. (dent or "local não registrado") .. (areaName and (" — " .. areaName) or ""))
+        local info = dent and src.map and Safe(_G.C_Map.GetMapInfo, src.map) or nil
+        local parentID = info and info.parentMapID
+        U.srcL2:SetText((parentID and parentID > 0 and MapName(parentID)) or areaName or "")
+    else
+        U.srcL1:SetText("Mundo Aberto" .. (dent and (": " .. dent) or ""))
+        U.srcL2:SetText(areaName or "")
+    end
+    local tag = "Chance " .. format("%.1f%%", src.chance or 0)
+    if src.vendor then tag = "À venda"
+    elseif src.kind == "craft" then tag = "Craftável"
+    elseif src.kind == "quest" then tag = "Recompensa" end
+    U.srcTagTxt:SetText(tag)
+    local tagW = max(76, U.srcTagTxt:GetStringWidth() + 24)
+    U.srcTag:SetWidth(tagW)
+    U.srcTagTxt:SetWidth(tagW - 8)
+    U.srcName:SetWidth(max(120, (G.detailW - 28) - 80 - tagW - 22))
+
+    local idx = ICON.pin
+    local colr = { 0.62, 0.86, 0.96 }
+    if src.kind == "craft" then idx, colr = ICON.box, { 0.93, 0.85, 0.66 }
+    elseif src.vendor then idx, colr = ICON.coin, { 0.93, 0.85, 0.66 }
+    elseif src.kind == "quest" then idx, colr = ICON.skull, { 0.40, 0.90, 0.55 }
+    elseif src.kind == "instance" then idx, colr = ICON.skull, { 0.80, 0.86, 0.92 } end
+    U.srcIcon:SetTexture(TEX.icons)
+    U.srcIcon:SetTexCoord((idx % 8) / 8, ((idx % 8) + 1) / 8, floor(idx / 8) / 8, (floor(idx / 8) + 1) / 8)
+    U.srcIcon:SetVertexColor(colr[1], colr[2], colr[3])
+end
+
+local function ChanceLabel(pct)
+    if not pct or pct <= 0 then return "Chance não registrada", "Sem amostra no banco" end
+    if pct >= 80 then return "Queda Garantida", "Praticamente sempre"
+    elseif pct >= 40 then return "Queda Comum", "1 em ~" .. max(1, math.floor(100 / pct)) .. " abates"
+    elseif pct >= 15 then return "Queda Incomum", "1 em ~" .. max(1, math.floor(100 / pct)) .. " abates"
+    elseif pct >= 5 then return "Queda Rara", "1 em ~" .. max(1, math.floor(100 / pct)) .. " abates"
+    else return "Queda Muito Rara", "1 em ~" .. max(2, math.floor(100 / max(0.1, pct))) .. " abates" end
+end
+
+function UpdateChance(entry)
+    local src = entry and entry.list and entry.list[1]
+    local pct = (src and src.chance) or 0
+    if src and src.vendor then
+        U.chancePct:SetText("LOJA")
+        U.chanceLabel:SetText("À venda")
+        U.chanceSub:SetText(src.name or "")
+        U.chanceBar:SetWidth(0)
+        U.chanceBar:Hide()
+        if U.chanceBarBg then U.chanceBarBg:Hide() end
+        SetRing(U.chanceRing, 0)
+        U.chanceRing:SetVertexColor(0.94, 0.78, 0.38, 0.75)
+        return
+    end
+    U.chanceBar:Show()
+    if U.chanceBarBg then U.chanceBarBg:Show() end
+    U.chanceRing:SetVertexColor(1, 1, 1, 1)
+    local pctFrac = (pct or 0) / 100
+    if src and src.kind == "craft" and not src.chance then
+        U.chancePct:SetText("100%")
+        U.chanceLabel:SetText("Craftável")
+        U.chanceSub:SetText("Receita de ofício")
+        SetRing(U.chanceRing, 1)
+        U.chanceBar:SetWidth(U.chanceBar.maxW or 100)
+        return
+    end
+    SetRing(U.chanceRing, pctFrac)
+    U.chancePct:SetText(format("%.1f%%", pct))
+    local lab, sub = ChanceLabel(pct)
+    U.chanceLabel:SetText(lab)
+    U.chanceSub:SetText(sub)
+    local trackW = U.chanceBar.maxW or 200
+    U.chanceBar:SetWidth(max(0, trackW * min(1, pctFrac)))
+end
+
+UpdateTryOn = function(entry, meta)
     local st = U.tryOnStage
     if not st then return end
-    if not (U.showTryOn and entry) then return end
-
+    if not U.showTryOn then return end
+    if not entry then
+        st.itemSub:SetText("")
+        st.cmpText:SetText("")
+        st.noEquip:Hide()
+        if st.model and st.model.Undress then pcall(st.model.Undress, st.model) end
+        return
+    end
     local qc = QUALITY_COLORS[(meta and meta.quality) or entry.quality] or QUALITY_COLORS[1]
     st.itemSub:SetText(ItemName(entry, meta))
     st.itemSub:SetTextColor(qc[1], qc[2], qc[3])
-    st.aura:SetVertexColor(qc[1], qc[2], qc[3], 0.30)
-
+    if st.aura then st.aura:SetVertexColor(qc[1], qc[2], qc[3], 0.24) end
     local eq = GetEquippedInSlot(entry)
     if eq and eq.name then
         st.cmpText:SetText("Equipado no slot: " .. eq.name .. ((eq.iLvl and eq.iLvl > 0) and (" (iLvl " .. eq.iLvl .. ")") or ""))
     elseif IsEquippable(entry) then
-        st.cmpText:SetText("Equipado no slot: Nenhum item equipado")
+        st.cmpText:SetText("Equipado no slot: nenhum item equipado")
     else
         st.cmpText:SetText("Item não equipável no modelo 3D")
     end
-
-    st.onlyBtn:SetActiveState(U.onlyPiece, C.CYAN)
-    st.onlyBtn.label:SetTextColor(U.onlyPiece and 1 or C.CREAM[1], U.onlyPiece and 1 or C.CREAM[2], U.onlyPiece and 1 or C.CREAM[3])
-
+    if U.tryOnly then U.tryOnly:SetOn(U.onlyPiece) end
     local m = st.model
     if not m then return end
     local equippable = IsEquippable(entry)
     st.noEquip:SetShown(not equippable)
-
     local id = entry.id
     local key = tostring(id) .. (U.onlyPiece and ":o" or ":f")
     if st.unitDirty then
@@ -701,17 +2122,14 @@ local function UpdateTryOn(entry, meta)
         if not Apply() then
             Request()
             local rf = st._retryFrame
-            if not rf then
-                rf = CreateFrame("Frame")
-                st._retryFrame = rf
-            end
+            if not rf then rf = CreateFrame("Frame"); st._retryFrame = rf end
             local acc, tries = 0, 0
             rf:SetScript("OnUpdate", function(self, dt)
                 acc = acc + dt
                 if acc < 2 then return end
                 acc = 0
                 tries = tries + 1
-                local cur = U.codex and U.codex.entry
+                local cur = U.selEntry
                 if st._dressKey ~= key or st._appliedKey == key or not (cur and cur.id == id) or not st:IsShown() then
                     self:SetScript("OnUpdate", nil)
                     return
@@ -720,11 +2138,7 @@ local function UpdateTryOn(entry, meta)
                     self:SetScript("OnUpdate", nil)
                 elseif tries >= 10 then
                     self:SetScript("OnUpdate", nil)
-                    if GetItemMeta(id).name then
-                        st.cmpText:SetText("O jogo não consegue vestir este item no modelo 3D")
-                    else
-                        st.cmpText:SetText("Item indisponível no cliente: não dá para provar no modelo 3D")
-                    end
+                    st.cmpText:SetText("O jogo não consegue vestir este item no modelo 3D")
                 else
                     Request()
                 end
@@ -734,506 +2148,15 @@ local function UpdateTryOn(entry, meta)
     if m.SetFacing then pcall(m.SetFacing, m, U.modelFacing) end
 end
 
-SLASH_AZTRY1 = "/aztry"
-SlashCmdList["AZTRY"] = function()
-    local cod, st = U.codex, U.tryOnStage
-    local e = cod and cod.entry
-    local function say(s) DEFAULT_CHAT_FRAME:AddMessage("|cffff9900AZtry|r " .. s) end
-    if not (e and st and st.model) then say("selecione um item e abra o provador 3D") return end
-    local mt = GetItemMeta(e.id)
-    say(format("id=%s inv=%s cls=%s sub=%s", tostring(e.id), tostring(e.invType), tostring(e.classID), tostring(e.subclassID)))
-    say(format("nome=%s equipLoc=%s link=%s", tostring(mt.name), tostring(mt.equipLoc), tostring(mt.link ~= nil)))
-    local m = st.model
-    local ok1, r1 = pcall(m.TryOn, m, mt.link or ("item:" .. e.id))
-    local ok2, r2 = pcall(m.TryOn, m, "item:" .. e.id)
-    say(format("TryOn(link)=%s/%s TryOn(item:id)=%s/%s", tostring(ok1), tostring(r1), tostring(ok2), tostring(r2)))
-end
-
-local function PaintSourceRow(row, src)
-    row.src = src
-    local ch = src.kind == "craft" and "100%" or src.vendor and "Loja"
-        or (src.chance and src.chance > 0 and format("%.1f%%", src.chance) or "?")
-    local hasMap = (src.kind ~= "craft") and src.map and src.map > 0 and (src.x or 0) > 0
-    row.hasMap = hasMap and true or false
-    row.activeSkin:SetAlpha(hasMap and 0.65 or 0)
-    row.forceAnimDirty = true
-
-    row.name:SetText(src.name or "")
-    row.pctText:SetText(ch)
-    if ch == "100%" then
-        row.pctPill:Apply("PillN")
-        row.pctPill:SetColor(0.95, 0.80, 0.45, 0.95)
-        row.pctText:SetTextColor(C.GOLD_HI[1], C.GOLD_HI[2], C.GOLD_HI[3])
-    else
-        row.pctPill:Apply("PillA")
-        row.pctPill:SetColor(1, 1, 1, 1)
-        row.pctText:SetTextColor(0.62, 0.98, 0.95)
-    end
-
-    if src.kind == "craft" then
-        H.SkillIconTex(row.icon, "hammer")
-        row.icon:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
-        row.med.rim:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], 0.85)
-        row.loc:SetWidth((row:GetWidth() or 430) - 74)
-        row.loc:SetText(src.sub or "Item Craftável (Profissão)")
-        row.loc:SetTextColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
-        row.mapBtn:Hide()
-    elseif hasMap then
-        H.SkillIconTex(row.icon, "star")
-        row.icon:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3])
-        row.med.rim:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 0.92)
-        row.loc:SetWidth((row:GetWidth() or 430) - 208)
-        row.loc:SetText(format("%s  ·  (%.1f, %.1f)", MapName(src.map), src.x, src.y))
-        row.loc:SetTextColor(C.CYAN[1], C.CYAN[2], C.CYAN[3])
-        row.mapBtn.label:SetText("MARCAR NO MAPA")
-        row.mapBtn:Show()
-    else
-        H.SkillIconTex(row.icon, src.kind == "quest" and "book" or "great")
-        local col = src.kind == "quest" and C.GREEN or QUALITY_COLORS[4]
-        row.icon:SetVertexColor(col[1], col[2], col[3])
-        row.med.rim:SetVertexColor(col[1], col[2], col[3], 0.85)
-        row.loc:SetWidth((row:GetWidth() or 430) - 74)
-        -- vendedor sem posição conhecida não é masmorra
-        row.loc:SetText(src.vendor and "Vendedor  ·  local não registrado" or SourcePlace(src))
-        row.loc:SetTextColor(C.TEXT_HI[1], C.TEXT_HI[2], C.TEXT_HI[3])
-        -- chefe do catálogo de masmorras: o mesmo botão leva à aba Masmorras
-        local dg = Azaath:GetModule("SheetDungeons")
-        if not src.vendor and src.key and dg and dg:HasBoss(src.key) then
-            row.loc:SetWidth((row:GetWidth() or 430) - 208)
-            row.mapBtn.label:SetText("VER CHEFE")
-            row.mapBtn:Show()
-        else
-            row.mapBtn:Hide()
-        end
-    end
-end
-
-local function UpdateSources(entry)
-    local d = U.codex
-    if not (d and entry) then return end
-    local list = entry.list or {}
-    local maxOff = max(0, #list - MAX_SRCS)
-    U.srcOffset = min(maxOff, max(0, U.srcOffset))
-
-    d.srcCount:SetText(#list == 1 and "1 fonte" or (#list .. " fontes" .. (#list > MAX_SRCS and " (role)" or "")))
-    for i = 1, MAX_SRCS do
-        local row = U.srcs[i]
-        local src = list[U.srcOffset + i]
-        if src then
-            PaintSourceRow(row, src)
-            row:Show()
-        else
-            row.src = nil
-            row:Hide()
-        end
-    end
-end
-
-local function UpdateDetail(entry)
-    local d = U.codex
-    if not d then return end
-    if not entry then
-        d.entry, d.meta = nil, nil
-        d.empty:Show()
-        d.body:Hide()
-        return
-    end
-    d.empty:Hide()
-    d.body:Show()
-
-    local meta = GetItemMeta(entry.id, entry.quality)
-    local qc = QUALITY_COLORS[meta.quality] or QUALITY_COLORS[1]
-    d.entry = entry
-    d.meta = meta
-
-    local plaque = (meta.subType and meta.subType ~= "" and meta.slot and meta.slot ~= "")
-        and (Azaath.Upper(meta.subType) .. "  ·  " .. Azaath.Upper(meta.slot))
-        or (meta.slot and Azaath.Upper(meta.slot))
-        or (meta.type and Azaath.Upper(meta.type))
-        or ("RELÍQUIA #" .. entry.id)
-    d.plaque:SetText(plaque)
-
-    local dispName = ItemName(entry, meta)
-    d.name:SetText(dispName)
-    d.name:SetTextColor(qc[1], qc[2], qc[3])
-
-    if d.favBtn then
-        local idr = Azaath:GetModule("ItemDrops")
-        local fav = idr and idr:IsFavorite(entry.id)
-        d.favBtn.itemID = entry.id
-        d.favBtn.label:SetText(fav and "SALVO" or "SALVAR")
-        d.favBtn:SetActiveState(fav, C.GOLD)
-        d.favBtn.favIcon:SetVertexColor(fav and C.GOLD_HI[1] or 0.7, fav and C.GOLD_HI[2] or 0.78, fav and C.GOLD_HI[3] or 0.85)
-    end
-
-    d.medallion.icon:SetTexture(meta.icon)
-    local rimA = (meta.quality >= 2) and 0.95 or 0.65
-    d.medallion.rim:SetVertexColor(qc[1], qc[2], qc[3], rimA)
-    d.medallion.rim:Show()
-    d.medallion.hoverRing:SetVertexColor(min(1, qc[1] + 0.25), min(1, qc[2] + 0.25), min(1, qc[3] + 0.25), 1)
-
-    local ilvl = meta.iLevel or entry.iLvl or 0
-    local req  = meta.reqLevel or entry.reqLevel or 0
-    d.tagQual.baseCol = qc
-    d.tagQual.label:SetText(Azaath.Upper(QUALITY_NAMES[meta.quality] or "Comum"))
-    d.tagQual.label:SetTextColor(qc[1], qc[2], qc[3])
-    d.tagQual:SetActiveState(false, qc)
-    d.tagIlvl.baseCol = C.GOLD_HI
-    d.tagIlvl.label:SetText(ilvl > 0 and ("iLvl " .. ilvl) or ("ID " .. entry.id))
-    d.tagIlvl:SetActiveState(false, C.GOLD)
-    d.tagReq.baseCol = C.CYAN
-    d.tagReq.label:SetText(req > 1 and ("REQ. NÍVEL " .. req) or "SEM REQ.")
-    d.tagReq:SetActiveState(true, C.CYAN)
-
-    local eq = GetEquippedInSlot(entry)
-    if eq and eq.iLvl and eq.iLvl > 0 and ilvl > 0 then
-        local diff = ilvl - eq.iLvl
-        if diff > 0 then
-            d.cmpDelta:SetText(format("▲ +%d iLvl vs. equipado", diff))
-            d.cmpDelta:SetTextColor(C.GREEN[1], C.GREEN[2], C.GREEN[3])
-        elseif diff < 0 then
-            d.cmpDelta:SetText(format("▼ %d iLvl vs. equipado", diff))
-            d.cmpDelta:SetTextColor(0.94, 0.46, 0.40)
-        else
-            d.cmpDelta:SetText("= Mesmo iLvl equipado")
-            d.cmpDelta:SetTextColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
-        end
-    else
-        d.cmpDelta:SetText("")
-    end
-
-    local statLines = meta.name and ScanItemStats(entry.id) or {}
-    local buf = {}
-    local loading = false
-    local retrieving = _G.RETRIEVING_ITEM_INFO or "Recuperando"
-    for _, sl in ipairs(statLines) do
-        if sl.text:find(retrieving, 1, true) then
-            loading = true
-        else
-            local hex = format("|cff%02x%02x%02x", floor(sl.r * 255), floor(sl.g * 255), floor(sl.b * 255))
-            buf[#buf + 1] = hex .. sl.text .. "|r"
-        end
-    end
-    if loading and not requestedIDs[entry.id] and _G.C_Item and _G.C_Item.RequestLoadItemDataByID then
-        requestedIDs[entry.id] = true
-        Safe(_G.C_Item.RequestLoadItemDataByID, entry.id)
-    end
-    local fb = (#buf == 0) and FormatFallbackStats(entry.stats, false) or nil
-    local bodyText = (#buf > 0 and table.concat(buf, "\n"))
-        or fb
-        or (loading and "|cff5edee6Carregando atributos do servidor...|r"
-            or "|cff9aa0a6Passe o mouse no medalhão para ver o tooltip.|r")
-    if entry.craft then
-        local c = entry.craft
-        local craftHdr = format("|cff5edee6Profissão: %s · Nível %d|r\n%s",
-            c.prof or "Ofício", c.skill or 0,
-            c.recipeName and ("|cffe8c25bReceita: " .. c.recipeName .. "|r")
-                or ("|cff9aa0a6Aprendido no Treinador de " .. (c.prof or "Ofício") .. "|r"))
-        bodyText = craftHdr .. "\n\n" .. bodyText
-    end
-    d.statsText:SetText(bodyText)
-
-    d.tryOnBtnText:SetText(U.showTryOn and "FECHAR 3D" or (IsEquippable(entry) and "PROVADOR 3D" or "MODELO 3D"))
-    d.tryOnBtnText:SetTextColor(U.showTryOn and C.CYAN[1] or C.GOLD_HI[1], U.showTryOn and C.CYAN[2] or C.GOLD_HI[2], U.showTryOn and C.CYAN[3] or C.GOLD_HI[3])
-
-    UpdateSources(entry)
-    UpdateTryOn(entry, meta)
-end
-
---------------------------------------------------------------------------------
--- Layout Dinâmico do Catálogo & Pintura das Cartas
---------------------------------------------------------------------------------
-local function RelayoutCatalog()
-    local cat = U.catPanel
-    if not cat then return end
-
-    local tryOn = U.showTryOn
-    local W_CAT = tryOn and 946 or 1346
-    local W0    = W_CAT - 52
-    local X0    = 26
-
-    cat:SetSize(W_CAT, 950)
-    if U.breadcrumb then U.breadcrumb:SetWidth(max(120, W_CAT - 540)) end
-    if U.tryOnStage then U.tryOnStage:SetShown(tryOn) end
-
-    -- Nível 1: Busca + Zona + 5 Origens
-    local searchW = tryOn and 262 or 458
-    local zoneW   = tryOn and 130 or 168
-    local origWs  = tryOn and { 94, 92, 114, 76, 68 } or { 114, 112, 134, 96, 86 }
-    U.searchBox:SetSize(searchW, 34)
-    U.zoneBtn:SetSize(zoneW, 32)
-    U.zoneBtn.label:SetWidth(zoneW - 14)
-
-    local ox = X0 + searchW + 10 + zoneW + 12
-    local availO = X0 + W0 - ox
-    local sumO = 0
-    for _, w in ipairs(origWs) do sumO = sumO + w end
-    local gapO = floor((availO - sumO) / (#origWs - 1))
-    for i, b in ipairs(U.btns.origin) do
-        b:SetSize(origWs[i], 30)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", cat, "TOPLEFT", ox, -63)
-        ox = ox + origWs[i] + gapO
-    end
-
-    -- Nível 2: Nível (esquerda) + Raridade (direita); as categorias ficam na árvore à esquerda
-    local lx = X0 + 54
-    for _, b in ipairs(U.btns.level) do
-        local bw = b.baseW + (tryOn and 0 or 10)
-        b:SetSize(bw, 26)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", cat, "TOPLEFT", lx, -106)
-        lx = lx + bw + (tryOn and 5 or 8)
-    end
-
-    local qx = X0 + W0
-    for i = #U.btns.qual, 1, -1 do
-        local b = U.btns.qual[i]
-        local bw = b.baseW + (tryOn and 0 or 10)
-        qx = qx - bw
-        b:SetSize(bw, 26)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", cat, "TOPLEFT", qx, -106)
-        qx = qx - (tryOn and 6 or 8)
-    end
-    U.qualLabel:ClearAllPoints()
-    U.qualLabel:SetPoint("RIGHT", U.btns.qual[1], "LEFT", -8, 0)
-
-    -- Árvore de categorias (esquerda) + grade de cartas (direita):
-    -- 3 colunas x 4 linhas, ou 2 x 4 com o Provador 3D aberto
-    local gy = -160
-    U.tree:ClearAllPoints()
-    U.tree:SetPoint("TOPLEFT", cat, "TOPLEFT", X0, gy)
-    local GX = X0 + TREE_W + 16
-    local cols = tryOn and 2 or 3
-    U.cols = cols
-    U.visibleCards = cols * 4
-    local gridW = X0 + W0 - GX - 14
-    local gapX, gapY = 12, 12
-    local cardW = floor((gridW - (cols - 1) * gapX) / cols)
-    local cardH = 166
-
-    for i = 1, MAX_CARDS do
-        local c = U.cards[i]
-        if i <= U.visibleCards then
-            local col, row = (i - 1) % cols, floor((i - 1) / cols)
-            c:SetSize(cardW, cardH)
-            c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", cat, "TOPLEFT", GX + col * (cardW + gapX), gy - row * (cardH + gapY))
-            c.title:SetWidth(cardW - 100)
-            c.sub:SetWidth(cardW - 100)
-            c.stats:SetWidth(cardW - 100)
-            c.forceAnimDirty = true
-        else
-            c:Hide()
-        end
-    end
-
-    U.scrollTrack:ClearAllPoints()
-    U.scrollTrack:SetPoint("TOPLEFT", cat, "TOPLEFT", X0 + W0 - 6, gy)
-    U.scrollTrack:SetSize(5, 4 * cardH + 3 * gapY)
-end
-
-local function PaintCards()
-    local list = U.lastList
-    local vis = U.visibleCards or 8
-    local maxOff = max(0, #list - vis)
-    U.offset = min(maxOff, max(0, U.offset))
-
-    local selectedEntry
-    if #list > 0 then
-        for i = 1, #list do
-            if list[i].entry.id == U.selectedID then
-                selectedEntry = list[i].entry
-                break
-            end
-        end
-        if not selectedEntry then
-            selectedEntry = list[1].entry
-            U.selectedID = selectedEntry.id
-            U.srcOffset = 0
-        end
-    end
-
-    local visibleIDs = {}
-
-    for i = 1, MAX_CARDS do
-        local c = U.cards[i]
-        local rec = (i <= vis) and list[U.offset + i] or nil
-        if rec then
-            local it, src = rec.entry, rec.best
-            visibleIDs[it.id] = true
-            local meta = GetItemMeta(it.id, it.quality)
-            local qc = QUALITY_COLORS[meta.quality] or QUALITY_COLORS[1]
-            local isRare = (meta.quality or 1) >= 2
-            c.rec = rec
-            c.qc = qc
-
-            c.med.icon:SetTexture(meta.icon)
-            c.med.rim:SetVertexColor(qc[1], qc[2], qc[3], isRare and 0.95 or 0.55)
-            c.med.rim:Show()
-            if c.med.aura then
-                c.med.aura:SetVertexColor(qc[1], qc[2], qc[3], isRare and 0.34 or 0.14)
-                c.med.aura:SetShown(isRare)
-            end
-            if c.med.wisps then
-                c.med.wisps:SetVertexColor(qc[1], qc[2], qc[3], 0.32)
-            end
-
-            c.rarityBar:SetVertexColor(qc[1], qc[2], qc[3], isRare and 0.92 or 0.45)
-            c.rarityGlow:SetVertexColor(qc[1], qc[2], qc[3], isRare and 0.34 or 0.14)
-
-            c.title:SetText(ItemName(it, meta))
-            c.title:SetTextColor(qc[1], qc[2], qc[3])
-
-            -- linha 2: tipo/encaixe, depois iLvl e nível exigido (o nome fica com a linha inteira)
-            local ilvl = meta.iLevel or it.iLvl or 0
-            local req  = meta.reqLevel or it.reqLevel or 0
-            c.badgePill:Hide()
-            local slotStr = (meta.slot and meta.slot ~= "") and (meta.slot .. (meta.subType and (" · " .. meta.subType) or ""))
-                or (meta.subType and meta.subType ~= "" and meta.subType)
-                or meta.type or ""
-            local parts = {}
-            if slotStr ~= "" then parts[#parts + 1] = slotStr end
-            if ilvl > 0 then parts[#parts + 1] = "|cffe6c785iLvl " .. ilvl .. "|r" end
-            if req > 1 then parts[#parts + 1] = "|cffe6c785Nível " .. req .. "|r" end
-            c.sub:SetText(table.concat(parts, "  ·  "))
-
-            local fb = FormatFallbackStats(it.stats, true)
-            if not fb and it.craft then
-                fb = format("Ofício: %s (%d)", it.craft.prof or "Ofício", it.craft.skill or 0)
-            end
-            c.stats:SetText(fb or "Passe o mouse para ver atributos")
-
-            local tagTxt, tagCol = "MUNDO", C.CYAN
-            if src then
-                if src.kind == "craft" then tagTxt, tagCol = "OFÍCIO", C.GOLD
-                elseif src.kind == "quest" then tagTxt, tagCol = "MISSÃO", C.GREEN
-                elseif src.vendor then tagTxt, tagCol = "LOJA", C.CYAN
-                elseif src.kind == "instance" then tagTxt, tagCol = "MASMORRA", QUALITY_COLORS[4]
-                elseif src.kind == "recipe" then tagTxt, tagCol = "RECEITA", C.GOLD end
-            end
-            c.tag:SetText(tagTxt)
-            c.tag:SetTextColor(tagCol[1], tagCol[2], tagCol[3])
-
-            local srcLoc = (src and src.map and src.map > 0 and src.x and src.x > 0)
-                and format("%s · %s (%.1f, %.1f)", src.name, MapName(src.map), src.x, src.y)
-                or (src and src.name or "")
-            c.src:SetText("· " .. srcLoc)
-
-            local ch = (src and src.kind == "craft" and "100%") or (src and src.vendor and "Loja")
-                or (src and src.chance and src.chance > 0 and format("%.1f%%", src.chance) or "?")
-            c.pctText:SetText(ch)
-            if ch == "100%" then
-                c.pctPill:Apply("PillN")
-                c.pctPill:SetColor(0.95, 0.80, 0.45, 0.95)
-                c.pctText:SetTextColor(C.GOLD_HI[1], C.GOLD_HI[2], C.GOLD_HI[3])
-            else
-                c.pctPill:Apply("PillA")
-                c.pctPill:SetColor(1, 1, 1, 1)
-                c.pctText:SetTextColor(0.62, 0.98, 0.95)
-            end
-
-            local idr = Azaath:GetModule("ItemDrops")
-            local fav = idr and idr:IsFavorite(it.id)
-            c.favBtn.icon:SetVertexColor(fav and C.GOLD_HI[1] or 0.7, fav and C.GOLD_HI[2] or 0.78, fav and C.GOLD_HI[3] or 0.85)
-            c.favBtn.icon:SetAlpha(fav and 1 or 0.35)
-
-            local sel = U.selectedID == it.id
-            c.sel = sel
-            if sel then
-                Azaath.Gradient(c.bg, "VERTICAL", 0.024, 0.068, 0.112, 0.98, 0.072, 0.184, 0.258, 0.98)
-            else
-                Azaath.Gradient(c.bg, "VERTICAL", 0.015, 0.036, 0.062, 0.96, 0.044, 0.102, 0.158, 0.96)
-            end
-            c.bottomBeam:SetVertexColor(qc[1], qc[2], qc[3], 1)
-            c.forceAnimDirty = true
-            c:Show()
-        else
-            c.rec = nil
-            c.sel = false
-            c.isHovered = false
-            c:Hide()
-        end
-    end
-
-    -- Barra de rolagem proporcional
-    local trackH = U.scrollTrack:GetHeight() or 600
-    if #list > vis then
-        local ratio = min(1, vis / #list)
-        local th = max(36, floor(trackH * ratio))
-        local prog = maxOff > 0 and (U.offset / maxOff) or 0
-        U.scrollThumb:SetHeight(th)
-        U.scrollThumb:ClearAllPoints()
-        U.scrollThumb:SetPoint("TOP", U.scrollTrack, "TOP", 0, -floor((trackH - th) * prog))
-        U.scrollTrack:Show()
-        U.scrollThumb:Show()
-    else
-        U.scrollTrack:Hide()
-        U.scrollThumb:Hide()
-    end
-
-    if selectedEntry then visibleIDs[selectedEntry.id] = true end
-    U.visibleIDs = visibleIDs
-
-    U.emptyList:SetText(U.cat == "fav"
-        and "Nenhum item salvo ainda.\nClique na estrela de um card (ou em SALVAR no códice) para guardar o item aqui."
-        or "Nenhuma relíquia encontrada com estes filtros.")
-    U.emptyList:SetShown(#list == 0)
-
-    local pageCur = floor(U.offset / max(1, vis)) + 1
-    local pageMax = max(1, ceil(#list / vis))
-    local totTxt = (U.lastTotal > #list) and format("%d+ de %d itens", #list, U.lastTotal)
-        or format("%d %s", #list, #list == 1 and "item" or "itens")
-    U.countText:SetText(format("%s  ·  Pág. %d / %d", totTxt, pageCur, pageMax))
-
-    UpdateDetail(selectedEntry)
-end
-
-local function UpdateFilterVisuals()
-    local mapID = 0
-    if U.zoneOnly and _G.C_Map and _G.C_Map.GetBestMapForUnit then
-        mapID = Safe(_G.C_Map.GetBestMapForUnit, "player") or 0
-    end
-    U.zoneBtn:SetActiveState(U.zoneOnly, C.CYAN)
-    U.zoneBtn.label:SetText(U.zoneOnly and ("Zona: " .. MapName(mapID)) or "Todo o Mundo")
-
-    for _, b in ipairs(U.btns.origin) do
-        b:SetActiveState(b.val == U.origin, C.CYAN)
-    end
-
-    for _, b in ipairs(U.btns.level) do
-        b:SetActiveState(b.val == U.level, C.CYAN)
-    end
-
-    for _, b in ipairs(U.btns.qual) do
-        b:SetActiveState(b.val == U.minQuality, b.col)
-    end
-
-    -- trilha do ramo escolhido: "Armaduras  >  Placa  >  Cabeça"
-    local Cats = Azaath.ItemCats
-    local idr = Azaath:GetModule("ItemDrops")
-    local pt = not (idr and idr.IsPt) or idr.IsPt()
-    local node = Cats and Cats.byKey[U.cat]
-    local path = {}
-    while node do table.insert(path, 1, Cats.Label(node, pt)); node = node.parent end
-    if U.cat == "fav" then path = { pt and "Itens salvos" or "Saved items" } end
-    U.breadcrumb:SetText(#path > 0 and table.concat(path, "  >  ") or (pt and "Todas as categorias" or "All categories"))
-    return mapID
-end
-
---------------------------------------------------------------------------------
--- Árvore de categorias (como a Casa de Leilões): ramos abrem e fecham, cada um com a contagem
---------------------------------------------------------------------------------
-local function TreeRowsVisible()
+TreeRowsVisible = function()
     local Cats = Azaath.ItemCats
     local onPath = {}
     local s = Cats and Cats.byKey[U.cat]
     while s do onPath[s.key] = true; s = s.parent end
-    local rows = { { key = "fav", depth = 0 }, { key = "all", depth = 0 } } -- itens salvos sempre no topo
+    local rows = {}
     local function add(list)
         for _, n in ipairs(list) do
-            if (U.counts[n.key] or 0) > 0 or onPath[n.key] then
+            if (U.counts and (U.counts[n.key] or 0) > 0) or onPath[n.key] or n.key == "weapon" then
                 rows[#rows + 1] = n
                 if n.kids and U.expanded[n.key] then add(n.kids) end
             end
@@ -1243,193 +2166,30 @@ local function TreeRowsVisible()
     return rows
 end
 
-local function PaintTree()
-    if not U.tree then return end
-    local Cats = Azaath.ItemCats
-    local idr = Azaath:GetModule("ItemDrops")
-    local pt = not (idr and idr.IsPt) or idr.IsPt()
-    local rows = TreeRowsVisible()
-    U.treeRows = rows
-    U.treeOff = min(max(0, #rows - TREE_ROWS), max(0, U.treeOff))
-    for i = 1, TREE_ROWS do
-        local r, n = U.treeBtns[i], rows[i + U.treeOff]
-        r.node = n
-        if n then
-            local special = n.key == "all" or n.key == "fav"
-            local d = special and 0 or (n.depth + 1)
-            local label = n.key == "fav" and (pt and "Itens salvos" or "Saved items")
-                or n.key == "all" and (pt and "Todas as categorias" or "All categories") or Cats.Label(n, pt)
-            r.label:SetText(label)
-            r.label:ClearAllPoints()
-            r.label:SetPoint("LEFT", 30 + (d - 1 < 0 and 0 or d - 1) * 16, 0)
-            local cnt = special and (U.counts[n.key] or 0) or (U.counts[n.key] or 0)
-            r.icon:SetShown(n.key == "fav")
-            r.count:SetText(cnt > 0 and tostring(cnt) or "")
-            -- sinal de abrir/fechar só em quem tem filhos
-            if n.kids then
-                r.arrow:SetText(U.expanded[n.key] and "-" or "+")
-                r.arrow:ClearAllPoints()
-                r.arrow:SetPoint("RIGHT", r.label, "LEFT", -6, 0)
-                r.arrow:Show()
-            else
-                r.arrow:Hide()
-            end
-            local sel = U.cat == n.key
-            local top = special or n.depth == 0
-            -- pai da seleção? (destaque leve no caminho até ela)
-            local onPath = false
-            local s = Cats and Cats.byKey[U.cat]
-            s = s and s.parent
-            while s do if s == n then onPath = true break end s = s.parent end
-            r.card:SetShown(top)
-            for _, tx in ipairs(r.cardSkin.t) do tx:SetShown(top) end
-            -- subcategoria: faixa recuada até o nível dela, com a guia do ramo à esquerda
-            local indent = 14 + (d - 1) * 16
-            r.subBg:SetShown(not top)
-            r.subLine:SetShown(not top)
-            r.subBg:ClearAllPoints()
-            r.subBg:SetPoint("TOPLEFT", indent, 0)
-            r.subBg:SetPoint("BOTTOMRIGHT", 0, 0)
-            r.guide:SetShown(not top)
-            r.guide:ClearAllPoints()
-            r.guide:SetPoint("TOPLEFT", indent - 4, 1)
-            r.guide:SetPoint("BOTTOMLEFT", indent - 4, -1)
-            r.sel:ClearAllPoints()
-            r.sel:SetPoint("TOPLEFT", top and 0 or indent, 0)
-            r.sel:SetPoint("BOTTOMRIGHT", 0, 0)
-            r.selBar:ClearAllPoints()
-            r.selBar:SetPoint("TOPLEFT", top and 0 or indent, -2)
-            r.selBar:SetPoint("BOTTOMLEFT", top and 0 or indent, 2)
-            r.cardSkin.dTop:Hide(); r.cardSkin.dBot:Hide(); r.cardSkin.flare:Hide()
-            r.path:SetShown(onPath and not sel)
-            r.selBar:SetShown(sel)
-            r.selBeam:SetShown(sel)
-            r.arrow:SetTextColor((onPath or sel) and C.GOLD_HI[1] or C.CYAN[1], (onPath or sel) and C.GOLD_HI[2] or C.CYAN[2], (onPath or sel) and C.GOLD_HI[3] or C.CYAN[3])
-            r.label:SetFont(top and U.fonts.CB or U.fonts.B, top and 13.5 or 12.5, "")
-            local col = sel and C.GOLD_HI or (top and C.CREAM or C.TEXT_HI)
-            r.label:SetTextColor(col[1], col[2], col[3])
-            r.sel:SetShown(sel)
-            r:Show()
-        else
-            r:Hide()
-        end
+function UpdateFilterVisuals()
+    local mapID = 0
+    if U.zoneOnly and _G.C_Map and _G.C_Map.GetBestMapForUnit then
+        mapID = Safe(_G.C_Map.GetBestMapForUnit, "player") or 0
     end
+    U.zoneBtn:SetOn(U.zoneOnly)
+    U.zoneBtn.label:SetText(U.zoneOnly and ("Zona: " .. MapName(mapID)) or "Todo o Mundo")
+    for _, b in ipairs(U.btns.origin) do b:SetOn(b.val == U.origin) end
+    for _, b in ipairs(U.btns.level) do b:SetOn(b.val == U.level) end
+    for _, b in ipairs(U.btns.qual) do b:SetOn(b.val == U.minQuality) end
+    local label = U.sortMode == "chanceAsc" and "MENOR %" or (U.sortMode == "name" and "NOME (A–Z)" or "MAIOR %")
+    U.sortBtn.label:SetText(label)
+    return mapID
 end
 
-local function BuildCategoryTree(cat, F)
-    local t = CreateFrame("Frame", nil, cat)
-    t:SetSize(TREE_W, TREE_ROWS * TREE_ROW_H + 12)
-    U.tree = t
-    local bg = t:CreateTexture(nil, "BACKGROUND", nil, 1)
-    bg:SetAllPoints()
-    bg:SetColorTexture(1, 1, 1, 1)
-    Azaath.Gradient(bg, "VERTICAL", 0.010, 0.026, 0.060, 0.82, 0.020, 0.050, 0.105, 0.82)
-    local edge = t:CreateTexture(nil, "BORDER", nil, 1)
-    edge:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    edge:SetBlendMode("ADD")
-    edge:SetPoint("TOPRIGHT", 0, 0)
-    edge:SetPoint("BOTTOMRIGHT", 0, 0)
-    edge:SetWidth(2)
-    edge:SetVertexColor(0.42, 0.90, 1.0, 0.30)
-
-    U.treeBtns = {}
-    for i = 1, TREE_ROWS do
-        local r = CreateFrame("Button", nil, t)
-        r:SetSize(TREE_W - 12, TREE_ROW_H - 2)
-        r:SetPoint("TOPLEFT", 4, -6 - (i - 1) * TREE_ROW_H)
-        -- card das categorias principais (Armas, Armaduras...): fundo e moldura fina
-        r.card = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-        r.card:SetAllPoints()
-        r.card:SetColorTexture(1, 1, 1, 1) -- base para o gradiente aparecer
-        Azaath.Gradient(r.card, "VERTICAL", 0.030, 0.070, 0.130, 0.92, 0.050, 0.110, 0.190, 0.92)
-        -- subcategorias: faixa discreta, filete embaixo e guia vertical do recuo
-        r.subBg = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-        r.subBg:SetPoint("TOPLEFT", 14, 0)
-        r.subBg:SetPoint("BOTTOMRIGHT", 0, 0)
-        r.subBg:SetColorTexture(0.06, 0.12, 0.20, 0.45)
-        r.subLine = r:CreateTexture(nil, "BORDER", nil, 1)
-        r.subLine:SetPoint("BOTTOMLEFT", r.subBg, "BOTTOMLEFT", 0, 0)
-        r.subLine:SetPoint("BOTTOMRIGHT", r.subBg, "BOTTOMRIGHT", 0, 0)
-        r.subLine:SetHeight(1)
-        r.subLine:SetColorTexture(0.40, 0.70, 0.90, 0.16)
-        r.guide = r:CreateTexture(nil, "BORDER", nil, 2)
-        r.guide:SetWidth(1.5)
-        r.guide:SetPoint("TOP", 0, 1)
-        r.guide:SetPoint("BOTTOM", 0, -1)
-        r.guide:SetColorTexture(0.45, 0.80, 1.0, 0.30)
-        r.cardSkin = H.Skin(r, "WideN", 0.30, "BORDER", 1)
-        r.cardSkin:SetCenterAlpha(0)
-        -- ramo do caminho escolhido (pais da seleção): leve
-        r.path = r:CreateTexture(nil, "BACKGROUND", nil, 2)
-        r.path:SetAllPoints()
-        r.path:SetColorTexture(0.40, 0.80, 1.0, 0.07)
-        r.path:Hide()
-        -- seleção: faixa ciano + barra à esquerda + feixe embaixo
-        r.sel = r:CreateTexture(nil, "BACKGROUND", nil, 3)
-        r.sel:SetAllPoints()
-        r.sel:SetColorTexture(1, 1, 1, 1)
-        Azaath.Gradient(r.sel, "HORIZONTAL", 0.12, 0.46, 0.62, 0.85, 0.04, 0.16, 0.26, 0.35)
-        r.sel:Hide()
-        r.selBar = r:CreateTexture(nil, "ARTWORK", nil, 1)
-        r.selBar:SetPoint("TOPLEFT", 0, -2)
-        r.selBar:SetPoint("BOTTOMLEFT", 0, 2)
-        r.selBar:SetWidth(3)
-        r.selBar:SetColorTexture(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-        r.selBar:Hide()
-        r.selBeam = r:CreateTexture(nil, "ARTWORK", nil, 2)
-        r.selBeam:SetTexture(UF_MEDIA .. "ClassicGlassH")
-        r.selBeam:SetBlendMode("ADD")
-        r.selBeam:SetPoint("BOTTOMLEFT", 6, 0)
-        r.selBeam:SetPoint("BOTTOMRIGHT", -6, 0)
-        r.selBeam:SetHeight(2)
-        r.selBeam:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 0.9)
-        r.selBeam:Hide()
-        r.hover = r:CreateTexture(nil, "BACKGROUND", nil, 3)
-        r.hover:SetAllPoints()
-        r.hover:SetColorTexture(0.45, 0.85, 1.0, 0.07)
-        r.hover:Hide()
-        r.arrow = H.Txt(r, F.CB, 14, C.CYAN, "CENTER")
-        r.label = H.Txt(r, F.B, 12.5, C.TEXT_HI)
-        r.label:SetPoint("LEFT", 30, 0)
-        r.count = H.Txt(r, F.B, 11.5, C.MUTED, "RIGHT")
-        r.icon = r:CreateTexture(nil, "ARTWORK", nil, 3)
-        r.icon:SetSize(16, 16)
-        r.icon:SetPoint("LEFT", 9, 0)
-        H.SkillIconTex(r.icon, "star", 10)
-        r.icon:SetVertexColor(C.GOLD_HI[1], C.GOLD_HI[2], C.GOLD_HI[3])
-        r.icon:Hide()
-        r.count:SetPoint("RIGHT", -8, 0)
-        r:SetScript("OnEnter", function(self) self.hover:Show() end)
-        r:SetScript("OnLeave", function(self) self.hover:Hide() end)
-        r:SetScript("OnClick", function(self)
-            local n = self.node
-            if not n then return end
-            PlayClick()
-            if n.kids then
-                -- clicar num ramo já escolhido abre/fecha; num ramo novo, escolhe e abre
-                if U.cat == n.key then U.expanded[n.key] = not U.expanded[n.key] else U.expanded[n.key] = true end
-            end
-            U.cat = n.key
-            U.offset = 0
-            M:Refresh()
-        end)
-        U.treeBtns[i] = r
-    end
-    t:EnableMouseWheel(true)
-    t:SetScript("OnMouseWheel", function(_, delta)
-        U.treeOff = max(0, U.treeOff - delta * 2)
-        PaintTree()
-    end)
-end
-
+--------------------------------------------------------------------------------
+-- Refresh + entrada da página
+--------------------------------------------------------------------------------
 function M:Refresh()
     if not (U.page and U.page:IsShown()) then return end
     local idrops = Azaath:GetModule("ItemDrops")
     if not idrops then return end
 
     local mapID = UpdateFilterVisuals()
-    RelayoutCatalog()
-
     U.counts = {}
     local list, total = idrops:Query({
         mapID      = mapID,
@@ -1442,1012 +2202,52 @@ function M:Refresh()
         minQuality = U.minQuality,
         limit      = 0,
     })
-    PaintTree()
-    U.lastList = list or {}
-    U.lastTotal = total or #U.lastList
+    list = list or {}
+    if U.sortMode == "chanceAsc" then
+        table.sort(list, function(a, b)
+            return (a.best and a.best.chance or 0) < (b.best and b.best.chance or 0)
+        end)
+    elseif U.sortMode == "name" then
+        table.sort(list, function(a, b) return (a.entry.name or "") < (b.entry.name or "") end)
+    end
+    U.lastList = list
+    U.lastTotal = total or #list
 
+    if U.tryBtn then
+        if U.tryBtn.on then U.tryBtn.on:SetShown(U.showTryOn) end
+        if U.tryBtn.bg then U.tryBtn.bg:SetShown(not U.showTryOn) end
+        local col = U.showTryOn and C.cyanHi or { 0.95, 0.89, 0.74 }
+        U.tryBtn.txt:SetTextColor(col[1], col[2], col[3])
+    end
+
+    if U.tryOnStage then
+        U.tryOnStage:SetShown(U.showTryOn)
+    end
+    PaintTree()
     PaintCards()
 end
 
---------------------------------------------------------------------------------
--- Construtores dos Cartões & Zonas (Catálogo, Provador 3D, Códice)
---------------------------------------------------------------------------------
-local function CreateItemCard(cat, F)
-    local c = CreateFrame("Button", nil, cat)
-    c:SetSize(416, 152)
-
-    c.bg = c:CreateTexture(nil, "BACKGROUND", nil, 0)
-    c.bg:SetPoint("TOPLEFT", 4, -4)
-    c.bg:SetPoint("BOTTOMRIGHT", -4, 4)
-    Azaath.Gradient(c.bg, "VERTICAL", 0.024, 0.054, 0.118, 0.96, 0.048, 0.104, 0.205, 0.96)
-
-    c.footBg = c:CreateTexture(nil, "BACKGROUND", nil, 1)
-    c.footBg:SetPoint("BOTTOMLEFT", 6, 5)
-    c.footBg:SetPoint("BOTTOMRIGHT", -6, 5)
-    c.footBg:SetHeight(38)
-    c.footBg:SetColorTexture(0.014, 0.032, 0.072, 0.80)
-
-    c.sheen = c:CreateTexture(nil, "BACKGROUND", nil, 2)
-    c.sheen:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    c.sheen:SetBlendMode("ADD")
-    c.sheen:SetPoint("TOPLEFT", 10, -5)
-    c.sheen:SetPoint("TOPRIGHT", -10, -5)
-    c.sheen:SetHeight(24)
-    c.sheen:SetVertexColor(0.55, 0.90, 1.0, 0.14)
-
-    c.rarityGlow = c:CreateTexture(nil, "BACKGROUND", nil, 2)
-    c.rarityGlow:SetTexture(MEDIA_ROOT .. "Glow")
-    c.rarityGlow:SetBlendMode("ADD")
-    c.rarityGlow:SetSize(130, 130)
-    c.rarityGlow:SetPoint("TOPLEFT", -18, 12)
-
-    c.hoverGlow = c:CreateTexture(nil, "BORDER", nil, 0)
-    c.hoverGlow:SetPoint("TOPLEFT", 4, -4)
-    c.hoverGlow:SetPoint("BOTTOMRIGHT", -4, 4)
-    c.hoverGlow:SetTexture(MEDIA_ROOT .. "Glow")
-    c.hoverGlow:SetBlendMode("ADD")
-    c.hoverGlow:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-    c.hoverGlow:SetAlpha(0)
-
-    c.skin = H.Skin(c, "DropWide", 0.48, "BORDER", 1)
-    c.skin:SetCenterAlpha(0)
-    c.skin:SetColor(1, 1, 1, 0.96)
-
-    c.activeSkin = H.Skin(c, "WideA", 0.56, "BORDER", 2)
-    c.activeSkin:SetCenterAlpha(0.10)
-    c.activeSkin:SetAlpha(0)
-
-    c.rarityBar = c:CreateTexture(nil, "ARTWORK", nil, 0)
-    c.rarityBar:SetWidth(3.5)
-    c.rarityBar:SetPoint("TOPLEFT", 6, -12)
-    c.rarityBar:SetPoint("BOTTOMLEFT", 6, 12)
-    c.rarityBar:SetTexture(UF_MEDIA .. "HealthFill")
-
-    c.med = H.CircleIcon(c, 46, 62, "bezel", true)
-    c.med:SetPoint("TOPLEFT", 16, -18)
-
-    c.badgePill = CreateFrame("Frame", nil, c)
-    c.badgePill:SetSize(84, 20)
-    c.badgePill:SetPoint("TOPRIGHT", -14, -17)
-    H.Skin(c.badgePill, "PillN", 20 / 44, "BACKGROUND", 1):SetColor(0.88, 0.76, 0.48, 0.90)
-    c.badge = H.Txt(c.badgePill, F.CB, 10.5, C.GOLD_HI, "CENTER")
-    c.badge:SetPoint("CENTER")
-
-    -- nome (até 2 linhas) / tipo · iLvl · nível / atributos (até 2 linhas) / rodapé com a origem
-    c.title = H.Txt(c, F.CB, 15, C.CREAM)
-    c.title:SetPoint("TOPLEFT", 86, -16)
-    c.title:SetWordWrap(true)
-    if c.title.SetMaxLines then c.title:SetMaxLines(2) end
-
-    c.sub = H.Txt(c, F.B, 11.5, { 0.80, 0.78, 0.70 })
-    c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5)
-
-    c.stats = H.Txt(c, F.B, 12, C.GREEN)
-    c.stats:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -6)
-    c.stats:SetWordWrap(true)
-    if c.stats.SetMaxLines then c.stats:SetMaxLines(2) end
-
-    local sep = c:CreateTexture(nil, "ARTWORK", nil, 1)
-    sep:SetPoint("BOTTOMLEFT", 14, 43)
-    sep:SetPoint("BOTTOMRIGHT", -14, 43)
-    sep:SetHeight(1.5)
-    sep:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    sep:SetBlendMode("ADD")
-    sep:SetVertexColor(0.45, 0.82, 0.96, 0.25)
-
-    c.pctFrame = CreateFrame("Frame", nil, c)
-    c.pctFrame:SetSize(56, 22)
-    c.pctFrame:SetPoint("BOTTOMRIGHT", -14, 11)
-    c.pctPill = H.Skin(c.pctFrame, "PillA", 22 / 46, "BACKGROUND", 2)
-    c.pctText = H.Txt(c.pctFrame, F.CB, 11, { 0.62, 0.98, 0.95 }, "CENTER")
-    c.pctText:SetPoint("CENTER")
-
-    c.tag = H.Txt(c, F.CB, 10.5, C.CYAN)
-    c.tag:SetPoint("BOTTOMLEFT", 18, 16)
-
-    c.src = H.Txt(c, F.B, 11.5, C.TEXT_HI)
-    c.src:SetPoint("LEFT", c.tag, "RIGHT", 6, 0)
-    c.src:SetPoint("RIGHT", c.pctFrame, "LEFT", -8, 0)
-
-    -- estrela de salvar (canto do card): acesa = item salvo em "Itens salvos"
-    c.favBtn = CreateFrame("Button", nil, c)
-    c.favBtn:SetSize(24, 24)
-    c.favBtn:SetPoint("TOPRIGHT", -10, -10)
-    c.favBtn:SetFrameLevel(c:GetFrameLevel() + 3)
-    c.favBtn.icon = c.favBtn:CreateTexture(nil, "OVERLAY", nil, 4)
-    c.favBtn.icon:SetAllPoints()
-    H.SkillIconTex(c.favBtn.icon, "star", 10)
-    c.favBtn:SetScript("OnClick", function(self)
-        local rec = self:GetParent().rec
-        local idr = Azaath:GetModule("ItemDrops")
-        if not (rec and idr) then return end
-        PlayClick()
-        idr:ToggleFavorite(rec.entry.id)
-        M:Refresh()
-    end)
-    c.favBtn:SetScript("OnEnter", function(self)
-        local rec = self:GetParent().rec
-        local idr = Azaath:GetModule("ItemDrops")
-        local on = rec and idr and idr:IsFavorite(rec.entry.id)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(on and "Remover dos itens salvos" or "Salvar item", 1, 0.86, 0.5)
-        GameTooltip:AddLine("Os itens salvos ficam em \"Itens salvos\", no topo das categorias.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-        self.icon:SetAlpha(1)
-    end)
-    c.favBtn:SetScript("OnLeave", function(self)
-        GameTooltip:Hide()
-        local rec = self:GetParent().rec
-        local idr = Azaath:GetModule("ItemDrops")
-        self.icon:SetAlpha(rec and idr and idr:IsFavorite(rec.entry.id) and 1 or 0.35)
-    end)
-
-    c.bottomBeam = c:CreateTexture(nil, "OVERLAY", nil, 2)
-    c.bottomBeam:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    c.bottomBeam:SetBlendMode("ADD")
-    c.bottomBeam:SetHeight(3)
-    c.bottomBeam:SetWidth(120)
-    c.bottomBeam:SetPoint("CENTER", c, "BOTTOM", 0, 2)
-    c.bottomBeam:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-    c.bottomBeam:SetAlpha(0)
-
-    c.bottomStar = c:CreateTexture(nil, "OVERLAY", nil, 3)
-    c.bottomStar:SetTexture(MEDIA_ROOT .. "Star")
-    c.bottomStar:SetBlendMode("ADD")
-    c.bottomStar:SetSize(16, 16)
-    c.bottomStar:SetPoint("CENTER", c.bottomBeam, "CENTER", 0, 0)
-    c.bottomStar:SetVertexColor(0.75, 0.98, 1.0, 1)
-    c.bottomStar:SetAlpha(0)
-
-    RegHover(c, "item")
-    c:SetScript("OnEnter", function(self)
-        self.isHovered = true
-        if self.rec then ShowItemTooltip(self, self.rec.entry) end
-    end)
-    c:SetScript("OnLeave", function(self)
-        self.isHovered = false
-        GameTooltip:Hide()
-    end)
-    c:SetScript("OnClick", function(self)
-        if not self.rec then return end
-        PlayClick()
-        if _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") then
-            LinkItemToChat(self.rec.entry)
-            return
-        end
-        U.selectedID = self.rec.entry.id
-        U.srcOffset = 0
-        PaintCards()
-    end)
-    c:Hide()
-    return c
-end
-
-local function BuildCatalogPanel(art)
-    local F = U.fonts
-    local cat = CreateFrame("Frame", nil, art)
-    cat:SetPoint("TOPLEFT", art, "TOPLEFT", 34, -104)
-    cat:SetSize(1346, 950)
-    cat:SetFrameLevel(art:GetFrameLevel() + 2)
-    U.catPanel = cat
-
-    -- Fundo azul marinho moderno limpo (sem textura borrada/esticada no miolo)
-    local bgGrad = cat:CreateTexture(nil, "BACKGROUND", nil, 0)
-    bgGrad:SetPoint("TOPLEFT", 6, -6)
-    bgGrad:SetPoint("BOTTOMRIGHT", -6, 6)
-    Azaath.Gradient(bgGrad, "VERTICAL", 0.018, 0.040, 0.090, 0.97, 0.038, 0.082, 0.165, 0.97)
-
-    local filterWell = cat:CreateTexture(nil, "BACKGROUND", nil, 1)
-    filterWell:SetPoint("TOPLEFT", 12, -52)
-    filterWell:SetPoint("TOPRIGHT", -12, -52)
-    filterWell:SetHeight(90)
-    Azaath.Gradient(filterWell, "VERTICAL", 0.012, 0.028, 0.068, 0.72, 0.024, 0.056, 0.120, 0.76)
-
-    local topGlow = cat:CreateTexture(nil, "BACKGROUND", nil, 2)
-    topGlow:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    topGlow:SetBlendMode("ADD")
-    topGlow:SetPoint("TOPLEFT", 18, -6)
-    topGlow:SetPoint("TOPRIGHT", -18, -6)
-    topGlow:SetHeight(42)
-    topGlow:SetVertexColor(0.35, 0.85, 1.0, 0.18)
-
-    local titleAura = cat:CreateTexture(nil, "BACKGROUND", nil, 2)
-    titleAura:SetTexture(MEDIA_ROOT .. "Glow")
-    titleAura:SetBlendMode("ADD")
-    titleAura:SetSize(320, 72)
-    titleAura:SetPoint("TOPLEFT", -10, 6)
-    titleAura:SetVertexColor(0.25, 0.78, 1.0, 0.22)
-
-    local catFrame = H.Skin(cat, "DropPanel", 0.72, "BORDER", 1)
-    catFrame:SetCenterAlpha(0)
-    catFrame:SetColor(1, 1, 1, 0.98)
-
-    local title = H.Txt(cat, F.C, 24, C.GOLD_HI)
-    title:SetPoint("TOPLEFT", 26, -16)
-    title:SetText("RELICÁRIO DE AZAATH")
-
-    U.breadcrumb = H.Txt(cat, F.CB, 14, C.CYAN)
-    U.breadcrumb:SetPoint("LEFT", title, "RIGHT", 16, -3)
-
-    U.countText = H.Txt(cat, F.CB, 13, C.GOLD, "RIGHT")
-    U.countText:SetPoint("TOPRIGHT", -44, -24)
-
-    local divTop = cat:CreateTexture(nil, "ARTWORK", nil, 1)
-    divTop:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    divTop:SetBlendMode("ADD")
-    divTop:SetPoint("TOPLEFT", 20, -50)
-    divTop:SetPoint("TOPRIGHT", -20, -50)
-    divTop:SetHeight(2)
-    divTop:SetVertexColor(0.42, 0.90, 1.0, 0.60)
-
-    local divBot = cat:CreateTexture(nil, "ARTWORK", nil, 1)
-    divBot:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    divBot:SetBlendMode("ADD")
-    divBot:SetPoint("TOPLEFT", 20, -146)
-    divBot:SetPoint("TOPRIGHT", -20, -146)
-    divBot:SetHeight(2)
-    divBot:SetVertexColor(0.94, 0.78, 0.38, 0.55)
-
-    local divGem = cat:CreateTexture(nil, "OVERLAY", nil, 2)
-    H.AtlasTex(divGem, "Diamond")
-    divGem:SetSize(14, 15)
-    divGem:SetPoint("CENTER", divBot, "CENTER", 0, 0)
-
-    -- Nível 1: Busca + Zona + Origens
-    local sb = CreateFrame("EditBox", nil, cat)
-    sb:SetSize(458, 34)
-    sb:SetPoint("TOPLEFT", 26, -61)
-    sb:SetAutoFocus(false)
-    sb:SetFont(F.B, 13, "")
-    sb:SetTextColor(1, 0.97, 0.90)
-    sb:SetTextInsets(34, 14, 0, 0)
-    local sbSkin = H.Skin(sb, "Search", 34 / 75, "BACKGROUND", 1)
-    sbSkin:SetColor(0.75, 0.90, 1.0, 0.95)
-    local sbSheen = sb:CreateTexture(nil, "BORDER", nil, 1)
-    sbSheen:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    sbSheen:SetBlendMode("ADD")
-    sbSheen:SetPoint("TOPLEFT", 14, -2)
-    sbSheen:SetPoint("TOPRIGHT", -14, -2)
-    sbSheen:SetHeight(12)
-    sbSheen:SetVertexColor(0.45, 0.88, 1.0, 0.16)
-    local glass = sb:CreateTexture(nil, "OVERLAY")
-    glass:SetSize(14, 14)
-    glass:SetPoint("LEFT", 12, 0)
-    H.SkillIconTex(glass, "crystal")
-    glass:SetVertexColor(C.GOLD_HI[1], C.GOLD_HI[2], C.GOLD_HI[3], 0.92)
-    local ph = H.Txt(sb, F.B, 12, C.MUTED)
-    ph:SetPoint("LEFT", 34, 0)
-    ph:SetText("Buscar equipamento, chefe, zona ou receita...")
-    sb:SetScript("OnTextChanged", function(self)
-        local txt = self:GetText() or ""
-        ph:SetShown(txt == "")
-        U.query = txt
-        U.offset = 0
-        U.searchDirty = true
-    end)
-    sb:SetScript("OnEditFocusGained", function()
-        sbSkin:SetColor(0.55, 0.95, 1.0, 1.0)
-        sbSheen:SetVertexColor(0.45, 0.92, 1.0, 0.35)
-    end)
-    sb:SetScript("OnEditFocusLost", function()
-        sbSkin:SetColor(0.75, 0.90, 1.0, 0.95)
-        sbSheen:SetVertexColor(0.45, 0.88, 1.0, 0.16)
-    end)
-    sb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    U.searchBox = sb
-
-    local zBtn = H.Pill(cat, 168, 32, "Todo o Mundo", 12, C.CREAM, "PillN")
-    zBtn:SetPoint("LEFT", sb, "RIGHT", 10, 0)
-    zBtn:SetScript("OnClick", function()
-        PlayClick()
-        U.zoneOnly = not U.zoneOnly
-        U.offset = 0
-        M:Refresh()
-    end)
-    U.zoneBtn = zBtn
-
-    U.btns.origin = {}
-    for i, d in ipairs(ORIGIN_FILTERS) do
-        local b = H.Pill(cat, 90, 30, d.text, 11.5, C.TEXT_HI, "PillN")
-        b.val = d.key
-        b:SetScript("OnClick", function()
-            PlayClick()
-            U.origin = b.val
-            U.offset = 0
-            M:Refresh()
-        end)
-        U.btns.origin[i] = b
-    end
-
-    -- Árvore de categorias (substitui os cartões de categoria e a linha de peças)
-    BuildCategoryTree(cat, F)
-
-    -- Nível 3B: Nível + Raridade
-    local lvlLbl = H.Txt(cat, F.CB, 11.5, C.GOLD_HI)
-    lvlLbl:SetPoint("TOPLEFT", 26, -112)
-    lvlLbl:SetText("NÍVEL:")
-
-    U.btns.level = {}
-    for i, d in ipairs(LEVEL_FILTERS) do
-        local b = H.Pill(cat, 64, 26, d.text, 11.5, C.TEXT_HI, "PillN")
-        b.val = d.key
-        local sw = b.label:GetStringWidth()
-        if not sw or sw <= 0 then sw = 40 end
-        b.baseW = max(46, floor(sw + 20))
-        b:SetScript("OnClick", function()
-            PlayClick()
-            U.level = b.val
-            U.offset = 0
-            M:Refresh()
-        end)
-        U.btns.level[i] = b
-    end
-
-    U.qualLabel = H.Txt(cat, F.CB, 11.5, C.GOLD_HI, "RIGHT")
-    U.qualLabel:SetText("RARIDADE:")
-
-    U.btns.qual = {}
-    for i, d in ipairs(QUALITY_FILTERS) do
-        local b = H.Pill(cat, 84, 26, d.text, 11.5, d.col, "PillN")
-        b.val = d.q
-        b.col = d.col
-        b.gem = b:CreateTexture(nil, "OVERLAY")
-        b.gem:SetSize(13, 15)
-        b.gem:SetPoint("LEFT", 9, 0)
-        H.AtlasTex(b.gem, d.gem)
-        if d.tint then b.gem:SetVertexColor(d.tint[1], d.tint[2], d.tint[3]) end
-        b.label:ClearAllPoints()
-        b.label:SetPoint("LEFT", b.gem, "RIGHT", 5, 0)
-        local sw = b.label:GetStringWidth()
-        if not sw or sw <= 0 then sw = 48 end
-        b.baseW = max(72, floor(sw + 34))
-        b:SetScript("OnClick", function()
-            PlayClick()
-            U.minQuality = b.val
-            U.offset = 0
-            M:Refresh()
-        end)
-        U.btns.qual[i] = b
-    end
-
-    -- Grade de Cartas (pool de 12 Cards Azaath)
-    for i = 1, MAX_CARDS do
-        U.cards[i] = CreateItemCard(cat, F)
-    end
-
-    U.emptyList = H.Txt(cat, F.C, 18, C.MUTED, "CENTER")
-    U.emptyList:SetPoint("CENTER", 0, -100)
-    U.emptyList:SetWidth(600)
-    U.emptyList:SetWordWrap(true)
-    U.emptyList:SetText("Nenhuma relíquia encontrada com estes filtros.")
-    U.emptyList:Hide()
-
-    U.scrollTrack = cat:CreateTexture(nil, "BORDER")
-    U.scrollTrack:SetColorTexture(1, 1, 1, 0.08)
-    U.scrollThumb = cat:CreateTexture(nil, "ARTWORK")
-    U.scrollThumb:SetColorTexture(C.CYAN[1], C.CYAN[2], C.CYAN[3], 0.90)
-    U.scrollThumb:SetWidth(5)
-
-    cat:EnableMouseWheel(true)
-    cat:SetScript("OnMouseWheel", function(_, delta)
-        local step = U.cols or 3
-        U.offset = max(0, U.offset - delta * step)
-        PaintCards()
-    end)
-end
-
-local function BuildTryOnStage(art)
-    local F = U.fonts
-    local st = CreateFrame("Frame", nil, art)
-    st:SetPoint("TOPLEFT", art, "TOPLEFT", 994, -104)
-    st:SetSize(392, 950)
-    st:SetFrameLevel(art:GetFrameLevel() + 2)
-    st:Hide()
-    U.tryOnStage = st
-
-    local stBg = st:CreateTexture(nil, "BORDER", nil, 0)
-    stBg:SetPoint("TOPLEFT", 4, -4)
-    stBg:SetPoint("BOTTOMRIGHT", -4, 4)
-    stBg:SetTexture(SHEET_MEDIA .. "DropCodexOuro")
-    stBg:SetTexCoord(40 / 512, 472 / 512, 324 / 1024, 843 / 1024)
-    H.Skin(st, "DropPanel", 0.62, "BORDER", 1):SetCenterAlpha(0)
-
-    local hdr = H.Pill(st, 240, 30, "PROVADOR 3D  ·  AO VIVO", 11.5, C.CYAN, "PillA")
-    hdr:EnableMouse(false)
-    hdr:SetPoint("TOP", 0, -14)
-
-    st.itemSub = H.Txt(st, F.CB, 12.5, C.GOLD_HI, "CENTER")
-    st.itemSub:SetPoint("TOP", hdr, "BOTTOM", 0, -8)
-    st.itemSub:SetWidth(360)
-
-    st.aura = st:CreateTexture(nil, "BACKGROUND", nil, 1)
-    st.aura:SetTexture(MEDIA_ROOT .. "Glow")
-    st.aura:SetBlendMode("ADD")
-    st.aura:SetSize(400, 400)
-    st.aura:SetPoint("CENTER", 0, 20)
-    st.aura:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 0.25)
-    st.aura:Hide()
-
-    -- CreateFrame("DressUpModel") cria um frame com TryOn nativo (C) em _forever_.
-    -- _G.DressUpModel nesse servidor não tem TryOn como método Lua.
-    local okM, model = pcall(CreateFrame, "DressUpModel", nil, st)
-    if not okM or not model or not model.TryOn then
-        if model and model.Hide then pcall(model.Hide, model) end
-        okM, model = pcall(CreateFrame, "PlayerModel", nil, st)
-    end
-    local isGlobalModel = okM and (model == _G.DressUpModel)
-    if okM and model then
-        model:EnableMouse(true)
-        model:EnableMouseWheel(true)
-        -- Salva scripts originais do vestiário para restaurar ao fechar o provador
-        local origScripts = {}
-        if isGlobalModel and model.GetScript then
-            for _, ev in ipairs({ "OnMouseDown", "OnMouseUp", "OnUpdate", "OnMouseWheel" }) do
-                origScripts[ev] = model:GetScript(ev)
-            end
-        end
-        model:SetScript("OnMouseDown", function(self)
-            self.dragX = _G.GetCursorPosition and _G.GetCursorPosition() or nil
-        end)
-        model:SetScript("OnMouseUp", function(self) self.dragX = nil end)
-        model:SetScript("OnUpdate", function(self)
-            if not (self.dragX and _G.GetCursorPosition) then return end
-            local x = _G.GetCursorPosition()
-            U.modelFacing = U.modelFacing + (x - self.dragX) * 0.018
-            self.dragX = x
-            if self.SetFacing then pcall(self.SetFacing, self, U.modelFacing) end
-        end)
-        model:SetScript("OnMouseWheel", function(self, delta)
-            U.modelZoom = max(0.6, min(1.5, (U.modelZoom or 1.0) - delta * 0.08))
-            if self.SetCamDistanceScale then pcall(self.SetCamDistanceScale, self, U.modelZoom) end
-        end)
-        st.model = model
-        st.unitDirty = true
-        if isGlobalModel then
-            local savedParent = model:GetParent()
-            st:HookScript("OnShow", function()
-                model:SetParent(st)
-                model:ClearAllPoints()
-                model:SetSize(370, 680)
-                model:SetPoint("TOP", st, "TOP", 0, -90)
-                model:SetFrameLevel(st:GetFrameLevel() + 2)
-                model:Show()
-                st.unitDirty = true
-                UpdateTryOn(U.codex and U.codex.entry, U.codex and U.codex.meta)
-            end)
-            st:HookScript("OnHide", function()
-                if model:GetParent() == st then
-                    for ev, fn in pairs(origScripts) do model:SetScript(ev, fn) end
-                    model:SetParent(savedParent or UIParent)
-                    model:ClearAllPoints()
-                    model:SetAllPoints()
-                end
-            end)
-        else
-            model:SetSize(370, 680)
-            model:SetPoint("TOP", st, "TOP", 0, -90)
-            model:SetFrameLevel(st:GetFrameLevel() + 2)
-            model:Show()
-            st:HookScript("OnShow", function()
-                model:Show()
-                st.unitDirty = true
-                UpdateTryOn(U.codex and U.codex.entry, U.codex and U.codex.meta)
-            end)
-            st:HookScript("OnHide", function()
-                model:Hide()
-            end)
-        end
-    end
-
-    st.noEquip = H.Txt(st, F.B, 12, C.MUTED, "CENTER")
-    st.noEquip:SetPoint("TOP", st.itemSub, "BOTTOM", 0, -10)
-    st.noEquip:SetText("Visualização disponível apenas para armas e armaduras")
-    st.noEquip:Hide()
-
-    local cmpPill = H.Pill(st, 356, 26, "", 11, C.TEXT_HI, "PillN")
-    cmpPill:EnableMouse(false)
-    cmpPill:SetPoint("BOTTOM", 0, 66)
-    st.cmpText = cmpPill.label
-
-    local by = 16
-    local rotL = H.Pill(st, 38, 36, "<", 14, C.CREAM, "BtnSquare", 0.44)
-    rotL:SetPoint("BOTTOMLEFT", 16, by)
-    rotL:SetScript("OnClick", function()
-        PlayClick()
-        U.modelFacing = U.modelFacing - 0.55
-        if st.model and st.model.SetFacing then pcall(st.model.SetFacing, st.model, U.modelFacing) end
-    end)
-
-    local spinBtn = H.Pill(st, 74, 36, "GIRAR", 11, C.CREAM, "BtnDark", 0.44)
-    spinBtn:SetPoint("LEFT", rotL, "RIGHT", 6, 0)
-    spinBtn:SetScript("OnClick", function()
-        PlayClick()
-        U.modelFacing = U.modelFacing + math.pi
-        if st.model and st.model.SetFacing then pcall(st.model.SetFacing, st.model, U.modelFacing) end
-    end)
-
-    local rotR = H.Pill(st, 38, 36, ">", 14, C.CREAM, "BtnSquare", 0.44)
-    rotR:SetPoint("LEFT", spinBtn, "RIGHT", 6, 0)
-    rotR:SetScript("OnClick", function()
-        PlayClick()
-        U.modelFacing = U.modelFacing + 0.55
-        if st.model and st.model.SetFacing then pcall(st.model.SetFacing, st.model, U.modelFacing) end
-    end)
-
-    local onlyBtn = H.Pill(st, 90, 36, "SÓ PEÇA", 11, C.CREAM, "PillN", 0.44)
-    onlyBtn:SetPoint("LEFT", rotR, "RIGHT", 8, 0)
-    onlyBtn:SetScript("OnClick", function()
-        PlayClick()
-        U.onlyPiece = not U.onlyPiece
-        UpdateTryOn(U.codex and U.codex.entry, U.codex and U.codex.meta)
-    end)
-    st.onlyBtn = onlyBtn
-
-    local closeBtn = H.Pill(st, 86, 36, "FECHAR 3D", 10.5, C.GOLD_HI, "BtnDark", 0.44)
-    closeBtn:SetPoint("LEFT", onlyBtn, "RIGHT", 6, 0)
-    closeBtn:SetScript("OnClick", function()
-        PlayClick()
-        U.showTryOn = false
-        M:Refresh()
-    end)
-end
-
-local function CreateSourceRow(srcWrap, W0, i, F)
-    local sr = CreateFrame("Button", nil, srcWrap)
-    sr:SetSize(W0, 68)
-    sr:SetPoint("TOPLEFT", 0, -(i - 1) * 74)
-
-    sr.bg = sr:CreateTexture(nil, "BACKGROUND", nil, 0)
-    sr.bg:SetPoint("TOPLEFT", 3, -3)
-    sr.bg:SetPoint("BOTTOMRIGHT", -3, 3)
-    Azaath.Gradient(sr.bg, "VERTICAL", 0.024, 0.054, 0.118, 0.94, 0.048, 0.104, 0.205, 0.94)
-
-    sr.sheen = sr:CreateTexture(nil, "BACKGROUND", nil, 1)
-    sr.sheen:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    sr.sheen:SetBlendMode("ADD")
-    sr.sheen:SetPoint("TOPLEFT", 8, -4)
-    sr.sheen:SetPoint("TOPRIGHT", -8, -4)
-    sr.sheen:SetHeight(16)
-    sr.sheen:SetVertexColor(0.50, 0.90, 1.0, 0.14)
-
-    sr.skin = H.Skin(sr, "DropWide", 0.34, "BORDER", 1)
-    sr.skin:SetCenterAlpha(0)
-    sr.skin:SetColor(1, 1, 1, 0.96)
-
-    sr.activeSkin = H.Skin(sr, "WideA", 0.44, "BORDER", 2)
-    sr.activeSkin:SetCenterAlpha(0.10)
-    sr.activeSkin:SetAlpha(0)
-
-    sr.med = H.CircleIcon(sr, 24, 38, "bezel")
-    sr.med:SetPoint("LEFT", 12, 0)
-    sr.icon = sr.med.icon
-
-    sr.name = H.Txt(sr, F.CB, 13, C.CREAM)
-    sr.name:SetPoint("TOPLEFT", 58, -14)
-    sr.name:SetWidth(W0 - 134)
-
-    sr.loc = H.Txt(sr, F.B, 11.5, C.TEXT_HI)
-    sr.loc:SetPoint("BOTTOMLEFT", 58, 13)
-    sr.loc:SetWidth(W0 - 210)
-
-    local pf = CreateFrame("Frame", nil, sr)
-    pf:SetSize(52, 20)
-    pf:SetPoint("TOPRIGHT", -12, -8)
-    sr.pctPill = H.Skin(pf, "PillN", 20 / 44, "BACKGROUND", 2)
-    sr.pctText = H.Txt(pf, F.CB, 10.5, C.GOLD_HI, "CENTER")
-    sr.pctText:SetPoint("CENTER")
-
-    local mapBtn = H.Pill(sr, 122, 22, "MARCAR NO MAPA", 9.5, { 1, 1, 1 }, "PillA")
-    mapBtn:SetPoint("BOTTOMRIGHT", -12, 10)
-    mapBtn.keepBaseColor = true
-    mapBtn.accent = C.CYAN
-    sr.mapBtn = mapBtn
-
-    sr.bottomBeam = sr:CreateTexture(nil, "OVERLAY", nil, 2)
-    sr.bottomBeam:SetTexture(UF_MEDIA .. "ClassicGlassH")
-    sr.bottomBeam:SetBlendMode("ADD")
-    sr.bottomBeam:SetHeight(2.5)
-    sr.bottomBeam:SetWidth(120)
-    sr.bottomBeam:SetPoint("CENTER", sr, "BOTTOM", 0, 1)
-    sr.bottomBeam:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-    sr.bottomBeam:SetAlpha(0)
-
-    RegHover(sr, "source")
-    sr:SetScript("OnEnter", function(self) self.isHovered = true end)
-    sr:SetScript("OnLeave", function(self) self.isHovered = false end)
-    sr:Hide()
-    return sr
-end
-
-local function BuildCodexPanel(art)
-    local F = U.fonts
-    local AX, AY, AW, AH = 1400, -52, 486, 1002
-    local scX = AW / 512
-
-    local codex = CreateFrame("Frame", nil, art)
-    codex:SetPoint("TOPLEFT", art, "TOPLEFT", AX, AY)
-    codex:SetSize(AW, AH)
-    codex:SetFrameLevel(art:GetFrameLevel() + 2)
-
-    -- Moldura completa pintada DropCodexOuro (512x1024): coroa + placa bronze, corpo limpo e borda inferior fechada
-    local topSrcH = 324
-    local topDstH = topSrcH * scX
-    local botSrcY = 976
-    local botSrcH = 1024 - botSrcY
-    local botDstH = botSrcH * scX
-    local midH = AH - topDstH - botDstH + 4
-
-    local tTop = codex:CreateTexture(nil, "BORDER", nil, 1)
-    tTop:SetTexture(SHEET_MEDIA .. "DropCodexOuro")
-    tTop:SetTexCoord(0, 1, 0, topSrcH / 1024)
-    tTop:SetPoint("TOPLEFT")
-    tTop:SetSize(AW, topDstH)
-
-    local tMid = codex:CreateTexture(nil, "BORDER", nil, 1)
-    tMid:SetTexture(SHEET_MEDIA .. "DropCodexOuro")
-    tMid:SetTexCoord(0, 1, topSrcH / 1024, 843 / 1024)
-    tMid:SetPoint("TOPLEFT", 0, -topDstH + 2)
-    tMid:SetSize(AW, midH)
-
-    local tBot = codex:CreateTexture(nil, "BORDER", nil, 1)
-    tBot:SetTexture(SHEET_MEDIA .. "DropCodexOuro")
-    tBot:SetTexCoord(0, 1, botSrcY / 1024, 1)
-    tBot:SetPoint("BOTTOMLEFT")
-    tBot:SetSize(AW, botDstH)
-
-    local empty = H.Txt(codex, F.C, 16, C.MUTED, "CENTER")
-    empty:SetPoint("CENTER", 0, 20)
-    empty:SetWidth(AW - 80)
-    empty:SetWordWrap(true)
-    empty:SetText("Selecione um item no Relicário para inspecionar.")
-
-    local body = CreateFrame("Frame", nil, codex)
-    body:SetAllPoints()
-    body:SetFrameLevel(codex:GetFrameLevel() + 3)
-
-    local d = { empty = empty, body = body }
-    U.codex = d
-
-    local plaqueBox = CreateFrame("Frame", nil, body)
-    plaqueBox:SetSize(306, 26)
-    plaqueBox:SetPoint("TOP", codex, "TOP", 0, -246)
-    d.plaque = H.Txt(plaqueBox, F.CB, 11.5, C.GOLD_HI, "CENTER")
-    d.plaque:SetPoint("CENTER")
-    d.plaque:SetWidth(284)
-
-    d.name = H.Txt(body, F.CB, 18, C.CREAM, "CENTER")
-    d.name:SetPoint("TOP", codex, "TOP", 0, -290)
-    d.name:SetWidth(AW - 72)
-    d.name:SetWordWrap(true)
-    if d.name.SetMaxLines then d.name:SetMaxLines(2) end
-
-    -- Medalhão limpo do item escolhido (sem textura rúnica nem rotação atrás)
-    local rcy = -362
-    local medBtn = CreateFrame("Button", nil, body)
-    medBtn:SetSize(112, 112)
-    medBtn:SetPoint("CENTER", codex, "TOP", 0, rcy)
-    d.medallion = H.CircleIcon(medBtn, 84, 112, "bezel", false)
-    d.medallion:SetPoint("CENTER")
-
-    -- SALVAR / SALVO: guarda o item em "Itens salvos" (topo da árvore de categorias)
-    d.favBtn = H.Pill(body, 96, 28, "SALVAR", 11, C.GOLD_HI, "PillN")
-    d.favBtn:SetPoint("LEFT", medBtn, "RIGHT", 14, 0)
-    d.favBtn.favIcon = d.favBtn:CreateTexture(nil, "OVERLAY", nil, 4)
-    d.favBtn.favIcon:SetSize(14, 14)
-    d.favBtn.favIcon:SetPoint("LEFT", 10, 0)
-    H.SkillIconTex(d.favBtn.favIcon, "star", 10)
-    d.favBtn.label:ClearAllPoints()
-    d.favBtn.label:SetPoint("LEFT", d.favBtn.favIcon, "RIGHT", 5, 0)
-    d.favBtn:SetScript("OnClick", function(self)
-        local idr = Azaath:GetModule("ItemDrops")
-        if not (idr and self.itemID) then return end
-        PlayClick()
-        idr:ToggleFavorite(self.itemID)
-        M:Refresh()
-    end)
-    d.medallion.hoverRing = d.medallion:CreateTexture(nil, "OVERLAY", nil, 3)
-    d.medallion.hoverRing:SetTexture(MEDIA_ROOT .. "CastRingEdge")
-    d.medallion.hoverRing:SetBlendMode("ADD")
-    d.medallion.hoverRing:SetSize(124, 124)
-    d.medallion.hoverRing:SetPoint("CENTER")
-    d.medallion.hoverRing:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-    d.medallion.hoverRing:SetAlpha(0)
-    d.medallion.baseRingSize = 124
-
-    RegHover(medBtn, "medallion")
-    medBtn:SetScript("OnEnter", function(self)
-        self.isHovered = true
-        if d.entry then ShowItemTooltip(self, d.entry) end
-    end)
-    medBtn:SetScript("OnLeave", function(self)
-        self.isHovered = false
-        GameTooltip:Hide()
-    end)
-    medBtn:SetScript("OnClick", function()
-        if d.entry and _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") then LinkItemToChat(d.entry) end
-    end)
-    d.medBtn = medBtn
-
-    -- 3 Tags: Raridade, iLvl, Req. Nível
-    local tagY = -420
-    d.tagQual = H.Pill(body, 96, 25, "", 11, C.CREAM, "PillN"); d.tagQual:EnableMouse(false)
-    d.tagIlvl = H.Pill(body, 90, 25, "", 11, C.GOLD_HI, "PillN"); d.tagIlvl:EnableMouse(false)
-    d.tagReq  = H.Pill(body, 118, 25, "", 11, C.CYAN, "PillA"); d.tagReq:EnableMouse(false)
-    d.tagIlvl:SetPoint("TOP", codex, "TOP", 0, tagY)
-    d.tagQual:SetPoint("RIGHT", d.tagIlvl, "LEFT", -8, 0)
-    d.tagReq:SetPoint("LEFT", d.tagIlvl, "RIGHT", 8, 0)
-
-    -- Bloco de Atributos
-    local X0, W0 = 32, AW - 64
-    local stY = -462
-    local dia1 = body:CreateTexture(nil, "ARTWORK"); H.AtlasTex(dia1, "Diamond")
-    dia1:SetSize(13, 14); dia1:SetPoint("TOPLEFT", X0, stY)
-    local stHdr = H.Txt(body, F.CB, 12, C.GOLD_HI)
-    stHdr:SetPoint("LEFT", dia1, "RIGHT", 6, 0)
-    stHdr:SetText("ATRIBUTOS DA RELÍQUIA")
-
-    d.cmpDelta = H.Txt(body, F.CB, 11.5, C.GREEN, "RIGHT")
-    d.cmpDelta:SetPoint("TOPRIGHT", -X0, stY - 1)
-
-    local statBox = CreateFrame("Frame", nil, body)
-    statBox:SetSize(W0, 148)
-    statBox:SetPoint("TOPLEFT", X0, stY - 20)
-    pcall(statBox.SetClipsChildren, statBox, true)
-    local sbBg = statBox:CreateTexture(nil, "BACKGROUND", nil, 0)
-    sbBg:SetPoint("TOPLEFT", 3, -3)
-    sbBg:SetPoint("BOTTOMRIGHT", -3, 3)
-    Azaath.Gradient(sbBg, "VERTICAL", 0.020, 0.046, 0.102, 0.94, 0.042, 0.092, 0.185, 0.94)
-    local sbSkin = H.Skin(statBox, "DropWide", 0.36, "BORDER", 1)
-    sbSkin:SetCenterAlpha(0)
-    sbSkin:SetColor(1, 1, 1, 0.96)
-
-    d.statsText = H.Txt(statBox, F.B, 12, C.CREAM)
-    d.statsText:SetPoint("TOPLEFT", 18, -14)
-    d.statsText:SetPoint("BOTTOMRIGHT", -18, 12)
-    d.statsText:SetJustifyV("TOP")
-    d.statsText:SetWordWrap(true)
-    if d.statsText.SetSpacing then d.statsText:SetSpacing(2.5) end
-
-    -- Seção ONDE DROPAR / OBTER
-    local srY = -636
-    local dia2 = body:CreateTexture(nil, "ARTWORK"); H.AtlasTex(dia2, "Diamond")
-    dia2:SetSize(13, 14); dia2:SetPoint("TOPLEFT", X0, srY)
-    local srHdr = H.Txt(body, F.CB, 12, C.CYAN)
-    srHdr:SetPoint("LEFT", dia2, "RIGHT", 6, 0)
-    srHdr:SetText("ONDE DROPAR / OBTER")
-
-    d.srcCount = H.Txt(body, F.B, 11.5, C.MUTED, "RIGHT")
-    d.srcCount:SetPoint("TOPRIGHT", -X0, srY - 1)
-
-    local srcWrap = CreateFrame("Frame", nil, body)
-    srcWrap:SetPoint("TOPLEFT", X0, srY - 20)
-    srcWrap:SetSize(W0, MAX_SRCS * 74)
-    srcWrap:EnableMouseWheel(true)
-    srcWrap:SetScript("OnMouseWheel", function(_, delta)
-        U.srcOffset = max(0, U.srcOffset - delta)
-        UpdateSources(d.entry)
-    end)
-
-    for i = 1, MAX_SRCS do
-        local sr = CreateSourceRow(srcWrap, W0, i, F)
-        sr.mapBtn:SetScript("OnClick", function()
-            local s = sr.src
-            if s and not (s.map and s.map > 0) and s.key then
-                local dg = Azaath:GetModule("SheetDungeons")
-                if dg and dg:HasBoss(s.key) then
-                    PlayClick()
-                    dg:ShowBoss(s.key)
-                    return
-                end
-            end
-            if not (s and s.map and s.x and s.y) then return end
-            PlayClick()
-            local label = (d.entry and ItemName(d.entry, d.meta) or "Drop") .. " — " .. (s.name or "")
-            local qn = Azaath:GetModule("QuestNav")
-            if qn and qn.SetCustomWaypoint then qn:SetCustomWaypoint(s.map, s.x, s.y, label) end
-            local wm = Azaath:GetModule("WorldMap")
-            if wm and wm.Open then
-                wm:Open()
-                if wm.api and wm.api.FocusMapXY then wm.api.FocusMapXY(s.map, s.x, s.y, nil, label) end
-            end
-        end)
-        U.srcs[i] = sr
-    end
-
-    -- Botões gêmeos inferiores com gema ciano (DropBtn): PROVADOR 3D | LINK NO CHAT
-    local btnH = 44
-    local btnY = 24
-    local btnW = 204
-
-    local function MakeCodexFooterBtn(pt, ox, labelTxt, txtCol, beamCol)
-        local b = CreateFrame("Button", nil, body)
-        b:SetSize(btnW, btnH)
-        b:SetPoint(pt, codex, pt, ox, btnY)
-        b.skin = H.Skin(b, "DropBtn", btnH / 87, "BACKGROUND", 1)
-        b.aura = b:CreateTexture(nil, "BACKGROUND", nil, 2)
-        b.aura:SetTexture(UF_MEDIA .. "ClassicGlassH")
-        b.aura:SetBlendMode("ADD")
-        b.aura:SetPoint("TOPLEFT", 18, -4)
-        b.aura:SetPoint("BOTTOMRIGHT", -18, 4)
-        b.aura:SetVertexColor(beamCol[1], beamCol[2], beamCol[3], 1)
-        b.aura:SetAlpha(0)
-        b.beam = b:CreateTexture(nil, "OVERLAY", nil, 2)
-        b.beam:SetTexture(UF_MEDIA .. "ClassicGlassH")
-        b.beam:SetBlendMode("ADD")
-        b.beam:SetHeight(2.5)
-        b.beam:SetWidth(btnW * 0.4)
-        b.beam:SetPoint("CENTER", b, "BOTTOM", 0, 3)
-        b.beam:SetVertexColor(beamCol[1], beamCol[2], beamCol[3], 1)
-        b.beam:SetAlpha(0)
-        b.star = b:CreateTexture(nil, "OVERLAY", nil, 3)
-        b.star:SetTexture(MEDIA_ROOT .. "Star")
-        b.star:SetBlendMode("ADD")
-        b.star:SetSize(14, 14)
-        b.star:SetPoint("CENTER", b.beam, "CENTER", 0, 0)
-        b.star:SetVertexColor(min(1, beamCol[1] + 0.2), min(1, beamCol[2] + 0.2), min(1, beamCol[3] + 0.2), 1)
-        b.star:SetAlpha(0)
-        b.label = H.Txt(b, F.CB, 11.5, txtCol, "CENTER")
-        b.label:SetPoint("CENTER", 3, -5)
-        b.label:SetText(labelTxt)
-        b.beamCol = beamCol
-        RegHover(b, "codexBtn")
-        b:SetScript("OnEnter", function(self) self.isHovered = true end)
-        b:SetScript("OnLeave", function(self) self.isHovered = false end)
-        return b
-    end
-
-    local tryBtn = MakeCodexFooterBtn("BOTTOMLEFT", 26, "PROVADOR 3D", C.GOLD_HI, C.GOLD)
-    d.tryOnBtnText = tryBtn.label
-    tryBtn:SetScript("OnClick", function()
-        PlayClick()
-        U.showTryOn = not U.showTryOn
-        if U.showTryOn and U.tryOnStage then U.tryOnStage.unitDirty = true end
-        M:Refresh()
-    end)
-
-    local linkBtn = MakeCodexFooterBtn("BOTTOMRIGHT", -26, "LINK NO CHAT", { 0.88, 0.96, 1.0 }, C.CYAN)
-    linkBtn:SetScript("OnClick", function()
-        if not d.entry then return end
-        PlayClick()
-        LinkItemToChat(d.entry)
-    end)
-end
-
---------------------------------------------------------------------------------
--- Motor de Animação Suave de Hover
---------------------------------------------------------------------------------
-local function StepWidgetAnim(w, elapsed, clockT)
-    local t = Damp(w.hoverT or 0, w.isHovered and 1 or 0, 0.0005, elapsed)
-    if abs(t - (w.isHovered and 1 or 0)) < 0.002 then t = w.isHovered and 1 or 0 end
-    w.hoverT = t
-    w.forceAnimDirty = false
-
-    local k = w.hoverKind
-    if k == "item" then
-        local sel = w.sel and true or false
-        local u = max(sel and 1 or 0, t * 0.78)
-        w.activeSkin:SetAlpha(sel and 1 or (t * 0.76))
-        w.sheen:SetAlpha(0.14 + 0.24 * max(sel and 0.65 or 0, t))
-        w.hoverGlow:SetAlpha(t * 0.24)
-        w.bottomBeam:SetAlpha(max(sel and 0.88 or 0, t * 0.92))
-        w.bottomBeam:SetWidth(max(44, (w:GetWidth() or 380) * (0.28 + 0.64 * u)))
-        w.bottomStar:SetAlpha(max(sel and 0.75 or 0, t * 0.95))
-        local iz = w.med.baseIconSize * (1 + 0.07 * t)
-        local rz = w.med.baseRimSize * (1 + 0.07 * t)
-        w.med.icon:SetSize(iz, iz)
-        w.med.rim:SetSize(rz, rz)
-        w.med.ring:SetSize(rz, rz)
-        if w.med.wisps then
-            local wa = sel and 0.42 or (t * 0.48)
-            w.med.wisps:SetShown(wa > 0.02)
-            if wa > 0.02 then
-                w.med.wisps:SetAlpha(wa)
-                if w.med.wisps.SetRotation then pcall(w.med.wisps.SetRotation, w.med.wisps, clockT * 0.55) end
-            end
-        end
-        if w.isHovered or sel then return true end
-        return t > 0
-    elseif k == "armor" then
-        local on = w.isActive and true or false
-        local u = max(on and 1 or 0, t * 0.75)
-        w.activeSkin:SetAlpha(on and 1 or (t * 0.76))
-        w.sheen:SetAlpha(on and 0.38 or (0.16 + 0.24 * t))
-        w.underBeam:SetAlpha(max(on and 0.92 or 0, t * 0.88))
-        w.underBeam:SetWidth(max(24, (w:GetWidth() or 92) * (0.34 + 0.54 * u)))
-        w.underStar:SetAlpha(max(on and 0.80 or 0, t * 0.90))
-        w.med:ClearAllPoints()
-        w.med:SetPoint("TOP", 0, -6 + 2.5 * t)
-        local iz = w.med.baseIconSize * (1 + 0.09 * t)
-        local rz = w.med.baseRimSize * (1 + 0.07 * t)
-        w.med.icon:SetSize(iz, iz)
-        w.med.rim:SetSize(rz, rz)
-        w.med.ring:SetSize(rz, rz)
-        if on then
-            w.txt:SetTextColor(1, 1, 1)
-        else
-            local br = t * 0.25
-            w.txt:SetTextColor(min(1, C.CREAM[1] + br), min(1, C.CREAM[2] + br), min(1, C.CREAM[3] + br))
-        end
-        return t > 0
-    elseif k == "pill" then
-        local on = w.isActive and true or false
-        local bc = w.accent or C.CYAN
-        local u = max(on and 1 or 0, t * 0.85)
-        w.hoverAura:SetAlpha(on and (0.22 + 0.16 * t) or (t * 0.34))
-        w.bottomBeam:SetAlpha(max(on and 0.85 or 0, t * 0.88))
-        w.bottomBeam:SetWidth(max(16, (w:GetWidth() or 80) * (0.26 + 0.62 * u)))
-        w.star:SetAlpha(t * 0.88)
-        if on then
-            if not w.keepBaseColor then w.label:SetTextColor(1, 1, 1) end
-        elseif not w.keepBaseColor then
-            local rc = w.baseCol or C.TEXT_HI
-            w.label:SetTextColor(
-                rc[1] + (min(1, bc[1] + 0.15) - rc[1]) * t,
-                rc[2] + (min(1, bc[2] + 0.15) - rc[2]) * t,
-                rc[3] + (min(1, bc[3] + 0.15) - rc[3]) * t
-            )
-        end
-        return t > 0
-    elseif k == "source" then
-        local baseA = w.hasMap and 0.65 or 0
-        w.activeSkin:SetAlpha(max(baseA, t * 0.88))
-        w.sheen:SetAlpha(0.14 + 0.24 * t)
-        w.bottomBeam:SetAlpha(t * 0.85)
-        w.bottomBeam:SetWidth(max(40, (w:GetWidth() or 430) * (0.25 + 0.65 * t)))
-        local iz = w.med.baseIconSize * (1 + 0.08 * t)
-        w.med.icon:SetSize(iz, iz)
-        return t > 0
-    elseif k == "medallion" then
-        local m = U.codex and U.codex.medallion
-        if m then
-            local iz = m.baseIconSize * (1 + 0.05 * t)
-            local rz = m.baseRimSize * (1 + 0.05 * t)
-            local hr = m.baseRingSize * (1 + 0.05 * t)
-            m.icon:SetSize(iz, iz)
-            m.rim:SetSize(rz, rz)
-            m.ring:SetSize(rz, rz)
-            m.hoverRing:SetSize(hr, hr)
-            m.hoverRing:SetAlpha(t * 0.72)
-        end
-        return t > 0
-    elseif k == "codexBtn" then
-        w.aura:SetAlpha(t * 0.30)
-        w.beam:SetAlpha(t * 0.90)
-        w.beam:SetWidth(max(30, (w:GetWidth() or 200) * (0.35 + 0.55 * t)))
-        w.star:SetAlpha(t * 0.95)
-        return t > 0
-    end
-    return false
-end
-
---------------------------------------------------------------------------------
--- Ponto de Entrada (BuildPage)
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
--- Compartilhado com a aba Masmorras (SheetDungeons.lua): mesmas peças visuais e utilitários
---------------------------------------------------------------------------------
-M.H, M.C, M.QUALITY_COLORS = H, C, QUALITY_COLORS
-M.GetItemMeta, M.PlayClick, M.ItemName, M.LinkItemToChat = GetItemMeta, PlayClick, ItemName, LinkItemToChat
 function M:GetFonts() return U.fonts end
 
 function M:BuildPage(parent, cw, ch)
     if not parent or parent.drops then return end
-    local media = Azaath.media
-    U.page = parent
     parent.drops = true
+    U.page = parent
 
+    local md = Azaath.media or {}
     U.fonts = {
-        C  = media.fontCinzel or media.fontTitleB,
-        CB = media.fontTitleB,
-        B  = media.fontBody or media.font or GameFontNormal:GetFont(),
+        C  = md.fontCinzel or md.fontTitleB or GameFontNormal:GetFont(),
+        CB = md.fontTitleB or GameFontNormal:GetFont(),
+        SB = md.fontBDOB or md.fontBold or md.fontBDO or md.font or GameFontNormal:GetFont(),
+        B  = md.fontBDO or md.fontBody or md.font or GameFontNormal:GetFont(),
     }
 
-    local root = parent:GetParent() and parent:GetParent():GetParent() or UIParent
+    local root = (parent:GetParent() and parent:GetParent():GetParent()) or UIParent
     local art = CreateFrame("Frame", nil, parent)
     art:SetSize(ART_W, ART_H)
-    art:SetPoint("CENTER", root, "CENTER", 0, 0)
+    art:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     art:SetFrameLevel(parent:GetFrameLevel())
+    U.art = art
 
     local function Fit()
         local w, h = root:GetWidth(), root:GetHeight()
@@ -2457,51 +2257,53 @@ function M:BuildPage(parent, cw, ch)
     Fit()
     parent:HookScript("OnShow", function()
         Fit()
-        for _, w in ipairs(U.animWidgets) do w.forceAnimDirty = true end
-        if U.showTryOn and U.tryOnStage then U.tryOnStage.unitDirty = true end
+        if U.showTryOn then U.tryOnStage.unitDirty = true end
     end)
 
-    local bg = art:CreateTexture(nil, "BACKGROUND", nil, -1)
-    bg:SetTexture(SHEET_MEDIA .. "ProfessionsBG")
-    bg:SetTexCoord(0, ART_W / 2048, 0, ART_H / 2048)
+    local bg = AddTex(art, "BACKGROUND", -2, TEX.bg)
     bg:SetAllPoints(art)
+    local veil = art:CreateTexture(nil, "BACKGROUND", nil, -1)
+    veil:SetAllPoints(art)
+    veil:SetColorTexture(0.02, 0.05, 0.08, 0.18)
 
-    local bgVeil = art:CreateTexture(nil, "BACKGROUND", nil, 0)
-    bgVeil:SetAllPoints(art)
-    bgVeil:SetColorTexture(0.01, 0.024, 0.042, 0.24)
+    U.btns = { origin = {}, level = {}, qual = {} }
+    BuildTopBar(art)
+    BuildSidebar(art)
+    BuildCatalog(art)
+    BuildDetail(art)
+    BuildTryOn(art)
 
-    BuildCatalogPanel(art)
-    BuildTryOnStage(art)
-    BuildCodexPanel(art)
+    -- largura disponível da barra de chance (mesma da barra de trás)
+    U.chanceBar.maxW = G.detailW - 28 - 104
 
     local ev = CreateFrame("Frame", nil, parent)
-    local pendingRefresh, pendingPaint, wait, searchWait, clockT = false, false, 0, 0, 0
-    local refreshedIDs = {}
+    local pendingPaint, wait, searchWait = false, 0, 0
     pcall(ev.RegisterEvent, ev, "GET_ITEM_INFO_RECEIVED")
     pcall(ev.RegisterEvent, ev, "ITEM_DATA_LOAD_RESULT")
     ev:SetScript("OnEvent", function(_, _, itemID, success)
-        if itemID and success == false then
-            local idr = Azaath:GetModule("ItemDrops")
-            if idr and idr:MarkMissing(itemID, true) then pendingRefresh = true end
-            return
-        end
         if not parent:IsShown() then return end
-        if itemID and U.visibleIDs and U.visibleIDs[itemID] and success ~= false and not refreshedIDs[itemID] then
-            refreshedIDs[itemID] = true
-            pendingPaint = true
-        end
+        if itemID and success == false and U.visibleIDs and U.visibleIDs[itemID] then return end
+        pendingPaint = true
     end)
     ev:SetScript("OnUpdate", function(_, elapsed)
         if not parent:IsShown() then return end
         elapsed = min(elapsed or 0, 0.05)
-        clockT = clockT + elapsed
-
-        for _, w in ipairs(U.animWidgets) do
-            if w:IsShown() and (w.isHovered or (w.hoverT or 0) > 0 or w.forceAnimDirty or w.sel) then
-                StepWidgetAnim(w, elapsed, clockT)
+        U.animClock = (U.animClock or 0) + elapsed
+        local pulse = 0.32 + 0.30 * (0.5 + 0.5 * math.sin(U.animClock * 2.2))
+        local prog = (U.animClock * 0.28) % 1.0
+        local glintAlpha = math.sin(math.pi * prog) * 0.62
+        local glintX = (prog - 0.5) * (G.cardW - 88)
+        for i = 1, MAX_CARDS do
+            local c = U.cards[i]
+            if c and c:IsShown() and c.isSelected then
+                if c.selAura then c.selAura:SetAlpha(pulse) end
+                if c.selGlint then
+                    c.selGlint:ClearAllPoints()
+                    c.selGlint:SetPoint("CENTER", c, "TOP", glintX, -1)
+                    c.selGlint:SetAlpha(glintAlpha)
+                end
             end
         end
-
         if U.searchDirty then
             searchWait = searchWait + elapsed
             if searchWait >= 0.14 then
@@ -2510,13 +2312,17 @@ function M:BuildPage(parent, cw, ch)
                 M:Refresh()
             end
         end
-        if pendingRefresh or pendingPaint then
+        if pendingPaint then
             wait = wait + elapsed
-            if wait >= 0.25 then
-                local needFull = pendingRefresh
-                wait, pendingRefresh, pendingPaint = 0, false, false
-                if needFull then M:Refresh() else PaintCards() end
+            if wait >= 0.30 then
+                wait, pendingPaint = 0, false
+                PaintCards()
             end
         end
     end)
 end
+
+M.H, M.C, M.QUALITY_COLORS = H, C, QUALITY_COLORS
+M.GetItemMeta, M.PlayClick, M.ItemName, M.LinkItemToChat = GetItemMeta, PlayClick, ItemName, LinkItemToChat
+
+

@@ -244,6 +244,37 @@ local function Build()
     resText = Text(top, F.res)
     resText:SetPoint("CENTER", hud, "TOPLEFT", B.resText[1], -B.resText[2])
 
+    -- Pontos de Combo (lâminas BDO abaixo da barra de recurso)
+    local cb = CreateFrame("Frame", nil, hud)
+    cb:SetFrameLevel(hud:GetFrameLevel() + 7)
+    cb:SetSize(1, 12)
+    cb:SetPoint("TOPLEFT", hud, "TOPLEFT", B.res.x + 18, -(B.res.y + B.res.h + 5))
+    cb.pips = {}
+    local resPath = Azaath.media.path .. "Nameplates\\res-blades-"
+    for i = 1, 10 do
+        local p = CreateFrame("StatusBar", nil, cb)
+        p:SetSize(24, 12)
+        p:SetOrientation("VERTICAL")
+        p:SetMinMaxValues(i - 1, i)
+        p:SetValue(0)
+        p:SetStatusBarTexture(resPath .. "body.png")
+        local slot = p:CreateTexture(nil, "BACKGROUND", nil, 1)
+        slot:SetAllPoints()
+        slot:SetTexture(resPath .. "slot.png")
+        slot:SetVertexColor(0.25, 0.25, 0.28, 0.85)
+        local shine = CreateFrame("StatusBar", nil, p)
+        shine:SetAllPoints()
+        shine:SetOrientation("VERTICAL")
+        shine:SetMinMaxValues(i - 1, i)
+        shine:SetValue(0)
+        shine:SetStatusBarTexture(resPath .. "shine.png")
+        p.shine = shine
+        p:Hide()
+        cb.pips[i] = p
+    end
+    cb:Hide()
+    hud.comboBar = cb
+
     hud:SetScript("OnUpdate", function(_, elapsed)
         TickSparks(elapsed)
         TickFlow(elapsed)
@@ -445,12 +476,37 @@ local function UpdateXP()
     pctText:SetFormattedText("%.3f%%", frac * 100)
 end
 
+local function UpdateCombo()
+    local cb = hud and hud.comboBar
+    if not cb then return end
+    local active, cur, mx, isDruid = Azaath.GetComboPointsState()
+    if not active then cb:Hide(); return end
+    local w, h, sp = 24, 12, 4
+    local r, g, b = isDruid and 0.96 or 0.96, isDruid and 0.36 or 0.72, isDruid and 0.15 or 0.20
+    cb:SetSize(mx * w + (mx - 1) * sp, h)
+    for i = 1, 10 do
+        local p = cb.pips[i]
+        if i <= mx then
+            p:ClearAllPoints()
+            p:SetPoint("LEFT", cb, "LEFT", (i - 1) * (w + sp), 0)
+            p:SetStatusBarColor(r, g, b, 1)
+            p:SetValue(cur)
+            p.shine:SetValue(p:GetValue())
+            p:Show()
+        else
+            p:Hide()
+        end
+    end
+    cb:Show()
+end
+
 local function UpdateUnit()
     unit = (UnitHasVehicleUI and UnitHasVehicleUI("player")) and "vehicle" or "player"
     if playerButton and not InCombatLockdown() then playerButton:SetAttribute("unit", unit) end
     UpdatePowerType()
     UpdateHealth(true)
     UpdatePower(true)
+    UpdateCombo()
 end
 
 --------------------------------------------------------------------------------
@@ -1405,8 +1461,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
         if arg1 == unit then UpdateHealth(event == "UNIT_MAXHEALTH") end
     elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" then
         if arg1 == unit then UpdatePower() end
+        if arg1 == "player" or arg1 == unit then UpdateCombo() end
     elseif event == "UNIT_DISPLAYPOWER" then
         if arg1 == unit then UpdatePowerType(); UpdatePower(true) end
+        if arg1 == "player" or arg1 == unit then UpdateCombo() end
+    elseif event == "UNIT_COMBO_POINTS" or event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" then
+        UpdateCombo()
     elseif event == "PLAYER_XP_UPDATE" or event == "PLAYER_LEVEL_UP" then
         UpdateXP()
     elseif event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
@@ -1432,6 +1492,7 @@ function M:OnEnable()
         }) do
             Azaath.SafeRegister(events, e)
         end
+        if Azaath.RegisterComboEvents then Azaath.RegisterComboEvents(events) end
         UpdateUnit()
         UpdateXP()
         BuildTarget()

@@ -231,6 +231,28 @@ function NP.IsPet(unit)
     return pc and true or false
 end
 
+function NP.IsCompanion(unit)
+    if not unit or NP.Truthy(_G.UnitIsPlayer(unit), true) then return false end
+    if _G.UnitIsBattlePetCompanion and NP.Truthy(_G.UnitIsBattlePetCompanion(unit), false) then return true end
+    if _G.UnitIsOtherPlayersBattlePet and NP.Truthy(_G.UnitIsOtherPlayersBattlePet(unit), false) then return true end
+    return false
+end
+
+function NP.IsFriendlyPet(unit)
+    if not unit or NP.Truthy(_G.UnitIsPlayer(unit), true) then return false end
+    if NP.IsPet(unit) then return true end
+    if _G.UnitIsMinion and NP.Truthy(_G.UnitIsMinion(unit), false) then return true end
+    if _G.UnitIsOtherPlayersPet and NP.Truthy(_G.UnitIsOtherPlayersPet(unit), false) then return true end
+    return false
+end
+
+function NP.IsMyPet(unit)
+    if not unit then return false end
+    if _G.UnitIsUnit and NP.Truthy(_G.UnitIsUnit(unit, "pet"), false) then return true end
+    if _G.UnitIsOwnerOrControllerOfUnit and NP.Truthy(_G.UnitIsOwnerOrControllerOfUnit("player", unit), false) then return true end
+    return false
+end
+
 local npcTitles, LEVEL_PATTERNS = {}, nil
 local function IsLevelLine(s)
     if not LEVEL_PATTERNS then

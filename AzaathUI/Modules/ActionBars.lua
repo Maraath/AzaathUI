@@ -49,12 +49,14 @@ local BAR_DEFS = {
     },
     { id = 2, binding = "MULTIACTIONBAR1BUTTON%d", page = 6, visibility = "[vehicleui] hide; show" },
     { id = 3, binding = "MULTIACTIONBAR2BUTTON%d", page = 5, visibility = "[vehicleui] hide; show" },
+    { id = 4, binding = "MULTIACTIONBAR3BUTTON%d", page = 7, visibility = "[vehicleui] hide; show" },
 }
 
 -- Botões da Blizzard que ficam inúteis (e gastando CPU com eventos) quando
 -- nossas barras assumem.
 local BLIZZARD_BUTTON_PREFIXES = {
     "ActionButton", "BonusActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
+    "MultiBarRightButton", "MultiBarLeftButton",
 }
 
 local bars, buttons = {}, {}
@@ -201,6 +203,13 @@ function Azaath.SetHotkeyText(b, text)
     b.hotkey:SetText(text)
     local box = b.keyBox
     if not box then return end
+    -- Skin Blizzard: a tecla já aparece dentro do botão, então a caixinha de
+    -- tecla (que fica abaixo dele) tem de ficar sempre escondida — senão as 12
+    -- caixinhas vazias apareciam por cima da barra de XP.
+    if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
+        box:Hide()
+        return
+    end
     if text == "" then
         box:Hide()
     else
@@ -210,6 +219,41 @@ function Azaath.SetHotkeyText(b, text)
             if w > (box.capsW or KEYBOX_H) then box.mid:Show() else box.mid:Hide() end
         end
         box:Show()
+    end
+end
+
+-- Estilo de recarga (overlay translúcido + espiral suave + timer nítido)
+function Azaath.StyleCooldown(b, size)
+    if not b or b.bdo then return end
+    local w = size or b:GetWidth() or 36
+    if b.cdOverlay then
+        b.cdOverlay:SetTexture(Azaath.media.blank)
+        b.cdOverlay:SetVertexColor(0, 0, 0, 0.22)
+    end
+    local cd = b.cooldown
+    if cd then
+        if cd.SetDrawSwipe then pcall(cd.SetDrawSwipe, cd, true) end
+        if cd.SetDrawEdge then pcall(cd.SetDrawEdge, cd, true) end
+        if cd.SetHideCountdownNumbers then pcall(cd.SetHideCountdownNumbers, cd, true) end
+        if cd.SetSwipeColor then
+            pcall(cd.SetSwipeColor, cd, 0, 0, 0, 0.45)
+        elseif cd.SetAlpha then
+            cd:SetAlpha(0.75)
+        end
+    end
+    if b.cdText then
+        local cdFontSize = math.max(11, math.min(16, math.floor(w * 0.36 + 0.5)))
+        local font = Azaath.media.fontBold or Azaath.media.font
+        local ok = pcall(b.cdText.SetFont, b.cdText, font, cdFontSize, "OUTLINE")
+        if not ok or not b.cdText:GetFont() then
+            b.cdText:SetFont(Azaath.media.font, cdFontSize, "OUTLINE")
+        end
+        b.cdText:SetTextColor(1, 0.92, 0.42, 1)
+        b.cdText:SetShadowOffset(1, -1)
+        b.cdText:SetShadowColor(0, 0, 0, 0.95)
+        b.cdText:ClearAllPoints()
+        b.cdText:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b.cdFontSize = cdFontSize
     end
 end
 
@@ -225,17 +269,15 @@ function Azaath.SkinButton(b, name, opts)
     b.icon = icon
     Azaath.StyleButton(b, icon)
 
-    -- 2. Overlay de pergaminho Azaath para habilidades em recarga (fica atrás da espiral)
+    -- 2. Overlay escuro translúcido para habilidades em recarga (fica atrás da espiral)
     local cdOverlay = b:CreateTexture(name .. "CDOverlay", "OVERLAY")
     cdOverlay:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
     cdOverlay:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
-    cdOverlay:SetTexture(Azaath.media.blank)
-    cdOverlay:SetVertexColor(0.76, 0.65, 0.50, 0.85) -- #c4a982 / pergaminho Azaath
     cdOverlay:Hide()
     b.cdOverlay = cdOverlay
 
     -- 2b. Hachura diagonal escura no canto inferior esquerdo, por cima do
-    -- ícone e do pergaminho (como nos espaços do Azaath)
+    -- ícone e do overlay (como nos espaços do Azaath)
     local hatch = b:CreateTexture(nil, "OVERLAY", nil, 7)
     hatch:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
     hatch:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
@@ -243,22 +285,13 @@ function Azaath.SkinButton(b, name, opts)
     hatch:Hide()
     b.hatch = hatch
 
-    -- 3. CooldownFrame da Blizzard (nível b + 3, roda por cima do pergaminho)
+    -- 3. CooldownFrame da Blizzard (nível b + 3, roda por cima do overlay)
     local cd = CreateFrame("Cooldown", name .. "Cooldown", b, "CooldownFrameTemplate")
     cd:ClearAllPoints()
     cd:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
     cd:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
     cd:SetFrameLevel(b:GetFrameLevel() + 3)
     cd:Hide()
-    if cd.SetDrawSwipe then
-        pcall(cd.SetDrawSwipe, cd, true)
-    end
-    if cd.SetDrawEdge then
-        pcall(cd.SetDrawEdge, cd, true)
-    end
-    if cd.SetHideCountdownNumbers then
-        pcall(cd.SetHideCountdownNumbers, cd, true)
-    end
     b.cooldown = cd
 
     -- 4. Camada de texto superior (nível b + 5, acima da espiral para nitidez total)
@@ -269,17 +302,12 @@ function Azaath.SkinButton(b, name, opts)
     textLayer:EnableMouse(false)
     b.textLayer = textLayer
 
-    -- Texto numérico da recarga no centro (dígitos escuros e nítidos como o "9" da foto)
+    -- Texto numérico da recarga no centro
     local cdText = textLayer:CreateFontString(nil, "OVERLAY")
-    local cdFontSize = small and 12 or 16
-    cdText:SetFont(Azaath.media.font, cdFontSize, "OUTLINE")
-    cdText:SetTextColor(0.12, 0.10, 0.08, 1)
-    cdText:SetShadowOffset(1, -1)
-    cdText:SetShadowColor(0.9, 0.85, 0.75, 0.6)
-    cdText:SetPoint("CENTER", b, "CENTER", 0, 0)
     cdText:Hide()
     b.cdText = cdText
-    b.cdFontSize = cdFontSize
+
+    Azaath.StyleCooldown(b)
 
     -- Recarga secreta (combate nos clientes novos): quem conta é o próprio
     -- frame nativo; ao terminar ele avisa e o pergaminho sai.
@@ -905,6 +933,123 @@ local function UpdateCount(b)
     end
 end
 
+local function IsHelpfulActionSlot(action)
+    if not (action and HasAction(action) and GetActionInfo) then return false end
+    local kind, id = GetActionInfo(action)
+    if Azaath.AnySecret(kind, id) then return false end
+
+    local spellKey
+    if kind == "spell" and id then
+        spellKey = id
+    elseif kind == "macro" and id and GetMacroSpell then
+        local ok, ms1, _, ms3 = pcall(GetMacroSpell, id)
+        local ms = (type(ms3) == "number" and ms3) or ms1
+        if ok and ms and not Azaath.IsSecret(ms) then
+            spellKey = ms
+        end
+    end
+
+    if spellKey then
+        local spellName = (type(spellKey) == "number" and GetSpellNameByID(spellKey))
+            or (type(spellKey) == "string" and spellKey) or nil
+        local helpful, harmful
+        if _G.C_Spell and _G.C_Spell.IsSpellHelpful then
+            local ok, res = pcall(_G.C_Spell.IsSpellHelpful, spellKey)
+            if ok and not Azaath.IsSecret(res) then helpful = res end
+        end
+        if helpful == nil and _G.IsHelpfulSpell then
+            local ok, res = pcall(_G.IsHelpfulSpell, spellName or spellKey)
+            if ok and not Azaath.IsSecret(res) then helpful = res end
+        end
+        if _G.C_Spell and _G.C_Spell.IsSpellHarmful then
+            local ok, res = pcall(_G.C_Spell.IsSpellHarmful, spellKey)
+            if ok and not Azaath.IsSecret(res) then harmful = res end
+        end
+        if harmful == nil and _G.IsHarmfulSpell then
+            local ok, res = pcall(_G.IsHarmfulSpell, spellName or spellKey)
+            if ok and not Azaath.IsSecret(res) then harmful = res end
+        end
+        return (helpful == true or helpful == 1) and not (harmful == true or harmful == 1)
+    end
+
+    if kind == "item" and id then
+        local fnHelp = (_G.C_Item and _G.C_Item.IsHelpfulItem) or _G.IsHelpfulItem
+        local fnHarm = (_G.C_Item and _G.C_Item.IsHarmfulItem) or _G.IsHarmfulItem
+        local helpful, harmful
+        if fnHelp then
+            local ok, res = pcall(fnHelp, id)
+            if ok and not Azaath.IsSecret(res) then helpful = res end
+        end
+        if fnHarm then
+            local ok, res = pcall(fnHarm, id)
+            if ok and not Azaath.IsSecret(res) then harmful = res end
+        end
+        return (helpful == true or helpful == 1) and not (harmful == true or harmful == 1)
+    end
+
+    return false
+end
+
+-- Impede que curas e buffs caiam automaticamente em softfriend / softinteract sem target:
+-- sem alvo amigável selecionado, força "player"; com alvo amigo selecionado, usa "target".
+local function ApplyButtonUnitDriver(b)
+    if InCombatLockdown() then
+        if not b.pendingUnitDriver then
+            b.pendingUnitDriver = true
+            Azaath:RunOutOfCombat(function()
+                b.pendingUnitDriver = nil
+                ApplyButtonUnitDriver(b)
+            end)
+        end
+        return
+    end
+    local bar = b:GetParent()
+    local idx = b:GetAttribute("index")
+    local support = Azaath.db and Azaath.db.actioncam and Azaath.db.actioncam.supportModeActive == true
+    local mode = support and "support" or "self"
+
+    if bar and bar.def and bar.def.pageDriver and idx then
+        b.helpfulCache = b.helpfulCache or {}
+        for page = 1, 11 do
+            local slot = idx + (page - 1) * NUM_BUTTONS
+            local rule = IsHelpfulActionSlot(slot) and mode or nil
+            if b.helpfulCache[slot] ~= rule then
+                b.helpfulCache[slot] = rule
+                b:SetAttribute("helpful-" .. slot, rule)
+            end
+        end
+    elseif b.action then
+        b.helpfulCache = b.helpfulCache or {}
+        local slot = b.action
+        local rule = IsHelpfulActionSlot(slot) and mode or nil
+        if b.helpfulCache[slot] ~= rule then
+            b.helpfulCache[slot] = rule
+            b:SetAttribute("helpful-" .. slot, rule)
+        end
+    end
+
+    local act = b:GetAttribute("action")
+    local ht = (bar and bar:GetAttribute("helptarget"))
+        or ((UnitExists("target") and UnitCanAssist("player", "target")) and "target" or "player")
+    if b:GetAttribute("helptarget") ~= ht then
+        b:SetAttribute("helptarget", ht)
+    end
+    local activeRule = act and b:GetAttribute("helpful-" .. act)
+    local wantUnit
+    if activeRule then
+        if activeRule == "support" then
+            wantUnit = ht
+        elseif ht == "target" then
+            wantUnit = "target"
+        else
+            wantUnit = "player"
+        end
+    end
+    if b:GetAttribute("unit") ~= wantUnit then
+        b:SetAttribute("unit", wantUnit)
+    end
+end
+
 local function UpdateButton(b)
     local a = b.action
     local hasAction = a and HasAction(a)
@@ -922,6 +1067,7 @@ local function UpdateButton(b)
         if b.cdOverlay then b.cdOverlay:Hide() end
         if b.cdText then b.cdText:Hide() end
     end
+    ApplyButtonUnitDriver(b)
     UpdateCooldown(b)
     UpdateState(b)
     UpdateCount(b)
@@ -930,6 +1076,10 @@ end
 
 local function ForEachButton(fn)
     for i = 1, #buttons do fn(buttons[i]) end
+end
+
+function M:RefreshUnitDrivers()
+    ForEachButton(ApplyButtonUnitDriver)
 end
 
 -- /azaath cd [nome]: mostra no chat o que o jogo responde sobre a recarga de
@@ -1045,216 +1195,12 @@ local function Button_PostClick(self)
 end
 
 --------------------------------------------------------------------------------
--- Barras Reforged (Opção 4): botões transparentes sobre os espaços da faixa
--- (desenho e arranjo em PlaceAzaathBar, abaixo); as abas de postura ficam em
--- cima da faixa esquerda (StancePetBars.lua).
+-- Arte do losango da skin Black Desert, mantida para a postura do layout
+-- "split" (StancePetBars.lua) e para o contador de municao (AmmoFrame.lua).
+-- As skins de barras Reforged e Losyx ("bdo") foram removidas do addon.
 --------------------------------------------------------------------------------
-local AZ_KEY_H, AZ_KEY_CAP = 22, 9
--- Opção 4 (Reforged), em qualquer skin: cada faixa é a própria barra e se move à parte
-local function IsAzaath() return Azaath.IsReforgedBars and Azaath.IsReforgedBars() end
-
--- Caixinha de tecla recortada do conceito (Media/Azaath/Key)
-function Azaath.AzaathStyleKeyBox(box)
-    if not box or box.azaath then return end
-    box.azaath = true
-    local tex, cap = Azaath.media.path .. "Azaath\\Key", AZ_KEY_CAP / 43
-    box:SetHeight(AZ_KEY_H)
-    if box.left then
-        box.left:SetTexture(tex); box.left:SetTexCoord(0, cap, 0, 1); box.left:SetWidth(AZ_KEY_CAP)
-    end
-    if box.right then
-        box.right:SetTexture(tex); box.right:SetTexCoord(1 - cap, 1, 0, 1); box.right:SetWidth(AZ_KEY_CAP)
-    end
-    if box.mid then box.mid:SetTexture(tex); box.mid:SetTexCoord(cap, 1 - cap, 0, 1) end
-    box.minW, box.pad, box.capsW = 28, 18, AZ_KEY_CAP * 2
-end
-
-local function AzaathSkinButton(b, inset, circular)
-    if b.azaathInset == inset and b.azaathCircular == (circular == true) then return end
-    b.azaathInset = inset
-    b.azaathCircular = (circular == true)
-    b:SetBackdropColor(0, 0, 0, 0)
-    if b.SetBackdropBorderColor then b:SetBackdropBorderColor(0, 0, 0, 0) end
-    GetSlotBorder(b):SetAlpha(0)
-    local function Inner(t)
-        if not t then return end
-        t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
-        t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
-    end
-    Inner(b.icon); Inner(b.cdOverlay); Inner(b.cooldown)
-    if b.hatch then b.hatch:SetAlpha(0) end -- o conceito não tem a hachura Azaath
-    local fontR = Azaath.media.fontCardR or Azaath.media.font
-    b.hotkey:SetFont(fontR, 13, "")
-    b.hotkey:SetTextColor(0.86, 0.86, 0.84)
-    b.hotkey:SetShadowOffset(1, -1)
-    b.hotkey:SetShadowColor(0, 0, 0, 0.9)
-    if b.keyBox then
-        Azaath.AzaathStyleKeyBox(b.keyBox)
-        b.keyBox:ClearAllPoints()
-        b.keyBox:SetPoint("TOP", b, "BOTTOM", 0, -4)
-    end
-    -- acúmulos grandes e centralizados na base do ícone ("13", "12", "11")
-    b.count:SetFont(Azaath.media.fontCard or fontR, inset >= 6 and 17 or 15, "OUTLINE")
-    b.count:ClearAllPoints()
-    b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, inset + 1)
-end
-
--- Opção 4 (Reforged) minimalista (tools/reforged-bars/gen.js): cada barra é uma
--- faixa escura com filete dourado (RBarPlate, 9 fatias) e espaços com a
--- moldura dourada do conceito (RBarSlot). A barra 2 fica à esquerda da moldura
--- de vida, a barra 1 à direita. Com 3 barras, a barra 3 vira a fileira de cima
--- das duas faixas: botões 1-6 na esquerda, 7-12 na direita (a faixa cresce
--- para cima). Posição de fábrica: BOTTOM na raiz, base fixa.
-local RB_SIZE, RB_SP, RB_PAD = 44, 6, 10
-local REFORGED_BASE = { [1] = { 396, 122 }, [2] = { -396, 122 } }
-local function RTex(n) return Azaath.media.path .. "Azaath\\" .. n end
-
--- faixa em 9 fatias: pontas de 32 px e topo/base de 16 px em tamanho real
-local PLATE_UV = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
-local function ReforgedPlate(bar)
-    if bar.rplate then return bar.rplate end
-    local p = {}
-    for r = 1, 3 do
-        for c = 1, 3 do
-            local t = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
-            t:SetTexture(RTex("RBarPlate"))
-            t:SetTexCoord(PLATE_UV[c][1], PLATE_UV[c][2], PLATE_UV[r][1], PLATE_UV[r][2])
-            p[(r - 1) * 3 + c] = t
-        end
-    end
-    -- cantos fixos
-    for k, pt in pairs({ [1] = "TOPLEFT", [3] = "TOPRIGHT", [7] = "BOTTOMLEFT", [9] = "BOTTOMRIGHT" }) do
-        p[k]:SetPoint(pt, bar, pt, 0, 0)
-        p[k]:SetSize(32, 16)
-    end
-    -- bordas e meio esticam entre os cantos
-    local function Span(t, a, aPt, b, bPt)
-        t:SetPoint("TOPLEFT", a, aPt)
-        t:SetPoint("BOTTOMRIGHT", b, bPt)
-    end
-    Span(p[2], p[1], "TOPRIGHT", p[3], "BOTTOMLEFT")
-    Span(p[8], p[7], "TOPRIGHT", p[9], "BOTTOMLEFT")
-    Span(p[4], p[1], "BOTTOMLEFT", p[7], "TOPRIGHT")
-    Span(p[6], p[3], "BOTTOMLEFT", p[9], "TOPRIGHT")
-    Span(p[5], p[1], "BOTTOMRIGHT", p[9], "TOPLEFT")
-    bar.rplate = p
-    return p
-end
-
--- espaço com a moldura dourada atrás do botão
-local function ReforgedSlot(b, size)
-    if not b.rslot then
-        b.rslot = b:CreateTexture(nil, "BACKGROUND", nil, -7)
-        b.rslot:SetTexture(RTex("RBarSlot"))
-        b.rslot:SetAllPoints(b)
-    end
-    b:SetWidth(size)
-    b:SetHeight(size)
-    b:Show()
-    AzaathSkinButton(b, math.floor(size * 6 / 54 + 0.5))
-end
-
-local function ReforgedHasBar3()
-    local db = Azaath.db.actionbars
-    return db.enabled and math.min(#BAR_DEFS, db.bars or 3) >= 3 and bars[3] ~= nil
-end
-
-local function PlaceAzaathBar(bar, id)
-    local db = Azaath.db.actionbars
-    if bar.def.visibility then
-        RegisterStateDriver(bar, "visibility", bar.def.visibility)
-    else
-        bar:Show()
-    end
-    local step = RB_SIZE + RB_SP
-    if id == 3 then
-        -- sem faixa própria: 1-6 na fileira de cima da barra 2, 7-12 na da barra 1
-        -- (cada botão pega a escala da barra onde fica)
-        bar:SetScale(1)
-        bar:SetSize(1, 1)
-        bar:ClearAllPoints()
-        bar:SetPoint("BOTTOM", Azaath.root, "BOTTOM", 0, 0)
-        for i, b in ipairs(bar.buttons or {}) do
-            local host = (i <= 6) and bars[2] or bars[1]
-            b:ClearAllPoints()
-            if host then
-                b:SetScale(host:GetScale())
-                b:SetPoint("TOPLEFT", host, "TOPLEFT", RB_PAD + ((i - 1) % 6) * step, -RB_PAD)
-                ReforgedSlot(b, RB_SIZE)
-            else
-                b:Hide()
-            end
-        end
-        return
-    end
-    local bcfg = db["bar" .. id] or {}
-    local scale = (bcfg.scale and bcfg.scale > 0) and bcfg.scale or (db.scale or 1)
-    local base = REFORGED_BASE[id]
-    local extra = ReforgedHasBar3() and 1 or 0
-    bar:SetScale(scale > 0 and scale or 1)
-    bar:SetWidth(6 * RB_SIZE + 5 * RB_SP + 2 * RB_PAD)
-    bar:SetHeight((2 + extra) * RB_SIZE + (1 + extra) * RB_SP + 2 * RB_PAD)
-    bar:ClearAllPoints()
-    bar:SetPoint("BOTTOM", Azaath.root, "BOTTOM", base[1] + (bcfg.offsetX or 0), base[2] + (bcfg.offsetY or 0))
-    ReforgedPlate(bar)
-    for i, b in ipairs(bar.buttons or {}) do
-        local r, c = math.floor((i - 1) / 6) + extra, (i - 1) % 6
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", bar, "TOPLEFT", RB_PAD + c * step, -(RB_PAD + r * step))
-        ReforgedSlot(b, RB_SIZE)
-    end
-    if Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
-end
-
---------------------------------------------------------------------------------
--- Skin Black Desert (tools/bdo-actionbar-concept): losangos com a arte do
--- losango de nível da HUD BDO, arranjados como no Throne and Liberty.
---   barra 1 -> 3 direcionais de 4 losangos (1-4, 5-8, 9-=), em grade 2x2 girada (1 esq., 2 cima, 3 baixo, 4 dir.)
---   barra 2 -> 2 asas de 6 losangos em zigue-zague (esquerda 1-6, direita 7-12)
---   barra 3 -> oculta (os atalhos dela seguem valendo)
--- O direcional fica dourado por alguns segundos quando um botão dele é usado;
--- magias com proc (SPELL_ACTIVATION_OVERLAY) ganham o aro dourado.
---------------------------------------------------------------------------------
-local function IsBDOBar()
-    local ab = Azaath.db and Azaath.db.actionbars
-    return ab ~= nil and ab.layout == "bdo" and Azaath.BDO_BAR ~= nil -- Opção 1, em qualquer skin
-end
+local function IsBlizz() return Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar ~= nil end
 local function BDOTex(n) return Azaath.media.path .. "BDO\\Bar\\" .. n end
-local BDO_BASE_Y = 26
-local BDO_GOLD_HOLD, BDO_GOLD_FADE = 2.5, 0.6
-
-local bdoGold = CreateFrame("Frame") -- apaga o dourado dos direcionais
-bdoGold:Hide()
-bdoGold:SetScript("OnUpdate", function(self)
-    local now, any = GetTime(), false
-    local list = bars[1] and bars[1].bdoClusters
-    for _, cl in ipairs(list or {}) do
-        if cl.lit then
-            local a = 1 - math.max(0, now - cl.lit - BDO_GOLD_HOLD) / BDO_GOLD_FADE
-            if a <= 0 then
-                cl.lit = nil
-                cl.gold:Hide()
-                cl.gemLit:Hide()
-            else
-                cl.gold:SetAlpha(a)
-                cl.gemLit:SetAlpha(a)
-                any = true
-            end
-        end
-    end
-    if not any then self:Hide() end
-end)
-
-local function BDOLightCluster(b)
-    local k = b.bdoCluster
-    local cl = k and bars[1] and bars[1].bdoClusters and bars[1].bdoClusters[k]
-    if not cl then return end
-    cl.lit = GetTime()
-    cl.gold:SetAlpha(1); cl.gold:Show()
-    cl.gemLit:SetAlpha(1); cl.gemLit:Show()
-    bdoGold:Show()
-end
 
 -- Ícone no losango: o da frente fica menor (Azaath.BDO_BAR.icon do botão) com
 -- máscara de bordas esfumadas, e uma cópia escura em tamanho cheio atrás
@@ -1336,7 +1282,6 @@ local function BDOSkinButton(b, wing, radius)
             box:Hide()
             b.keyBox = box
         end
-        b:HookScript("PostClick", BDOLightCluster)
     end
 
     -- some a arte Azaath do botão
@@ -1359,12 +1304,12 @@ local function BDOSkinButton(b, wing, radius)
         if tex then tex:ClearAllPoints(); tex:SetAllPoints(b) end
     end
     b.cdOverlay:SetTexture(Azaath.media.blank)
-    b.cdOverlay:SetVertexColor(0.235, 0.133, 0.44, 0.72) -- roxo da recarga
+    b.cdOverlay:SetVertexColor(0.235, 0.133, 0.44, 0.28) -- roxo translúcido da recarga
     local cd = b.cooldown
     cd:ClearAllPoints()
     cd:SetAllPoints(b)
     if cd.SetSwipeTexture then pcall(cd.SetSwipeTexture, cd, BDOTex("Mask")) end
-    if cd.SetSwipeColor then pcall(cd.SetSwipeColor, cd, 0, 0, 0, 0.55) end
+    if cd.SetSwipeColor then pcall(cd.SetSwipeColor, cd, 0, 0, 0, 0.45) end
     if cd.SetDrawEdge then pcall(cd.SetDrawEdge, cd, false) end
 
     -- área de clique: o quadrado dentro do losango (sem invadir os vizinhos)
@@ -1401,127 +1346,6 @@ end
 
 Azaath.BDOSkinButton = BDOSkinButton -- postura (StancePetBars.lua)
 
-local function BDOClusters(bar)
-    if bar.bdoClusters then return bar.bdoClusters end
-    local G, list = Azaath.BDO_BAR, {}
-    for k = 1, 3 do
-        local cl = {}
-        cl.frame = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
-        cl.frame:SetTexture(BDOTex("Cluster"))
-        cl.frame:SetSize(G.clusterBox, G.clusterBox)
-        cl.gold = bar:CreateTexture(nil, "BORDER", nil, 1)
-        cl.gold:SetTexture(BDOTex("ClusterGold"))
-        cl.gold:SetSize(G.clusterBox, G.clusterBox)
-        cl.gold:Hide()
-        cl.gem = bar:CreateTexture(nil, "BORDER", nil, 2)
-        cl.gem:SetTexture(BDOTex("Gem"))
-        cl.gem:SetSize(G.gem, G.gem)
-        cl.gemLit = bar:CreateTexture(nil, "BORDER", nil, 3)
-        cl.gemLit:SetTexture(BDOTex("GemLit"))
-        cl.gemLit:SetSize(G.gem, G.gem)
-        cl.gemLit:Hide()
-        list[k] = cl
-    end
-    bar.bdoClusters = list
-    return list
-end
-
-local function PlaceBDOBar(bar, id)
-    local G, db = Azaath.BDO_BAR, Azaath.db.actionbars
-    if bar.def.visibility then
-        RegisterStateDriver(bar, "visibility", bar.def.visibility)
-    else
-        bar:Show()
-    end
-    local bcfg = db["bar" .. id] or {}
-    local scale = (bcfg.scale and bcfg.scale > 0) and bcfg.scale or (db.scale or 1)
-    local R, r, d = G.R, G.r, G.r + G.gap
-    local w1 = 3 * 2 * R + 2 * G.clusterGap
-    local dw = G.wr + G.wgap
-    local wingW = 5 * dw + 2 * G.wr
-    bar:SetScale(scale > 0 and scale or 1)
-    bar:ClearAllPoints()
-    bar:SetPoint("BOTTOM", Azaath.root, "BOTTOM", bcfg.offsetX or 0, BDO_BASE_Y + (id == 3 and (2 * R + 14) or 0) + (bcfg.offsetY or 0))
-    -- grade 2x2 girada: 1 esquerda, 2 cima, 3 baixo, 4 direita
-    local OFF = { { -d, 0 }, { 0, -d }, { 0, d }, { d, 0 } }
-
-    if id == 1 then
-        bar:SetSize(w1, 2 * R)
-        local list = BDOClusters(bar)
-        for k, cl in ipairs(list) do
-            local cx = R + (k - 1) * (2 * R + G.clusterGap)
-            for _, tex in ipairs({ cl.frame, cl.gold, cl.gem, cl.gemLit }) do
-                tex:ClearAllPoints()
-                tex:SetPoint("CENTER", bar, "TOPLEFT", cx, -R)
-            end
-        end
-        for i, b in ipairs(bar.buttons or {}) do
-            local k, j = math.floor((i - 1) / 4) + 1, (i - 1) % 4 + 1
-            local cx = R + (k - 1) * (2 * R + G.clusterGap)
-            b.bdoCluster = k
-            b:SetSize(2 * r, 2 * r)
-            b:ClearAllPoints()
-            b:SetPoint("CENTER", bar, "TOPLEFT", cx + OFF[j][1], -(R + OFF[j][2]))
-            b:Show()
-            BDOSkinButton(b, false)
-        end
-    else
-        bar:SetSize(w1 + 2 * (G.wingGap + wingW), 2 * R)
-        for i, b in ipairs(bar.buttons or {}) do
-            local n = (i - 1) % 6
-            local x0 = (i <= 6) and G.wr or (wingW + G.wingGap + w1 + G.wingGap + G.wr)
-            local up = (n % 2 == 0)
-            b.bdoCluster = nil
-            b:SetSize(2 * G.wr, 2 * G.wr)
-            b:ClearAllPoints()
-            b:SetPoint("CENTER", bar, "TOPLEFT", x0 + n * dw, -(R + (up and -dw / 2 or dw / 2)))
-            b:Show()
-            BDOSkinButton(b, true)
-        end
-    end
-    if Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
-end
-
--- Aro de proc: magia do botão com SPELL_ACTIVATION_OVERLAY_GLOW_SHOW
-local bdoProcs = {}
-local function BDOActionSpell(action)
-    if not action or not HasAction(action) then return nil end
-    local kind, sid = GetActionInfo(action)
-    if Azaath.AnySecret(kind, sid) then return nil end
-    if kind == "spell" then return sid end
-    if kind == "macro" and GetMacroSpell then
-        local ok, ms = pcall(GetMacroSpell, sid)
-        if ok and not Azaath.IsSecret(ms) then return ms end
-    end
-    return nil
-end
-local function BDOUpdateProcs()
-    for i = 1, #buttons do
-        local b = buttons[i]
-        local t = b.bdo
-        if t then
-            local sid = BDOActionSpell(b.action)
-            local on = sid and bdoProcs[sid]
-            if on and not t.proc:IsShown() then
-                t.proc:Show(); t.procAnim:Play()
-            elseif not on and t.proc:IsShown() then
-                t.procAnim:Stop(); t.proc:Hide()
-            end
-        end
-    end
-end
-local bdoProcEvents = CreateFrame("Frame")
-bdoProcEvents:SetScript("OnEvent", function(_, event, sid)
-    if event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
-        if sid and not Azaath.IsSecret(sid) then bdoProcs[sid] = true end
-    elseif event == "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" then
-        if sid and not Azaath.IsSecret(sid) then bdoProcs[sid] = nil end
-    elseif not next(bdoProcs) then
-        return
-    end
-    BDOUpdateProcs()
-end)
-
 --------------------------------------------------------------------------------
 -- Construção
 --------------------------------------------------------------------------------
@@ -1542,7 +1366,35 @@ local function CreateButton(bar, index, size, keyBox)
     b:SetAttribute("checkselfcast", true)   -- Alt+clique = auto-alvo (padrão Blizzard)
     b:SetAttribute("checkfocuscast", true)
     b:SetAttribute("_childupdate-actionpage", [[
-        self:SetAttribute("action", self:GetAttribute("index") + (tonumber(message) - 1) * 12)
+        local act = self:GetAttribute("index") + (tonumber(message) - 1) * 12
+        self:SetAttribute("action", act)
+        local rule = self:GetAttribute("helpful-" .. act)
+        if not rule then
+            self:SetAttribute("unit", nil)
+        else
+            local msg = self:GetAttribute("helptarget") or "player"
+            if rule == "support" then
+                self:SetAttribute("unit", msg)
+            elseif msg == "target" then
+                self:SetAttribute("unit", "target")
+            else
+                self:SetAttribute("unit", "player")
+            end
+        end
+    ]])
+    b:SetAttribute("_childupdate-helptarget", [[
+        self:SetAttribute("helptarget", message)
+        local act = self:GetAttribute("action")
+        local rule = act and self:GetAttribute("helpful-" .. act)
+        if not rule then
+            self:SetAttribute("unit", nil)
+        elseif rule == "support" then
+            self:SetAttribute("unit", message)
+        elseif message == "target" then
+            self:SetAttribute("unit", "target")
+        else
+            self:SetAttribute("unit", "player")
+        end
     ]])
 
     -- Visual: slot escuro, borda fina, ícone recortado, textos
@@ -1565,9 +1417,9 @@ local function CreateButton(bar, index, size, keyBox)
 end
 
 --------------------------------------------------------------------------------
--- Geometria de cada barra conforme o layout.
+-- Geometria de cada barra conforme a disposição escolhida.
 --   "az": barra principal à direita e barras secundárias à esquerda da vida.
---   "center": 3 fileiras de 12 empilhadas no centro inferior.
+--   "split": barra 1 à direita e barra 2 à esquerda, na base da tela.
 --------------------------------------------------------------------------------
 -- Opção 2 (split): octógonos com filete dourado, abas de tecla inclinadas e faixa escura com linha dourada
 -- atrás de cada bloco (referência do usuário). As texturas vêm de tools/split-bar-concept/gen.js.
@@ -1594,6 +1446,7 @@ local function SplitSkinButton(b, size)
             t:SetPoint("TOPLEFT", b, "TOPLEFT", inset, -inset)
             t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -inset, inset)
         end
+        if Azaath.StyleCooldown then Azaath.StyleCooldown(b, math.max(28, size - inset)) end
     end
     if b.splitOn then return end
     b.splitOn = true
@@ -1685,76 +1538,124 @@ local function SplitDeco(bar, size, spacing, left)
     d:Show()
 end
 
-local function BarGeometry(id, db, bars, count)
-    if Azaath.IsSplitLayout(db.layout) then
-        -- Opção 2: barra 2 colada na borda esquerda e barra 1 na direita, na base, cada uma em grade 6x2
-        local y = db.offsetY or 34
-        local size = db.buttonSize or 42
-        if id == 1 then
-            return size, 6, true, "BOTTOMRIGHT", Azaath.root, "BOTTOMRIGHT", -SPLIT_MARGIN, y
-        end
-        if id == 3 then -- barra 3: bloco extra, no mesmo estilo, acima da barra 2
-            local rowStep = size + (db.spacing or 5) + KEYBOX_H + 3
-            return size, 6, true, "BOTTOMLEFT", Azaath.root, "BOTTOMLEFT", SPLIT_MARGIN, y + 2 * rowStep + 6
-        end
-        return size, 6, true, "BOTTOMLEFT", Azaath.root, "BOTTOMLEFT", SPLIT_MARGIN, y
-    end
-    if Azaath.IsAzLayout(db.layout) then
-        local small = db.smallSize or 32
-        local mainSize = db.buttonSize or 42
-        local pCfg = Azaath.db.unitframes and Azaath.db.unitframes.player
-        local pWidth = (pCfg and pCfg.width) or 270
-        local pScale = (pCfg and pCfg.scale and pCfg.scale > 0) and pCfg.scale or 1
-        local sideOffset = math.floor((pWidth * pScale) / 2) + 22
-        local y = db.offsetY or 34
+--[[ Geometria flexível ("Edição Inteligente") --------------------------------
+    Cada barra tem buttonSize, cols, scale, offsetX e offsetY. "cols" é quantos
+    botões por linha (horizontal) ou por fileira/coluna (vertical), escolhido
+    barra a barra; actionbars.orientation decide a direção do crescimento.
+    A posição de fábrica vem da disposição ("az"/"split") e o deslocamento
+    livre do Modo de Edição (offsetX/offsetY) é somado por cima dela.
+--------------------------------------------------------------------------- ]]
+local KEY_STEP = KEYBOX_H + 3
 
-        if id == 1 then
-            -- Barra principal de skills: à DIREITA da barra central de vida (ícones maiores)
-            return mainSize, 6, true, "BOTTOMLEFT", Azaath.root, "BOTTOM", sideOffset, y
-        elseif id == 2 then
-            -- Barra secundária 1: à ESQUERDA da barra central de vida (ícones menores)
-            return small, 6, true, "BOTTOMRIGHT", Azaath.root, "BOTTOM", -sideOffset, y
+-- Medidas de uma barra (tamanho do botão, grade e caixa final).
+local function BarMetrics(id, db)
+    local bcfg = db["bar" .. id] or {}
+    local defSize = ((id == 1) and (db.buttonSize or 46)) or (db.smallSize or 36)
+    local size = (bcfg.buttonSize and bcfg.buttonSize > 0) and bcfg.buttonSize or defSize
+    if size < 12 then size = 12 end
+    local spacing = db.spacing or 6
+    local perLine = (bcfg.cols and bcfg.cols > 0) and math.min(NUM_BUTTONS, bcfg.cols) or 6
+    local vertical = (db.orientation == "vertical")
+    local cols, rows
+    if vertical then
+        rows = perLine                    -- botões por fileira (coluna)
+        cols = math.ceil(NUM_BUTTONS / rows)
+    else
+        cols = perLine                    -- botões por linha
+        rows = math.ceil(NUM_BUTTONS / cols)
+    end
+    local cellW, cellH = size + spacing, size + spacing + KEY_STEP
+    return {
+        size = size, perLine = perLine, spacing = spacing, vertical = vertical,
+        cols = cols, rows = rows, cellW = cellW, cellH = cellH, keyH = KEY_STEP,
+        width = cols * cellW - spacing,
+        height = rows * cellH - spacing,
+    }
+end
+
+-- Posição de fábrica de cada barra na disposição escolhida.
+local function BarBase(id, db, m1, m2)
+    local y = db.offsetY or 34
+    local ox = db.offsetX or 0
+    if Azaath.IsSplitLayout(db.layout) then
+        if id == 1 then return "BOTTOMRIGHT", Azaath.root, "BOTTOMRIGHT", -SPLIT_MARGIN + ox, y end
+        if id == 2 then return "BOTTOMLEFT", Azaath.root, "BOTTOMLEFT", SPLIT_MARGIN + ox, y end
+        if id == 3 then return "BOTTOMLEFT", Azaath.root, "BOTTOMLEFT", SPLIT_MARGIN + ox, y + m2.height + 10 end
+        return "BOTTOMRIGHT", Azaath.root, "BOTTOMRIGHT", -SPLIT_MARGIN + ox, y + m1.height + 10
+    end
+    local pCfg = Azaath.db.unitframes and Azaath.db.unitframes.player
+    local pWidth = (pCfg and pCfg.width) or 270
+    local pScale = (pCfg and pCfg.scale and pCfg.scale > 0) and pCfg.scale or 1
+    local side = math.floor((pWidth * pScale) / 2) + 22 + ox
+    if id == 1 then return "BOTTOMLEFT", Azaath.root, "BOTTOM", side, y end
+    if id == 2 then return "BOTTOMRIGHT", Azaath.root, "BOTTOM", -side, y end
+    if id == 3 then return "BOTTOMRIGHT", Azaath.root, "BOTTOM", -side, y + m2.height + 10 end
+    return "BOTTOMLEFT", Azaath.root, "BOTTOM", side, y + m1.height + 10
+end
+
+-- Aplica medidas, posição e grade dos botões a uma barra já criada.
+local function LayoutBar(bar, id, db)
+    local m1, m2 = BarMetrics(1, db), BarMetrics(2, db)
+    local m = BarMetrics(id, db)
+    local bcfg = db["bar" .. id] or {}
+    local scale = (bcfg.scale and bcfg.scale > 0) and bcfg.scale or (db.scale or 1)
+    bar:SetScale(scale > 0 and scale or 1)
+    bar:SetWidth(m.width)
+    bar:SetHeight(m.height)
+    local point, rel, relPoint, x, y = BarBase(id, db, m1, m2)
+    bar:ClearAllPoints()
+    bar:SetPoint(point, rel, relPoint, x + (bcfg.offsetX or 0), y + (bcfg.offsetY or 0))
+    for i, b in ipairs(bar.buttons or {}) do
+        local r, c
+        if m.vertical then
+            r, c = (i - 1) % m.rows, math.floor((i - 1) / m.rows)
         else
-            -- Barra secundária 2: acima da barra secundária 1 na esquerda (independente para arraste)
-            local spacing = db.spacing or 6
-            local b2cfg = db.bar2 or {}
-            local b2Size = (b2cfg.buttonSize and b2cfg.buttonSize > 0) and b2cfg.buttonSize or small
-            local b2Cols = (b2cfg.cols and b2cfg.cols > 0) and b2cfg.cols or 6
-            local b2Rows = math.ceil(NUM_BUTTONS / b2Cols)
-            local b2Step = b2Size + spacing + (KEYBOX_H + 3)
-            local b2Height = b2Rows * b2Step - spacing
-            return small, 6, true, "BOTTOMRIGHT", Azaath.root, "BOTTOM", -sideOffset, y + b2Height + 10
+            r, c = math.floor((i - 1) / m.cols), (i - 1) % m.cols
         end
+        b:SetWidth(m.size)
+        b:SetHeight(m.size)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * m.cellW, -r * m.cellH)
+        if Azaath.IsSplitLayout(db.layout) then
+            SplitSkinButton(b, m.size)
+        elseif Azaath.StyleCooldown then
+            Azaath.StyleCooldown(b, m.size)
+        end
+        b:Show()
     end
-    local prev = bars[id - 1]
-    if prev then
-        return db.buttonSize, 12, false, "BOTTOM", prev, "TOP", 0, db.spacing
+    -- arte da faixa de vidro (split): horizontal mantém a faixa inclinada;
+    -- na vertical fica só o anel octogonal de cada botão.
+    if Azaath.IsSplitLayout(db.layout) then
+        if m.vertical then
+            if bar.splitDeco then bar.splitDeco:Hide() end
+        else
+            SplitDeco(bar, m.size, m.spacing, id ~= 1)
+        end
+    elseif bar.splitDeco then
+        bar.splitDeco:Hide()
     end
-    return db.buttonSize, 12, false, "BOTTOM", Azaath.root, "BOTTOM", 0, db.offsetY
+    if Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
+    return m
 end
 
 local function CreateBar(def, db, count)
     -- já existe (ApplyLayout pode criar antes do Build): criar de novo deixaria a
     -- cópia antiga, com o mesmo nome global, congelada por baixo da nova ("fantasma")
     if bars[def.id] then return bars[def.id] end
-    local size, cols, keyBox, point, rel, relPoint, x, y = BarGeometry(def.id, db, bars, count)
-    local spacing = db.spacing
-    local displaySlots = NUM_BUTTONS
-    local rows = math.ceil(displaySlots / cols)
-    -- cada fileira reserva espaço para a caixinha de tecla abaixo dos botões
-    local rowStep = size + spacing + (keyBox and (KEYBOX_H + 3) or 0)
+    local m = BarMetrics(def.id, db)
 
     local bar = CreateFrame("Frame", "AzaathUIBar" .. def.id, Azaath.root, "SecureHandlerStateTemplate")
     bar.def = def
     bar.buttons = {}
-    bar:SetWidth(cols * size + (cols - 1) * spacing)
-    bar:SetHeight(rows * rowStep - spacing)
+    bar:SetWidth(m.width)
+    bar:SetHeight(m.height)
     bar:SetFrameStrata("MEDIUM")
     bar:SetFrameLevel(10)
+    local point, rel, relPoint, x, y = BarBase(def.id, db, BarMetrics(1, db), BarMetrics(2, db))
     bar:SetPoint(point, rel, relPoint, x, y)
 
     for i = 1, NUM_BUTTONS do
-        local b = CreateButton(bar, i, size, keyBox)
+        local b = CreateButton(bar, i, m.size, true)
         bar.buttons[i] = b
         local baseLevel = bar:GetFrameLevel() + 2
         b:SetFrameLevel(baseLevel)
@@ -1767,11 +1668,6 @@ local function CreateBar(def, db, count)
         if b.keyBox then
             b.keyBox:SetFrameLevel(baseLevel + 6)
         end
-        local row, col = math.floor((i - 1) / cols), (i - 1) % cols
-        b:SetPoint("TOPLEFT", bar, "TOPLEFT", col * (size + spacing), -row * rowStep)
-        if i > displaySlots then
-            b:Hide()
-        end
     end
 
     if def.pageDriver then
@@ -1781,6 +1677,11 @@ local function CreateBar(def, db, count)
         ]])
         RegisterStateDriver(bar, "page", def.pageDriver)
     end
+    bar:SetAttribute("_onstate-helptarget", [[
+        self:SetAttribute("helptarget", newstate)
+        control:ChildUpdate("helptarget", newstate)
+    ]])
+    RegisterStateDriver(bar, "helptarget", "[@target,help] target; [@softfriend,help,nodead] softfriend; player")
     if def.visibility then
         RegisterStateDriver(bar, "visibility", def.visibility)
     end
@@ -2152,7 +2053,11 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5)
     if event == "ACTIONBAR_SLOT_CHANGED" then
         for i = 1, #buttons do
             local b = buttons[i]
-            if arg1 == 0 or b.action == arg1 then UpdateButton(b) end
+            if arg1 == 0 or b.action == arg1 then
+                UpdateButton(b)
+            elseif arg1 and arg1 > 0 and b:GetParent() == bars[1] and ((arg1 - 1) % NUM_BUTTONS) + 1 == b:GetAttribute("index") then
+                ApplyButtonUnitDriver(b)
+            end
         end
     elseif event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
         if arg1 == "player" then
@@ -2216,7 +2121,7 @@ end
 --------------------------------------------------------------------------------
 function M:OnInitialize()
     self.db = Azaath.db.actionbars
-    self.buttons = buttons -- AzaathHUD (anel de proc) percorre os botões
+    self.buttons = buttons -- outros módulos (Config, RotationAssist) percorrem os botões
     self.bars = bars
 end
 
@@ -2258,20 +2163,13 @@ function M:Build()
     local db = self.db
     local count = math.max(1, math.min(#BAR_DEFS, db.bars or 3))
 
-    local prev
     for i = 1, count do
-        prev = CreateBar(BAR_DEFS[i], db, count)
+        CreateBar(BAR_DEFS[i], db, count)
     end
-    -- Âncora das barras de postura/pet: a fileira mais alta da pilha
-    -- (no "az" é a barra 2, que fica no topo; no "center", a última criada).
+    -- Âncora das barras de postura/pet: a fileira mais alta da pilha (barra 3,
+    -- que fica acima da barra 2; sem ela, a 2 e depois a 1).
     self.mainBar = bars[1]
-    if Azaath.IsAzLayout(db.layout) then
-        self.topBar = bars[3] or bars[2] or bars[1]
-    elseif Azaath.IsSplitLayout(db.layout) then
-        self.topBar = (count >= 3 and bars[3]) or bars[2]
-    else
-        self.topBar = prev
-    end
+    self.topBar = bars[3] or bars[2] or bars[1]
     bindOwner = bars[1]
     leaveButton = CreateLeaveButton(bars[1], db.buttonSize, Azaath.IsSixCols(db.layout))
     if Azaath.IsAzLayout(db.layout) and db.bagButton then
@@ -2303,13 +2201,6 @@ function M:Build()
         Azaath.SafeRegister(events, event)
     end
 
-    if IsBDOBar() then
-        for _, e in ipairs({ "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
-            "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR" }) do
-            Azaath.SafeRegister(bdoProcEvents, e)
-        end
-    end
-
     events.elapsed = 0
     events.interval = math.max(0.1, db.rangeInterval or 0.2)
     events:SetScript("OnUpdate", MainTick)
@@ -2339,7 +2230,10 @@ function M:ApplyLayout()
             end
         end
 
-        local prev
+        if not IsBlizz() and Azaath.BlizzBar then
+            Azaath.BlizzBar.Hide()
+        end
+
         for id = 1, #BAR_DEFS do
             local bar = bars[id]
             if bar then
@@ -2347,78 +2241,38 @@ function M:ApplyLayout()
                     UnregisterStateDriver(bar, "visibility")
                     bar:Hide()
                 else
-                    if IsAzaath() then
-                        PlaceAzaathBar(bar, id)
-                    elseif IsBDOBar() then
-                        PlaceBDOBar(bar, id)
-                    else
-                    if bar.def.visibility then
-                        RegisterStateDriver(bar, "visibility", bar.def.visibility)
-                    else
-                        bar:Show()
-                    end
-                    local size, cols, keyBox, point, rel, relPoint, x, y = BarGeometry(id, db, bars, count)
-                    local bcfg = db["bar" .. id]
-                    local barScale = db.scale or 1
-                    if bcfg then
-                        if bcfg.buttonSize and bcfg.buttonSize > 0 then size = bcfg.buttonSize end
-                        if bcfg.cols and bcfg.cols > 0 then cols = bcfg.cols end
-                        if bcfg.scale and bcfg.scale > 0 then barScale = bcfg.scale end
-                        x = x + (bcfg.offsetX or 0)
-                        y = y + (bcfg.offsetY or 0)
-                    end
-
-                    local spacing = db.spacing or 5
-                    local displaySlots = NUM_BUTTONS
-                    local rows = math.ceil(displaySlots / cols)
-                    local rowStep = size + spacing + (keyBox and (KEYBOX_H + 3) or 0)
-
-                    bar:SetScale(barScale > 0 and barScale or 1)
-                    bar:SetWidth(cols * size + (cols - 1) * spacing)
-                    bar:SetHeight(rows * rowStep - spacing)
-                    bar:ClearAllPoints()
-                    bar:SetPoint(point, rel, relPoint, x, y)
-                    if Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
-
-                    if bar.buttons then
-                        for i, b in ipairs(bar.buttons) do
-                            b:SetWidth(size)
-                            b:SetHeight(size)
-                            local r, c = math.floor((i - 1) / cols), (i - 1) % cols
-                            b:ClearAllPoints()
-                            b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (size + spacing), -r * rowStep)
-                            if Azaath.IsSplitLayout(db.layout) then SplitSkinButton(b, size) end
-                            if i <= displaySlots then
-                                b:Show()
-                            else
-                                b:Hide()
-                            end
+                    if IsBlizz() then
+                        if bar.def.visibility then
+                            RegisterStateDriver(bar, "visibility", bar.def.visibility)
+                        else
+                            bar:Show()
                         end
+                        Azaath.BlizzBar.PlaceBar(bar, id, db)
+                    else
+                        if bar.def.visibility then
+                            RegisterStateDriver(bar, "visibility", bar.def.visibility)
+                        else
+                            bar:Show()
+                        end
+                        LayoutBar(bar, id, db)
                     end
-                    if Azaath.IsSplitLayout(db.layout) then
-                        SplitDeco(bar, size, spacing, id ~= 1)
-                    elseif bar.splitDeco then
-                        bar.splitDeco:Hide()
-                    end
-
-                    end -- não Azaath
-                    prev = bar
                 end
             end
         end
 
         self.mainBar = bars[1]
-        if IsAzaath() or IsBDOBar() then
-            self.topBar = bars[1] -- postura/pet acima do painel direito / dos direcionais
-        elseif Azaath.IsSplitLayout(db.layout) then
-            self.topBar = (count >= 3 and bars[3]) or bars[2]
-        elseif Azaath.IsAzLayout(db.layout) then
-            self.topBar = bars[3] or bars[2] or bars[1]
+        self.blizzAnchors = nil
+        if IsBlizz() then
+            if Azaath.BlizzBar.GetAnchorFrames then
+                self.blizzAnchors = Azaath.BlizzBar.GetAnchorFrames(count, bars)
+            end
+            self.topBar = (self.blizzAnchors and self.blizzAnchors.stance and self.blizzAnchors.stance.frame)
+                or (count >= 2 and bars[2]) or bars[1]
         else
-            self.topBar = prev
+            self.topBar = bars[3] or bars[2] or bars[1] -- fileira mais alta da pilha
         end
 
-        if db.enabled and db.bagButton then
+        if db.enabled and db.bagButton and not IsBlizz() then
             if not bagButton and bars[1] then
                 bagButton = CreateBagButton(bars[1], db.buttonSize or 42)
             end

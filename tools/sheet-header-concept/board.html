@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>AzaathUI — novo menu superior · conceito</title>
+<link rel="stylesheet" href="concept.css">
+<style>
+  .slot { position: absolute; left: 0; width: 1920px; }
+  .zoom .inner .hd { position: relative; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div class="eyebrow">AzaathUI · Ficha do personagem</div>
+    <div class="title">O novo <i>menu superior</i></div>
+    <div class="sub">Conceito visual · <b>para aprovação</b> · 27 nov 2026</div>
+  </div>
+  <div class="head-rule"></div>
+  <div class="badge">Estudo <em>01</em> · dois caminhos</div>
+
+  <!-- ================= ANTES ================= -->
+  <div class="sec-label" style="top:160px">
+    <span class="num">00</span><span class="nm">Antes <s>· o menu atual</s></span>
+    <span class="ds">tela real do jogo · <b>1:1</b></span>
+  </div>
+  <div class="antes">
+    <img src="tela.png" alt="Menu atual">
+    <div class="edge-t"></div><div class="edge-b"></div>
+  </div>
+
+  <!-- ================= CONCEITO A ================= -->
+  <div class="sec-label" style="top:338px">
+    <span class="num">01</span><span class="nm">Faixa de obsidiana</span><span class="rec">recomendado</span>
+    <span class="ds">faixa contínua · <b>abas em recesso</b> · selo de poder</span>
+  </div>
+  <div class="slot" data-kind="a" data-active="MASMORRAS" style="top:366px"></div>
+  <div class="zoom-tag" style="top:492px"><b>1,7×</b> aba ativa · selo de poder · controles</div>
+  <div class="zoom" style="top:510px">
+    <div class="inner" data-kind="a" data-active="MASMORRAS" style="transform:translateX(-1446.2px) scale(1.67)"></div>
+    <div class="cap">conceito A · detalhe</div>
+  </div>
+
+  <!-- ================= CONCEITO B ================= -->
+  <div class="sec-label" style="top:734px">
+    <span class="num">02</span><span class="nm">Relicário</span>
+    <span class="ds">sem moldura · <b>abas suspensas</b> · mais leve</span>
+  </div>
+  <div class="slot" data-kind="b" data-active="MASMORRAS" style="top:762px"></div>
+  <div class="zoom-tag" style="top:888px"><b>1,7×</b> linha do horizonte · pinos · selo</div>
+  <div class="zoom" style="top:906px">
+    <div class="inner" data-kind="b" data-active="MASMORRAS" style="transform:translateX(-1541.1px) scale(1.72)"></div>
+    <div class="cap">conceito B · detalhe</div>
+  </div>
+
+  <!-- ================= RODAPÉ ================= -->
+  <div class="foot">
+    <div class="col">
+      <h4>O que muda</h4>
+      <p>Identidade à esquerda, abas entalhadas no centro e poder de item + controles à direita.
+      O clarão vira um <b>recesso iluminado</b>; a seta dá lugar a uma gema na base.</p>
+    </div>
+    <div class="col">
+      <h4>Por que combina</h4>
+      <p>Obsidiana, ouro e ciano são a paleta do <b>Grimório</b> e dos <b>Talentos</b>. A faixa dá à
+      ficha a mesma moldura física que a mesa de runas e o livro já têm.</p>
+    </div>
+    <div class="col">
+      <h4>Implementação</h4>
+      <p>Texturas 9-slice geradas + FontStrings (Cinzel / Noto). Abas, tooltips, arraste e tecla C
+      seguem no Lua. <b>Nada foi alterado no addon.</b></p>
+    </div>
+    <div class="col" style="flex:0 0 190px">
+      <h4>Paleta</h4>
+      <div class="swatches">
+        <span style="background:#05080c"></span>
+        <span style="background:#17202a"></span>
+        <span style="background:#c9ae78"></span>
+        <span style="background:#8fe6ff"></span>
+        <span style="background:#f2ecdc"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="header.js"></script>
+</body>
+</html>

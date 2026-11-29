@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>AzaathUI — Fio em tela cheia</title>
+<link rel="stylesheet" href="nav.css">
+<style>
+  .sheet .slot { left: 28px; width: 1864px; }
+  .hd { width: 1864px; }
+  .hdF .fio-line { left: 64px !important; right: 16px !important; }
+  .hdF .ctl { right: 16px !important; }
+  .hdF .tab.active::after { display: none; }
+  .hdF::before {
+    content: ""; position: absolute; left: 0; top: 10px; width: 52px; height: 52px;
+    background: url("azaath-anim.gif") center / 52px 52px no-repeat;
+    z-index: 2; filter: drop-shadow(0 0 12px rgba(80, 200, 240, 0.40));
+  }
+  .slot { position: absolute; left: 28px; top: 0; z-index: 3; width: 1864px; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <img class="game" src="tela.png" alt="Ficha em tela cheia">
+  <div class="cover"></div>
+  <div class="slot" data-kind="f" data-active="MASMORRAS"></div>
+  <div class="tail"></div>
+</div>
+<script src="nav.js"></script>
+</body>
+</html>

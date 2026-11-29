@@ -52,6 +52,19 @@ const WINGS = {
   graveyard: "Cemitério", library: "Biblioteca", lower: "Inferior", upper: "Superior",
 };
 
+// Masmorras que não existem na tabela Map do cliente (conteúdo do Forever): nome pt-BR à mão,
+// seguindo os títulos das artes oficiais (Artes masmorras) e o padrão do cliente.
+const DUNGEON_PT = {
+  "Alcaz Prison": "Prisão de Alcaz",
+  "Barrow Deeps": "Profundezas do Túmulo",
+  "Blackmaw Hold": "Gruta Bocanera",
+  "City of Dalaran": "Cidade de Dalaran",
+  "The Drowned City": "A Cidade Afogada",
+  "Hyjal Summit": "Pico de Hyjal",
+  "Krol'dok Stronghold": "Fortaleza de Krol'dok",
+  "Shaper's Terrace": "Terraço do Moldador",
+};
+
 function makeTranslator() {
   const pt = readPtNames();
   const maps = readCsv(path.join(CACHE, "wago/Map-enUS.csv"));
@@ -63,16 +76,17 @@ function makeTranslator() {
   // masmorra -> { pt, mapID, area }
   function dungeon(name) {
     let base = name, wing = null;
+    const manual = DUNGEON_PT[name] || "";
     let m = /^(.*?):\s*(\w+)$/.exec(name);                    // "Dire Maul: East"
     if (m) { base = m[1]; wing = m[2].toLowerCase(); }
     m = /^(Lower|Upper)\s+(.*)$/i.exec(base);                  // "Lower Blackrock Spire"
     if (m) { base = m[2]; wing = m[1].toLowerCase(); }
     const alias = { stockade: "Stormwind Stockade", templeofatalhakkar: "Sunken Temple" }[norm(name)];
     const row = mapByName.get(norm(alias || name)) || mapByName.get(norm(base));
-    if (!row) return { pt: "", mapID: 0, area: 0 };
+    if (!row) return { pt: manual, mapID: 0, area: 0 };
     const exact = norm(row.MapName_lang) === norm(alias || name);
     const id = Number(row.ID);
-    let ptName = ptMap.get(id) || "";
+    let ptName = manual || ptMap.get(id) || "";
     if (ptName && !exact && wing && WINGS[wing]) ptName += (wing === "lower" || wing === "upper" ? " " : ": ") + WINGS[wing];
     return { pt: ptName, mapID: id, area: Number(row.AreaTableID) || 0 };
   }
@@ -149,14 +163,19 @@ function questieNames(kind) {
   return out;
 }
 
-// Nomes oficiais do cliente (ItemSparse do Forever e, para o que falta, do Classic Era), em
-// tools/.cache/wago/ItemSparse[-era]-<loc>.csv. -> Map(id -> nome)
+// Nomes oficiais do cliente (ItemSparse do Forever, Classic Era e hotfixes de DBCache.bin). -> Map(id -> nome)
+const { readDbCacheItems } = require("./item-client.js");
 function clientItemNames(loc) {
   const out = new Map();
   for (const f of [`ItemSparse-era-${loc}.csv`, `ItemSparse-${loc}.csv`]) {
     const fp = path.join(CACHE, "wago", f);
     if (!fs.existsSync(fp)) continue;
     for (const row of readCsv(fp)) if (row.Display_lang) out.set(Number(row.ID), row.Display_lang);
+  }
+  if (loc === "ptBR") {
+    for (const [id, d] of readDbCacheItems("ptBR")) {
+      if (d.name) out.set(id, d.name);
+    }
   }
   return out;
 }

@@ -4,7 +4,7 @@
 ## Title: |cffe3c78bAzaath|rUI
 ## Notes: Interface completa de RPG de ação: bússola superior, unit frames e barras de ação centralizadas.
 ## Author: ProjectAzaath
-## Version: 0.1.3
+## Version: 0.1.4
 ## X-Curse-Project-ID: 1827002
 ## SavedVariables: AzaathUIDB, AzaathUIGatherDB, AzaathUIAuctionDB
 ## SavedVariablesPerCharacter: AzaathUICharDB
@@ -14,7 +14,6 @@
 # --- Núcleo (precisa vir primeiro: cria o namespace, o root frame e o sistema de módulos)
 Compat.lua
 Core.lua
-Modules\AzaathLayoutData.lua
 Modules\BDOLayoutData.lua
 Modules\BDOBarData.lua
 
@@ -22,6 +21,7 @@ Modules\BDOBarData.lua
 Modules\HideBlizz.lua
 Modules\Compass.lua
 Modules\UnitFrames.lua
+Modules\BlizzPlayerFrame.lua
 Modules\Nameplates\Core.lua
 Modules\Nameplates\Defaults.lua
 Modules\Nameplates\Media.lua
@@ -45,6 +45,7 @@ Modules\Nameplates\DesignerWidgets.lua
 Modules\Nameplates\DesignerSchema.lua
 Modules\Nameplates\Designer.lua
 Modules\CombatText.lua
+Modules\BlizzBar.lua
 Modules\ActionBars.lua
 Modules\StancePetBars.lua
 Modules\RotationAssist.lua
@@ -63,8 +64,9 @@ Modules\QuestRoute.lua
 Modules\QuestGuideMenu.lua
 Modules\QuestTracker.lua
 Modules\Experience.lua
-Modules\AzaathHUD.lua
 Modules\BDOHUD.lua
+Modules\PetFrame.lua
+Modules\AmmoFrame.lua
 Modules\Skins.lua
 Modules\ItemCard.lua
 Modules\Dialog.lua
@@ -84,6 +86,8 @@ Modules\Sheet\Sanctuary.lua
 Modules\Sheet\Reputation.lua
 Modules\Sheet\Skills.lua
 Modules\Sheet\Window.lua
+Modules\Sheet\MobileWindow.lua
+Modules\Sheet\MobilePages.lua
 Modules\ItemCategories.lua
 Modules\SheetDrops.lua
 Modules\SheetDungeons.lua
@@ -131,7 +135,6 @@ Data\Map\Interiors.lua
 Data\Map\Rares.lua
 Data\Quests\QuestDB.lua
 Data\Quests\QuestFix.lua
-Data\Quests\TryhardRoutes.lua
 Data\Quests\ItemDrops.lua
 Data\Quests\Dungeons.lua
 Data\Quests\DungeonQuests.lua
@@ -153,8 +156,6 @@ Modules\Chat.lua
 Modules\ActionCam\CVarManager.lua
 Modules\ActionCam\CameraDirector.lua
 Modules\ActionCam\Situations.lua
-Modules\ActionCam\CameraMoves.lua
-Modules\ActionCam\CombatCamera.lua
 Modules\ActionCam\Vignette.lua
 Modules\ActionCam\FreeLook.lua
 Modules\ActionCam\Crosshair.lua
@@ -167,4 +168,5 @@ Modules\Config\Options.lua
 Modules\Config\Widgets.lua
 Modules\Config\Window.lua
 Modules\Config\Setup.lua
+Modules\Config\Tutorial.lua
 Modules\Config.lua

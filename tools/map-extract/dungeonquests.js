@@ -15,10 +15,9 @@ const { wowheadPt } = require("./wowhead-pt.js");
 
 const DM_DIR = process.env.DM_DB || path.join(__dirname, "thirdparty/dungeonmaster");
 const OUT_FILE = path.join(__dirname, "../../AzaathUI/Data/Quests/DungeonQuests.lua");
-// Português: títulos e objetivos do ForeverLoremaster (GPL-3.0-or-later; textos do QuestieDB, GPL-3.0),
-// NPCs pelos nomes do cliente (Polestar_ptBR) e do QuestieDB l10n; quem recebe a missão sai do endId do
-// nosso QuestDB.lua (também do ForeverLoremaster). As dicas escritas à mão no DM são traduzidas aqui.
-const FL_DIR = process.env.FL_DIR || "C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/ForeverLoremaster/Data";
+// Português: títulos e objetivos do cache WDB ptBR, Polestar_ptBR, QuestieDB l10n e Wowhead Forever.
+// Opcionalmente lê FL_DIR se definido via variável de ambiente. As dicas escritas à mão no DM são traduzidas aqui.
+const FL_DIR = process.env.FL_DIR || "";
 const QUESTDB = path.join(__dirname, "../../AzaathUI/Data/Quests/QuestDB.lua");
 const NPC_DB = path.join(__dirname, "thirdparty/questiedb/classicNpcDB.lua");
 const TIP_PT = { // nomes próprios ficam como no original (sem tradução oficial conferida)
@@ -209,8 +208,8 @@ async function main() {
       if (objs.length) qieObj.set(id, objs.join(" "));
     }
   }
-  const flNames = readLuaStrings(path.join(FL_DIR, "QuestNames_ptBR.lua"));
-  const flText = readLuaStrings(path.join(FL_DIR, "QuestText_ptBR.lua"));
+  const flNames = FL_DIR ? readLuaStrings(path.join(FL_DIR, "QuestNames_ptBR.lua")) : new Map();
+  const flText = FL_DIR ? readLuaStrings(path.join(FL_DIR, "QuestText_ptBR.lua")) : new Map();
   const ptNames = readPtNames();
   const ptNpcPolestar = ptNames.npc || new Map(), ptNpcQuestie = questieNames("Npcs");
   const ptObjPolestar = ptNames.object || new Map(), ptObjQuestie = questieNames("Objects");

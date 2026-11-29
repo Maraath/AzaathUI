@@ -121,20 +121,10 @@ function Azaath.AnySecret(...)
     return false
 end
 
--- Proteção contra crash de secret value em HealthBar_OnValueChanged (cliente moderno / 12.x)
-local hookedHealthBar = false
-local function ProtectHealthBarOnValueChanged()
-    if not hookedHealthBar and type(_G.HealthBar_OnValueChanged) == "function" then
-        hookedHealthBar = true
-        local orig = _G.HealthBar_OnValueChanged
-        _G.HealthBar_OnValueChanged = function(self, value, ...)
-            if Azaath.IsSecret(value) then return end
-            return orig(self, value, ...)
-        end
-    end
-end
-ProtectHealthBarOnValueChanged()
-Azaath.ProtectHealthBarOnValueChanged = ProtectHealthBarOnValueChanged
+-- Compatibilidade mantida como no-op: sobrescrever _G.HealthBar_OnValueChanged
+-- contamina TargetFrameHealthBarMixin:OnValueChanged -> TargetHealthCheck no cliente moderno.
+-- Tooltips que precisam evitar o hook já limpam OnValueChanged em Skins.lua.
+function Azaath.ProtectHealthBarOnValueChanged() end
 
 -- Registra evento sem quebrar se ele não existir neste cliente
 function Azaath.SafeRegister(frame, event)
@@ -171,6 +161,7 @@ API.UseContainerItem         = (CC and CC.UseContainerItem) or _G.UseContainerIt
 API.PickupContainerItem      = (CC and CC.PickupContainerItem) or _G.PickupContainerItem
 API.SplitContainerItem       = (CC and CC.SplitContainerItem) or _G.SplitContainerItem
 API.ShowContainerSellCursor  = (CC and CC.ShowContainerSellCursor) or _G.ShowContainerSellCursor
+API.SortBags                 = (CC and CC.SortBags) or _G.SortBags
 
 -- Normalizado: texture, count, locked, quality
 function API.GetContainerItemInfo(bag, slot)
@@ -551,7 +542,32 @@ function API.QuestObjectives(index, questID)
 end
 
 function API.QuestSpecialItem(index)
-    if _G.GetQuestLogSpecialItemInfo then return GetQuestLogSpecialItemInfo(index) end
+    if not index then return nil end
+    local fn = (_G.C_QuestLog and _G.C_QuestLog.GetQuestLogSpecialItemInfo) or _G.GetQuestLogSpecialItemInfo
+    if fn then
+        local ok, link, icon, charges, showWhenComplete = pcall(fn, index)
+        if ok then return link, icon, charges, showWhenComplete end
+    end
+    return nil
+end
+
+function API.QuestSpecialItemCooldown(index)
+    if not index then return 0, 0, false end
+    local fn = (_G.C_QuestLog and _G.C_QuestLog.GetQuestLogSpecialItemCooldown) or _G.GetQuestLogSpecialItemCooldown
+    if fn then
+        local ok, start, duration, enable = pcall(fn, index)
+        if ok then return start, duration, enable end
+    end
+    return 0, 0, false
+end
+
+function API.QuestSpecialItemInRange(index)
+    if not index then return nil end
+    local fn = (_G.C_QuestLog and _G.C_QuestLog.IsQuestLogSpecialItemInRange) or _G.IsQuestLogSpecialItemInRange
+    if fn then
+        local ok, inRange = pcall(fn, index)
+        if ok and not Azaath.IsSecret(inRange) then return inRange end
+    end
     return nil
 end
 

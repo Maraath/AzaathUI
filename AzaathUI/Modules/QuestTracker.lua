@@ -41,6 +41,8 @@ local LINE_GAP      = 2
 local BLOCK_GAP     = 6
 local HEADER_H      = 22
 local MAX_CRITERIA  = 5
+local ITEM_BTN_SIZE = 26
+local ITEM_BTN_GAP  = 6
 local CHECK_TEXTURE = "Interface\\Buttons\\UI-CheckBox-Check"
 
 local TYPE_COLORS = {
@@ -53,9 +55,9 @@ local TYPE_COLORS = {
 local READY_COLOR = { 0.38, 0.92, 0.58 }
 
 local tracker, header, headerCount, headerArrow, listBg, content, moreText
-local blocks = {}
+local blocks, itemButtons = {}, {}
 local signatures, flashUntil = {}, {}
-local dirty = true
+local dirty, pendingItemSync = true, false
 
 --------------------------------------------------------------------------------
 -- Coleta de dados
@@ -105,6 +107,24 @@ local function CollectQuests(list)
                     for _, o in ipairs(API.QuestObjectives(index, questID)) do
                         e.objectives[#e.objectives + 1] = { text = FormatObjective(o.text), done = o.finished }
                     end
+                end
+
+                local link, icon, charges, showWhenComplete = API.QuestSpecialItem(index)
+                if link and isComplete ~= -1 and (isComplete ~= 1 or showWhenComplete) then
+                    local itemID = tonumber(link:match("item:(%d+)")) or tonumber(link)
+                    if not icon and itemID then
+                        icon = (_G.C_Item and _G.C_Item.GetItemIconByID and _G.C_Item.GetItemIconByID(itemID))
+                            or (_G.GetItemIcon and _G.GetItemIcon(itemID))
+                            or select(10, API.GetItemInfo(link))
+                    end
+                    e.specialItem = {
+                        index = index,
+                        questID = questID,
+                        link = link,
+                        itemID = itemID,
+                        icon = icon,
+                        charges = charges,
+                    }
                 end
 
                 local sig = tostring(isComplete)
@@ -412,6 +432,236 @@ end
 
 
 --------------------------------------------------------------------------------
+-- Botões de item de missão (SecureActionButton ancorado no root)
+--------------------------------------------------------------------------------
+local function PaintItemBorder(btn, hover)
+    if hover then
+        btn:SetBackdropBorderColor(0.37, 0.89, 0.90, 1.00)
+    else
+        btn:SetBackdropBorderColor(0.22, 0.34, 0.40, 0.95)
+    end
+end
+
+local function UpdateItemCooldowns()
+    local API = Azaath.API
+    for _, btn in ipairs(itemButtons) do
+        if btn:IsShown() and btn.questIndex then
+            local start, duration, enable = API.QuestSpecialItemCooldown(btn.questIndex)
+            if (not start or (not Azaath.IsSecret(start) and start == 0)) and btn.itemID and API.GetItemCooldown then
+                local ok, s, d, en = pcall(API.GetItemCooldown, btn.itemID)
+                if ok then start, duration, enable = s, d, en end
+            end
+            if Azaath.AnySecret(start, duration, enable) then
+                if _G.CooldownFrame_Set then
+                    pcall(_G.CooldownFrame_Set, btn.cooldown, start, duration, enable)
+                else
+                    pcall(btn.cooldown.SetCooldown, btn.cooldown, start, duration)
+                    btn.cooldown:Show()
+                end
+            elseif Azaath.IsOn(enable) and start and duration and start > 0 and duration > 0 then
+                btn.cooldown:SetCooldown(start, duration)
+                btn.cooldown:Show()
+            else
+                btn.cooldown:Hide()
+            end
+        end
+    end
+end
+
+local function UpdateItemRanges()
+    local API = Azaath.API
+    for _, btn in ipairs(itemButtons) do
+        if btn:IsShown() and btn.questIndex then
+            local inRange = API.QuestSpecialItemInRange(btn.questIndex)
+            if inRange == 0 or inRange == false then
+                btn.icon:SetVertexColor(1.0, 0.35, 0.35)
+            else
+                btn.icon:SetVertexColor(1.0, 1.0, 1.0)
+            end
+        end
+    end
+end
+
+local function GetItemButton(k)
+    if itemButtons[k] then return itemButtons[k] end
+    local media = Azaath.media
+    local btn = CreateFrame("Button", "AzaathUIQuestItemButton" .. k, Azaath.root, "SecureActionButtonTemplate")
+    btn:SetSize(ITEM_BTN_SIZE, ITEM_BTN_SIZE)
+    btn:SetFrameStrata("LOW")
+    btn:SetFrameLevel((tracker and tracker:GetFrameLevel() or 1) + 5)
+    btn:RegisterForClicks("AnyUp", "AnyDown")
+    btn:SetAttribute("useOnKeyDown", false)
+    btn:Hide()
+
+    Azaath.SetBackdrop(btn, {
+        bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    btn:SetBackdropColor(0.04, 0.06, 0.08, 0.92)
+    PaintItemBorder(btn, false)
+
+    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+    btn.icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    btn:SetHighlightTexture(media.blank)
+    local hl = btn:GetHighlightTexture()
+    hl:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+    hl:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    hl:SetVertexColor(0.37, 0.89, 0.90, 0.22)
+
+    btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+    btn.cooldown:SetAllPoints(btn.icon)
+    btn.cooldown:Hide()
+
+    btn.count = btn:CreateFontString(nil, "OVERLAY")
+    btn.count:SetFont(media.fontTitleB or media.font, 10, "OUTLINE")
+    btn.count:SetPoint("BOTTOMRIGHT", btn.icon, "BOTTOMRIGHT", 0, 1)
+    btn.count:SetTextColor(1, 1, 1)
+    btn.count:Hide()
+
+    btn:SetScript("OnEnter", function(self)
+        self.hover = true
+        PaintItemBorder(self, true)
+        GameTooltip:SetOwner(self, self.anchorSide or "ANCHOR_LEFT")
+        local ok = false
+        if self.questIndex and GameTooltip.SetQuestLogSpecialItem then
+            ok = pcall(GameTooltip.SetQuestLogSpecialItem, GameTooltip, self.questIndex)
+                and (GameTooltip:NumLines() or 0) > 0
+        end
+        if not ok and self.itemLink and GameTooltip.SetHyperlink then
+            ok = pcall(GameTooltip.SetHyperlink, GameTooltip, self.itemLink)
+                and (GameTooltip:NumLines() or 0) > 0
+        end
+        if not ok and self.itemID and GameTooltip.SetItemByID then
+            ok = pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID)
+                and (GameTooltip:NumLines() or 0) > 0
+        end
+        if ok then
+            GameTooltip:AddLine("Clique para usar o item de missão", 0.37, 0.89, 0.90)
+            GameTooltip:Show()
+        end
+    end)
+    btn:SetScript("OnLeave", function(self)
+        self.hover = false
+        PaintItemBorder(self, false)
+        GameTooltip:Hide()
+    end)
+
+    itemButtons[k] = btn
+    return btn
+end
+
+local RequestItemSync
+local function SyncItemButtons()
+    if InCombatLockdown() then
+        RequestItemSync()
+        return
+    end
+    if not (tracker and tracker:IsShown() and content and content:IsShown()) then
+        for _, btn in ipairs(itemButtons) do
+            btn:Hide()
+            btn.questIndex, btn.questID, btn.itemID, btn.itemLink = nil, nil, nil, nil
+        end
+        return
+    end
+
+    local db = M.db
+    local scale = (db and db.scale and db.scale > 0) and db.scale or 1
+    local _, relTo, relPt, tx, ty = tracker:GetPoint(1)
+    if relTo ~= Azaath.root or relPt ~= "TOPRIGHT" or not tx or not ty then
+        local rScale = Azaath.root:GetEffectiveScale()
+        local tScale = tracker:GetEffectiveScale()
+        local tRight, tTop = tracker:GetRight(), tracker:GetTop()
+        local rRight, rTop = Azaath.root:GetRight(), Azaath.root:GetTop()
+        if tRight and tTop and rRight and rTop and tScale and tScale > 0 then
+            tx = (tRight * tScale - rRight * rScale) / tScale
+            ty = (tTop * tScale - rTop * rScale) / tScale
+        end
+    end
+
+    local trackerW = tracker:GetWidth() or (db and db.width) or 270
+    local qr = Azaath:GetModule("QuestRoute")
+    local guideH = (qr and qr.GetHeight and qr:GetHeight()) or 0
+
+    local placeRight = false
+    local rootW = (Azaath.root and Azaath.root:GetWidth() or UIParent:GetWidth() or 1920) / scale
+    if tx and (tx - trackerW - ITEM_BTN_GAP - ITEM_BTN_SIZE) < -rootW then
+        placeRight = true
+    end
+
+    local used = 0
+    for i = 1, #blocks do
+        local b = blocks[i]
+        local e = b:IsShown() and b.entry
+        local si = e and e.kind == "quest" and e.specialItem
+        if si and b.blockY ~= nil then
+            used = used + 1
+            local btn = GetItemButton(used)
+            btn:SetScale(scale)
+            btn.questIndex = si.index
+            btn.questID = si.questID
+            btn.itemID = si.itemID
+            btn.itemLink = si.link
+            btn.anchorSide = placeRight and "ANCHOR_RIGHT" or "ANCHOR_LEFT"
+
+            btn.icon:SetTexture(si.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            if si.charges and si.charges > 1 then
+                btn.count:SetText(si.charges)
+                btn.count:Show()
+            else
+                btn.count:Hide()
+            end
+
+            local macro
+            if si.itemID then
+                macro = "/use item:" .. si.itemID
+            elseif si.link then
+                macro = "/use " .. si.link
+            end
+            btn:SetAttribute("type", macro and "macro" or nil)
+            btn:SetAttribute("macrotext", macro)
+
+            btn:ClearAllPoints()
+            if tx and ty then
+                local btnTopY = ty - (guideH + HEADER_H + 6) + b.blockY + 1
+                if placeRight then
+                    btn:SetPoint("TOPLEFT", Azaath.root, "TOPRIGHT", tx + ITEM_BTN_GAP, btnTopY)
+                else
+                    btn:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", tx - trackerW - ITEM_BTN_GAP, btnTopY)
+                end
+            end
+            btn:Show()
+        end
+    end
+
+    for k = used + 1, #itemButtons do
+        local btn = itemButtons[k]
+        btn:Hide()
+        btn.questIndex, btn.questID, btn.itemID, btn.itemLink = nil, nil, nil, nil
+    end
+
+    UpdateItemCooldowns()
+    UpdateItemRanges()
+end
+
+RequestItemSync = function()
+    if not InCombatLockdown() then
+        pendingItemSync = false
+        SyncItemButtons()
+        return
+    end
+    if not pendingItemSync then
+        pendingItemSync = true
+        Azaath:RunOutOfCombat(function()
+            pendingItemSync = false
+            SyncItemButtons()
+        end)
+    end
+end
+
+--------------------------------------------------------------------------------
 -- Reconstrução
 --------------------------------------------------------------------------------
 local function Update()
@@ -444,6 +694,7 @@ local function Update()
     if #list == 0 and guideH == 0 then
         tracker:Hide()
         if listBg then listBg:Hide() end
+        RequestItemSync()
         return
     end
     tracker:Show()
@@ -452,6 +703,7 @@ local function Update()
         content:Hide()
         if listBg then listBg:Hide() end
         tracker:SetHeight(guideH)
+        RequestItemSync()
         return
     end
     header:Show()
@@ -471,6 +723,7 @@ local function Update()
     if db.collapsed then
         content:Hide()
         tracker:SetHeight(guideH + HEADER_H)
+        RequestItemSync()
         return
     end
     content:Show()
@@ -484,6 +737,7 @@ local function Update()
         b.entry = e
         local h = RenderBlock(b, e, i, width)
         if shown > 0 and (-y + h) > limit then break end
+        b.blockY = y
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
         b:Show()
@@ -499,6 +753,7 @@ local function Update()
     for i = shown + 1, #blocks do
         blocks[i]:Hide()
         blocks[i].entry = nil
+        blocks[i].blockY = nil
     end
 
     local hidden = #list - shown
@@ -515,6 +770,7 @@ local function Update()
     content:SetHeight(max(1, -y))
     tracker:SetHeight(guideH + HEADER_H + 6 - y + 4)
     M:UpdateNavBadge()
+    RequestItemSync()
 end
 
 function M:UpdateNavBadge()
@@ -581,6 +837,7 @@ function M:ApplyAnchor()
         tracker:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", x, y)
     end
     if Azaath.ClampToScreen then Azaath.ClampToScreen(tracker) end
+    RequestItemSync()
 end
 
 function M:ApplyLayout()
@@ -800,7 +1057,13 @@ local driver = CreateFrame("Frame")
 driver:Hide()
 driver.elapsed = 0
 driver:SetScript("OnEvent", function(_, event, arg1, arg2)
-    if event == "PLAYER_ENTERING_WORLD" or event == "UI_SCALE_CHANGED" then
+    if event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
+        UpdateItemCooldowns()
+        return
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        UpdateItemRanges()
+        return
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "UI_SCALE_CHANGED" then
         M:ApplyAnchor()
     elseif event == "QUEST_ACCEPTED" then
         if not AutoWatch(arg1, arg2, "autoQuestWatch") then
@@ -828,6 +1091,7 @@ driver:SetScript("OnUpdate", function(self, elapsed)
         Update()
         return
     end
+    UpdateItemRanges()
     -- apaga destaques de progresso vencidos
     local now = GetTime()
     for i = 1, #blocks do
@@ -872,7 +1136,9 @@ function M:OnEnable()
                          "QUEST_WATCH_LIST_CHANGED", "QUEST_REMOVED",
                          "UNIT_QUEST_LOG_CHANGED", "TRACKED_ACHIEVEMENT_UPDATE",
                          "ACHIEVEMENT_EARNED", "CRITERIA_UPDATE", "PLAYER_ENTERING_WORLD",
-                         "UI_SCALE_CHANGED" }) do
+                         "UI_SCALE_CHANGED", "BAG_UPDATE", "BAG_UPDATE_DELAYED",
+                         "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN",
+                         "PLAYER_TARGET_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
         Azaath.SafeRegister(driver, e)
     end
     driver.elapsed = THROTTLE

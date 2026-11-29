@@ -545,7 +545,7 @@ end
 local function PlaceButton()
     if not minimapButton then return end
     local a = math.rad(ns.db.minimap.angle or 205)
-    local r = Minimap:GetWidth() / 2 + 5
+    local r = (Azaath.MinimapButtonRadius and Azaath.MinimapButtonRadius()) or (Minimap:GetWidth() / 2 + 5)
     local x, y
     if Azaath.MinimapButtonOffset then
         x, y = Azaath.MinimapButtonOffset(a, r)

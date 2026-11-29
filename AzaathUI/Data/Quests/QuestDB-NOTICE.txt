@@ -1,9 +1,9 @@
 Data/Quests/QuestDB.lua - origem dos dados
 
-Gerado por tools/map-extract/questdb.js. As missões, os NPCs de início/fim e os pré-requisitos vêm do
-banco de missões do Polestar (Polestar_QuestDB, de origem pfQuest, licença MIT).
+Gerado por tools/map-extract/questdb.js a partir dos dados em cache dentro do projeto:
+- Polestar_QuestDB e Polestar forever-db (CC-BY-4.0 / MIT): missões, iniciadores/entregas e pré-requisitos.
+- QuestieDB (https://github.com/Questie/QuestieDB, GPL-3.0, data/Classic/classicQuestDB.lua,
+  data/Forever/foreverQuestDB.lua e l10n/Forever): profissão exigida (SkillLine:nível), flags e títulos pt-BR.
+- Polestar_ptBR e cache local WDB (questcache.wdb): títulos em pt-BR.
 
-A coluna "skill" (profissão exigida e nível mínimo, no formato SkillLine:nível) vem do QuestieDB
-(https://github.com/Questie/QuestieDB, arquivo data/Classic/classicQuestDB.lua, campo requiredSkill),
-licença GPL-3.0, autorizado pelo usuário em 2026-11-18. Créditos aos autores do Questie/QuestieDB.
-Só esse par de números por missão é usado; o arquivo do QuestieDB não é distribuído com o addon.
+Créditos aos autores desses projetos. Nenhum arquivo de terceiros é distribuído com o addon.

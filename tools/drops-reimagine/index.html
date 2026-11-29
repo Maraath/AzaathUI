@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Relicário — Conceito</title>
+<style>
+@font-face{font-family:Cinzel;src:url(../../AzaathUI/Media/Fonts/Cinzel-Regular.ttf)}
+@font-face{font-family:CinzelB;src:url(../../AzaathUI/Media/Fonts/Cinzel-Bold.ttf)}
+@font-face{font-family:PT;src:url(../../AzaathUI/Media/Fonts/PTSans-Regular.ttf)}
+@font-face{font-family:PTB;src:url(../../AzaathUI/Media/Fonts/PTSans-Bold.ttf)}
+@font-face{font-family:Fell;src:url(../../AzaathUI/Media/Fonts/IMFell-Italic.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+body{font-family:PT,sans-serif;color:#dfe9f2;-webkit-font-smoothing:antialiased}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#03070d}
+
+/* ---------- fundo ---------- */
+.bg{position:absolute;inset:-24px}
+.bg img{width:100%;height:100%;object-fit:cover;filter:brightness(.52) saturate(.85) blur(1.2px)}
+.bg:after{content:"";position:absolute;inset:0;background:
+ radial-gradient(900px 520px at 46% 2%,rgba(24,96,128,.32),transparent 72%),
+ radial-gradient(760px 640px at 86% 46%,rgba(66,30,104,.22),transparent 72%),
+ linear-gradient(180deg,rgba(2,6,12,.25),rgba(2,5,10,.86))}
+.beams{position:absolute;inset:0;background:
+ conic-gradient(from 200deg at 38% -10%,transparent 0deg,rgba(120,220,255,.05) 8deg,transparent 16deg,transparent 26deg,rgba(120,220,255,.04) 32deg,transparent 40deg);
+ mix-blend-mode:screen;opacity:.9}
+.vignette{position:absolute;inset:0;background:radial-gradient(120% 95% at 50% 46%,transparent 40%,rgba(0,0,0,.72) 100%)}
+.grain{position:absolute;inset:0;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.55'/></svg>")}
+.fx-grain{position:absolute;inset:0;z-index:60;pointer-events:none;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.6'/></svg>")}
+
+/* ---------- abas ---------- */
+.tabs{position:absolute;left:0;top:14px;width:1920px;display:flex;justify-content:center;gap:29px}
+.tab{position:relative;font-family:Cinzel,sans-serif;font-size:12.5px;letter-spacing:2.1px;color:#8499ab;padding-top:10px;text-transform:uppercase;white-space:nowrap}
+.tab.on{color:#f6e2b2;text-shadow:0 0 20px rgba(246,226,178,.35)}
+.tab.on:before{content:"";position:absolute;left:50%;top:0;width:5px;height:5px;transform:translateX(-50%) rotate(45deg);background:#79e7ff;box-shadow:0 0 12px #57d8f5}
+.tab.on:after{content:"";position:absolute;left:-7px;right:-7px;bottom:-10px;height:1px;background:linear-gradient(90deg,transparent,#79e7ff,transparent);box-shadow:0 0 14px #3fc6e6}
+.chrome{position:absolute;right:34px;top:16px;display:flex;gap:10px}
+.cbtn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(190,170,130,.35);background:rgba(6,14,24,.7);display:flex;align-items:center;justify-content:center;color:#a9bccb}
+.cbtn.x{color:#e6c179}
+
+/* ---------- janela ---------- */
+.window{position:absolute;left:36px;top:76px;width:1848px;height:972px;border-radius:3px;
+ background:
+  radial-gradient(760px 240px at 46% 106%,rgba(50,160,200,.10),transparent 70%),
+  radial-gradient(900px 180px at 38% 0%,rgba(80,200,240,.05),transparent 72%),
+  linear-gradient(180deg,rgba(8,18,33,.95),rgba(4,9,17,.975));
+ box-shadow:0 42px 120px rgba(0,0,0,.88),inset 0 0 150px rgba(16,54,88,.16)}
+.window:before{content:"";position:absolute;inset:0;border:1px solid rgba(236,201,132,.9);border-radius:3px;
+ box-shadow:inset 0 0 0 2px rgba(46,29,12,.8),inset 0 0 0 3px rgba(214,178,110,.3),inset 0 0 28px rgba(70,170,210,.1),0 0 0 1px rgba(0,0,0,.55)}
+.window:after{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:3px 3px 0 0;
+ background:linear-gradient(90deg,rgba(214,178,110,.05),rgba(255,225,165,.75) 18%,rgba(255,240,200,.95) 50%,rgba(255,225,165,.75) 82%,rgba(214,178,110,.05));
+ box-shadow:0 0 26px rgba(255,215,150,.35)}
+.corner{position:absolute;width:32px;height:32px;border-color:rgba(240,206,140,.95);border-style:solid;border-width:0}
+.corner.tl{left:-1px;top:-1px;border-left-width:2px;border-top-width:2px;border-top-left-radius:3px}
+.corner.tr{right:-1px;top:-1px;border-right-width:2px;border-top-width:2px;border-top-right-radius:3px}
+.corner.bl{left:-1px;bottom:-1px;border-left-width:2px;border-bottom-width:2px;border-bottom-left-radius:3px}
+.corner.br{right:-1px;bottom:-1px;border-right-width:2px;border-bottom-width:2px;border-bottom-right-radius:3px}
+.winfx{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+.win-shaft{position:absolute;left:36%;top:-12%;width:240px;height:130%;transform:rotate(13deg);background:linear-gradient(180deg,rgba(120,220,255,.075),rgba(120,220,255,.01) 62%,transparent);filter:blur(16px)}
+.win-shaft.b{left:56%;transform:rotate(-15deg);background:linear-gradient(180deg,rgba(232,196,120,.055),rgba(232,196,120,.008) 60%,transparent)}
+.wfil{position:absolute;width:92px;height:92px;z-index:1;opacity:.85;pointer-events:none}
+.wfil.tl{left:2px;top:2px}
+.wfil.tr{right:2px;top:2px;transform:scaleX(-1)}
+.wfil.bl{left:2px;bottom:2px;transform:scaleY(-1)}
+.wfil.br{right:2px;bottom:2px;transform:scale(-1,-1)}
+.midgem{position:absolute;left:50%;bottom:-4px;width:8px;height:8px;margin-left:-4px;transform:rotate(45deg);background:#e8c478;box-shadow:0 0 14px rgba(232,196,120,.85);z-index:6}
+.win-dust{position:absolute;inset:0;z-index:20;pointer-events:none}
+.mote{position:absolute;border-radius:50%;background:#bfeaff;box-shadow:0 0 6px #6fe3ff}
+.win-rune{position:absolute;left:50%;top:120px;width:1050px;height:1050px;margin-left:-525px;background:url(assets/CraftRings.png) 0 0/1050px 1050px no-repeat;opacity:.05}
+.win-glow{position:absolute;left:18%;top:-180px;width:680px;height:420px;background:radial-gradient(circle,rgba(60,170,210,.12),transparent 70%);filter:blur(22px)}
+.win-vign{position:absolute;inset:0;background:radial-gradient(90% 80% at 48% 42%,transparent 52%,rgba(0,0,0,.42))}
+.crest-top{position:absolute;left:50%;top:-19px;margin-left:-85px;z-index:6;filter:drop-shadow(0 0 10px rgba(232,196,120,.45))}
+.corner i{position:absolute;width:7px;height:7px;background:#f0cf87;transform:rotate(45deg);box-shadow:0 0 12px rgba(240,207,135,.9)}
+.corner.tl i{left:-3px;top:-3px}.corner.tr i{right:-3px;top:-3px}
+.corner.bl i{left:-3px;bottom:-3px}.corner.br i{right:-3px;bottom:-3px}
+
+/* ---------- cabeçalho ---------- */
+.head{position:absolute;left:26px;top:18px;width:1330px;height:84px;display:flex;align-items:center;gap:16px}
+.sigil{position:relative;width:52px;height:52px;flex:none;border:1px solid rgba(232,196,120,.55);border-radius:50%;
+ background:radial-gradient(circle at 50% 45%,rgba(40,120,160,.4),rgba(4,10,20,.9) 70%);
+ box-shadow:0 0 26px rgba(70,190,230,.28),inset 0 0 18px rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center}
+.sigil:after{content:"";position:absolute;inset:-5px;border:1px solid rgba(232,196,120,.18);border-radius:50%}
+.sheet{background-image:url(assets/DropCategoryIcons.png);background-repeat:no-repeat}
+.sigil .sheet{width:34px;height:34px;background-size:136px 136px;background-position:0 0;filter:drop-shadow(0 0 8px rgba(110,225,255,.45))}
+.titles h1{font-family:Cinzel,sans-serif;font-size:27px;letter-spacing:3.4px;font-weight:400;
+ background:linear-gradient(180deg,#fff6dc,#e9c98a 52%,#b1833c);-webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 2px 12px rgba(230,193,121,.25))}
+.titles .sub{margin-top:5px;font-size:9.5px;letter-spacing:2.9px;color:#8399ac;text-transform:uppercase}
+.titles .sub:before{content:"◆";margin-right:9px;font-size:6px;color:#c9a96f;vertical-align:1px}
+.head-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.viewseg{display:flex;height:36px;border:1px solid rgba(150,175,200,.18);background:rgba(6,15,27,.7)}
+.viewseg div{width:36px;display:flex;align-items:center;justify-content:center;color:#71889b}
+.viewseg div.on{background:linear-gradient(180deg,rgba(60,125,165,.4),rgba(18,58,88,.3));color:#d9f4ff;box-shadow:inset 0 -2px 0 #6fe3ff}
+.sort{height:36px;min-width:158px;padding:0 12px;border:1px solid rgba(150,175,200,.18);background:rgba(6,15,27,.7);
+ display:flex;align-items:center;gap:9px}
+.sort small{font-size:7px;letter-spacing:1.7px;color:#73899c}
+.sort b{font-size:11.5px;font-weight:600;color:#dbe7f1}
+.ghost{height:36px;padding:0 15px;border:1px solid rgba(232,196,120,.42);background:linear-gradient(180deg,rgba(64,46,22,.5),rgba(28,20,10,.5));
+ display:flex;align-items:center;gap:9px;font-family:Cinzel,sans-serif;font-size:10px;letter-spacing:1.9px;color:#f0d9a6}
+.rule{position:absolute;left:26px;top:108px;width:1330px;height:1px;background:linear-gradient(90deg,rgba(232,196,120,.05),rgba(232,196,120,.42) 30%,rgba(232,196,120,.42) 70%,rgba(232,196,120,.05))}
+.rule i{position:absolute;left:50%;top:-3px;width:7px;height:7px;margin-left:-3px;transform:rotate(45deg);background:#e8c478;box-shadow:0 0 14px rgba(232,196,120,.9)}
+
+/* ---------- barra de comando ---------- */
+.bar{position:absolute;left:26px;top:124px;width:1330px;height:44px;display:flex;align-items:center;gap:14px}
+.search{position:relative;width:452px;height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;
+ border:1px solid rgba(200,170,120,.28);background:linear-gradient(180deg,rgba(10,24,40,.9),rgba(6,14,26,.92));
+ box-shadow:inset 0 0 0 1px rgba(232,196,120,.05),inset 0 0 26px rgba(10,60,90,.22)}
+.search .ph{flex:1;font-size:12px;color:#72879a}
+kbd{font-family:PT;font-size:10px;color:#8ea3b6;border:1px solid rgba(150,175,200,.25);border-radius:2px;padding:2px 7px;background:rgba(0,0,0,.3)}
+.zseg{display:flex;width:214px;height:40px;border:1px solid rgba(150,175,200,.18);background:rgba(6,15,27,.72)}
+.zseg span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-size:10.5px;color:#879daf}
+.zseg span.on{background:linear-gradient(180deg,rgba(52,118,156,.42),rgba(16,52,82,.3));color:#eaf8ff;box-shadow:inset 0 -2px 0 #6fe3ff}
+.fchip{height:44px;min-width:134px;padding:5px 12px;border:1px solid rgba(200,170,120,.22);background:linear-gradient(180deg,rgba(15,31,50,.82),rgba(7,15,27,.86));box-shadow:inset 0 0 0 1px rgba(232,196,120,.04);display:flex;flex-direction:column;justify-content:center}
+.fchip small{font-size:8px;letter-spacing:1.5px;color:#7d93a6;text-transform:uppercase}
+.fchip b{margin-top:3px;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#e2ecf5}
+.fchip b svg{margin-left:auto;opacity:.6}
+.bcount{margin-left:auto;font-size:10px;letter-spacing:1.4px;color:#7d93a6}
+.bcount b{color:#e8c478;font-weight:600}
+.fbtn{width:38px;height:38px;border:1px solid rgba(150,175,200,.18);background:rgba(8,18,30,.75);display:flex;align-items:center;justify-content:center;color:#9db3c5}
+
+/* ---------- rail de categorias ---------- */
+.rail{position:absolute;left:26px;top:194px;width:134px}
+.rail:before{content:"";position:absolute;left:0;top:34px;bottom:52px;width:1px;background:linear-gradient(180deg,transparent,rgba(232,196,120,.28) 8%,rgba(232,196,120,.28) 92%,transparent);box-shadow:0 0 10px rgba(232,196,120,.18)}
+.rail .rh{font-size:7.5px;letter-spacing:2.4px;color:#667c90;margin:0 0 9px 7px}
+.rrow{position:relative;height:49px;display:flex;align-items:center;gap:9px;padding:0 7px;border-left:2px solid transparent;margin-bottom:1px}
+.ric{width:30px;height:30px;flex:none;border:1px solid rgba(190,160,110,.32);border-radius:2px;background:#04080f;padding:2px;overflow:hidden}
+.ric .sheet{width:26px;height:26px;background-size:104px 104px}
+.ric img{width:100%;height:100%;display:block;border-radius:1px}
+.rlab{font-size:9px;letter-spacing:1.05px;color:#92a7b9;text-transform:uppercase;line-height:1.15}
+.rcnt{margin-left:auto;font-size:8px;color:#5b7185}
+.rrow.on{background:linear-gradient(90deg,rgba(230,193,121,.17),rgba(230,193,121,.015));border-left-color:#e6c179}
+.rrow.on .rlab{color:#f7e4b6}
+.rrow.on .rcnt{color:#e6c179}
+.rrow.on .ric{border-color:rgba(247,228,182,.7);box-shadow:0 0 14px rgba(230,193,121,.35)}
+.rrow.on:after{content:"";position:absolute;right:-13px;top:9px;bottom:9px;width:1px;background:linear-gradient(180deg,transparent,#6fe3ff,transparent);box-shadow:0 0 12px #6fe3ff}
+.rail-sep{height:1px;margin:9px 7px 9px;background:linear-gradient(90deg,rgba(232,196,120,.35),rgba(232,196,120,.02))}
+.tip{position:absolute;left:26px;top:830px;width:134px;padding:10px 9px;border:1px solid rgba(120,170,200,.14);background:linear-gradient(180deg,rgba(10,24,40,.6),rgba(6,14,24,.5))}
+.tip .star{color:#e8c478;font-size:11px}
+.tip p{margin-top:5px;font-size:8.5px;line-height:1.45;color:#7c92a5}
+
+/* ---------- grade ---------- */
+.grid{position:absolute;left:180px;top:200px;width:1184px;display:grid;grid-template-columns:repeat(4,285px);gap:14px}
+.card{position:relative;height:224px;padding:13px 15px 0;border:1px solid rgba(160,140,100,.2);border-radius:2px;overflow:hidden;
+ background:
+  linear-gradient(135deg,rgba(255,255,255,.045),rgba(255,255,255,0) 36%),
+  radial-gradient(170px 110px at 50% -12%,rgba(110,190,230,.10),transparent 72%),
+  linear-gradient(180deg,rgba(13,27,45,.96),rgba(6,12,22,.98));
+ box-shadow:inset 0 0 0 1px rgba(232,196,120,.12),inset 0 0 0 4px rgba(3,8,14,.55),inset 0 0 0 5px rgba(232,196,120,.06),inset 0 0 18px rgba(0,0,0,.55),0 10px 22px rgba(0,0,0,.4)}
+.cs{position:absolute;width:13px;height:13px;border-color:rgba(232,196,120,.55);border-style:solid;border-width:0;z-index:3;pointer-events:none}
+.cs-tl{left:5px;top:5px;border-left-width:1px;border-top-width:1px}
+.cs-br{right:5px;bottom:5px;border-right-width:1px;border-bottom-width:1px}
+.c-gem{position:absolute;left:50%;top:2px;width:7px;height:7px;margin-left:-3.5px;transform:rotate(45deg);background:var(--q);box-shadow:0 0 10px var(--q);z-index:4}
+.c-rune{position:absolute;left:50%;top:0;width:132px;height:132px;margin-left:-66px;background:url(assets/CraftRings.png) 0 0/211px 211px no-repeat;opacity:.11;z-index:1;pointer-events:none}
+.card:before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--q),transparent);opacity:.9}
+.card:after{content:"";position:absolute;left:0;right:0;top:0;height:120px;background:radial-gradient(150px 96px at 50% 24%,var(--qa),transparent 72%);opacity:.5;pointer-events:none}
+.c-ico{position:relative;z-index:2;width:84px;height:84px;margin:0 auto;padding:2px;border:1px solid rgba(196,172,128,.42);border-radius:2px;
+ background:#04080f;box-shadow:0 0 20px var(--qa),inset 0 0 14px #000}
+.c-ico img{width:100%;height:100%;display:block;border:1px solid rgba(0,0,0,.55)}
+.c-name{position:relative;z-index:2;margin-top:8px;height:34px;display:flex;align-items:center;justify-content:center;font-family:PTB;font-size:14px;line-height:16px;color:var(--q);text-align:center;overflow:hidden;text-shadow:0 0 16px var(--qa)}
+.c-type{margin-top:1px;font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:#7f95a9;text-align:center}
+.c-ilvl{margin-top:5px;font-size:9.5px;letter-spacing:1.3px;color:#c9a96f;text-align:center;text-transform:uppercase}
+.c-foot{position:absolute;left:0;right:0;bottom:0;height:52px;padding:7px 12px 0;display:flex;align-items:center;gap:8px;border-top:1px solid rgba(232,196,120,.16);background:linear-gradient(180deg,rgba(0,0,0,0),rgba(2,6,12,.55))}
+.src{width:19px;height:19px;flex:none;color:#7fc6dc;opacity:.92}
+.c-src b{display:block;font-size:11.5px;line-height:13px;font-weight:600;color:#d9e4ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.c-src span{display:block;font-size:9px;line-height:10px;color:#70869a;letter-spacing:.45px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.c-chance{margin-left:auto;font-family:PTB;font-size:12.5px;color:#f1d08a;text-align:right}
+.c-star{position:absolute;right:9px;top:8px;z-index:3;font-size:10px;color:rgba(232,196,120,.22)}
+.card.sel{border-color:rgba(110,220,245,.8);
+ background:linear-gradient(180deg,rgba(18,44,68,.97),rgba(7,15,27,.99));
+ box-shadow:0 0 0 1px rgba(110,220,245,.26),0 0 44px rgba(70,190,230,.36),inset 0 0 60px rgba(40,140,180,.16)}
+.card.sel:before{height:2px;opacity:1;background:linear-gradient(90deg,transparent,#6fe3ff,transparent)}
+.card.sel .c-name{color:#fff;text-shadow:0 0 18px rgba(140,225,255,.55)}
+.card.sel .corner{position:absolute;right:6px;top:6px;width:11px;height:11px;border-top:1px solid #6fe3ff;border-right:1px solid #6fe3ff;opacity:.9}
+
+/* ---------- paginação ---------- */
+.pager{position:absolute;left:180px;top:912px;width:1184px;height:28px;display:flex;align-items:center;gap:12px}
+.pager .plabel{font-size:8px;letter-spacing:2px;color:#6f8598}
+.pager .pn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(150,175,200,.16);font-size:10px;color:#93a9bb;background:rgba(6,15,27,.6)}
+.pager .pn.on{color:#0a1724;background:linear-gradient(180deg,#f0d9a6,#c9a05a);border-color:#f0d9a6;font-weight:600;box-shadow:0 0 16px rgba(240,217,166,.35)}
+.pager .dots{color:#5d7488;font-size:10px}
+.pager .pright{margin-left:auto;font-size:9px;letter-spacing:1.3px;color:#7a90a3}
+.pager .pright b{color:#e8c478;font-weight:600}
+
+/* ---------- códice ---------- */
+.codex{position:absolute;left:1384px;top:18px;width:448px;height:928px;filter:drop-shadow(0 24px 46px rgba(0,0,0,.55))}
+.cpage{position:absolute;inset:0;background:url(assets/codex_card.png) 0 0/100% 100% no-repeat;z-index:1}
+.sealglow{position:absolute;left:50%;top:104px;width:180px;height:180px;margin-left:-90px;border-radius:50%;z-index:2;
+ background:radial-gradient(circle,rgba(168,85,247,.34),rgba(120,40,200,.06) 55%,transparent 72%);filter:blur(8px)}
+.seal{position:absolute;left:50%;top:116px;width:96px;height:96px;margin-left:-48px;border-radius:50%;z-index:3;padding:4px;
+ border:1px solid rgba(238,210,150,.9);background:#04070d;box-shadow:0 0 34px rgba(168,85,247,.45),0 0 0 4px rgba(6,12,22,.9),0 0 0 5px rgba(232,196,120,.28)}
+.seal img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;filter:saturate(1.08) contrast(1.06)}
+.plaque{position:absolute;left:64px;right:64px;top:214px;height:48px;display:flex;align-items:center;justify-content:center;z-index:3;
+ font-family:Cinzel,sans-serif;font-size:10.5px;letter-spacing:3.2px;color:#2a1a08;text-transform:uppercase;text-shadow:0 1px 0 rgba(255,242,205,.45)}
+.dname{position:absolute;left:46px;right:46px;top:284px;text-align:center;z-index:3;font-family:Cinzel,sans-serif;font-size:18.5px;line-height:22px;color:#dcbcff;
+ text-shadow:0 0 26px rgba(168,85,247,.5),0 2px 4px #000}
+.itype{position:absolute;left:30px;right:30px;top:334px;text-align:center;font-size:12px;letter-spacing:1.8px;text-transform:uppercase;color:#9fb0c0;z-index:3}
+.tags{position:absolute;left:0;right:0;top:358px;display:flex;justify-content:center;gap:8px;z-index:3}
+.tag{height:28px;padding:0 12px;display:flex;align-items:center;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;border:1px solid rgba(150,175,200,.2);background:rgba(8,18,30,.75)}
+.tag.q{color:#dcbcff;border-color:rgba(168,85,247,.5);background:rgba(88,32,130,.25)}
+.tag.g{color:#f1d08a;border-color:rgba(232,196,120,.4)}
+.tag.c{color:#8fe6fa;border-color:rgba(110,225,255,.32)}
+.sect{position:absolute;left:34px;right:34px;z-index:3}
+.sect h4{display:flex;align-items:center;gap:8px;font-family:Cinzel,sans-serif;font-size:12px;letter-spacing:2.1px;font-weight:400;color:#e8c478}
+.sect h4:before{content:"";width:6px;height:6px;background:#e8c478;transform:rotate(45deg);box-shadow:0 0 10px rgba(230,193,121,.7)}
+.sect h4:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(232,196,120,.32),transparent)}
+.stats{top:414px}
+.sbox{margin-top:9px;border:1px solid rgba(120,160,190,.14);background:linear-gradient(180deg,rgba(10,26,44,.7),rgba(5,12,22,.7));padding:4px 14px}
+.stat{display:flex;align-items:center;justify-content:space-between;height:27px;border-bottom:1px solid rgba(120,160,190,.07);font-size:13.5px;color:#d3dfe9}
+.stat:last-child{border-bottom:0}
+.stat em{font-style:normal;font-size:10px;letter-spacing:1px;color:#8197a9}
+.stat .up{color:#6fe08a;font-size:11px}
+.sources{top:572px}
+.srcrow{position:relative;display:flex;align-items:center;gap:10px;height:44px;margin-top:7px;padding:0 11px;border:1px solid rgba(140,170,200,.12);background:rgba(8,20,34,.55)}
+.srcrow .si{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;color:#7fd0e6;border:1px solid rgba(120,200,225,.25);border-radius:50%;background:rgba(10,40,60,.4)}
+.srcrow .sx b{display:block;font-size:13px;font-weight:600;color:#dbe7f1;line-height:15px}
+.srcrow .sx span{display:block;font-size:9.5px;letter-spacing:.8px;color:#7a90a3;text-transform:uppercase;line-height:11px}
+.srcrow .sch{margin-left:auto;font-family:PTB;font-size:14.5px;color:#f1d08a}
+.srcrow .pin{width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#8fb6c9;border:1px solid rgba(140,170,200,.16);margin-left:4px}
+.lore{position:absolute;left:38px;right:38px;top:746px;text-align:center;z-index:3;font-family:Fell,serif;font-style:italic;font-size:12.5px;line-height:16px;color:#93a6b8}
+.meta{position:absolute;left:34px;right:34px;top:780px;text-align:center;z-index:3;font-size:9.5px;letter-spacing:1.5px;color:#6f8598;text-transform:uppercase}
+.actions{position:absolute;left:26px;right:26px;bottom:52px;display:flex;gap:8px;z-index:4}
+.btn{height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;font-family:Cinzel,sans-serif;font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
+.btn.gold{flex:1;color:#ffe9b8;border-color:rgba(240,217,166,.9);background:linear-gradient(180deg,#9a6a27,#5a3a12);box-shadow:0 0 22px rgba(230,193,121,.28),inset 0 1px 0 rgba(255,234,190,.4)}
+.btn.dark{width:138px;color:#c3d3df;border-color:rgba(150,180,210,.24);background:linear-gradient(180deg,rgba(20,38,58,.85),rgba(8,18,30,.92))}
+.btn.star{width:48px;color:#e8c478;border-color:rgba(232,196,120,.4);background:rgba(30,22,10,.6);font-size:15px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></g></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h16"/></g></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M6 12h12M9 18h6"/></g></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.2 2.3 3.3 5 3.3 8s-1.1 5.7-3.3 8c-2.2-2.3-3.3-5-3.3-8S9.8 6.3 12 4z"/></g></symbol>
+<symbol id="i-cube" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 2.8 21 8v8l-9 5.2L3 16V8z"/><path d="M3 8l9 5 9-5M12 13v8.2"/></g></symbol>
+<symbol id="i-skull" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 3c4.4 0 7 2.9 7 6.8 0 2.5-1 4-2.4 5.1V19h-9.2v-4.1C6 13.8 5 12.3 5 9.8 5 5.9 7.6 3 12 3z"/><circle cx="9" cy="10" r="1.6"/><circle cx="15" cy="10" r="1.6"/><path d="M10 21v-2M14 21v-2"/></g></symbol>
+<symbol id="i-banner" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 3h12v14l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 10.5h6"/></g></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 21s6.5-6.2 6.5-11A6.5 6.5 0 0 0 5.5 10c0 4.8 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></g></symbol>
+<symbol id="i-anvil" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 9h11a4 4 0 0 0 4 3v2H8l-2 6h12"/><path d="M9 9V6h7"/></g></symbol>
+<symbol id="i-scroll" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 4a2 2 0 0 0-2 2v1h4M8 20a2 2 0 0 1-2-2v-1h13"/></g></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4L11 6.6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0L5 12.6a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6"/></g></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 1.9"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></g></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l1.6 6.4L20 10l-6.4 1.6L12 18l-1.6-6.4L4 10l6.4-1.6z" fill="currentColor"/></symbol>
+</defs>
+</svg>
+
+<div id="stage">
+  <div class="bg"><img src="../skills-concept/stage_hd.png" alt=""></div>
+  <div class="beams"></div>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <nav class="tabs">
+    <div class="tab">Santuário</div><div class="tab">Grimório</div><div class="tab">Talentos</div><div class="tab">Ofícios</div>
+    <div class="tab on">Drops</div><div class="tab">Masmorras</div><div class="tab">Reputação</div><div class="tab">Perícias</div>
+    <div class="tab">Gladiador</div><div class="tab">Tesouro</div><div class="tab">Crônicas</div>
+  </nav>
+  <div class="chrome">
+    <div class="cbtn"><svg width="15" height="15"><use href="#i-help"/></svg></div>
+    <div class="cbtn x"><svg width="15" height="15"><use href="#i-x"/></svg></div>
+  </div>
+
+  <div class="window">
+    <div class="winfx"><div class="win-rune"></div><div class="win-glow"></div><div class="win-shaft"></div><div class="win-shaft b"></div><div class="win-vign"></div><div class="win-dust" id="dust"></div></div>
+    <svg class="wfil tl" viewBox="0 0 92 92"><path d="M4 90V34C4 17 17 4 34 4h54" fill="none" stroke="#d9b271" stroke-width="1" opacity=".55"/><path d="M4 62c16 0 28-12 28-28 0-9 7-16 16-16h40" fill="none" stroke="#d9b271" stroke-width=".6" opacity=".35"/><path d="M22 90V46c0-13 11-24 24-24h42" fill="none" stroke="#d9b271" stroke-width=".5" opacity=".25"/><circle cx="34" cy="4" r="1.8" fill="#f0cf87" opacity=".8"/></svg>
+    <svg class="wfil tr" viewBox="0 0 92 92"><path d="M4 90V34C4 17 17 4 34 4h54" fill="none" stroke="#d9b271" stroke-width="1" opacity=".55"/><path d="M4 62c16 0 28-12 28-28 0-9 7-16 16-16h40" fill="none" stroke="#d9b271" stroke-width=".6" opacity=".35"/><path d="M22 90V46c0-13 11-24 24-24h42" fill="none" stroke="#d9b271" stroke-width=".5" opacity=".25"/><circle cx="34" cy="4" r="1.8" fill="#f0cf87" opacity=".8"/></svg>
+    <svg class="wfil bl" viewBox="0 0 92 92"><path d="M4 90V34C4 17 17 4 34 4h54" fill="none" stroke="#d9b271" stroke-width="1" opacity=".55"/><path d="M4 62c16 0 28-12 28-28 0-9 7-16 16-16h40" fill="none" stroke="#d9b271" stroke-width=".6" opacity=".35"/><path d="M22 90V46c0-13 11-24 24-24h42" fill="none" stroke="#d9b271" stroke-width=".5" opacity=".25"/><circle cx="34" cy="4" r="1.8" fill="#f0cf87" opacity=".8"/></svg>
+    <svg class="wfil br" viewBox="0 0 92 92"><path d="M4 90V34C4 17 17 4 34 4h54" fill="none" stroke="#d9b271" stroke-width="1" opacity=".55"/><path d="M4 62c16 0 28-12 28-28 0-9 7-16 16-16h40" fill="none" stroke="#d9b271" stroke-width=".6" opacity=".35"/><path d="M22 90V46c0-13 11-24 24-24h42" fill="none" stroke="#d9b271" stroke-width=".5" opacity=".25"/><circle cx="34" cy="4" r="1.8" fill="#f0cf87" opacity=".8"/></svg>
+    <span class="midgem"></span>
+    <svg class="crest-top" width="170" height="36" viewBox="0 0 170 36">
+      <path d="M2 34h38l12-12 12 12h40l12-12 12 12h38" fill="none" stroke="#e8c478" stroke-width="1" opacity=".5"/>
+      <path d="M85 2l8 12-8 12-8-12z" fill="#e8c478" opacity=".95"/>
+      <circle cx="85" cy="14" r="2.6" fill="#8fe6fa"/>
+    </svg>
+    <span class="corner tl"><i></i></span><span class="corner tr"><i></i></span>
+    <span class="corner bl"><i></i></span><span class="corner br"><i></i></span>
+
+    <div class="head">
+      <div class="sigil"><div class="sheet"></div></div>
+      <div class="titles">
+        <h1>O RELICÁRIO</h1>
+        <div class="sub">Catálogo de relíquias e suas origens</div>
+      </div>
+      <div class="head-actions">
+        <div class="viewseg">
+          <div class="on"><svg width="16" height="16"><use href="#i-grid"/></svg></div>
+          <div><svg width="16" height="16"><use href="#i-list"/></svg></div>
+        </div>
+        <div class="sort"><small>ORDENAR</small><b>Raridade</b><svg width="13" height="13" style="opacity:.55"><use href="#i-chev"/></svg></div>
+        <div class="ghost"><svg width="14" height="14"><use href="#i-cube"/></svg>Provador 3D</div>
+      </div>
+    </div>
+    <div class="rule"><i></i></div>
+
+    <div class="bar">
+      <div class="search"><svg width="15" height="15" style="color:#7fb9cf"><use href="#i-search"/></svg><span class="ph">Buscar relíquia, chefe, zona ou receita…</span><kbd>/</kbd></div>
+      <div class="zseg">
+        <span class="on"><svg width="13" height="13"><use href="#i-globe"/></svg>Todo o Mundo</span>
+        <span>Zona Atual</span>
+      </div>
+      <div class="fchip"><small>Nível</small><b>Todos <svg width="12" height="12"><use href="#i-chev"/></svg></b></div>
+      <div class="fchip" style="min-width:142px"><small>Raridade</small><b>Todas <svg width="12" height="12"><use href="#i-chev"/></svg></b></div>
+      <div class="fchip" style="min-width:142px"><small>Origem</small><b>Todas <svg width="12" height="12"><use href="#i-chev"/></svg></b></div>
+      <div class="bcount"><b>12</b> de <b>16.080</b></div>
+      <div class="fbtn"><svg width="17" height="17"><use href="#i-filter"/></svg></div>
+    </div>
+
+    <div class="rail">
+      <div class="rh">CATEGORIAS</div>
+      <div class="rrow on"><div class="ric"><div class="sheet" style="background-position:0 0"></div></div><div class="rlab">Todos</div><div class="rcnt">16.080</div></div>
+      <div class="rrow"><div class="ric"><div class="sheet" style="background-position:-26px -26px"></div></div><div class="rlab">Armas</div><div class="rcnt">1.951</div></div>
+      <div class="rrow"><div class="ric"><div class="sheet" style="background-position:-26px 0"></div></div><div class="rlab">Armaduras</div><div class="rcnt">6.141</div></div>
+      <div class="rrow"><div class="ric"><div class="sheet" style="background-position:-52px -26px"></div></div><div class="rlab">Acessórios</div><div class="rcnt">2.066</div></div>
+      <div class="rrow"><div class="ric"><img src="icons/inv_potion_51.jpg"></div><div class="rlab">Consumíveis</div><div class="rcnt">837</div></div>
+      <div class="rrow"><div class="ric"><div class="sheet" style="background-position:0 -52px"></div></div><div class="rlab">Receitas</div><div class="rcnt">1.598</div></div>
+      <div class="rrow"><div class="ric"><div class="sheet" style="background-position:-78px -26px"></div></div><div class="rlab">Materiais</div><div class="rcnt">348</div></div>
+      <div class="rrow"><div class="ric"><img src="icons/inv_misc_bag_08.jpg"></div><div class="rlab">Bolsas</div><div class="rcnt">109</div></div>
+      <div class="rrow"><div class="ric"><img src="icons/inv_misc_note_02.jpg"></div><div class="rlab">Missão</div><div class="rcnt">2.160</div></div>
+      <div class="rrow"><div class="ric"><img src="icons/inv_misc_key_06.jpg"></div><div class="rlab">Chaves</div><div class="rcnt">55</div></div>
+      <div class="rrow"><div class="ric"><img src="icons/inv_misc_gear_01.jpg"></div><div class="rlab">Diversos</div><div class="rcnt">915</div></div>
+      <div class="rail-sep"></div>
+      <div class="rrow"><div class="ric" style="border-color:rgba(232,196,120,.3)"><svg width="18" height="18" style="color:#e8c478"><use href="#i-star"/></svg></div><div class="rlab" style="color:#c9ad7c">Salvos</div><div class="rcnt">109</div></div>
+    </div>
+
+    <div class="tip">
+      <span class="star">★</span>
+      <p>Marque uma relíquia para guardá-la em <b style="color:#c9ad7c">Itens salvos</b>.</p>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="pager">
+      <div class="plabel">PÁGINA</div>
+      <div class="pn">‹</div><div class="pn on">1</div><div class="pn">2</div><div class="pn">3</div><div class="dots">…</div><div class="pn">1.340</div><div class="pn">›</div>
+      <div class="pright"><b>12</b> relíquias nesta página</div>
+    </div>
+
+    <div class="codex" id="codex">
+      <div class="cpage"></div>
+      <div class="sealglow"></div>
+      <div class="seal"><img src="icons/inv_helmet_69.jpg" alt=""></div>
+      <div class="plaque">Códice da relíquia</div>
+      <div class="dname">Capacete das Dez Tempestades</div>
+      <div class="itype">Cabeça · Placa</div>
+      <div class="tags">
+        <div class="tag q">Épico</div>
+        <div class="tag g">iLvl 76</div>
+        <div class="tag c">Nv. 60</div>
+      </div>
+
+      <div class="sect stats">
+        <h4>ATRIBUTOS DA RELÍQUIA</h4>
+        <div class="sbox">
+          <div class="stat"><span>+28 Força</span><span class="up">+2</span></div>
+          <div class="stat"><span>+21 Vigor</span></div>
+          <div class="stat"><span>+2% Acerto crítico</span></div>
+          <div class="stat"><span>Armadura 1.008</span><em>Placa</em></div>
+        </div>
+      </div>
+
+      <div class="sect sources">
+        <h4>ONDE OBTER</h4>
+        <div class="srcrow">
+          <div class="si"><svg width="14" height="14"><use href="#i-pin"/></svg></div>
+          <div class="sx"><b>Pântano Viscoso</b><span>Zona</span></div>
+          <div class="pin"><svg width="13" height="13"><use href="#i-pin"/></svg></div>
+        </div>
+        <div class="srcrow">
+          <div class="si"><svg width="14" height="14"><use href="#i-banner"/></svg></div>
+          <div class="sx"><b>Covil da Onyxia</b><span>Raide · 40</span></div>
+          <div class="pin"><svg width="13" height="13"><use href="#i-pin"/></svg></div>
+        </div>
+        <div class="srcrow" style="border-color:rgba(168,85,247,.3)">
+          <div class="si" style="color:#c9a2ff;border-color:rgba(168,85,247,.4);background:rgba(70,25,110,.35)"><svg width="14" height="14"><use href="#i-skull"/></svg></div>
+          <div class="sx"><b>Onyxia</b><span>Chefe · Fase 2</span></div>
+          <div class="sch">11%</div>
+        </div>
+      </div>
+
+      <div class="lore">«O trovão ainda dorme sob o metal.»</div>
+      <div class="meta">3 fontes · 1 chefe · dados locais</div>
+
+      <div class="actions">
+        <div class="btn gold"><svg width="15" height="15"><use href="#i-cube"/></svg>Provador 3D</div>
+        <div class="btn dark"><svg width="13" height="13"><use href="#i-link"/></svg>Chat</div>
+        <div class="btn star">★</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="fx-grain"></div>
+
+<script>
+const ITEMS = [
+  {icon:"inv_helmet_69", name:"Capacete das Dez Tempestades", type:"Cabeça · Placa", q:"#c084fc", qa:"rgba(168,85,247,.30)", src:"skull", boss:"Onyxia", zone:"Covil da Onyxia", ch:"11%", ilvl:"76", sel:true},
+  {icon:"inv_axe_12", name:"Crul'shorukh, Beira do Caos", type:"Duas mãos · Machado", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"Nefarian", zone:"Covil de Asa Negra", ch:"10%", ilvl:"81"},
+  {icon:"inv_stone_15", name:"Lágrima de Neltharion", type:"Berloque · Único", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"Nefarian", zone:"Covil de Asa Negra", ch:"20%", ilvl:"83"},
+  {icon:"inv_belt_31", name:"Cinturão do Deus Antigo", type:"Cintura · Tecido", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"C'Thun", zone:"Ahn'Qiraj", ch:"21%", ilvl:"88"},
+  {icon:"inv_jewelry_necklace_12", name:"Amuleto da Proteção Pútrida", type:"Pescoço", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"Huhuran", zone:"Ahn'Qiraj", ch:"18%", ilvl:"73"},
+  {icon:"inv_staff_12", name:"Cajado das Ruínas", type:"Duas mãos · Cajado", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"Ossirian", zone:"Ahn'Qiraj", ch:"1%", ilvl:"72"},
+  {icon:"inv_sword_11", name:"Lâmina do Sumo Senhor da Guerra", type:"Uma mão · Espada", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"banner", boss:"Marechal", zone:"Recompensa PvP", ch:"—", ilvl:"78"},
+  {icon:"inv_boots_chain_06", name:"Botas do Profeta Caído", type:"Pés · Malha", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"Vek'lor", zone:"Ahn'Qiraj", ch:"15%", ilvl:"73"},
+  {icon:"inv_trinket_naxxramas06", name:"A Essência Contida de Sapphiron", type:"Berloque · Único", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"Sapphiron", zone:"Naxxramas", ch:"15%", ilvl:"90"},
+  {icon:"inv_misc_cape_20", name:"A Capa Nova do Imperador", type:"Costas · Tecido", q:"#3b9dff", qa:"rgba(0,112,221,.22)", src:"globe", boss:"Mundo Aberto", zone:"Masmorras de Ventobravo", ch:"9,9%", ilvl:"60"},
+  {icon:"inv_hammer_07", name:"A Britadeira", type:"Duas mãos · Maça", q:"#3b9dff", qa:"rgba(0,112,221,.22)", src:"globe", boss:"Mundo Aberto", zone:"Urzal dos Furões", ch:"0,06%", ilvl:"45"},
+  {icon:"inv_shield_23", name:"A Carapaça do Escavador", type:"Escudo · Secundária", q:"#c084fc", qa:"rgba(168,85,247,.26)", src:"skull", boss:"O Escavador", zone:"Silithus", ch:"16,7%", ilvl:"81"}
+];
+const SRC = {skull:"i-skull", banner:"i-banner", globe:"i-globe", anvil:"i-anvil", scroll:"i-scroll"};
+document.getElementById("grid").innerHTML = ITEMS.map(it => `
+  <article class="card${it.sel?" sel":""}" style="--q:${it.q};--qa:${it.qa}">
+    ${it.sel?'<span class="corner"></span>':''}
+    <span class="cs cs-tl"></span><span class="cs cs-br"></span><span class="c-gem"></span><span class="c-rune"></span>
+    <span class="c-star">★</span>
+    <div class="c-ico"><img src="icons/${it.icon}.jpg" alt=""></div>
+    <div class="c-name">${it.name}</div>
+    <div class="c-type">${it.type}</div>
+    <div class="c-ilvl">iLvl ${it.ilvl}</div>
+    <div class="c-foot">
+      <svg class="src"><use href="#${SRC[it.src]}"/></svg>
+      <div class="c-src"><b>${it.boss}</b><span>${it.zone}</span></div>
+      <div class="c-chance">${it.ch}</div>
+    </div>
+  </article>`).join("");
+
+
+// poeira arcana
+let dseed = 11;
+const drnd = () => (dseed = (dseed * 16807) % 2147483647) / 2147483647;
+const dust = document.getElementById("dust");
+let dhtml = "";
+for (let i = 0; i < 44; i++) {
+  const x = drnd() * 1848, y = drnd() * 972, s = 1 + drnd() * 1.7, o = .10 + drnd() * .30;
+  const gold = drnd() > .74;
+  dhtml += `<span class="mote" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;opacity:${o};${gold ? 'background:#ffe1a6;box-shadow:0 0 6px #e8c478;' : ''}"></span>`;
+}
+dust.innerHTML = dhtml;
+</script>
+</body>
+</html>

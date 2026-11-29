@@ -32,14 +32,10 @@ local _G = _G
 local ipairs, format, min, max, type, pcall, select, tostring, unpack =
     ipairs, string.format, math.min, math.max, type, pcall, select, tostring, unpack
 
-local HEADER_H    = 82
--- Menu superior (arte tools/sheet-nav-concept/concept.png, ~0.85 unidade de UI por px da arte;
--- texturas NavFlare/NavLine/NavChevron saem de tools/sheet-nav-concept/gen.js)
-local NAV_Y       = 7     -- centro do bloco do menu acima do centro do cabeçalho
-local NAV_TEXT_Y  = 7     -- texto acima do centro do bloco (linha do horizonte fica 14.5 abaixo dele)
-local NAV_LINE_Y  = -7.5  -- linha do horizonte / clarão em relação ao centro do bloco
-local NAV_GAP     = 26    -- espaço entre os nomes das abas
-local NAV_FONT    = 12
+local HEADER_H    = 80
+-- Menu superior: Fio (linha + abas soltas + emblema Azaath em chamas azuis).
+-- Texturas: Media/Sheet/AzaathMarkAnim (emblema animado), FioLine (linha), NavFlame (chama da aba ativa).
+local NAV_FONT    = 13
 local PAD         = 28
 local DETAIL_W    = 350
 local FOOTER_H    = 38
@@ -82,8 +78,8 @@ local TABS = {
     { key = "character",   label = "Santuário" },
     { key = "spellbook",   label = "Grimório" },
     { key = "talents",     label = "Talentos" },
-    { key = "professions", label = "Ofícios" },
-    { key = "drops",       label = "Drops" },
+    { key = "professions", label = "Profissões" },
+    { key = "drops",       label = "Relicário" },
     { key = "dungeons",    label = "Masmorras" },
     { key = "reputation",  label = "Reputação" },
     { key = "skills",      label = "Perícias" },
@@ -1068,8 +1064,7 @@ U.CollectReputation, U.CollectSkills, U.CollectStatCategories, U.CollectStats = 
 U.CreateText, U.CurrencyDetail, U.DETAIL_W, U.Display = CreateText, CurrencyDetail, DETAIL_W, Display
 U.FOOTER_H, U.HEADER_H, U.INV_MEDIA, U.LEFT_SLOTS = FOOTER_H, HEADER_H, INV_MEDIA, LEFT_SLOTS
 U.ListPage, U.M, U.MAP_MEDIA, U.MEDIA_ROOT = ListPage, M, MAP_MEDIA, MEDIA_ROOT
-U.MakeBar, U.MakeButton, U.NAV_FONT, U.NAV_GAP = MakeBar, MakeButton, NAV_FONT, NAV_GAP
-U.NAV_LINE_Y, U.NAV_TEXT_Y, U.NAV_Y, U.NewDetail = NAV_LINE_Y, NAV_TEXT_Y, NAV_Y, NewDetail
+U.MakeBar, U.MakeButton, U.NAV_FONT, U.NewDetail = MakeBar, MakeButton, NAV_FONT, NewDetail
 U.NewList, U.Num, U.PAD, U.Pct = NewList, Num, PAD, Pct
 U.RIGHT_SLOTS, U.ReputationDetail, U.SHEET_MEDIA, U.SI = RIGHT_SLOTS, ReputationDetail, SHEET_MEDIA, SI
 U.SLOT_NAMES, U.STANDING_COLORS, U.SUBTABS, U.SetBar = SLOT_NAMES, STANDING_COLORS, SUBTABS, SetBar

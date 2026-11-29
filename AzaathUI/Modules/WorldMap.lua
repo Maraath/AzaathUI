@@ -59,11 +59,35 @@ local S = { zoom = 1, ox = 0, oy = 0, vw = W, vh = H, zmin = 1 }
 -- Afastado ao máximo, a vista é exatamente a arte.
 local SEA_X0, SEA_Y0, SEA_X1, SEA_Y1 = -61, 20, 1056, 616
 local function UpdateZMin()
+    if S.view then
+        local vw, vh = S.view:GetWidth(), S.view:GetHeight()
+        if vw and vw >= 50 and vh and vh >= 50 then S.vw, S.vh = vw, vh end
+    end
     local fit = min(S.vw / W, S.vh / H)
     if S.mode == "terrain" then
         S.zmin = max(S.vw / (SEA_X1 - SEA_X0), S.vh / (SEA_Y1 - SEA_Y0))
     else
         S.zmin = fit
+    end
+end
+
+-- guarda o último zoom escolhido pelo próprio usuário (ignora ajustes automáticos de voo/missões)
+function S.SaveZoom(targetZoom)
+    if not M.db or S.taxiMode then return end
+    if S.mode ~= "terrain" and S.mode ~= "art" then return end
+    local z = targetZoom
+    if not z then
+        if S.anim then
+            z = S.anim.kind == "wheel" and S.anim.target or S.anim.z1
+        end
+        z = z or S.zoom
+    end
+    if not (z and z > 0 and S.zmin and S.zmin > 0) then return end
+    local rel = max(1, z / S.zmin)
+    if S.mode == "terrain" then
+        M.db.lastZoom = rel
+    else
+        M.db.lastArtZoom = rel
     end
 end
 
@@ -1136,10 +1160,43 @@ local KALIMDOR_INST = { [43] = true, [47] = true, [48] = true, [129] = true, [20
 local EK_INST = { [33] = true, [34] = true, [36] = true, [44] = true, [70] = true, [90] = true, [109] = true, [189] = true,
     [229] = true, [230] = true, [289] = true, [309] = true, [329] = true, [409] = true, [469] = true, [533] = true }
 -- área da masmorra (QuestSortID / AreaTable) -> instância (mapa): liga as missões de masmorra à porta
-local DUNGEON_AREA_INST = { [796] = 189, [2557] = 429, [1584] = 230, [25] = 230, [1583] = 229, [2017] = 329,
-    [2717] = 409, [722] = 129, [2057] = 289, [1417] = 109, [2100] = 349, [2159] = 249, [1581] = 36, [718] = 43,
+local DUNGEON_AREA_INST = { [796] = 189, [2557] = 429, [1584] = 230, [1585] = 230, [25] = 230, [1583] = 229, [2017] = 329,
+    [2717] = 409, [722] = 129, [2057] = 289, [1417] = 109, [1477] = 109, [2100] = 349, [2159] = 249, [1581] = 36, [718] = 43,
     [209] = 33, [717] = 34, [719] = 48, [721] = 90, [491] = 47, [1337] = 70, [1176] = 209, [2437] = 389,
     [1977] = 309, [3429] = 509, [3428] = 531, [2677] = 469, [3456] = 533 }
+
+-- portas por ala (Monastério Escarlate) e regiões/subzonas das inéditas do Forever sem Corpse no Map.db2:
+-- { instCont (0=EK, 1=Kalimdor), X, Y (jardas do mundo), exact (portal exato vs região), fallbackMapID }
+local DUNGEON_SPOTS = {
+    ["Scarlet Monastery: Graveyard"] = { 0,  2924.4,  -798.4, true },
+    ["Scarlet Monastery: Library"]   = { 0,  2859.7,  -824.9, true },
+    ["Scarlet Monastery: Armory"]    = { 0,  2878.0,  -839.3, true },
+    ["Scarlet Monastery: Cathedral"] = { 0,  2925.2,  -820.5, true },
+    ["Alcaz Prison"]                 = { 1, -2650.0, -5050.0, false },
+    ["Blackmaw Hold"]                = { 1,  4250.0, -5283.3, false },
+    ["City of Dalaran"]              = { 0,   383.3,    83.3, false },
+    ["Excavation Site: Wetlands"]    = { 0, -3816.7, -1983.3, false },
+    ["Krol'dok Stronghold"]          = { 0, -7316.7, -4250.0, false },
+    ["Ruins of Lordaeron"]           = { 0,  1650.0,   250.0, false },
+    ["Shaper's Terrace"]             = { 1, -5750.0, -1216.7, false },
+    ["The Drowned City"]             = { 0, -13583.3, 3183.3, false },
+    ["Hall of Thanes"]               = { 0, -4813.0,  -972.0, false, 1455 },
+    ["Hyjal Summit"]                 = { 1,  4983.3, -2950.0, false },
+    ["Barrow Deeps"]                 = { 1,  4983.3, -2950.0, false },
+}
+
+local function ResolveDungeonSpot(name, areaID)
+    local s = name and DUNGEON_SPOTS[name]
+    if s then return { cont = s[1], x = s[2], y = s[3], exact = s[4], map = s[5] } end
+    local inst = areaID and DUNGEON_AREA_INST[areaID]
+    if not inst then return nil end
+    local cont = KALIMDOR_INST[inst] and 1 or (EK_INST[inst] and 0 or nil)
+    for _, e in ipairs((Azaath.MapData and Azaath.MapData.Instances) or {}) do
+        if e[1] == inst then
+            return { cont = cont, x = e[2], y = e[3], exact = true }
+        end
+    end
+end
 
 local function InstanceConts(mapID)
     local want = KALIMDOR_INST[mapID] and KAL_UIMAP or (EK_INST[mapID] and EK_UIMAP)
@@ -1468,7 +1525,7 @@ local function LayoutPOI()
     end
     if S.customPin and S.customPin.x and S.customPin.y then
         Add(S.customPin.x, S.customPin.y, "mark", nil, S.customPin.label or "Destino marcado",
-            { { "Ponto marcado", 0.37, 0.89, 0.90 }, { "Clique: seguir com o caminho mágico", 0.6, 0.6, 0.6 } }, -999999)
+            { { S.customPin.sub or "Ponto marcado", 0.37, 0.89, 0.90 }, { "Clique: seguir com o caminho mágico", 0.6, 0.6, 0.6 } }, -999999)
     end
     -- pins personalizados: ficam no mapa até serem removidos (independem da missão selecionada);
     -- o "questID" deles é -(1000000 + índice), para o clique saber qual é
@@ -2373,7 +2430,7 @@ local function StepAnim(dt)
 end
 
 -- mostra um mapa: no plano de terreno quando ele faz parte dele; senão, a página de arte
-function M:ShowMap(mapID)
+function M:ShowMap(mapID, noFit)
     if not mapID or not S.frame then return end
     S.exploredCache = nil
     S.anim = nil
@@ -2381,15 +2438,17 @@ function M:ShowMap(mapID)
         S.mode = "terrain"
         UpdateZMin()
         S.maxZoom = S.P.maxZoom
-        FitPlace(S.P.byID[mapID])
+        if not noFit then FitPlace(S.P.byID[mapID]) end
     else
         S.mode, S.mapID = "art", mapID
         UpdateZMin()
         S.maxZoom = S.zmin * 8
         S.zoom, S.ox, S.oy = S.zmin, 0, 0
-        ApplyPan()
-        Redraw()
-        UpdatePlayer()
+        if not noFit then
+            ApplyPan()
+            Redraw()
+            UpdatePlayer()
+        end
     end
 end
 
@@ -2403,9 +2462,13 @@ local function GoUp()
     if S.mode == "terrain" then
         local p = S.place
         FitPlace(p and p.kind == "zone" and p.cont or nil, true)
+        if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
     else
         local info = Safe(C_Map.GetMapInfo, S.mapID)
-        if info and info.parentMapID and info.parentMapID > 0 then M:ShowMap(info.parentMapID) end
+        if info and info.parentMapID and info.parentMapID > 0 then
+            M:ShowMap(info.parentMapID)
+            if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
+        end
     end
 end
 
@@ -2415,26 +2478,38 @@ local function GoDown()
     if S.mode == "terrain" then
         local z, c = ZoneAt(x, y)
         local here = S.place
-        if z and here ~= z and (not here or here.kind == "cont") then FitPlace(z, true)
-        elseif not here and c then FitPlace(c, true) end
+        if z and here ~= z and (not here or here.kind == "cont") then
+            FitPlace(z, true)
+            if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
+        elseif not here and c then
+            FitPlace(c, true)
+            if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
+        end
     else
         local child = Safe(C_Map.GetMapInfoAtPosition, S.mapID, x / W, y / H)
-        if child and child.mapID and child.mapID ~= S.mapID then M:ShowMap(child.mapID) end
+        if child and child.mapID and child.mapID ~= S.mapID then
+            M:ShowMap(child.mapID)
+            if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
+        end
     end
 end
 
--- zoom pela roda: anima até o alvo, em torno do ponto sob o cursor (passos seguidos se somam)
-local function ZoomAt(factor)
+-- zoom pela roda ou botões: anima até o alvo (center = centro da vista; senão, ponto sob o cursor)
+local function ZoomAt(factor, center)
     local a = S.anim
     local from = (a and a.kind == "wheel") and a.target or S.zoom
     local nz = min(S.maxZoom or 8, max(S.zmin, from * factor))
     if abs(nz - from) < 1e-6 then return false end
-    local px, py = Cursor()
+    local px, py
+    if not center then px, py = Cursor() end
     local z = S.zoom
     if not px then local x0, y0, x1, y1 = Visible(); px, py = (x0 + x1) / 2, (y0 + y1) / 2 end
     local vx, vy = px * z + S.ox, py * z - S.oy
-    if a and a.kind == "wheel" then vx, vy, px, py = a.vx, a.vy, a.px, a.py end
-    S.anim = { kind = "wheel", target = nz, px = px, py = py, vx = vx, vy = vy }
+    if a and a.kind == "wheel" and (not center) == (not a.center) then
+        vx, vy, px, py = a.vx, a.vy, a.px, a.py
+    end
+    S.anim = { kind = "wheel", target = nz, px = px, py = py, vx = vx, vy = vy, center = center and true or false }
+    if not S.taxiMode then S.userZoomed = true; S.SaveZoom(nz) end
     if nz < S.zoom then
         -- afastando: a área que vai aparecer é desenhada já (no nível do destino)
         S.anim.predraw = { nz, vx - px * nz, py * nz - vy }
@@ -3013,6 +3088,13 @@ local function Build()
     if quests and quests.Build then quests:Build(f, v, M.api) end
     local loremaster = Azaath:GetModule("MapLoremaster")
     if loremaster and loremaster.Build then loremaster:Build(f, v, M.api) end
+    f:SetScript("OnHide", function()
+        S.drag = nil
+        if S.userZoomed then
+            S.SaveZoom()
+            S.userZoomed = false
+        end
+    end)
     M:ApplyWindowMode()
 end
 
@@ -3073,8 +3155,15 @@ M.api = {
     S = S, W = W, H = H, WORLD = WORLD,
     Redraw = function() Redraw() end,
     Labels = function() LayoutLabels() end,
-    ShowMap = function(id) M:ShowMap(id) end,
+    ShowMap = function(id)
+        M:ShowMap(id)
+        if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
+    end,
     GoUp = function() GoUp() end,
+    ZoomIn = function() return ZoomAt(1.45, true) end,
+    ZoomOut = function()
+        if not ZoomAt(1 / 1.45, true) and S.mode == "art" then GoUp() end
+    end,
     FitPlace = function(p) FitPlace(p, true) end,
     Fit = function(x0, y0, x1, y1) Fit(x0, y0, x1, y1, true) end,
     LayoutPOI = function() S.poiCache = nil; if S.poi then LayoutPOI() end end,
@@ -3085,12 +3174,17 @@ M.api = {
     IsTerrain = function() return S.mode == "terrain" end,
     -- centraliza no jogador, com parte da zona dele enquadrada
     FocusPlayer = function()
-        if S.mode ~= "terrain" then M:ShowMap(PlayerMap() or WORLD) return end
+        if S.mode ~= "terrain" then
+            M:ShowMap(PlayerMap() or WORLD)
+            if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
+            return
+        end
         local x, y = UnitPlane("player")
         if not x then return end
         local z = ZoneAt(x, y)
         local w = z and (z.x1 - z.x0) * 0.5 or 60
         Fit(x - w / 2, y - w / 3, x + w / 2, y + w / 3, true)
+        if not S.taxiMode then S.userZoomed = true; S.SaveZoom() end
         PreDraw()
     end,
     FindQuest = FindQuest,
@@ -3106,10 +3200,60 @@ M.api = {
                 return z.id, (p.x - z.x0) / (z.x1 - z.x0) * 100, (p.y - z.y0) / (z.y1 - z.y0) * 100, p.name
             end
         end
+        local spot = ResolveDungeonSpot(nil, areaID)
+        if spot then
+            for _, c in ipairs(InstanceConts(inst)) do
+                local px, py = c.ax + c.bx * spot.y, c.ay + c.by * spot.x
+                local z = ZoneAt(px, py)
+                if z and z.cont == c then
+                    return z.id, (px - z.x0) / (z.x1 - z.x0) * 100, (py - z.y0) / (z.y1 - z.y0) * 100, Safe(GetRealZoneText, inst)
+                end
+            end
+        end
+    end,
+    DungeonSpot = function(name, areaID)
+        return ResolveDungeonSpot(name, areaID)
+    end,
+    FocusDungeon = function(name, areaID, label, isRaid)
+        local spot = ResolveDungeonSpot(name, areaID)
+        if not spot then return false end
+        M:Open(WORLD)
+        if not S.P then return false end
+        local cont, px, py
+        for _, c in ipairs(S.P.conts) do
+            if spot.cont == nil or c.inst == spot.cont then
+                local tx, ty = c.ax + c.bx * spot.y, c.ay + c.by * spot.x
+                if tx >= c.x0 and tx <= c.x1 and ty >= c.y0 and ty <= c.y1 then
+                    cont, px, py = c, tx, ty
+                    break
+                end
+            end
+        end
+        if not cont then return false end
+        local z = ZoneAt(px, py)
+        local targetMap = (z and z.id) or (spot.map and S.P.byID[spot.map] and spot.map) or cont.id
+        if S.mode ~= "terrain" then
+            M:ShowMap(targetMap)
+            return true
+        end
+        S.selQuest = nil
+        S.userZoomed = false
+        S.customPin = {
+            mapID = targetMap, x = px, y = py,
+            label = label or name,
+            sub = spot.exact and (isRaid and "Entrada da raide" or "Entrada da masmorra")
+                              or "Região aproximada (portal exato não registrado)",
+        }
+        local w = z and max(12, (z.x1 - z.x0) * 0.42) or 55
+        Fit(px - w / 2, py - w / 3, px + w / 2, py + w / 3, true)
+        PreDraw()
+        if S.frame and S.poi then LayoutPOI(); LayoutAreas() end
+        return true
     end,
     -- mostra a missão no mapa: enquadra o ponto dela e a seleciona (anel + rota); false se não tem marca
     FocusQuest = function(questID)
         S.selQuest = questID
+        S.userZoomed = false
         local qn = Azaath:GetModule("QuestNav")
         if qn and qn.SetFocusedQuest then qn:SetFocusedQuest(questID, true) end
         if S.mode ~= "terrain" then M:ShowMap(WORLD) end
@@ -3134,6 +3278,7 @@ M.api = {
         end
     end,
     FocusMapXY = function(mapID, xPct, yPct, questID, pinLabel)
+        S.userZoomed = false
         local hasPoi = false
         if questID and S.poi then
             for i = 1, S.poi.used do
@@ -3231,16 +3376,38 @@ function M:IsOpen()
     return S.frame and S.frame:IsShown() or false
 end
 
--- ao abrir: centra no personagem, mais perto que a zona inteira (~0,5 px/jarda);
--- dentro de caverna/construção, no zoom máximo para mostrar o interior
+-- ao abrir: centra no personagem no último zoom deixado pelo usuário (ou padrão: ~1 px/jarda;
+-- dentro de caverna/construção, no zoom máximo para mostrar o interior)
 local function FocusPlayer()
     local OPEN_PPY = 1.0
-    if S.mode ~= "terrain" then return end
+    if S.mode == "art" then
+        if not (M.db and M.db.rememberZoom ~= false and type(M.db.lastArtZoom) == "number" and M.db.lastArtZoom > 0) then
+            return false
+        end
+        local z = max(S.zmin, min(S.maxZoom or (S.zmin * 8), (S.zmin or 1) * M.db.lastArtZoom))
+        local px, py = PlayerXY()
+        px, py = px or W / 2, py or H / 2
+        S.anim = nil
+        S.zoom = z
+        S.ox = S.vw / 2 - px * z
+        S.oy = py * z - S.vh / 2
+        ClampPan()
+        ApplyPan()
+        Redraw()
+        UpdatePlayer()
+        return true
+    end
+    if S.mode ~= "terrain" then return false end
     local x, y = PlayerXY()
     local c = x and ContAt(x, y)
-    if not c then return end
-    local indoors = (IsIndoors and IsIndoors()) or InteriorHere()
-    local z = indoors and (S.maxZoom or 8) or (OPEN_PPY / abs(c.bx))
+    if not c then return false end
+    local z
+    if M.db and M.db.rememberZoom ~= false and type(M.db.lastZoom) == "number" and M.db.lastZoom > 0 then
+        z = (S.zmin or 1) * M.db.lastZoom
+    else
+        local indoors = (IsIndoors and IsIndoors()) or InteriorHere()
+        z = indoors and (S.maxZoom or 8) or (OPEN_PPY / abs(c.bx))
+    end
     z = max(S.zmin, min(S.maxZoom or 8, z))
     S.anim = nil
     S.zoom = z
@@ -3250,6 +3417,7 @@ local function FocusPlayer()
     ApplyPan()
     Redraw()
     UpdatePlayer()
+    return true
 end
 
 function M:Open(mapID)
@@ -3260,9 +3428,21 @@ function M:Open(mapID)
     if not S.customPin or S.customPin.gossip then pcall(ReadGossipPin) end
     S.poiCache = nil                           -- voo, masmorras e missões: relidos a cada abertura
     S.qhCache = nil
+    S.userZoomed = false
     S.frame:Show()
-    self:ShowMap(mapID or PlayerMap() or WORLD)
-    if not mapID then FocusPlayer() end
+    local targetID = mapID or PlayerMap() or WORLD
+    self:ShowMap(targetID, not mapID)
+    if not mapID then
+        if not FocusPlayer() then
+            if S.mode == "terrain" then
+                FitPlace(S.P.byID[targetID])
+            else
+                ApplyPan()
+                Redraw()
+                UpdatePlayer()
+            end
+        end
+    end
 end
 
 function M:Close()
@@ -3303,6 +3483,7 @@ function M:OnInitialize()
     if self.db.showUnexplored == nil then self.db.showUnexplored = true end
     if self.db.terrain == nil then self.db.terrain = true end
     if self.db.showNames == nil then self.db.showNames = true end
+    if self.db.rememberZoom == nil then self.db.rememberZoom = true end
 end
 
 -- o jogo só lê uma textura do disco quando ela aparece pela primeira vez (e esquece na tela de

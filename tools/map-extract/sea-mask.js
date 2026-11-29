@@ -15,8 +15,8 @@ const ROOT = X.ROOT, WOW = X.WOW;
 const PREVIEW = process.argv.includes("preview");
 const G = 64;                 // pixels por quadro na grade de classificação (8,3 jardas por pixel)
 const ERODE = 3;              // canais mais estreitos que ~2*3+1 px (~58 jardas) não ligam lago ao mar
-const MEDIA = (sub) => [path.join(ROOT, "AzaathUI/Media", sub), path.join(WOW, "_forever_/Interface/AddOns/AzaathUI/Media", sub)];
-const DATA = [path.join(ROOT, "AzaathUI/Data/Map"), path.join(WOW, "_forever_/Interface/AddOns/AzaathUI/Data/Map")];
+const MEDIA = (sub) => [path.join(ROOT, "AzaathUI/Media", sub)];
+const DATA = [path.join(ROOT, "AzaathUI/Data/Map")];
 const OUTP = path.join(ROOT, "tools/map-extract/out");
 fs.mkdirSync(OUTP, { recursive: true });
 

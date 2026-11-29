@@ -1,55 +1,49 @@
 --[[----------------------------------------------------------------------------
     AzaathUI - Modules/SheetDungeons.lua
-    Aba "Masmorras" do Santuário: catálogo de masmorras e raides do Forever.
-      * Esquerda: catálogo (Todas / Masmorras / Raides + busca), uma carta por masmorra.
-      * Centro: chefes da masmorra escolhida (e o espólio dos inimigos comuns).
-      * Direita: espólio do chefe, com ícone, qualidade, tipo de peça e % de drop.
-      * O painel da direita alterna ESPÓLIO / MISSÕES. No espólio, a barra de classes de baixo
-        apaga o que a classe escolhida não pode usar (armadura/arma ou "Classes:" do item).
-        Nas missões: cadeia, etapa atual, quem dá/recebe, estado no diário e quem do grupo
-        também está nela; clique marca no mapa (QuestNav), Shift + clique faz o link.
-    Dados: Data/Quests/Dungeons.lua (gerado do OneForAll, GPL-3.0+) e
-    Data/Quests/DungeonQuests.lua (gerado do Dungeon Master, GPL-3.0). As peças visuais
-    são as mesmas da aba Drops (SheetDrops expõe H, C e utilitários).
-    O botão "VER CHEFE" da aba Drops chama M:ShowBoss(chave da fonte).
+    Aba "Masmorras" do Santuário: catálogo, herói e espólio numa página só.
+      * Barra: busca (masmorra/chefe/item), filtros e "Minha lista".
+      * Catálogo: 11 locais com a arte da masmorra no cartão, nível, chefes e missões.
+      * Herói: arte cobrindo o painel inteiro, nome, local, ficha, ações e o rail de chefes.
+      * Espólio: cartões com qualidade, tipo, iLvl e % de queda em anel; MISSÕES na mesma aba.
+    Dados: Data/Quests/Dungeons.lua (OneForAll) e DungeonQuests.lua (Dungeon Master).
+    Arte: Media/Sheet/DungeonArt (tools/map-extract/dungeon-art-import.py + dungeon-art-hd-pack.js).
+    As peças visuais são as mesmas da aba Drops (SheetDrops expõe H, C e utilitários).
 ------------------------------------------------------------------------------]]
 
 local ADDON_NAME, Azaath = ...
 local M = Azaath:NewModule("SheetDungeons")
 
 local _G = _G
-local ipairs, pairs, tonumber, type = ipairs, pairs, tonumber, type
-local min, max, floor, format = math.min, math.max, math.floor, string.format
+local ipairs, pairs, tonumber, type, select = ipairs, pairs, tonumber, type, select
+local min, max, floor, ceil, format = math.min, math.max, math.floor, math.ceil, string.format
+local sort, insert = table.sort, table.insert
 
 local ART_W, ART_H = 1920, 1080
+local HERO_W, HERO_H = 1438, 500
 local SHEET_MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Sheet\\"
+local ART_DIR = SHEET_MEDIA .. "DungeonArt\\"
+local UF_MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\UnitFrames\\"
 
-local LIST_ROWS, BOSS_ROWS, LOOT_ROWS = 9, 11, 11
-local ROW_H, BOSS_H, LOOT_H = 84, 62, 74
+local LIST_ROWS = 11
+local BOSS_ROWS = 4
+local CARD_ROWS, CARD_COLS = 1, 3
+local QUEST_ROWS = 5
 
--- arte do cliente: botão do Diário de Masmorras (256x128, área útil 174x95) ou fundo do LFG (512x256)
-local ART_SRC = { ej = { 256, 128, 0, 0.68359375, 0, 0.7421875 }, lfg = { 512, 256, 0, 1, 0, 1 } }
+local U = {
+    filter = "all", query = "", dOff = 0, bOff = 0, lOff = 0, qOff = 0,
+    mode = "loot", class = "ALL", onlyMine = true, onlyUp = false, favOnly = false,
+    sort = "level", itemSort = "pct", fav = {},
+}
+local catalog, byKey
+local SD, H, C, QC
+local SUB = { 0.76, 0.84, 0.89 }
+local F -- fontes (preenchidas em BuildPage)
 
--- recorta da arte uma faixa central com a proporção w:h
-local function SetArt(tex, d, w, h)
-    local a = d and ART_SRC[d.artKind]
-    if not (a and d.artFid) then tex:Hide() return end
-    local W, Hh, u0, u1, v0, v1 = a[1], a[2], a[3], a[4], a[5], a[6]
-    local pxW, pxH = (u1 - u0) * W, (v1 - v0) * Hh
-    local wantH = pxW * h / w
-    if wantH <= pxH then
-        local dv, vc = wantH / Hh, (v0 + v1) / 2
-        tex:SetTexCoord(u0, u1, vc - dv / 2, vc + dv / 2)
-    else
-        local du, uc = (pxH * w / h) / W, (u0 + u1) / 2
-        tex:SetTexCoord(uc - du / 2, uc + du / 2, v0, v1)
-    end
-    tex:SetTexture(d.artFid)
-    tex:Show()
+-- No cliente, um gradiente so aparece se a textura tiver uma base (branca) por baixo.
+local function Grad(tex, orientation, r1, g1, b1, a1, r2, g2, b2, a2)
+    tex:SetColorTexture(1, 1, 1, 1)
+    Azaath.Gradient(tex, orientation, r1, g1, b1, a1, r2, g2, b2, a2)
 end
-
-local U = { filter = "all", query = "", dOff = 0, bOff = 0, lOff = 0, qOff = 0, mode = "loot" }
-local catalog, byKey -- catalog[i] = { name, label, level, location, raid, area, bosses = { {key,name,items={{id,pct}}} } }
 
 --------------------------------------------------------------------------------
 -- Classes: o que cada uma pode usar (armadura = classe 4, arma = classe 2 do item)
@@ -408,183 +402,44 @@ function M:HasBoss(key)
     return key and byKey[key] ~= nil
 end
 
+-- busca tambem por chefe e por item (indice montado na primeira busca da masmorra)
+local function ExtraMatch(d, q)
+    if q == "" then return false end
+    if not d._extra then
+        local t, idr = {}, Azaath:GetModule("ItemDrops")
+        for _, b in ipairs(d.bosses) do
+            t[#t + 1] = Norm(BName(b))
+            for _, it in ipairs(b.items) do
+                local e = idr and idr:GetItem(it.id)
+                if e and e.name then t[#t + 1] = Norm(e.name) end
+            end
+        end
+        d._extra = table.concat(t, " ")
+    end
+    return d._extra:find(q, 1, true) ~= nil
+end
+
 local function Filtered()
     EnsureCatalog()
     local out, q = {}, Norm(U.query)
     for _, d in ipairs(catalog) do
         local okF = U.filter == "all" or (U.filter == "raid") == d.raid
-        if okF and (q == "" or d.search:find(q, 1, true)) then out[#out + 1] = d end
+        if okF and (q == "" or d.search:find(q, 1, true) or ExtraMatch(d, q)) then out[#out + 1] = d end
     end
     return out
 end
 
---------------------------------------------------------------------------------
--- Pintura
---------------------------------------------------------------------------------
-local SD, H, C, QC
-
-local function SetRowState(row, active, hover)
-    if row.thin then
-        -- card de masmorra: sem moldura; o escolhido acende a arte e o feixe de baixo
-        if row.beam then row.beam:SetAlpha(active and 0.85 or (hover and 0.45 or 0)) end
-        row.art:SetAlpha((active or hover) and 1 or 0.82)
-        -- hover: borda azul sutil e um leve clarão por cima da arte (cards escuros ficam legíveis)
-        -- borda azul: fixa no card escolhido (onde estamos), sutil no hover
-        for _, t in ipairs(row.edges) do t:SetAlpha(active and 1 or (hover and 0.75 or 0)) end
-        row.glow:SetAlpha(hover and 0.10 or 0)
-        return
-    end
-    row.skin:Apply(active and "WideA" or "WideN", true, not active)
-    local a = active and 1 or (hover and 0.95 or 0.78)
-    row.skin:SetAlpha(a)
-    if row.beam then row.beam:SetAlpha(active and 0.85 or (hover and 0.45 or 0)) end
-    if row.art then row.art:SetAlpha(active and 1 or (hover and 0.95 or 0.8)) end
-end
-
--- retrato do chefe pelo displayID (o próprio cliente desenha); sem displayID, um ícone
-local function SetPortrait(medal, boss)
-    local tex = medal.icon
-    if boss and boss.display and boss.display > 0 and _G.SetPortraitTextureFromCreatureDisplayID then
-        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        tex:SetVertexColor(1, 1, 1)
-        if pcall(_G.SetPortraitTextureFromCreatureDisplayID, tex, boss.display) then return end
-    end
-    H.SkillIconTex(tex, boss and boss.key and boss.key:match("^t") and "axe" or "great", 14)
-    tex:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
-end
-
-local function ItemInfo(id)
-    local idr = Azaath:GetModule("ItemDrops")
-    local e = idr and idr:GetItem(id)
-    local meta = SD.GetItemMeta(id, e and e.quality)
-    return e, meta
-end
-
-local function SetRowIcon(row, tex, small)
-    local ic = row.medal.icon
-    local sz = small and 30 or row.medal.baseIconSize
-    ic:SetSize(sz, sz)
-    if small then ic:SetTexCoord(0, 1, 0, 1) else ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-    ic:SetTexture(tex)
-end
-
-local function PaintItems()
-    local boss = U.boss
-    local items = boss and boss.items or {}
-    local maxOff = max(0, #items - LOOT_ROWS)
-    U.lOff = min(maxOff, max(0, U.lOff))
-    U.lootTitle:SetText(boss and Azaath.Upper(BName(boss)) or "")
-    U.lootMedal:SetShown(boss and true or false)
-    if boss then SetPortrait(U.lootMedal, boss) end
-    local usable = 0
-    for _, it in ipairs(items) do
-        it.usable = Usable(it.id, U.class)
-        if it.usable then usable = usable + 1 end
-    end
-    local sub = ""
-    if boss then
-        sub = #items > 0 and format("%d %s", #items, #items == 1 and "item" or "itens") or "Espólio ainda não publicado"
-        if #items > 0 and U.class ~= "ALL" then sub = format("%s  ·  %d para %s", sub, usable, ClassName(U.class)) end
-    end
-    U.lootSub:SetText(sub)
-    for i = 1, LOOT_ROWS do
-        local row, it = U.loot[i], items[i + U.lOff]
-        row.item, row.quest = it, nil
-        if it then
-            local e, meta = ItemInfo(it.id)
-            local q = meta.quality or (e and e.quality) or 1
-            local qc = QC[q] or QC[1]
-            SetRowIcon(row, meta.icon)
-            row.mapBtn:Hide()
-            row.name:SetPoint("RIGHT", -148, 0)
-            row.sub:SetPoint("RIGHT", -148, 0)
-            row.medal.icon:SetDesaturated(not it.usable)
-            row.medal.rim:SetVertexColor(qc[1], qc[2], qc[3], 0.9)
-            row.name:SetText((e and SD.ItemName(e, meta)) or meta.name or ("Item #" .. it.id))
-            row.name:SetTextColor(qc[1], qc[2], qc[3])
-            local s = meta.slot or meta.subType or ""
-            if meta.subType and meta.slot and meta.subType ~= meta.slot then s = meta.slot .. "  ·  " .. meta.subType end
-            if meta.iLevel and meta.iLevel > 1 then s = (s ~= "" and s .. "  ·  " or "") .. "iLvl " .. meta.iLevel end
-            row.sub:SetText(s)
-            row.pct:SetText(it.pct > 0 and format("%.1f%%", it.pct) or "?")
-            row.pct:SetTextColor(0.62, 0.98, 0.95)
-            row:SetAlpha(it.usable and 1 or 0.38)
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-end
-
-local function PaintQuests()
-    local d = U.dungeon
-    local list = DungeonQuests(d)
-    U.questList = list
-    local maxOff = max(0, #list - LOOT_ROWS)
-    U.qOff = min(maxOff, max(0, U.qOff))
-    U.lootTitle:SetText(d and Azaath.Upper(DName(d)) or "")
-    U.lootMedal:Hide()
-    local done, inLog = 0, 0
-    for _, v in ipairs(list) do
-        if v.state == "done" then done = done + 1 elseif v.state == "log" or v.state == "ready" then inLog = inLog + 1 end
-    end
-    U.lootSub:SetText(#list > 0 and format("%d %s  ·  %d %s  ·  %d no diário", #list, #list == 1 and "missão" or "missões",
-        done, done == 1 and "concluída" or "concluídas", inLog) or "Nenhuma missão conhecida para este local")
-    local pt = IsPt()
-    for i = 1, LOOT_ROWS do
-        local row, v = U.loot[i], list[i + U.qOff]
-        row.item, row.quest = nil, v
-        if v then
-            local st = QSTATE[v.state]
-            SetRowIcon(row, st[4], true)
-            local tMap, _, _, _, turnIn = M.QuestTarget(v)
-            row.mapBtn:SetShown(tMap ~= nil)
-            if tMap then row.mapBtn.label:SetText(turnIn and "ONDE ENTREGAR" or "ONDE PEGAR") end
-            local rgt = tMap and -274 or -148
-            row.name:SetPoint("RIGHT", rgt, 0)
-            row.sub:SetPoint("RIGHT", rgt, 0)
-            row.medal.icon:SetDesaturated(v.state == "low")
-            row.medal.rim:SetVertexColor(st[2][1], st[2][2], st[2][3], 0.9)
-            row.name:SetText(QTitle(v.q, pt))
-            row.name:SetTextColor(C.CREAM[1], C.CREAM[2], C.CREAM[3])
-            local parts, cur = {}, v.cur
-            if #v.chain > 1 and v.state ~= "done" then
-                parts[#parts + 1] = cur ~= v.q and format("Etapa %d/%d: %s", v.step, #v.chain, QTitle(cur, pt))
-                    or format("Etapa final (%d/%d)", v.step, #v.chain)
-            end
-            if v.state == "log" or v.state == "ready" then
-                if cur.ender then parts[#parts + 1] = "Entregar: " .. QEnder(cur, pt) .. (MapName(cur.emap) and (" (" .. MapName(cur.emap) .. ")") or "") end
-            elseif v.state ~= "done" then
-                if cur.flags:find("i", 1, true) then parts[#parts + 1] = "Começa dentro da masmorra"
-                elseif cur.flags:find("d", 1, true) and not cur.npc then parts[#parts + 1] = "Começa com um item"
-                elseif cur.npc then parts[#parts + 1] = "Pegar: " .. QNpc(cur, pt) .. (MapName(cur.map) and (" (" .. MapName(cur.map) .. ")") or "") end
-            end
-            if v.q.level then parts[#parts + 1] = "Nv " .. v.q.level end
-            if not v.classOk then parts[#parts + 1] = "Só " .. v.q.classes:gsub("%u+", ClassName):gsub(",", "/") end
-            local s = table.concat(parts, "  ·  ")
-            if v.party > 0 then s = s .. format("  ·  |cff8ce0ff+%d do grupo|r", v.party) end
-            row.sub:SetText(s)
-            row.pct:SetText(v.state == "low" and format(st[1], v.cur.minLevel or 0) or st[1])
-            row.pct:SetTextColor(st[2][1], st[2][2], st[2][3])
-            row:SetAlpha(v.classOk and (v.state == "done" and 0.6 or 1) or 0.38)
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-end
-
-local function PaintLoot()
-    local quest = U.mode == "quests"
-    if U.tabs then
-        U.tabs.loot:SetActiveState(not quest, C.CYAN)
-        U.tabs.quests:SetActiveState(quest, C.GOLD)
-        local n = QuestCount(U.dungeon)
-        U.tabs.quests.label:SetText(n > 0 and format("MISSÕES (%d)", n) or "MISSÕES")
-    end
-    if U.classBar then U.classBar:SetShown(not quest) end
-    if U.questHint then U.questHint:SetShown(quest) end
-    if quest then PaintQuests() else PaintItems() end
+function M:GetMobileData()
+    EnsureCatalog()
+    return {
+        Filtered = Filtered, DName = DName, BName = BName, DLoc = DLoc,
+        DungeonQuests = DungeonQuests, QTitle = QTitle, QObjective = QObjective,
+        QNpc = QNpc, QEnder = QEnder, QTip = QTip, QSTATE = QSTATE,
+        GetFilter = function() return U.filter end,
+        SetFilter = function(v) U.filter = v end,
+        GetQuery = function() return U.query end,
+        SetQuery = function(v) U.query = v end,
+    }
 end
 
 local T_DONE = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t "
@@ -728,489 +583,1682 @@ function M.QuestClick(v)
     Azaath:Print("%s: %s  (%s)", pinned and "Pin fixo no mapa" or "Marcado no mapa", who or QTitle(cur, pt), MapName(map) or "?")
 end
 
-local function PaintBosses()
-    local d = U.dungeon
-    local bosses = d and d.bosses or {}
-    local maxOff = max(0, #bosses - BOSS_ROWS)
-    U.bOff = min(maxOff, max(0, U.bOff))
-    U.dTitle:SetText(d and Azaath.Upper(DName(d)) or "")
-    SetArt(U.banner, d, 424, 156)
-    U.dSub:SetText(d and format("%s  ·  Nível %s%s", DLoc(d), d.level ~= "" and d.level or "?",
-        d.raid and "  ·  RAIDE" or "") or "")
-    for i = 1, BOSS_ROWS do
-        local row, b = U.bossRows[i], bosses[i + U.bOff]
-        row.boss = b
-        if b then
-            row.name:SetText(BName(b))
-            row.count:SetText(#b.items > 0 and tostring(#b.items) or "—")
-            SetPortrait(row.medal, b)
-            SetRowState(row, U.boss == b, row.hover)
-            row:Show()
-        else
-            row:Hide()
-        end
+
+--------------------------------------------------------------------------------
+-- Arte das masmorras (Media/Sheet/DungeonArt, 2048x1024, 2:1)
+--------------------------------------------------------------------------------
+local ART_KEYS = {
+    alcazprison = true, barrowdeeps = true, blackfathomdeeps = true, blackmawhold = true,
+    blackrockdepths = true, blackrockspire = true, cityofdalaran = true, deadmines = true,
+    diremaul = true, drownedcity = true, excavationsitewetlands = true, gnomeregan = true,
+    hallofthanes = true, hyjalpast = true, kroldokstronghold = true, maraudon = true,
+    onyxia = true, ragefirechasm = true, razorfendowns = true, razorfenkraul = true,
+    ruinsoflordaeron = true, scarletmonastery = true, scholomance = true, shadowfangkeep = true,
+    shapersterrace = true, stratholme = true, sunkentemple = true, thestockade = true,
+    uldaman = true, wailingcaverns = true, zulfarrak = true,
+}
+local SLUG_ALIAS = {
+    { "^scarletmonastery", "scarletmonastery" }, { "^diremaul", "diremaul" },
+    { "blackrockspire$", "blackrockspire" }, { "^templeofatalhakkar$", "sunkentemple" },
+    { "^stockade$", "thestockade" }, { "^onyxiaslair$", "onyxia" }, { "^hyjalsummit$", "hyjalpast" },
+}
+local function ArtSlug(name)
+    local k = tostring(name or ""):lower():gsub("^the ", ""):gsub("[^a-z0-9]", "")
+    for _, a in ipairs(SLUG_ALIAS) do
+        if k:find(a[1]) then k = a[2] break end
     end
-    PaintLoot()
+    return k
 end
 
-local function PaintList()
+local function ArtPath(d)
+    local k = d and ArtSlug(d.name)
+    if k and ART_KEYS[k] then return ART_DIR .. k end
+    return ART_DIR .. "default"
+end
+
+local ART_SRC_W, ART_SRC_H = 2048, 1024
+-- recorta a arte (2:1) na proporção w:h, pelo centro (anchorY escolhe a faixa vertical)
+local function SetArt(tex, d, w, h, anchorY)
+    if not (tex and d) then return end
+    local want = w / h
+    local src = ART_SRC_W / ART_SRC_H
+    if want > src then
+        local ph = (ART_SRC_W / want) / ART_SRC_H
+        local v0 = (1 - ph) * (anchorY or 0.5)
+        tex:SetTexCoord(0, 1, v0, v0 + ph)
+    else
+        local pw = (ART_SRC_H * want) / ART_SRC_W
+        local u0 = (1 - pw) / 2
+        tex:SetTexCoord(u0, u0 + pw, 0, 1)
+    end
+    tex:SetTexture(ArtPath(d))
+end
+
+-- herói: arte de ponta a ponta (1438x500), faixa horizontal um pouco abaixo do centro
+local function SetArtHero(tex, d)
+    if not (tex and d) then return end
+    SetArt(tex, d, HERO_W, HERO_H, 0.46)
+end
+
+local function SetRing(tex, pct)
+    local i = floor(max(0, min(100, pct or 0)) + 0.5)
+    tex:SetTexture(SHEET_MEDIA .. "DropRing")
+    tex:SetTexCoord(i / 101, (i + 1) / 101, 0, 1)
+end
+
+--------------------------------------------------------------------------------
+-- Peças visuais
+--------------------------------------------------------------------------------
+local function PlayClick()
+    if SD and SD.PlayClick then SD.PlayClick() end
+end
+
+-- ícones próprios da aba (32x32, brancos, tingidos no Lua)
+local function DIcon(tex, name, size)
+    tex:SetTexture(SHEET_MEDIA .. name)
+    tex:SetSize(size or 16, size or 16)
+    tex:SetVertexColor(1, 1, 1, 1)
+    return tex
+end
+
+local function StarTex(tex, size)
+    tex:SetTexture(SHEET_MEDIA .. "DStar")
+    tex:SetSize(size, size)
+    tex:SetVertexColor(1, 1, 1, 1)
+    return tex
+end
+
+-- chevron (NavChevron 64x64): 0 = para cima, pi = para baixo, pi/2 = direita
+local function Caret(parent, size, rot, col, alpha)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(SHEET_MEDIA .. "NavChevron")
+    t:SetSize(size, size)
+    t:SetRotation(rot or 0)
+    t:SetVertexColor(col[1], col[2], col[3], alpha or 1)
+    return t
+end
+
+-- "SALÃO DOS THANES" com a última palavra em dourado, como no conceito
+local function GoldTitle(s)
+    local a, b = s:match("^(.-)(%s+%S+)$")
+    if a and a ~= "" then return a .. "|cffffe6ab" .. b .. "|r" end
+    return s
+end
+
+-- 9-slice arredondado (atlas 256x256, margem 48, raio 32)
+local ROUND_SZ, ROUND_MARGIN, ROUND_RADIUS = 256, 48, 32
+local RoundMethods = {}
+function RoundMethods:SetColor(r, g, b, a)
+    for i = 1, 9 do self[i]:SetVertexColor(r, g, b, a or 1) end
+end
+function RoundMethods:SetShown(v) for i = 1, 9 do self[i]:SetShown(v) end end
+function RoundMethods:Show() for i = 1, 9 do self[i]:Show() end end
+function RoundMethods:Hide() for i = 1, 9 do self[i]:Hide() end end
+
+local function Round9(f, file, w, h, radius, layer, sub)
+    local s = (radius or 6) / ROUND_RADIUS
+    local c = min(ROUND_MARGIN * s, w / 2 - 0.01, h / 2 - 0.01)
+    if c < 1 then c = 1 end
+    local u1 = ROUND_MARGIN / ROUND_SZ
+    local u2 = 1 - u1
+    local us = { 0, u1, u2, 1 }
+    local t = setmetatable({}, { __index = RoundMethods })
+    for i = 1, 9 do
+        local tex = f:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 1)
+        tex:SetTexture(SHEET_MEDIA .. file)
+        local col, row = (i - 1) % 3 + 1, floor((i - 1) / 3) + 1
+        tex:SetTexCoord(us[col], us[col + 1], us[row], us[row + 1])
+        t[i] = tex
+    end
+    t[1]:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0); t[1]:SetSize(c, c)
+    t[2]:SetPoint("TOPLEFT", f, "TOPLEFT", c, 0); t[2]:SetPoint("TOPRIGHT", f, "TOPRIGHT", -c, 0); t[2]:SetHeight(c)
+    t[3]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0); t[3]:SetSize(c, c)
+    t[4]:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -c); t[4]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, c); t[4]:SetWidth(c)
+    t[5]:SetPoint("TOPLEFT", f, "TOPLEFT", c, -c); t[5]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -c, c)
+    t[6]:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -c); t[6]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, c); t[6]:SetWidth(c)
+    t[7]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0); t[7]:SetSize(c, c)
+    t[8]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", c, 0); t[8]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -c, 0); t[8]:SetHeight(c)
+    t[9]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0); t[9]:SetSize(c, c)
+    return t
+end
+
+local function RoundBox(f, w, h, radius, fill, fillA, rim, rimA, fillLayer, fillSub)
+    local fillT = Round9(f, "RoundFill", w, h, radius, fillLayer or "BACKGROUND", fillSub or 1)
+    fillT:SetColor(fill[1], fill[2], fill[3], fillA)
+    local rimT = Round9(f, "RoundRim", w, h, radius, "BORDER", (fillSub or 1) + 1)
+    rimT:SetColor(rim[1], rim[2], rim[3], rimA)
+    return fillT, rimT
+end
+
+local function MaskTex(tex, file, parent)
+    if not (tex and tex.AddMaskTexture and parent and parent.CreateMaskTexture) then return end
+    local m = parent:CreateMaskTexture()
+    if not m then return end
+    m:SetTexture(SHEET_MEDIA .. file)
+    m:SetAllPoints(tex)
+    tex:AddMaskTexture(m)
+    return m
+end
+
+local function Panel(parent, x, y, w, h)
+    local p = CreateFrame("Frame", nil, parent)
+    p:SetPoint("TOPLEFT", x, -y)
+    p:SetSize(w, h)
+    RoundBox(p, w, h, 10, { 0.030, 0.058, 0.098 }, 0.96, { 0.94, 0.78, 0.38 }, 0.30, "BACKGROUND", -8)
+    return p
+end
+
+local function Btn(parent, w, h, text, gold, iconName, template)
+    local b = CreateFrame("Button", nil, parent, template)
+    b:SetSize(w, h)
+    local fill = gold and { 0.34, 0.27, 0.13 } or { 0.08, 0.15, 0.24 }
+    local rim = gold and { 0.96, 0.80, 0.42 } or { 0.55, 0.72, 0.85 }
+    b.fill, b.rim = RoundBox(b, w, h, 6, fill, 0.98, rim, gold and 0.72 or 0.30, "BACKGROUND", 1)
+    local aura = b:CreateTexture(nil, "BORDER", nil, 3)
+    aura:SetTexture(UF_MEDIA .. "ClassicGlassH")
+    aura:SetBlendMode("ADD")
+    aura:SetPoint("TOPLEFT", 5, -3)
+    aura:SetPoint("BOTTOMRIGHT", -5, 3)
+    aura:SetVertexColor(gold and 1.0 or 0.45, gold and 0.85 or 0.85, gold and 0.45 or 1.0, 1)
+    aura:SetAlpha(0)
+    b.label = H.Txt(b, F.B, 14.5, gold and C.GOLD_HI or C.TEXT_HI, "CENTER")
+    b.label:SetPoint("CENTER", 0, 0)
+    b.label:SetText(text or "")
+    if iconName then
+        b.icon = DIcon(b:CreateTexture(nil, "ARTWORK"), iconName, 15)
+        b.icon:SetPoint("LEFT", 10, 0)
+        if gold then
+            b.icon:SetVertexColor(C.GOLD_HI[1], C.GOLD_HI[2], C.GOLD_HI[3], 1)
+        else
+            b.icon:SetVertexColor(0.70, 0.88, 0.95, 1)
+        end
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER", 10, 0)
+    end
+    local base = gold and C.GOLD_HI or C.TEXT_HI
+    b:SetScript("OnEnter", function(self)
+        self.label:SetTextColor(1, 1, 1)
+        aura:SetAlpha(0.22)
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.label:SetTextColor(base[1], base[2], base[3])
+        aura:SetAlpha(0)
+    end)
+    return b
+end
+
+local function Chip(parent, w, text, color)
+    local c = CreateFrame("Button", nil, parent)
+    c:SetSize(w, 32)
+    c.fill = Round9(c, "RoundFill", w, 32, 16, "BACKGROUND", 0)
+    c.fill:SetColor(0.03, 0.07, 0.11, 0.72)
+    local sk = H.Skin(c, "Search", 32 / 87, "BACKGROUND", 1)
+    sk:SetColor(0.30 + 0.55 * color[1], 0.30 + 0.55 * color[2], 0.30 + 0.55 * color[3], 1)
+    sk:SetAlpha(0.85)
+    c.label = H.Txt(c, F.B, 13.5, color, "CENTER")
+    c.label:SetPoint("CENTER")
+    c.label:SetText(text)
+    return c
+end
+
+-- aba retangular do conceito (Espólio / Missões)
+local function Tab(parent, w, h, text)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b.fill, b.rim = RoundBox(b, w, h, 6, { 0.039, 0.078, 0.133 }, 0.86, { 0.59, 0.75, 0.86 }, 0.16, "BACKGROUND", 1)
+    b.label = H.Txt(b, F.CB, 13.5, C.MUTED, "CENTER")
+    b.label:SetPoint("CENTER", -9, 0)
+    b.label:SetText(text)
+    local cnt = CreateFrame("Frame", nil, b)
+    cnt:SetSize(26, 20)
+    cnt:SetPoint("LEFT", b.label, "RIGHT", 7, 0)
+    cnt.fill, cnt.rim = RoundBox(cnt, 26, 20, 3, { 1, 1, 1 }, 0.06, { 1, 1, 1 }, 0.12, "BACKGROUND", 1)
+    b.countBg = cnt
+    b.count = H.Txt(cnt, F.B, 13, C.MUTED, "CENTER")
+    b.count:SetPoint("CENTER")
+    cnt:Hide()
+    b.count:Hide()
+    function b:SetCount(n)
+        if n == nil then self.count:Hide(); self.countBg:Hide() return end
+        self.count:SetText(tostring(n))
+        self.count:Show(); self.countBg:Show()
+    end
+    function b:SetOn(on)
+        if on then
+            self.fill:SetColor(0.21, 0.17, 0.09, 0.95)
+            self.rim:SetColor(0.94, 0.78, 0.38, 0.55)
+            self.label:SetTextColor(1, 0.89, 0.65)
+            self.count:SetTextColor(0.95, 0.85, 0.63)
+            self.countBg.fill:SetColor(0.94, 0.78, 0.38, 0.14)
+            self.countBg.rim:SetColor(0.94, 0.78, 0.38, 0.30)
+        else
+            self.fill:SetColor(0.039, 0.078, 0.133, 0.86)
+            self.rim:SetColor(0.59, 0.75, 0.86, 0.16)
+            self.label:SetTextColor(0.70, 0.78, 0.84)
+            self.count:SetTextColor(0.62, 0.70, 0.76)
+            self.countBg.fill:SetColor(1, 1, 1, 0.06)
+            self.countBg.rim:SetColor(1, 1, 1, 0.12)
+        end
+    end
+    return b
+end
+
+--------------------------------------------------------------------------------
+-- Retrato do chefe e meta do item
+--------------------------------------------------------------------------------
+local function SetPortrait(medal, boss)
+    local tex = medal.icon
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tex:SetVertexColor(1, 1, 1)
+    if boss and boss.display and boss.display > 0 and _G.SetPortraitTextureFromCreatureDisplayID then
+        if pcall(_G.SetPortraitTextureFromCreatureDisplayID, tex, boss.display) then return end
+    end
+    H.SkillIconTex(tex, boss and boss.key and boss.key:match("^t") and "axe" or "great", 14)
+    tex:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
+end
+
+local function ItemInfo(id)
+    local idr = Azaath:GetModule("ItemDrops")
+    local e = idr and idr:GetItem(id)
+    local meta = SD.GetItemMeta(id, e and e.quality)
+    return e, meta
+end
+
+--------------------------------------------------------------------------------
+-- Ordenação e contagens
+--------------------------------------------------------------------------------
+-- pílula redonda simples (mesma peça do campo de busca), como no conceito
+local function Pill(parent, w, h, text)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b.fill = Round9(b, "RoundFill", w, h, h / 2, "BACKGROUND", 0)
+    b.fill:SetColor(0.03, 0.07, 0.11, 0.72)
+    b.sk = H.Skin(b, "Search", h / 87, "BACKGROUND", 1)
+    b.sk:SetColor(0.55, 0.65, 0.75, 1)
+    b.sk:SetAlpha(0.75)
+    b.label = H.Txt(b, F.B, 13.5, C.TEXT_HI, "LEFT")
+    b.label:SetPoint("LEFT", 14, 0)
+    b.label:SetText(text or "")
+    function b:SetCount(n)
+        if n == nil then
+            if self.badge then self.badge:Hide(); self.badgeBg:Hide() end
+            return
+        end
+        if not self.badge then
+            local bf = CreateFrame("Frame", nil, self)
+            bf:SetSize(30, 20)
+            bf:SetPoint("RIGHT", -9, 0)
+            bf.fill = Round9(bf, "RoundFill", 30, 20, 4, "BACKGROUND", 1)
+            bf.fill:SetColor(1, 1, 1, 0.10)
+            bf.rim = Round9(bf, "RoundRim", 30, 20, 4, "BORDER", 2)
+            bf.rim:SetColor(1, 1, 1, 0.10)
+            self.badgeBg = bf
+            self.badge = H.Txt(bf, F.B, 13, C.MUTED, "CENTER")
+            self.badge:SetPoint("CENTER")
+        end
+        self.badge:SetText(tostring(n))
+        self.badge:Show()
+        self.badgeBg:Show()
+    end
+    function b:SetOn(on, tint)
+        tint = tint or C.CYAN
+        if on then
+            self.fill:SetColor(0.08, 0.22, 0.26, 0.80)
+            self.sk:SetColor(tint[1], tint[2], tint[3], 1)
+            self.sk:SetAlpha(0.95)
+            self.label:SetTextColor(0.72 + 0.28 * tint[1], 0.80 + 0.20 * tint[2], 0.84 + 0.16 * tint[3])
+            if self.badge then
+                self.badge:SetTextColor(tint[1], tint[2], tint[3])
+                self.badgeBg.fill:SetColor(tint[1], tint[2], tint[3], 0.16)
+                self.badgeBg.rim:SetColor(tint[1], tint[2], tint[3], 0.30)
+            end
+        else
+            self.fill:SetColor(0.03, 0.07, 0.11, 0.72)
+            self.sk:SetColor(0.55, 0.65, 0.75, 1)
+            self.sk:SetAlpha(0.70)
+            self.label:SetTextColor(0.78, 0.84, 0.88)
+            if self.badge then
+                self.badge:SetTextColor(0.68, 0.76, 0.82)
+                self.badgeBg.fill:SetColor(1, 1, 1, 0.10)
+                self.badgeBg.rim:SetColor(1, 1, 1, 0.10)
+            end
+        end
+    end
+    return b
+end
+
+-- pílula com caixa de marcar (Só o que eu uso / Só melhorias)
+local function CheckPill(parent, w, h, text)
+    local b = Pill(parent, w, h, text)
+    b.label:SetPoint("LEFT", 34, 0)
+    local box = CreateFrame("Frame", nil, b)
+    box:SetSize(13, 13)
+    box:SetPoint("LEFT", 13, 0)
+    box.fill, box.rim = RoundBox(box, 13, 13, 3, { 0.03, 0.07, 0.11 }, 0.90, { 0.63, 0.78, 0.88 }, 0.45, "BACKGROUND", 1)
+    b.boxFill, b.boxRim = box.fill, box.rim
+    b.check = box:CreateTexture(nil, "ARTWORK")
+    DIcon(b.check, "DIconCheck", 12)
+    b.check:SetPoint("CENTER")
+    b.check:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
+    b.check:Hide()
+    function b:SetChecked(on)
+        self:SetOn(on and true or false, C.CYAN)
+        self.check:SetShown(on and true or false)
+        self.boxFill:SetColor(0.03, 0.07, 0.11, 0.92)
+        if on then
+            self.boxRim:SetColor(0.38, 0.90, 0.98, 0.80)
+            self.label:SetTextColor(0.72, 0.96, 1.00)
+        else
+            self.boxRim:SetColor(0.63, 0.78, 0.88, 0.45)
+            self.label:SetTextColor(0.78, 0.84, 0.88)
+        end
+    end
+    return b
+end
+
+-- pílula pequena com seta (classe / ordenação)
+local function CaretPill(parent, w, h, text)
+    local b = Pill(parent, w, h, text)
+    b.caret = Caret(b, 8, math.pi, C.MUTED, 0.9)
+    b.caret:SetPoint("RIGHT", -9, -1)
+    b.label:SetPoint("CENTER", -6, 0)
+    return b
+end
+
+local function SortList(list)
+    local s = U.sort
+    if s == "name" then
+        sort(list, function(a, b) return DName(a) < DName(b) end)
+    elseif s == "bosses" then
+        sort(list, function(a, b)
+            if #a.bosses ~= #b.bosses then return #a.bosses > #b.bosses end
+            return DName(a) < DName(b)
+        end)
+    else
+        local function lvl(d) return tonumber((d.level or ""):match("^(%d+)")) or 99 end
+        sort(list, function(a, b)
+            if a.raid ~= b.raid then return not a.raid end
+            if lvl(a) ~= lvl(b) then return lvl(a) < lvl(b) end
+            return DName(a) < DName(b)
+        end)
+    end
+end
+
+local function DungeonUsable(d, class)
+    if not d then return 0 end
+    d._usable = d._usable or {}
+    local n = d._usable[class]
+    if n == nil then
+        n = 0
+        for _, b in ipairs(d.bosses) do
+            for _, it in ipairs(b.items) do if Usable(it.id, class) then n = n + 1 end end
+        end
+        d._usable[class] = n
+    end
+    return n
+end
+
+local function DungeonItems(d)
+    local n = 0
+    for _, b in ipairs(d and d.bosses or {}) do n = n + #b.items end
+    return n
+end
+
+-- missões ainda por fazer (o conceito mostra "2 missões para fazer")
+local function PendingQuests(d)
+    local n = 0
+    for _, v in ipairs(DungeonQuests(d)) do
+        if v.state ~= "done" and v.classOk then n = n + 1 end
+    end
+    return n
+end
+
+-- comparação simples com o equipado (iLvl) para o selo MELHORA
+local EQUIP_SLOTS = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 },
+    INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 },
+    INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
+    INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
+    INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+    INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_SHIELD = { 17 },
+    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
+}
+local function EquippedIlvl(equipLoc)
+    local slots = EQUIP_SLOTS[equipLoc or ""]
+    if not (slots and _G.GetInventoryItemLink) then return nil end
+    local best
+    for _, slot in ipairs(slots) do
+        local ok, link = pcall(_G.GetInventoryItemLink, "player", slot)
+        if ok and type(link) == "string" then
+            local iok, _, _, _, ilvl = pcall(_G.GetItemInfo, link)
+            if iok and type(ilvl) == "number" and (not best or ilvl > best) then best = ilvl end
+        end
+    end
+    return best or 0
+end
+local function ItemUpgrade(id, class)
+    if not Usable(id, class) then return false end
+    local _, meta = ItemInfo(id)
+    if not (meta and meta.equipLoc and meta.equipLoc ~= "") then return false end
+    local eq = EquippedIlvl(meta.equipLoc)
+    if not eq then return false end
+    return (meta.iLevel or 0) > eq
+end
+local function BossUpgrades(boss, class)
+    local n = 0
+    for _, it in ipairs(boss and boss.items or {}) do
+        if ItemUpgrade(it.id, class) then n = n + 1 end
+    end
+    return n
+end
+
+local function CatalogIndex(d)
+    for i, x in ipairs(catalog) do if x == d then return i end end
+    return 0
+end
+
+--------------------------------------------------------------------------------
+-- Pintura
+--------------------------------------------------------------------------------
+local PaintList, PaintBosses, PaintHero, PaintLoot, PaintItems, PaintQuests
+
+PaintList = function()
     local list = Filtered()
+    if U.favOnly then
+        local out = {}
+        for _, d in ipairs(list) do if U.fav[d.name] then out[#out + 1] = d end end
+        list = out
+    end
+    SortList(list)
     U.list = list
+    local raids, dungeons, favN = 0, 0, 0
+    for _, d in ipairs(catalog) do
+        if d.raid then raids = raids + 1 else dungeons = dungeons + 1 end
+    end
+    for _ in pairs(U.fav) do favN = favN + 1 end
+    U.count:SetText(format("%d LOCAIS  ·  %d RAIDES", #catalog, raids))
+    if U.footCount then U.footCount:SetText(format("%d LOCAIS  ·  %d RAIDES", #catalog, raids)) end
     local maxOff = max(0, #list - LIST_ROWS)
     U.dOff = min(maxOff, max(0, U.dOff))
-    U.count:SetText(format("%d %s", #list, #list == 1 and "local" or "locais"))
+    U.selectedRow = nil
     for i = 1, LIST_ROWS do
         local row, d = U.rows[i], list[i + U.dOff]
         row.dungeon = d
         if d then
+            local sel = (d == U.dungeon)
             row.name:SetText(DName(d))
-            local nq = QuestCount(d)
-            row.sub:SetText(format("Nível %s  ·  %d %s%s", d.level ~= "" and d.level or "?", #d.bosses, #d.bosses == 1 and "chefe" or "chefes",
-                nq > 0 and format("  ·  %d %s", nq, nq == 1 and "missão" or "missões") or ""))
-            row.tag:SetShown(d.raid)
-            SetArt(row.art, d, 452, ROW_H - 16)
-            SetRowState(row, U.dungeon == d, row.hover)
+            row.name:SetWidth(min(d.raid and 225 or 258, max(60, row.name:GetStringWidth() + 3)))
+            row.name:SetTextColor(sel and 1 or C.CREAM[1], sel and 0.97 or C.CREAM[2], sel and 0.90 or C.CREAM[3])
+            row.sub:SetText(format("%d chefes  ·  %d missões", #d.bosses, QuestCount(d)))
+            row.lvl:SetText(d.level ~= "" and d.level or "?")
+            if row.raid then row.raid:SetShown(d.raid and true or false) end
+            SetArt(row.wash, d, 380, 64, 0.42)
+            row.wash:SetAlpha(1)
+            row.shade:SetAlpha(sel and 0.76 or 0.90)
+            row.glow:SetShown(sel)
+            row.glow:SetAlpha(sel and 0.45 or 0)
+            row.fav:SetShown(U.fav[d.name] and true or false)
+            local lr, lg, lb = 0.94, 0.78, 0.38
+            if sel then lr, lg, lb = 0.55, 0.93, 1.00 end
+            row.lvl:SetTextColor(lr, lg, lb)
+            row.lvlBg.fill:SetColor(lr, lg, lb, sel and 0.14 or 0.08)
+            row.lvlBg.rim:SetColor(lr, lg, lb, sel and 0.65 or 0.22)
+            row.rim:SetColor(sel and 0.55 or 0.62, sel and 0.95 or 0.78, sel and 1.00 or 0.92, sel and 1.00 or 0.45)
+            row.fill:SetColor(sel and 0.045 or 0.039, sel and 0.10 or 0.078, sel and 0.14 or 0.133, sel and 0.90 or 0.82)
+            local baseLvl = row:GetParent():GetFrameLevel() or 1
+            row:SetFrameLevel(baseLvl + (sel and 8 or 2))
+            if row.sel then
+                row.sel:SetFrameLevel(row:GetFrameLevel() + 1)
+                row.selRing:SetShown(sel)
+                row.selBar:SetShown(sel)
+            end
+            if sel then U.selectedRow = row end
             row:Show()
         else
             row:Hide()
         end
     end
-    for k, p in pairs(U.filterPills) do p:SetActiveState(U.filter == k, C.CYAN) end
+    for k, p in pairs(U.pills) do
+        p:SetCount(k == "all" and #catalog or (k == "dungeon" and dungeons or raids))
+        p:SetOn(U.filter == k, C.CYAN)
+    end
+    if U.favPill then
+        U.favPill:SetCount(favN)
+        U.favPill:SetOn(U.favOnly, C.GOLD)
+        U.favPill.label:SetTextColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
+        if U.favPill.badge then U.favPill.badge:SetTextColor(0.94, 0.86, 0.66) end
+    end
+    if U.scroll then
+        local total = #list
+        local frac = total > 0 and min(1, LIST_ROWS / total) or 1
+        local h = max(30, 758 * frac)
+        U.scroll.thumb:SetHeight(h)
+        U.scroll.thumb:ClearAllPoints()
+        local span = 758 - h
+        local p = (total > LIST_ROWS) and (U.dOff / (total - LIST_ROWS)) or 0
+        U.scroll.thumb:SetPoint("TOP", U.scroll, "TOP", 0, -p * span)
+        U.scroll:SetShown(total > LIST_ROWS)
+    end
 end
 
+PaintBosses = function()
+    local d = U.dungeon
+    local bosses = d and d.bosses or {}
+    local maxOff = max(0, #bosses - BOSS_ROWS)
+    U.bOff = min(maxOff, max(0, U.bOff))
+    U.castCount:SetText(format("%d de %d", min(U.bOff + BOSS_ROWS, #bosses), #bosses))
+    U.selectedBossRow = nil
+    if U.bossPrev then
+        local can = U.bOff > 0
+        U.bossPrev:SetEnabled(can)
+        U.bossPrev.icon:SetVertexColor(can and C.GOLD[1] or C.DIM[1], can and C.GOLD[2] or C.DIM[2], can and C.GOLD[3] or C.DIM[3], can and 0.95 or 0.45)
+        local canN = U.bOff + BOSS_ROWS < #bosses
+        U.bossNext:SetEnabled(canN)
+        U.bossNext.icon:SetVertexColor(canN and C.GOLD[1] or C.DIM[1], canN and C.GOLD[2] or C.DIM[2], canN and C.GOLD[3] or C.DIM[3], canN and 0.95 or 0.45)
+    end
+    for i = 1, BOSS_ROWS do
+        local row, b = U.bossRows[i], bosses[i + U.bOff]
+        row.boss = b
+        if b then
+            SetPortrait(row.medal, b)
+            row.name:SetText(BName(b))
+            row.sub:SetText(format("%d %s", #b.items, #b.items == 1 and "item" or "itens"))
+            local sel = (b == U.boss)
+            row.bg:SetShown(sel)
+            row.rim:SetShown(sel)
+            row.rim:SetColor(0.38, 0.90, 0.98, 0.55)
+            row.glow:SetShown(sel)
+            row.glow:SetAlpha(sel and 0.30 or 0)
+            local baseLvl = row:GetParent():GetFrameLevel() or 1
+            row:SetFrameLevel(baseLvl + (sel and 8 or 2))
+            if sel then U.selectedBossRow = row end
+            row.name:SetTextColor(sel and 1 or C.CREAM[1], sel and 0.95 or C.CREAM[2], sel and 0.84 or C.CREAM[3])
+            row.sub:SetTextColor(sel and 0.62 or C.MUTED[1], sel and 0.91 or C.MUTED[2], sel and 0.97 or C.MUTED[3])
+            row.chev:SetVertexColor(sel and C.GOLD_HI[1] or C.DIM[1], sel and C.GOLD_HI[2] or C.DIM[2], sel and C.GOLD_HI[3] or C.DIM[3], sel and 1 or 0.6)
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+end
+
+PaintHero = function()
+    local d = U.dungeon
+    if not d then return end
+    local loc = DLoc(d)
+    local zone, where = loc:match("^(.-)%s+%-%s+(.+)$")
+    U.hEyebrow:SetText((d.raid and "RAIDE" or "MASMORRA") .. "  ·  " .. Azaath.Upper(zone or loc))
+    U.hTitle:SetText(GoldTitle(Azaath.Upper(DName(d))))
+    local ts = 54
+    U.hTitle:SetFont(F.CB, ts, "")
+    while ts > 30 and U.hTitle:GetStringWidth() > 820 do
+        ts = ts - 2
+        U.hTitle:SetFont(F.CB, ts, "")
+    end
+    local meta = format("Nível %s  ·  %d chefes  ·  %d missões", d.level ~= "" and d.level or "?", #d.bosses, QuestCount(d))
+    if where and where ~= "" then
+        meta = where:sub(1, 1):upper() .. where:sub(2) .. "  ·  " .. meta
+    end
+    U.hMeta:SetText(meta)
+    local usable = 0
+    for _, it in ipairs(U.boss and U.boss.items or {}) do
+        if Usable(it.id, U.class) then usable = usable + 1 end
+    end
+    local t1 = format("%d ITENS PARA %s", usable, Azaath.Upper(ClassName(U.class)))
+    U.hChipItems.label:SetText(t1)
+    U.hChipItems:SetWidth(min(380, 30 + #t1 * 7.2))
+    local t2 = d.raid and "RAIDE" or "NORMAL"
+    U.hChipType.label:SetText(t2)
+    U.hChipType:SetWidth(100)
+    local pending = PendingQuests(d)
+    local t3 = pending == 0 and "MISSÕES EM DIA" or (pending == 1 and "1 MISSÃO PARA FAZER" or format("%d MISSÕES PARA FAZER", pending))
+    U.hChipQuests.label:SetText(t3)
+    U.hChipQuests:SetWidth(min(320, 30 + #t3 * 7.0))
+    local idx = 0
+    for i, x in ipairs(U.list or catalog) do
+        if x == d then idx = i break end
+    end
+    if idx == 0 then idx = CatalogIndex(d) end
+    U.statPage.value:SetText(format("%d / %d", idx, U.list and #U.list or #catalog))
+    U.statLevel.value:SetText(d.level ~= "" and d.level or "?")
+    U.statBoss.value:SetText(format("%d", #d.bosses))
+    U.statQuest.value:SetText(format("%d", QuestCount(d)))
+    U.statItems.value:SetText(format("%d", DungeonItems(d)))
+    if U.heroArt then
+        SetArtHero(U.heroArt, d)
+        U.heroArt:SetAlpha(1)
+    end
+    local fav = U.fav[d.name] and true or false
+    U.favBtn.icon:SetVertexColor(fav and 1 or 0.45, fav and 0.86 or 0.50, fav and 0.50 or 0.58, 1)
+    local wm = Azaath:GetModule("WorldMap")
+    local mapOK, exactLoc = false, false
+    if wm and wm.api and wm.api.DungeonSpot then
+        local spot = wm.api.DungeonSpot(d.name, d.area)
+        if spot then mapOK, exactLoc = true, spot.exact and true or false end
+    elseif d.area and _G.C_Map and _G.C_Map.GetMapInfo then
+        local ok, info = pcall(_G.C_Map.GetMapInfo, d.area)
+        mapOK = (ok and info) and true or false
+    end
+    U.mapBtn:SetAlpha(mapOK and 1 or 0.4)
+    U.mapBtn.enabled = mapOK
+    U.mapBtn.exactLoc = exactLoc
+end
+
+PaintItems = function()
+    if U.mode == "quests" then return end
+    local boss = U.boss
+    local all = boss and boss.items or {}
+    local list = {}
+    for _, it in ipairs(all) do
+        if (not U.onlyMine or Usable(it.id, U.class)) and (not U.onlyUp or ItemUpgrade(it.id, U.class)) then
+            list[#list + 1] = it
+        end
+    end
+    if U.itemSort == "name" then
+        sort(list, function(a, b)
+            local _, ma = ItemInfo(a.id)
+            local _, mb = ItemInfo(b.id)
+            return (ma and ma.name or "") < (mb and mb.name or "")
+        end)
+    elseif U.itemSort == "ilvl" then
+        sort(list, function(a, b)
+            local _, ma = ItemInfo(a.id)
+            local _, mb = ItemInfo(b.id)
+            return ((ma and ma.iLevel) or 0) > ((mb and mb.iLevel) or 0)
+        end)
+    end
+    U.itemList = list
+    local pages = CARD_ROWS * CARD_COLS
+    local maxOff = max(0, #list - pages)
+    U.lOff = min(maxOff, max(0, U.lOff))
+    local usable = 0
+    for _, it in ipairs(all) do if Usable(it.id, U.class) then usable = usable + 1 end end
+    for i = 1, pages do
+        local card, it = U.cards[i], list[i + U.lOff]
+        card.item = it
+        if it then
+            local e, meta = ItemInfo(it.id)
+            local q = meta.quality or (e and e.quality) or 1
+            local qc = QC[q] or QC[1]
+            local us = Usable(it.id, U.class)
+            local up = ItemUpgrade(it.id, U.class)
+            card.icon:SetTexture(meta.icon)
+            card.icon:SetDesaturated(not us)
+            card._qc = qc
+            card.rim:SetVertexColor(qc[1], qc[2], qc[3], us and 0.62 or 0.30)
+            card._rimA = us and 0.62 or 0.30
+            card.iconBd:SetColor(qc[1], qc[2], qc[3], 0.45)
+            card.name:SetText((e and SD.ItemName(e, meta)) or meta.name or ("Item #" .. it.id))
+            card.name:SetTextColor(qc[1], qc[2], qc[3])
+            local s = meta.slot or meta.subType or ""
+            if meta.subType and meta.slot and meta.subType ~= meta.slot then s = meta.slot .. "  ·  " .. meta.subType end
+            card.sub:SetText(s)
+            local hasIlvl = meta.iLevel and meta.iLevel > 1
+            card.ilvlBg:SetShown(hasIlvl and true or false)
+            card.ilvl:SetText(hasIlvl and ("iLvl " .. meta.iLevel) or "")
+            local pct = floor((it.pct or 0) + 0.5)
+            card.pct:SetText(it.pct > 0 and (pct .. "%") or "?")
+            card.queda:SetText(it.pct > 0 and "queda" or "")
+            SetRing(card.ring, it.pct)
+            if it.pct > 0 then
+                local three = 1 - (1 - it.pct / 100) ^ 3
+                card.runs:SetText(format("3 runs · %d%%", floor(three * 100 + 0.5)))
+            else
+                card.runs:SetText("")
+            end
+            card.up:SetShown(up and true or false)
+            card.runs:SetShown((not up) and it.pct > 0)
+            local idr = Azaath:GetModule("ItemDrops")
+            local fav = idr and idr:IsFavorite(it.id) or false
+            card.favIcon:SetVertexColor(fav and 1 or 0.60, fav and 0.86 or 0.72, fav and 0.48 or 0.80, 1)
+            card.favText:SetTextColor(fav and 1 or 0.72, fav and 0.88 or 0.80, fav and 0.55 or 0.86)
+            card.favText:SetText("Favoritar")
+            card:SetAlpha(us and 1 or 0.42)
+            card:Show()
+        else
+            card:Hide()
+        end
+    end
+    local sub = ""
+    if boss then
+        if #all == 0 then
+            sub = "Espólio ainda não publicado"
+        else
+            local total, upg = 0, BossUpgrades(boss, U.class)
+            for _, it in ipairs(all) do total = total + (it.pct or 0) end
+            local avg = #all > 0 and ceil(total / #all) or 0
+            local uptxt = upg == 0 and "nenhuma melhora para você" or (upg == 1 and "1 melhora para você" or format("%d melhoras para você", upg))
+            if upg > 0 then
+                sub = format("%d itens  ·  queda média |cff6fe6fb%d%%|r  ·  |cff8fe2a4%s|r", #all, avg, uptxt)
+            else
+                sub = format("%d itens  ·  queda média |cff6fe6fb%d%%|r  ·  %s", #all, avg, uptxt)
+            end
+        end
+    end
+    U.lootSub:SetText(sub)
+    if U.footItems then
+        local sets = (boss and #all > 0) and 1 or 0
+        U.footItems:SetText(format("%d ITENS · %d CONJUNTO · 0 COLECIONÁVEIS", boss and #all or 0, sets))
+    end
+    if U.sortItem then
+        U.sortItem.label:SetText(U.itemSort == "name" and "NOME" or (U.itemSort == "ilvl" and "ILVL" or "QUEDA"))
+    end
+end
+
+PaintQuests = function()
+    if U.mode ~= "quests" then return end
+    local d = U.dungeon
+    local list = DungeonQuests(d)
+    U.questList = list
+    local maxOff = max(0, #list - QUEST_ROWS)
+    U.qOff = min(maxOff, max(0, U.qOff))
+    local done, inLog = 0, 0
+    for _, v in ipairs(list) do
+        if v.state == "done" then done = done + 1 elseif v.state == "log" or v.state == "ready" then inLog = inLog + 1 end
+    end
+    U.lootSub:SetText(#list > 0 and format("%d %s  ·  %d %s  ·  %d no diário", #list, #list == 1 and "missão" or "missões",
+        done, done == 1 and "concluída" or "concluídas", inLog) or "Nenhuma missão conhecida para este local")
+    local pt = IsPt()
+    for i = 1, QUEST_ROWS do
+        local row, v = U.questRows[i], list[i + U.qOff]
+        row.quest = v
+        if v then
+            local st = QSTATE[v.state]
+            row.icon:SetTexture(st[4])
+            row.icon:SetDesaturated(v.state == "low")
+            row.icon:SetTexCoord(0, 1, 0, 1)
+            row.name:SetText(QTitle(v.q, pt))
+            row.name:SetTextColor(st[2][1], st[2][2], st[2][3])
+            local parts = {}
+            if #v.chain > 1 and v.state ~= "done" then
+                parts[#parts + 1] = v.cur ~= v.q and format("Etapa %d/%d", v.step, #v.chain) or format("Etapa final (%d/%d)", v.step)
+            end
+            if v.q.level then parts[#parts + 1] = "Nv " .. v.q.level end
+            local map = M.QuestTarget(v)
+            if map then parts[#parts + 1] = "mapa disponível" end
+            if v.party > 0 then parts[#parts + 1] = format("+%d do grupo", v.party) end
+            row.sub:SetText(table.concat(parts, "  ·  "))
+            row.tag:SetText(st[1]:find("%%") and format(st[1], v.cur.minLevel or 0) or st[1])
+            row.tag:SetTextColor(st[2][1], st[2][2], st[2][3])
+            row.map:SetShown(map ~= nil)
+            row:SetAlpha(v.classOk and (v.state == "done" and 0.55 or 1) or 0.4)
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+end
+
+PaintLoot = function()
+    local quest = U.mode == "quests"
+    U.tabs.loot:SetOn(not quest)
+    U.tabs.quests:SetOn(quest)
+    local n = QuestCount(U.dungeon)
+    U.tabs.quests:SetCount(n > 0 and n or nil)
+    local nb = U.boss and #U.boss.items or 0
+    U.tabs.loot:SetCount(nb > 0 and nb or nil)
+    U.tabs.loot.label:SetText("ESPÓLIO")
+    U.tabs.quests.label:SetText("MISSÕES")
+    local boss = U.boss
+    U.lootTitle:SetText(quest and (U.dungeon and DName(U.dungeon) or "") or (boss and BName(boss) or ""))
+    U.lootEyebrow:SetText(quest and "MISSÕES DA MASMORRA" or "ESPÓLIO DO CHEFE")
+    U.heroFilter:SetShown(not quest)
+    U.classBtn.label:SetText(Azaath.Upper(ClassName(U.class)))
+    U.classBtn:SetShown(not quest)
+    U.onlyBtn:SetShown(not quest)
+    U.upBtn:SetShown(not quest)
+    U.onlyBtn:SetChecked(U.onlyMine)
+    U.upBtn:SetChecked(U.onlyUp)
+    U.sortItem:SetShown(not quest)
+    if U.footItems then U.footItems:SetShown(not quest) end
+    if quest then
+        PaintQuests()
+        for _, c in ipairs(U.cards) do c:Hide() end
+    else
+        for _, r in ipairs(U.questRows) do r:Hide() end
+        PaintItems()
+    end
+end
+
+
+--------------------------------------------------------------------------------
+-- Construção
+--------------------------------------------------------------------------------
 local function SelectDungeon(d, boss)
     U.dungeon = d
     U.boss = boss or (d and d.bosses[1])
     U.bOff, U.lOff, U.qOff = 0, 0, 0
     if boss then U.mode = "loot" end
-    if boss and boss.index > BOSS_ROWS then U.bOff = boss.index - BOSS_ROWS end
-    PaintList()
-    PaintBosses()
+    PaintList(); PaintHero(); PaintBosses(); PaintLoot()
 end
 
-function M:Refresh()
-    if not (U.page and U.page:IsShown()) then return end
-    EnsureCatalog()
-    if not U.dungeon then
-        local list = Filtered()
-        SelectDungeon(list[1])
-    else
-        PaintList()
-        PaintBosses()
-    end
-end
+local function BuildBar(art)
+    local bar = CreateFrame("Frame", nil, art)
+    bar:SetPoint("TOPLEFT", 34, -108)
+    bar:SetSize(1852, 48)
 
--- Abre a aba já no chefe (botão VER CHEFE da aba Drops)
-function M:ShowBoss(key)
-    EnsureCatalog()
-    local b = key and byKey[key]
-    if not b then return false end
-    U.filter, U.query = "all", ""
-    if U.search then U.search:SetText("") end
-    local list = Filtered()
-    for i, d in ipairs(list) do
-        if d == b.dungeon then U.dOff = max(0, i - floor(LIST_ROWS / 2)) break end
-    end
-    U.dungeon, U.boss = nil, nil
-    local sheet = Azaath:GetModule("Sheet")
-    if sheet and sheet.Open then sheet:Open("dungeons") end
-    SelectDungeon(b.dungeon, b)
-    return true
-end
-
---------------------------------------------------------------------------------
--- Construção
---------------------------------------------------------------------------------
-local function Panel(art, x, y, w, h, title)
-    local p = CreateFrame("Frame", nil, art)
-    p:SetPoint("TOPLEFT", art, "TOPLEFT", x, y)
-    p:SetSize(w, h)
-    p:SetFrameLevel(art:GetFrameLevel() + 2)
-    local bg = p:CreateTexture(nil, "BACKGROUND", nil, 0)
-    bg:SetPoint("TOPLEFT", 6, -6)
-    bg:SetPoint("BOTTOMRIGHT", -6, 6)
-    Azaath.Gradient(bg, "VERTICAL", 0.018, 0.040, 0.090, 0.94, 0.038, 0.082, 0.165, 0.94)
-    p.skin = H.Skin(p, "DropPanel", 0.62, "BORDER", 1)
-    if title then
-        p.title = H.Txt(p, U.F.C, 22, C.GOLD_HI, "CENTER")
-        p.title:SetPoint("TOP", 0, -22)
-        p.title:SetText(title)
-    end
-    return p
-end
-
-local function MakeRow(parent, w, h)
-    local row = CreateFrame("Button", nil, parent)
-    row:SetSize(w, h)
-    row.skin = H.Skin(row, "WideN", 0.46, "BACKGROUND", 1)
-    row.beam = row:CreateTexture(nil, "OVERLAY", nil, 2)
-    row.beam:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\UnitFrames\\ClassicGlassH")
-    row.beam:SetBlendMode("ADD")
-    row.beam:SetHeight(2.5)
-    row.beam:SetPoint("BOTTOMLEFT", 30, 2)
-    row.beam:SetPoint("BOTTOMRIGHT", -30, 2)
-    row.beam:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-    row.beam:SetAlpha(0)
-    row:SetScript("OnEnter", function(self)
-        self.hover = true
-        SetRowState(self, (self.dungeon and self.dungeon == U.dungeon) or (self.boss and self.boss == U.boss), true)
-    end)
-    row:SetScript("OnLeave", function(self)
-        self.hover = false
-        SetRowState(self, (self.dungeon and self.dungeon == U.dungeon) or (self.boss and self.boss == U.boss), false)
-    end)
-    return row
-end
-
-local function Wheel(frame, field, paint)
-    frame:EnableMouseWheel(true)
-    frame:SetScript("OnMouseWheel", function(_, delta)
-        U[field] = max(0, U[field] - delta)
-        paint()
-    end)
-end
-
-local function BuildCatalogPanel(art)
-    local p = Panel(art, 34, -104, 520, 950, "MASMORRAS & RAIDES")
-    U.count = H.Txt(p, U.F.B, 13, C.MUTED, "CENTER")
-    U.count:SetPoint("TOP", 0, -52)
-
-    U.filterPills = {}
-    local defs = { { "all", "Todas" }, { "dungeon", "Masmorras" }, { "raid", "Raides" } }
-    for i, def in ipairs(defs) do
-        local pill = H.Pill(p, 144, 34, def[2], 13, C.TEXT_HI, "PillN", 34 / 54)
-        pill:SetPoint("TOPLEFT", 34 + (i - 1) * 152, -78)
-        pill:SetScript("OnClick", function()
-            SD.PlayClick()
-            U.filter, U.dOff = def[1], 0
-            PaintList()
-        end)
-        U.filterPills[def[1]] = pill
-    end
-
-    local sbFrame = CreateFrame("Frame", nil, p)
-    sbFrame:SetSize(452, 38)
-    sbFrame:SetPoint("TOP", 0, -124)
-    H.Skin(sbFrame, "Search", 38 / 87, "BACKGROUND", 1)
-    local sb = CreateFrame("EditBox", nil, sbFrame)
-    sb:SetPoint("TOPLEFT", 40, -4)
-    sb:SetPoint("BOTTOMRIGHT", -24, 4)
-    sb:SetAutoFocus(false)
-    sb:SetFont(U.F.B, 14, "")
-    sb:SetTextColor(C.CREAM[1], C.CREAM[2], C.CREAM[3])
-    local hint = H.Txt(sbFrame, U.F.B, 14, C.DIM, "LEFT")
+    local sf = CreateFrame("Frame", nil, bar)
+    sf:SetSize(372, 40)
+    sf:SetPoint("LEFT", 0, 0)
+    H.Skin(sf, "Search", 40 / 87, "BACKGROUND", 1)
+    local mag = DIcon(sf:CreateTexture(nil, "ARTWORK"), "DIconSearch", 16)
+    mag:SetPoint("LEFT", 16, 0)
+    mag:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], 0.85)
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetPoint("TOPLEFT", 42, -4)
+    eb:SetPoint("BOTTOMRIGHT", -18, 4)
+    eb:SetAutoFocus(false)
+    eb:SetFont(F.B, 17, "")
+    eb:SetTextColor(C.CREAM[1], C.CREAM[2], C.CREAM[3])
+    local hint = H.Txt(sf, F.B, 17, C.MUTED, "LEFT")
     hint:SetPoint("LEFT", 42, 0)
-    hint:SetText("Buscar masmorra...")
-    sb:SetScript("OnTextChanged", function(self)
+    hint:SetText("Buscar masmorra, chefe ou item...")
+    eb:SetScript("OnTextChanged", function(self)
         U.query = self:GetText() or ""
         hint:SetShown(U.query == "")
         U.dOff = 0
         PaintList()
     end)
-    sb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    U.search = sb
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    U.search, U.searchHint = eb, hint
+
+    U.pills = {}
+    local defs = { { "all", "Todas", 118 }, { "dungeon", "Masmorras", 138 }, { "raid", "Raides", 118 } }
+    local x = 388
+    for _, def in ipairs(defs) do
+        local p = Pill(bar, def[3], 34, def[2])
+        p:SetPoint("LEFT", x, 0)
+        p:SetScript("OnClick", function()
+            PlayClick()
+            U.filter, U.dOff = def[1], 0
+            local list = Filtered()
+            if list[1] then
+                SelectDungeon(list[1])
+            else
+                PaintList(); PaintHero()
+            end
+        end)
+        U.pills[def[1]] = p
+        x = x + def[3] + 8
+    end
+
+    local fav = Pill(bar, 184, 34, "Minha lista")
+    fav:SetPoint("RIGHT", 0, 0)
+    local bdiv = bar:CreateTexture(nil, "ARTWORK")
+    bdiv:SetSize(1, 22)
+    bdiv:SetPoint("RIGHT", fav, "LEFT", -12, 0)
+    bdiv:SetColorTexture(0.94, 0.78, 0.38, 0.28)
+    local star = fav:CreateTexture(nil, "ARTWORK")
+    StarTex(star, 14)
+    star:SetPoint("LEFT", 13, 0)
+    star:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], 1)
+    fav.label:SetPoint("LEFT", 33, 0)
+    fav.label:SetTextColor(C.GOLD[1], C.GOLD[2], C.GOLD[3])
+    fav:SetCount(0)
+    fav:SetScript("OnClick", function()
+        PlayClick()
+        U.favOnly = not U.favOnly
+        local list, first = Filtered(), nil
+        for _, d in ipairs(list) do
+            if U.fav[d.name] then first = first or d end
+        end
+        if U.favOnly then
+            if first then SelectDungeon(first) end
+        elseif not U.favOnly then
+            local inList = false
+            for _, d in ipairs(list) do if d == U.dungeon then inList = true break end end
+            if not inList and list[1] then SelectDungeon(list[1]) end
+        end
+        PaintList(); PaintHero()
+    end)
+    U.favPill = fav
+end
+
+local function MakeDungeonRow(parent, i)
+    local r = CreateFrame("Button", nil, parent)
+    r:SetSize(380, 64)
+    r:SetPoint("TOPLEFT", 10, -72 - (i - 1) * 70)
+    r.fill, r.rim = RoundBox(r, 380, 64, 5, { 0.039, 0.078, 0.133 }, 0.82, { 0.47, 0.67, 0.78 }, 0.12, "BACKGROUND", 0)
+    r.wash = r:CreateTexture(nil, "BACKGROUND", nil, 1)
+    r.wash:SetAllPoints()
+    r.wash:SetAlpha(1)
+    r.shade = r:CreateTexture(nil, "BACKGROUND", nil, 2)
+    r.shade:SetAllPoints()
+    Grad(r.shade, "HORIZONTAL", 0.02, 0.055, 0.098, 0.94, 0.02, 0.047, 0.086, 0.18)
+    local rmask = r.CreateMaskTexture and r:CreateMaskTexture()
+    if rmask then
+        rmask:SetTexture(SHEET_MEDIA .. "RowMask")
+        rmask:SetAllPoints(r)
+        if r.wash.AddMaskTexture then r.wash:AddMaskTexture(rmask) end
+        if r.shade.AddMaskTexture then r.shade:AddMaskTexture(rmask) end
+    end
+    r.glow = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+    r.glow:SetTexture(SHEET_MEDIA .. "SlotAura")
+    r.glow:SetBlendMode("ADD")
+    r.glow:SetPoint("TOPLEFT", -14, 14)
+    r.glow:SetPoint("BOTTOMRIGHT", 14, -14)
+    r.glow:SetVertexColor(0.30, 0.85, 1, 1)
+    r.glow:SetAlpha(0)
+    -- seleção: aro interno (2ª linha) + barra de acento à esquerda, para o cartão escolhido saltar
+    r.sel = CreateFrame("Frame", nil, r)
+    r.sel:SetSize(378, 62)
+    r.sel:SetPoint("CENTER")
+    r.selRing = Round9(r.sel, "RoundRim", 378, 62, 5, "ARTWORK", 2)
+    r.selRing:SetColor(0.55, 0.95, 1.0, 0.55)
+    r.selRing:Hide()
+    r.selBar = r:CreateTexture(nil, "ARTWORK", nil, 3)
+    r.selBar:SetPoint("TOPLEFT", 2, -7)
+    r.selBar:SetPoint("BOTTOMLEFT", 2, 7)
+    r.selBar:SetWidth(3)
+    r.selBar:SetColorTexture(0.55, 0.95, 1.0, 0.95)
+    r.selBar:Hide()
+    r.name = H.Txt(r, F.C, 17, C.CREAM, "LEFT")
+    r.name:SetPoint("TOPLEFT", 16, -11)
+    r.name:SetWidth(270)
+    r.sub = H.Txt(r, F.B, 14.5, SUB, "LEFT")
+    r.sub:SetPoint("TOPLEFT", 16, -37)
+    r.sub:SetPoint("RIGHT", -70, 0)
+    r.lvlBg = CreateFrame("Frame", nil, r)
+    r.lvlBg:SetSize(54, 24)
+    r.lvlBg:SetPoint("RIGHT", -12, 0)
+    r.lvlBg.fill, r.lvlBg.rim = RoundBox(r.lvlBg, 54, 24, 3, { 0.94, 0.78, 0.38 }, 0.08, { 0.94, 0.78, 0.38 }, 0.22, "BACKGROUND", 1)
+    r.lvl = H.Txt(r.lvlBg, F.B, 13, C.GOLD, "CENTER")
+    r.lvl:SetPoint("CENTER")
+    r.raid = CreateFrame("Frame", nil, r)
+    r.raid:SetSize(48, 20)
+    r.raid:SetPoint("LEFT", r.name, "RIGHT", 7, 0)
+    r.raid.fill, r.raid.rim = RoundBox(r.raid, 48, 20, 3, { 0.94, 0.78, 0.38 }, 0.07, { 0.94, 0.78, 0.38 }, 0.28, "BACKGROUND", 1)
+    r.raid.label = H.Txt(r.raid, F.B, 11, { 0.86, 0.74, 0.48 }, "CENTER")
+    r.raid.label:SetPoint("CENTER", 0, 0)
+    r.raid.label:SetText("RAIDE")
+    r.raid:Hide()
+    r.fav = r:CreateTexture(nil, "OVERLAY", nil, 3)
+    StarTex(r.fav, 12)
+    r.fav:SetPoint("BOTTOMRIGHT", -12, 10)
+    r.fav:SetVertexColor(0.94, 0.78, 0.38, 1)
+    r.fav:Hide()
+    r:SetScript("OnEnter", function(self)
+        if not self.dungeon then return end
+        self.name:SetTextColor(1, 1, 1)
+        if self.dungeon ~= U.dungeon then
+            self.shade:SetAlpha(0.72)
+            self.rim:SetColor(0.65, 0.92, 1.00, 0.80)
+        end
+    end)
+    r:SetScript("OnLeave", function(self)
+        local sel = self.dungeon == U.dungeon
+        self.name:SetTextColor(sel and 1 or C.CREAM[1], sel and 0.97 or C.CREAM[2], sel and 0.90 or C.CREAM[3])
+        self.wash:SetAlpha(1)
+        self.shade:SetAlpha(sel and 0.76 or 0.90)
+        self.rim:SetColor(sel and 0.55 or 0.62, sel and 0.95 or 0.78, sel and 1.00 or 0.92, sel and 1.00 or 0.45)
+    end)
+    r:SetScript("OnClick", function(self)
+        if not self.dungeon then return end
+        PlayClick()
+        SelectDungeon(self.dungeon)
+    end)
+    return r
+end
+
+local function BuildCatalog(art)
+    local p = Panel(art, 34, 172, 400, 880)
+    local h = H.Txt(p, F.CB, 15, C.GOLD, "LEFT")
+    h:SetPoint("TOPLEFT", 22, -18)
+    h:SetText("CATÁLOGO")
+    U.count = H.Txt(p, F.B, 14, C.MUTED, "LEFT")
+    U.count:SetPoint("TOPLEFT", 22, -38)
+    U.sortBtn = CreateFrame("Button", nil, p)
+    U.sortBtn:SetSize(130, 18)
+    U.sortBtn:SetPoint("TOPRIGHT", -18, -18)
+    U.sortBtn.label = H.Txt(U.sortBtn, F.B, 13, C.MUTED, "RIGHT")
+    U.sortBtn.label:SetPoint("RIGHT", -12, 0)
+    U.sortBtn.label:SetText("ORDEM NÍVEL")
+    local sc = Caret(U.sortBtn, 8, math.pi, C.MUTED, 0.9)
+    sc:SetPoint("RIGHT", -1, -1)
+    U.sortBtn:SetScript("OnClick", function()
+        U.sort = U.sort == "level" and "name" or (U.sort == "name" and "bosses" or "level")
+        U.sortBtn.label:SetText("ORDEM " .. (U.sort == "level" and "NÍVEL" or (U.sort == "name" and "NOME" or "CHEFES")))
+        PaintList(); PaintHero()
+    end)
+    local line = p:CreateTexture(nil, "BORDER", nil, 4)
+    line:SetPoint("TOPLEFT", 22, -60)
+    line:SetPoint("TOPRIGHT", -22, -60)
+    line:SetHeight(1)
+    Grad(line, "HORIZONTAL", 0.94, 0.78, 0.38, 0.28, 0.94, 0.78, 0.38, 0.03)
 
     U.rows = {}
-    for i = 1, LIST_ROWS do
-        local row = MakeRow(p, 452, ROW_H - 16)
-        row:SetPoint("TOP", 0, -176 - (i - 1) * ROW_H)
-        row.thin = true
-        row.edges = {}
-        for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", false }, { "BOTTOMLEFT", "BOTTOMRIGHT", false },
-                             { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
-            local t = row:CreateTexture(nil, "OVERLAY", nil, 1)
-            t:SetColorTexture(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-            t:SetPoint(e[1])
-            t:SetPoint(e[2])
-            if e[3] then t:SetWidth(1.5) else t:SetHeight(1.5) end
-            t:SetAlpha(0)
-            row.edges[#row.edges + 1] = t
-        end
-        row.glow = row:CreateTexture(nil, "BACKGROUND", nil, 4)
-        row.glow:SetAllPoints(row)
-        row.glow:SetColorTexture(0.55, 0.85, 1, 1)
-        row.glow:SetBlendMode("ADD")
-        row.glow:SetAlpha(0)
-        for i = 1, 9 do row.skin.t[i]:Hide() end
-        row.skin.dTop:Hide(); row.skin.dBot:Hide(); row.skin.flare:Hide()
-        row.art = row:CreateTexture(nil, "BACKGROUND", nil, 2)
-        row.art:SetAllPoints(row)
-        row.shade = row:CreateTexture(nil, "BACKGROUND", nil, 3)
-        row.shade:SetPoint("TOPLEFT")
-        row.shade:SetPoint("BOTTOMLEFT")
-        row.shade:SetWidth(300)
-        Azaath.Gradient(row.shade, "HORIZONTAL", 0.01, 0.02, 0.045, 0.45, 0.01, 0.02, 0.045, 0)
-        row.name = H.Txt(row, U.F.C, 17, C.CREAM, "LEFT")
-        row.name:SetPoint("TOPLEFT", 26, -12)
-        row.name:SetPoint("RIGHT", -84, 0)
-        row.sub = H.Txt(row, U.F.B, 12, C.MUTED, "LEFT")
-        row.sub:SetPoint("BOTTOMLEFT", 26, 12)
-        row.tag = H.Txt(row, U.F.CB or U.F.C, 12, C.GOLD, "RIGHT")
-        row.tag:SetPoint("RIGHT", -24, 0)
-        row.tag:SetText("RAIDE")
-        row:SetScript("OnClick", function(self)
-            if not self.dungeon then return end
-            SD.PlayClick()
-            SelectDungeon(self.dungeon)
-        end)
-        U.rows[i] = row
-    end
-    Wheel(p, "dOff", PaintList)
-end
+    for i = 1, LIST_ROWS do U.rows[i] = MakeDungeonRow(p, i) end
 
-local function BuildBossPanel(art)
-    local p = Panel(art, 572, -104, 470, 950)
-    -- estandarte: a arte da masmorra no alto do painel, com o nome por cima
-    -- num quadro próprio, acima do miolo da moldura do painel (que é opaco)
-    local bf = CreateFrame("Frame", nil, p)
-    bf:SetAllPoints(p)
-    bf:SetFrameLevel(p:GetFrameLevel() + 1)
-    U.banner = bf:CreateTexture(nil, "BACKGROUND", nil, 2)
-    U.banner:SetSize(424, 156)
-    U.banner:SetPoint("TOP", 0, -20)
-    local bShade = bf:CreateTexture(nil, "BACKGROUND", nil, 3)
-    bShade:SetAllPoints(U.banner)
-    Azaath.Gradient(bShade, "VERTICAL", 0.01, 0.02, 0.045, 0.96, 0.01, 0.02, 0.045, 0.05)
-    local bBeam = bf:CreateTexture(nil, "BORDER", nil, 2)
-    bBeam:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\UnitFrames\\ClassicGlassH")
-    bBeam:SetBlendMode("ADD")
-    bBeam:SetHeight(2.5)
-    bBeam:SetPoint("BOTTOMLEFT", U.banner, "BOTTOMLEFT", 20, 0)
-    bBeam:SetPoint("BOTTOMRIGHT", U.banner, "BOTTOMRIGHT", -20, 0)
-    bBeam:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], 0.8)
-    -- moldura dourada em volta da arte (a mesma peça das caixas da aba Drops, sem o miolo)
-    local frameBox = CreateFrame("Frame", nil, bf)
-    frameBox:SetAllPoints(U.banner)
-    frameBox:SetFrameLevel(bf:GetFrameLevel() + 1)
-    local fsk = H.Skin(frameBox, "DropSquare", 0.42, "BORDER", 1)
-    fsk:SetCenterAlpha(0)
-    U.dTitle = H.Txt(bf, U.F.C, 22, C.GOLD_HI, "CENTER")
-    U.dTitle:SetPoint("BOTTOM", U.banner, "BOTTOM", 0, 24)
-    U.dTitle:SetWidth(400)
-    U.dSub = H.Txt(bf, U.F.B, 13, C.TEXT_HI, "CENTER")
-    U.dSub:SetPoint("TOP", U.banner, "BOTTOM", 0, -14) -- fora do estandarte: a moldura cortava o texto
-    U.dSub:SetWidth(400)
-    local head = H.Txt(p, U.F.CB or U.F.C, 13, C.CYAN, "LEFT")
-    head:SetPoint("TOPLEFT", 40, -214)
-    head:SetText("CHEFES")
-    local headR = H.Txt(p, U.F.CB or U.F.C, 13, C.CYAN, "RIGHT")
-    headR:SetPoint("TOPRIGHT", -40, -214)
-    headR:SetText("ITENS")
+    U.scroll = CreateFrame("Frame", nil, p)
+    U.scroll:SetPoint("TOPRIGHT", -7, -78)
+    U.scroll:SetSize(3, 758)
+    local track = U.scroll:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(1, 1, 1, 0.04)
+    U.scroll.thumb = U.scroll:CreateTexture(nil, "OVERLAY")
+    U.scroll.thumb:SetWidth(3)
+    U.scroll.thumb:SetColorTexture(0.94, 0.78, 0.38, 0.35)
 
-    U.bossRows = {}
-    for i = 1, BOSS_ROWS do
-        local row = MakeRow(p, 410, BOSS_H - 6)
-        row:SetPoint("TOP", 0, -238 - (i - 1) * BOSS_H)
-        row.medal = H.CircleIcon(row, 40, 48, "bezel")
-        row.medal:SetPoint("LEFT", 16, 0)
-        row.name = H.Txt(row, U.F.C, 15, C.CREAM, "LEFT")
-        row.name:SetPoint("LEFT", 72, 0)
-        row.name:SetPoint("RIGHT", -70, 0)
-        row.count = H.Txt(row, U.F.B, 14, C.GOLD_HI, "RIGHT")
-        row.count:SetPoint("RIGHT", -26, 0)
-        row:SetScript("OnClick", function(self)
-            if not self.boss then return end
-            SD.PlayClick()
-            U.boss, U.lOff, U.mode = self.boss, 0, "loot"
-            PaintBosses()
-        end)
-        U.bossRows[i] = row
-    end
-    Wheel(p, "bOff", PaintBosses)
-end
+    local foot = H.Txt(p, F.B, 13, C.MUTED, "RIGHT")
+    foot:SetPoint("BOTTOMRIGHT", -22, 16)
+    foot:SetText("ROLE PARA VER MAIS")
+    U.footCount = H.Txt(p, F.B, 13, C.MUTED, "LEFT")
+    U.footCount:SetPoint("BOTTOMLEFT", 22, 16)
+    U.footCount:SetText("0 LOCAIS  ·  0 RAIDES")
 
-local function BuildLootPanel(art)
-    local p = Panel(art, 1060, -104, 826, 950)
-    U.lootMedal = H.CircleIcon(p, 52, 62, "bezel")
-    U.lootMedal:SetPoint("TOPLEFT", 40, -16)
-    U.lootTitle = H.Txt(p, U.F.C, 22, C.GOLD_HI, "CENTER")
-    U.lootTitle:SetPoint("TOP", -110, -24)
-    U.lootTitle:SetWidth(400)
-    U.lootSub = H.Txt(p, U.F.B, 13, C.MUTED, "CENTER")
-    U.lootSub:SetPoint("TOP", -110, -60)
-    U.lootSub:SetWidth(440)
-
-    -- ESPÓLIO / MISSÕES
-    U.tabs = {}
-    for i, def in ipairs({ { "quests", "MISSÕES" }, { "loot", "ESPÓLIO" } }) do
-        local pill = H.Pill(p, 132, 32, def[2], 12, C.TEXT_HI, "PillN", 32 / 54)
-        pill:SetPoint("TOPRIGHT", -34 - (i - 1) * 140, -22)
-        pill:SetScript("OnClick", function()
-            if U.mode == def[1] then return end
-            SD.PlayClick()
-            U.mode = def[1]
-            PaintLoot()
-        end)
-        U.tabs[def[1]] = pill
-    end
-
-    -- barra de classes do espólio: apaga o que a classe não usa
-    local bar = CreateFrame("Frame", nil, p)
-    bar:SetSize(760, 34)
-    bar:SetPoint("BOTTOM", 0, 14)
-    U.classBar = bar
-    local lbl = H.Txt(bar, U.F.CB or U.F.C, 12, C.CYAN, "LEFT")
-    lbl:SetPoint("LEFT", 8, 0)
-    lbl:SetText("CLASSE")
-    local classes = { "ALL" }
-    for _, c in ipairs(CLASSES) do classes[#classes + 1] = c end
-    local mine = select(2, UnitClass("player"))
-    if mine and not tContains(classes, mine) then classes[#classes + 1] = mine end
-    U.classBtns = {}
-    local function PaintClassBar()
-        for _, b in ipairs(U.classBtns) do
-            local on = b.class == U.class
-            b.icon:SetDesaturated(not on)
-            b.icon:SetAlpha(on and 1 or (b.hover and 0.9 or 0.55))
-            b.sel:SetShown(on)
-        end
-    end
-    for i, cls in ipairs(classes) do
-        local b = CreateFrame("Button", nil, bar)
-        b:SetSize(30, 30)
-        b:SetPoint("LEFT", 80 + (i - 1) * 38, 0)
-        b.class = cls
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetAllPoints(b)
-        local tc = _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[cls]
-        if tc then
-            b.icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-            b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
-        else
-            H.SkillIconTex(b.icon, "great", 4)
-        end
-        b.sel = b:CreateTexture(nil, "OVERLAY")
-        b.sel:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\UnitFrames\\ClassicGlassH")
-        b.sel:SetBlendMode("ADD")
-        b.sel:SetHeight(2.5)
-        b.sel:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 2, -3)
-        b.sel:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", -2, -3)
-        b.sel:SetVertexColor(C.CYAN[1], C.CYAN[2], C.CYAN[3], 1)
-        b:SetScript("OnEnter", function(self)
-            self.hover = true
-            PaintClassBar()
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(ClassName(self.class), 1, 1, 1)
-            GameTooltip:AddLine(self.class == "ALL" and "Mostra todo o espólio aceso"
-                or "Apaga o que esta classe não pode usar", 0.7, 0.7, 0.7)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function(self)
-            self.hover = false
-            PaintClassBar()
-            GameTooltip:Hide()
-        end)
-        b:SetScript("OnClick", function(self)
-            SD.PlayClick()
-            U.class = self.class
-            Azaath.db.dungeonClass = self.class
-            PaintClassBar()
-            PaintLoot()
-        end)
-        U.classBtns[i] = b
-    end
-    U.PaintClassBar = PaintClassBar
-    local hint = H.Txt(bar, U.F.B, 12, C.DIM, "RIGHT")
-    hint:SetPoint("RIGHT", -8, 0)
-    hint:SetText("Shift + clique: link no chat")
-
-    U.questHint = H.Txt(p, U.F.B, 12, C.DIM, "CENTER")
-    U.questHint:SetPoint("BOTTOM", 0, 22)
-    U.questHint:SetText("ONDE PEGAR: abre o mapa com um pin fixo (Ctrl + clique no pin remove)   ·   Clique na linha: só fixa o pin   ·   Shift + clique: link")
-    U.questHint:Hide()
-
-    U.loot = {}
-    for i = 1, LOOT_ROWS do
-        local row = CreateFrame("Button", nil, p)
-        row:SetSize(760, LOOT_H - 8)
-        row:SetPoint("TOP", 0, -92 - (i - 1) * LOOT_H)
-        row.skin = H.Skin(row, "WideN", 0.5, "BACKGROUND", 1)
-        row.skin:SetAlpha(0.72)
-        row.medal = H.CircleIcon(row, 44, 54, "bezel")
-        row.medal:SetPoint("LEFT", 22, 0)
-        row.name = H.Txt(row, U.F.C, 16, C.CREAM, "LEFT")
-        row.name:SetPoint("TOPLEFT", 90, -14)
-        row.name:SetPoint("RIGHT", -148, 0)
-        row.sub = H.Txt(row, U.F.B, 12, C.MUTED, "LEFT")
-        row.sub:SetPoint("BOTTOMLEFT", 90, 14)
-        row.sub:SetPoint("RIGHT", -148, 0)
-        row.pctPill = H.Skin(CreateFrame("Frame", nil, row), "PillA", 30 / 60, "BACKGROUND", 1)
-        row.pctFrame = row.pctPill.f
-        row.pctFrame:SetSize(112, 30)
-        row.pctFrame:SetPoint("RIGHT", -22, 0)
-        row.pct = H.Txt(row.pctFrame, U.F.B, 13, { 0.62, 0.98, 0.95 }, "CENTER")
-        row.pct:SetPoint("CENTER")
-        -- missões: leva ao mapa com o pin de onde pegar/entregar
-        row.mapBtn = H.Pill(row, 116, 26, "ONDE PEGAR", 10, { 1, 1, 1 }, "PillA")
-        row.mapBtn:SetPoint("RIGHT", row.pctFrame, "LEFT", -10, 0)
-        row.mapBtn.keepBaseColor = true
-        row.mapBtn.accent = C.GOLD
-        row.mapBtn:SetScript("OnClick", function(self)
-            local v = self:GetParent().quest
-            if v then M.QuestOnMap(v) end
-        end)
-        row.mapBtn:HookScript("OnEnter", function(self)
-            local v = self:GetParent().quest
-            local map, _, _, who, turnIn = v and M.QuestTarget(v)
-            if not map then return end
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(turnIn and "Onde entregar" or "Onde pegar", 1, 0.82, 0.3)
-            GameTooltip:AddLine((who or "?") .. (MapName(map) and ("  (" .. MapName(map) .. ")") or ""), 1, 1, 1)
-            GameTooltip:AddLine("Abre o mapa com um pin fixo (Ctrl + clique no pin remove)", 0.6, 0.6, 0.6)
-            GameTooltip:Show()
-        end)
-        row.mapBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
-        row.mapBtn:Hide()
-        row:SetScript("OnEnter", function(self)
-            self.skin:SetAlpha(1)
-            if self.quest then
-                M.QuestTooltip(self, self.quest)
-                return
-            end
-            if not self.item then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            local ok = pcall(GameTooltip.SetItemByID, GameTooltip, self.item.id)
-            if not ok then GameTooltip:AddLine(self.name:GetText() or "") end
-            GameTooltip:Show()
-        end)
-        row:SetScript("OnLeave", function(self)
-            self.skin:SetAlpha(0.72)
-            GameTooltip:Hide()
-        end)
-        row:SetScript("OnClick", function(self)
-            if self.quest then
-                M.QuestClick(self.quest)
-                return
-            end
-            if not self.item then return end
-            if _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") and SD.LinkItemToChat then
-                local e = ItemInfo(self.item.id)
-                SD.LinkItemToChat(e or { id = self.item.id, name = self.name:GetText() })
-            end
-        end)
-        row:Hide()
-        U.loot[i] = row
-    end
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta)
-        local field = U.mode == "quests" and "qOff" or "lOff"
-        U[field] = max(0, U[field] - delta)
-        PaintLoot()
+        local maxOff = max(0, #(U.list or {}) - LIST_ROWS)
+        U.dOff = min(maxOff, max(0, U.dOff - delta))
+        PaintList()
+    end)
+
+    U.pulseT = 0
+    p:SetScript("OnUpdate", function(_, el)
+        U.pulseT = (U.pulseT + el) % 6.2832
+        local a = 0.5 + 0.5 * math.sin(U.pulseT * 2.4)
+        local row = U.selectedRow
+        if row then
+            row.rim:SetColor(0.38, 0.90, 0.98, 0.78 + 0.20 * a)
+            row.glow:SetAlpha(0.26 + 0.16 * a)
+        end
+        local br = U.selectedBossRow
+        if br then
+            br.rim:SetColor(0.38, 0.90, 0.98, 0.55 + 0.25 * a)
+            br.glow:SetAlpha(0.20 + 0.12 * a)
+        end
     end)
 end
 
-function M:BuildPage(parent, cw, ch)
+local function MakeBossRow(parent, i)
+    local r = CreateFrame("Button", nil, parent)
+    r:SetSize(352, 78)
+    r:SetPoint("TOPLEFT", 0, -46 - (i - 1) * 78)
+    r.bg = Round9(r, "RoundFill", 352, 78, 5, "BACKGROUND", 1)
+    r.bg:SetColor(0.09, 0.25, 0.31, 0.55)
+    r.bg:Hide()
+    r.rim = Round9(r, "RoundRim", 352, 78, 5, "BORDER", 2)
+    r.rim:SetColor(0.38, 0.90, 0.98, 0.18)
+    r.rim:Hide()
+    r.glow = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+    r.glow:SetTexture(SHEET_MEDIA .. "SlotAura")
+    r.glow:SetBlendMode("ADD")
+    r.glow:SetPoint("TOPLEFT", -10, 10)
+    r.glow:SetPoint("BOTTOMRIGHT", 10, -10)
+    r.glow:SetVertexColor(0.30, 0.85, 1, 1)
+    r.glow:SetAlpha(0)
+    r.medal = H.CircleIcon(r, 46, 52, "bezel")
+    r.medal:SetPoint("LEFT", 16, 0)
+    r.name = H.Txt(r, F.C, 17.5, C.CREAM, "LEFT")
+    r.name:SetPoint("TOPLEFT", 78, -18)
+    r.name:SetPoint("RIGHT", -30, 0)
+    r.sub = H.Txt(r, F.B, 14, SUB, "LEFT")
+    r.sub:SetPoint("TOPLEFT", 78, -44)
+    r.sub:SetPoint("RIGHT", -30, 0)
+    r.chev = Caret(r, 10, -math.pi / 2, C.DIM, 0.65)
+    r.chev:SetPoint("RIGHT", -9, 0)
+    r:SetScript("OnEnter", function(self) if self.boss then self.name:SetTextColor(1, 1, 1) end end)
+    r:SetScript("OnLeave", function(self)
+        local sel = self.boss == U.boss
+        self.name:SetTextColor(sel and 1 or C.CREAM[1], sel and 0.95 or C.CREAM[2], sel and 0.84 or C.CREAM[3])
+    end)
+    r:SetScript("OnClick", function(self)
+        if not self.boss then return end
+        PlayClick()
+        U.boss, U.lOff, U.mode = self.boss, 0, "loot"
+        PaintBosses(); PaintLoot()
+    end)
+    return r
+end
+
+local function BuildHero(art)
+    local hero = CreateFrame("Frame", nil, art)
+    hero:SetPoint("TOPLEFT", 448, -172)
+    hero:SetSize(1438, 500)
+
+    local bg = hero:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bg:SetAllPoints()
+    Grad(bg, "VERTICAL", 0.012, 0.031, 0.063, 0.99, 0.008, 0.016, 0.031, 0.99)
+    -- arte da masmorra cobrindo o herói inteiro (sem cartão em cima do nome)
+    U.heroArt = hero:CreateTexture(nil, "BACKGROUND", nil, -7)
+    U.heroArt:SetAllPoints()
+    U.heroArt:SetAlpha(1)
+    -- véus para o texto respirar sobre a arte: esquerda (título/pílulas) e base (ficha)
+    local shade = hero:CreateTexture(nil, "BACKGROUND", nil, -6)
+    shade:SetAllPoints()
+    Grad(shade, "HORIZONTAL", 0.012, 0.031, 0.063, 0.93, 0.012, 0.031, 0.063, 0.05)
+    local shadeR = hero:CreateTexture(nil, "BACKGROUND", nil, -5)
+    shadeR:SetPoint("TOPRIGHT"); shadeR:SetPoint("BOTTOMRIGHT"); shadeR:SetWidth(340)
+    Grad(shadeR, "HORIZONTAL", 0.012, 0.031, 0.063, 0, 0.012, 0.031, 0.063, 0.42)
+    local shadeB = hero:CreateTexture(nil, "BACKGROUND", nil, -5)
+    shadeB:SetPoint("BOTTOMLEFT"); shadeB:SetPoint("BOTTOMRIGHT"); shadeB:SetHeight(170)
+    -- VERTICAL: a 1ª cor é a de baixo (a base escurece de leve para a ficha e some para cima)
+    Grad(shadeB, "VERTICAL", 0.012, 0.031, 0.063, 0.65, 0.012, 0.031, 0.063, 0)
+
+    local hmask = hero.CreateMaskTexture and hero:CreateMaskTexture()
+    if hmask then
+        hmask:SetTexture(SHEET_MEDIA .. "HeroMask")
+        hmask:SetAllPoints(hero)
+        for _, t in ipairs({ bg, U.heroArt, shade, shadeR, shadeB }) do
+            if t.AddMaskTexture then t:AddMaskTexture(hmask) end
+        end
+    end
+    Round9(hero, "RoundRim", 1438, 500, 10, "BORDER", 5):SetColor(0.94, 0.78, 0.38, 0.30)
+
+    U.hEyebrow = H.Txt(hero, F.CB, 13.5, C.GOLD, "LEFT")
+    U.hEyebrow:SetPoint("TOPLEFT", 40, -34)
+    U.hTitle = H.Txt(hero, F.CB, 54, { 0.97, 0.93, 0.84 }, "LEFT")
+    U.hTitle:SetPoint("TOPLEFT", 40, -50)
+    U.hTitle:SetWidth(820)
+    U.hMeta = H.Txt(hero, F.B, 17.5, C.TEXT_HI, "LEFT")
+    U.hMeta:SetPoint("TOPLEFT", 40, -118)
+
+    U.hChipItems = Chip(hero, 190, "0 ITENS", C.GOLD)
+    U.hChipItems:SetPoint("TOPLEFT", 40, -143)
+    U.hChipType = Chip(hero, 98, "MASMORRA", C.TEXT_HI)
+    U.hChipType:SetPoint("LEFT", U.hChipItems, "RIGHT", 8, 0)
+    U.hChipQuests = Chip(hero, 122, "0 MISSÕES", C.CYAN)
+    U.hChipQuests:SetPoint("LEFT", U.hChipType, "RIGHT", 8, 0)
+
+    U.mapBtn = Btn(hero, 132, 36, "ONDE FICA", true, "DIconPin")
+    U.mapBtn:SetPoint("TOPRIGHT", -244, -26)
+    U.mapBtn:SetScript("OnClick", function()
+        local d = U.dungeon
+        if not (d and U.mapBtn.enabled) then return end
+        PlayClick()
+        local sheet = Azaath:GetModule("Sheet")
+        if sheet and sheet.Close then sheet:Close() end
+        local wm = Azaath:GetModule("WorldMap")
+        if wm and wm.api and wm.api.FocusDungeon then
+            wm.api.FocusDungeon(d.name, d.area, DName(d), d.raid)
+        elseif wm and wm.Open then
+            wm:Open(d.area)
+        end
+    end)
+    U.mapBtn:HookScript("OnEnter", function(self)
+        local d = U.dungeon
+        if not d then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(DName(d), 1, 0.85, 0.35)
+        if self.exactLoc then
+            GameTooltip:AddLine(d.raid and "Mostrar a entrada da raide no mapa" or "Mostrar a entrada da masmorra no mapa", 0.9, 0.9, 0.9, true)
+        elseif self.enabled then
+            GameTooltip:AddLine("Mostrar a região da masmorra no mapa (portal exato não registrado)", 0.85, 0.85, 0.75, true)
+        else
+            GameTooltip:AddLine("Localização no mapa indisponível", 0.65, 0.65, 0.65, true)
+        end
+        GameTooltip:Show()
+    end)
+    U.mapBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    U.queueBtn = Btn(hero, 170, 36, "ENTRAR NA FILA", false, "DIconQueue", "SecureActionButtonTemplate")
+    U.queueBtn:SetPoint("TOPRIGHT", -71, -26)
+    U.queueBtn:RegisterForClicks("AnyUp")
+    U.queueBtn:SetAttribute("useOnKeyDown", false)
+    local function ResolveLFGButton()
+        for _, name in ipairs({ "LFDMicroButton", "LFGMicroButton" }) do
+            local btn = _G[name]
+            if btn and btn.Click then return name end
+        end
+    end
+    local function SyncQueueAttr(self)
+        local shown = (_G.PVEFrame and _G.PVEFrame:IsShown())
+            or (_G.LFGParentFrame and _G.LFGParentFrame:IsShown())
+            or (_G.LFDParentFrame and _G.LFDParentFrame:IsShown())
+        if _G.InCombatLockdown and _G.InCombatLockdown() then return shown, nil end
+        local target = (not shown) and ResolveLFGButton() or nil
+        self:SetAttribute("type1", target and "macro" or nil)
+        self:SetAttribute("macrotext1", target and ("/click " .. target) or nil)
+        return shown, target
+    end
+    SyncQueueAttr(U.queueBtn)
+    U.queueBtn:SetScript("PreClick", function(self)
+        local shown, target = SyncQueueAttr(self)
+        self.azAlreadyOpen = shown and true or false
+        self.azViaBlizz = (self:GetAttribute("type1") ~= nil) or (target ~= nil)
+    end)
+    U.queueBtn:HookScript("OnClick", function(self)
+        PlayClick()
+        if not self.azAlreadyOpen and not self.azViaBlizz then
+            if _G.PVEFrame_ToggleFrame then _G.PVEFrame_ToggleFrame("GroupFinderFrame")
+            elseif _G.ToggleLFGParentFrame then _G.ToggleLFGParentFrame()
+            elseif _G.ToggleLFDParentFrame then _G.ToggleLFDParentFrame()
+            elseif _G.ToggleLFG then _G.ToggleLFG()
+            elseif Azaath.MicroMenuAPI and Azaath.MicroMenuAPI.ToggleGroupFinder then
+                Azaath.MicroMenuAPI.ToggleGroupFinder("LeftButton")
+            end
+        end
+        local sheet = Azaath:GetModule("Sheet")
+        if sheet and sheet.Close then sheet:Close() end
+    end)
+    U.queueBtn:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Localizador de Grupos", 1, 0.85, 0.35)
+        local key = _G.GetBindingKey and (_G.GetBindingKey("TOGGLEGROUPFINDER") or _G.GetBindingKey("TOGGLELFGPARENT"))
+        local suffix = (key and key ~= "") and format(" (%s)", key) or " (tecla I)"
+        GameTooltip:AddLine("Abre o painel do Localizador de Grupos da Blizzard" .. suffix .. ".", 0.9, 0.9, 0.9, true)
+        GameTooltip:Show()
+    end)
+    U.queueBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    U.favBtn = CreateFrame("Button", nil, hero)
+    U.favBtn:SetSize(36, 36)
+    U.favBtn:SetPoint("TOPRIGHT", -26, -26)
+    U.favBtn.fill, U.favBtn.rim = RoundBox(U.favBtn, 36, 36, 6, { 0.10, 0.09, 0.05 }, 0.95, { 0.94, 0.78, 0.38 }, 0.45, "BACKGROUND", 1)
+    U.favBtn.icon = U.favBtn:CreateTexture(nil, "ARTWORK")
+    StarTex(U.favBtn.icon, 18)
+    U.favBtn.icon:SetPoint("CENTER")
+    U.favBtn:SetScript("OnClick", function()
+        local d = U.dungeon
+        if not d then return end
+        PlayClick()
+        U.fav[d.name] = (not U.fav[d.name]) and true or nil
+        PaintHero(); PaintList()
+    end)
+
+    local rail = CreateFrame("Frame", nil, hero)
+    rail:SetPoint("TOPRIGHT", -26, -88)
+    rail:SetSize(352, 388)
+    RoundBox(rail, 352, 388, 8, { 0.020, 0.047, 0.086 }, 0.88, { 0.94, 0.78, 0.38 }, 0.24, "BACKGROUND", -4)
+    local rh = H.Txt(rail, F.CB, 13, C.GOLD, "LEFT")
+    rh:SetPoint("TOPLEFT", 16, -16)
+    rh:SetText("CHEFES")
+    U.castCount = H.Txt(rail, F.B, 13, C.MUTED, "RIGHT")
+    U.castCount:SetPoint("TOPRIGHT", -52, -16)
+    U.bossPrev = CreateFrame("Button", nil, rail)
+    U.bossPrev:SetSize(16, 18)
+    U.bossPrev:SetPoint("TOPRIGHT", -38, -13)
+    U.bossPrev.icon = Caret(U.bossPrev, 9, math.pi / 2, C.MUTED, 0.75)
+    U.bossPrev.icon:SetPoint("CENTER")
+    U.bossNext = CreateFrame("Button", nil, rail)
+    U.bossNext:SetSize(16, 18)
+    U.bossNext:SetPoint("TOPRIGHT", -17, -13)
+    U.bossNext.icon = Caret(U.bossNext, 9, -math.pi / 2, C.MUTED, 0.75)
+    U.bossNext.icon:SetPoint("CENTER")
+    U.bossPrev:SetScript("OnClick", function()
+        if U.bOff <= 0 then return end
+        PlayClick(); U.bOff = max(0, U.bOff - BOSS_ROWS); PaintBosses()
+    end)
+    U.bossNext:SetScript("OnClick", function()
+        local n = U.dungeon and #U.dungeon.bosses or 0
+        if U.bOff + BOSS_ROWS >= n then return end
+        PlayClick(); U.bOff = min(max(0, n - BOSS_ROWS), U.bOff + BOSS_ROWS); PaintBosses()
+    end)
+    local rline = rail:CreateTexture(nil, "BORDER", nil, 1)
+    rline:SetPoint("TOPLEFT", 16, -46); rline:SetPoint("TOPRIGHT", -16, -46); rline:SetHeight(1)
+    rline:SetColorTexture(0.94, 0.78, 0.38, 0.14)
+    U.bossRows = {}
+    for i = 1, BOSS_ROWS do U.bossRows[i] = MakeBossRow(rail, i) end
+    rail:EnableMouseWheel(true)
+    rail:SetScript("OnMouseWheel", function(_, delta)
+        local bosses = U.dungeon and U.dungeon.bosses or {}
+        local maxOff = max(0, #bosses - BOSS_ROWS)
+        U.bOff = min(maxOff, max(0, U.bOff - delta))
+        PaintBosses()
+    end)
+
+    local stats = CreateFrame("Frame", nil, hero)
+    stats:SetPoint("BOTTOMLEFT", 40, 26)
+    stats:SetSize(560, 46)
+    local defs = { { "NÍVEL", "statLevel" }, { "CHEFES", "statBoss" }, { "MISSÕES", "statQuest" },
+                   { "ITENS", "statItems" }, { "PÁGINA", "statPage" } }
+    local x = 0
+    for _, def in ipairs(defs) do
+        local f = CreateFrame("Frame", nil, stats)
+        f:SetPoint("TOPLEFT", x, 0)
+        f:SetSize(104, 44)
+        local l = H.Txt(f, F.B, 14, C.MUTED, "LEFT")
+        l:SetPoint("TOPLEFT", 0, 0)
+        l:SetText(def[1])
+        local v = H.Txt(f, F.C, 21, C.GOLD_HI, "LEFT")
+        v:SetPoint("TOPLEFT", 0, -17)
+        f.value = v
+        U[def[2]] = f
+        if x > 0 then
+            local sep = f:CreateTexture(nil, "BORDER")
+            sep:SetSize(1, 26)
+            sep:SetPoint("LEFT", -8, -6)
+            sep:SetColorTexture(0.94, 0.78, 0.38, 0.18)
+        end
+        x = x + 112
+    end
+    U.hero = hero
+end
+
+local function MakeCard(parent, i)
+    local c = CreateFrame("Button", nil, parent)
+    local col = (i - 1) % CARD_COLS
+    c:SetSize(451, 170)
+    c:SetPoint("TOPLEFT", 26 + col * 466, -140)
+    c.shadow = c:CreateTexture(nil, "BACKGROUND", nil, -2)
+    c.shadow:SetTexture(SHEET_MEDIA .. "CardShadow")
+    c.shadow:SetPoint("TOPLEFT", -7, 7)
+    c.shadow:SetSize(465, 184)
+    c.shadow:SetAlpha(0.85)
+    c.hoverGlow = c:CreateTexture(nil, "BACKGROUND", nil, -2)
+    c.hoverGlow:SetTexture(SHEET_MEDIA .. "SlotAura")
+    c.hoverGlow:SetBlendMode("ADD")
+    c.hoverGlow:SetPoint("TOPLEFT", -10, 10)
+    c.hoverGlow:SetPoint("BOTTOMRIGHT", 10, -10)
+    c.hoverGlow:SetVertexColor(0.30, 0.85, 1, 1)
+    c.hoverGlow:SetAlpha(0)
+    local bg = c:CreateTexture(nil, "BACKGROUND", nil, -1)
+    bg:SetTexture(SHEET_MEDIA .. "CardFill")
+    bg:SetAllPoints()
+    c.rim = c:CreateTexture(nil, "BORDER", nil, 2)
+    c.rim:SetTexture(SHEET_MEDIA .. "CardRim")
+    c.rim:SetAllPoints()
+    c.rim:SetVertexColor(0.47, 0.65, 0.80, 0.62)
+    c.gloss = c:CreateTexture(nil, "ARTWORK", nil, -1)
+    c.gloss:SetTexture(SHEET_MEDIA .. "CardGloss")
+    c.gloss:SetAllPoints()
+    c.gloss:SetAlpha(0.55)
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetSize(78, 78)
+    c.icon:SetPoint("TOPLEFT", 18, -22)
+    local ib = CreateFrame("Frame", nil, c)
+    ib:SetSize(80, 80)
+    ib:SetPoint("CENTER", c.icon, "CENTER")
+    c.iconBd = Round9(ib, "RoundRim", 80, 80, 6, "BORDER", 2)
+    c.iconBd:SetColor(0.47, 0.65, 0.80, 0.30)
+    MaskTex(c.icon, "IconMask", c)
+    c.name = H.Txt(c, F.B, 17, C.CREAM, "LEFT")
+    c.name:SetPoint("TOPLEFT", 108, -24)
+    c.name:SetPoint("RIGHT", -72, 0)
+    c.sub = H.Txt(c, F.B, 14, SUB, "LEFT")
+    c.sub:SetPoint("TOPLEFT", 108, -56)
+    c.sub:SetPoint("RIGHT", -76, 0)
+    c.ilvlBg = CreateFrame("Frame", nil, c)
+    c.ilvlBg:SetSize(68, 22)
+    c.ilvlBg:SetPoint("TOPLEFT", 108, -74)
+    c.ilvlBg.fill, c.ilvlBg.rim = RoundBox(c.ilvlBg, 68, 22, 3, { 0.94, 0.78, 0.38 }, 0.06, { 0.94, 0.78, 0.38 }, 0.24, "BACKGROUND", 1)
+    c.ilvl = H.Txt(c.ilvlBg, F.B, 13, C.GOLD, "CENTER")
+    c.ilvl:SetPoint("CENTER")
+    c.ring = c:CreateTexture(nil, "ARTWORK")
+    c.ring:SetSize(56, 56)
+    c.ring:SetPoint("TOPRIGHT", -16, -12)
+    c.pct = H.Txt(c, F.B, 16.5, { 0.79, 0.96, 1.00 }, "CENTER")
+    c.pct:SetPoint("CENTER", c.ring, "CENTER", 0, 7)
+    c.queda = H.Txt(c, F.B, 11.5, { 0.62, 0.72, 0.78 }, "CENTER")
+    c.queda:SetPoint("CENTER", c.ring, "CENTER", 0, -14)
+    c.queda:SetText("queda")
+    local line = c:CreateTexture(nil, "BORDER", nil, 1)
+    line:SetPoint("BOTTOMLEFT", 18, 38); line:SetPoint("BOTTOMRIGHT", -16, 38); line:SetHeight(1)
+    line:SetColorTexture(0.47, 0.65, 0.80, 0.10)
+    c.favBtn = CreateFrame("Button", nil, c)
+    c.favBtn:SetSize(96, 22)
+    c.favBtn:SetPoint("BOTTOMLEFT", 12, 5)
+    c.favIcon = c.favBtn:CreateTexture(nil, "ARTWORK")
+    StarTex(c.favIcon, 11)
+    c.favIcon:SetPoint("LEFT", 6, 0)
+    c.favIcon:SetVertexColor(0.48, 0.62, 0.70, 1)
+    c.favText = H.Txt(c.favBtn, F.B, 13, C.MUTED, "LEFT")
+    c.favText:SetPoint("LEFT", 20, 0)
+    c.favText:SetText("Favoritar")
+    c.favBtn:SetScript("OnClick", function()
+        local it = c.item
+        local idr = it and Azaath:GetModule("ItemDrops")
+        if not idr then return end
+        PlayClick()
+        idr:ToggleFavorite(it.id)
+        PaintItems()
+    end)
+    c.up = CreateFrame("Frame", nil, c)
+    c.up:SetSize(104, 24)
+    c.up:SetPoint("BOTTOMRIGHT", -14, 9)
+    c.up.fill, c.up.rim = RoundBox(c.up, 104, 24, 4, { 0.09, 0.24, 0.14 }, 0.55, { 0.56, 0.89, 0.64 }, 0.38, "BACKGROUND", 1)
+    c.up.icon = Caret(c.up, 7, 0, { 0.56, 0.89, 0.64 }, 1)
+    c.up.icon:SetPoint("LEFT", 8, 0)
+    c.up.label = H.Txt(c.up, F.B, 11.5, { 0.56, 0.89, 0.64 }, "CENTER")
+    c.up.label:SetPoint("CENTER", 6, 0)
+    c.up.label:SetText("MELHORA")
+    c.up:Hide()
+    c.runs = H.Txt(c, F.B, 13, C.MUTED, "RIGHT")
+    c.runs:SetPoint("BOTTOMRIGHT", -16, 13)
+    c:SetScript("OnEnter", function(self)
+        self.rim:SetVertexColor(0.38, 0.90, 0.98, 0.95)
+        self.gloss:SetAlpha(1)
+        self.shadow:SetAlpha(1)
+        self.hoverGlow:SetAlpha(0.32)
+        if not self.item then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local ok = pcall(GameTooltip.SetItemByID, GameTooltip, self.item.id)
+        if not ok then GameTooltip:SetText(self.name:GetText() or "") end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function(self)
+        local qc = self._qc or { 0.47, 0.65, 0.80 }
+        self.rim:SetVertexColor(qc[1], qc[2], qc[3], self._rimA or 0.62)
+        self.gloss:SetAlpha(0.55)
+        self.shadow:SetAlpha(0.85)
+        self.hoverGlow:SetAlpha(0)
+        GameTooltip:Hide()
+    end)
+    c:SetScript("OnMouseDown", function(self)
+        self.rim:SetVertexColor(0.56, 0.96, 1.00, 1)
+        self.gloss:SetAlpha(1)
+        self.shadow:SetAlpha(1)
+        self.hoverGlow:SetAlpha(0.45)
+    end)
+    c:SetScript("OnMouseUp", function(self)
+        if self:IsMouseOver() then
+            self.rim:SetVertexColor(0.38, 0.90, 0.98, 0.95)
+            self.gloss:SetAlpha(1)
+            self.hoverGlow:SetAlpha(0.32)
+        end
+    end)
+    c:SetScript("OnClick", function(self)
+        if not self.item then return end
+        if _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") and SD.LinkItemToChat then
+            local e = ItemInfo(self.item.id)
+            SD.LinkItemToChat(e or { id = self.item.id, name = self.name:GetText() })
+        end
+    end)
+    return c
+end
+
+local function MakeQuestRow(parent, i)
+    local r = CreateFrame("Button", nil, parent)
+    r:SetSize(1386, 44)
+    r:SetPoint("TOPLEFT", 26, -128 - (i - 1) * 44)
+    r.fill, r.rim = RoundBox(r, 1386, 40, 5, { 0.055, 0.11, 0.19 }, 0.80, { 0.55, 0.72, 0.85 }, 0.12, "BACKGROUND", 1)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(26, 26)
+    r.icon:SetPoint("LEFT", 10, 0)
+    MaskTex(r.icon, "IconMask", r)
+    r.name = H.Txt(r, F.B, 16, C.CREAM, "LEFT")
+    r.name:SetPoint("TOPLEFT", 46, -4)
+    r.name:SetPoint("RIGHT", -330, 0)
+    r.sub = H.Txt(r, F.B, 14, SUB, "LEFT")
+    r.sub:SetPoint("TOPLEFT", 46, -24)
+    r.sub:SetPoint("RIGHT", -244, 0)
+    r.tag = H.Txt(r, F.CB, 12, C.CYAN, "RIGHT")
+    r.tag:SetPoint("RIGHT", -146, 0)
+    r.map = H.Pill(r, 124, 28, "ONDE PEGAR", 12, C.GOLD, "PillN", 28 / 54)
+    r.map:SetPoint("RIGHT", -10, 0)
+    r.map:SetScript("OnClick", function(self)
+        local v = self:GetParent().quest
+        if v then M.QuestOnMap(v) end
+    end)
+    r:SetScript("OnEnter", function(self)
+        if not self.quest then return end
+        M.QuestTooltip(self, self.quest)
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnClick", function(self)
+        if self.quest then M.QuestClick(self.quest) end
+    end)
+    return r
+end
+
+local function BuildClassMenu()
+    local m = CreateFrame("Frame", nil, UIParent)
+    local mh = 4 + 10 * 26 + 6
+    m:SetSize(230, mh)
+    m:SetFrameStrata("FULLSCREEN_DIALOG")
+    RoundBox(m, 230, mh, 8, { 0.020, 0.040, 0.070 }, 0.98, { 0.94, 0.78, 0.38 }, 0.40, "BACKGROUND", 1)
+    local classes = { "ALL", "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+    for i, cls in ipairs(classes) do
+        local r = CreateFrame("Button", nil, m)
+        r:SetSize(222, 26)
+        r:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 26)
+        r.text = H.Txt(r, F.B, 15, C.TEXT_HI, "LEFT")
+        r.text:SetPoint("LEFT", 8, 0)
+        r.text:SetText(ClassName(cls))
+        r:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+        r:SetScript("OnLeave", function(self) self.text:SetTextColor(C.TEXT_HI[1], C.TEXT_HI[2], C.TEXT_HI[3]) end)
+        r:SetScript("OnClick", function()
+            U.class = cls
+            if Azaath.db then Azaath.db.dungeonClass = cls end
+            m:Hide()
+            PaintHero(); PaintLoot()
+        end)
+        m["row" .. i] = r
+    end
+    m:Hide()
+    return m
+end
+
+local function ToggleClassMenu(anchor)
+    if not U.classMenu then U.classMenu = BuildClassMenu() end
+    local m = U.classMenu
+    if m:IsShown() then m:Hide() return end
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+    m:Show()
+end
+
+local function BuildLoot(art)
+    local p = Panel(art, 448, 688, 1438, 364)
+    U.lootEyebrow = H.Txt(p, F.CB, 13.5, C.GOLD, "LEFT")
+    U.lootEyebrow:SetPoint("TOPLEFT", 26, -18)
+    U.lootTitle = H.Txt(p, F.CB, 27, C.CREAM, "LEFT")
+    U.lootTitle:SetPoint("TOPLEFT", 26, -34)
+    U.lootTitle:SetWidth(900)
+    U.lootSub = H.Txt(p, F.B, 16, C.MUTED, "LEFT")
+    U.lootSub:SetPoint("TOPLEFT", 26, -72)
+
+    U.tabs = {}
+    U.tabs.quests = Tab(p, 140, 36, "MISSÕES")
+    U.tabs.quests:SetPoint("TOPRIGHT", -24, -20)
+    U.tabs.loot = Tab(p, 140, 36, "ESPÓLIO")
+    U.tabs.loot:SetPoint("RIGHT", U.tabs.quests, "LEFT", -8, 0)
+    U.tabs.loot:SetScript("OnClick", function()
+        if U.mode == "loot" then return end
+        PlayClick()
+        U.mode, U.lOff = "loot", 0
+        PaintLoot()
+    end)
+    U.tabs.quests:SetScript("OnClick", function()
+        if U.mode == "quests" then return end
+        PlayClick()
+        U.mode, U.qOff = "quests", 0
+        PaintLoot()
+    end)
+
+    U.heroFilter = CreateFrame("Frame", nil, p)
+    U.heroFilter:SetPoint("TOPLEFT", 26, -96)
+    U.heroFilter:SetSize(1386, 30)
+
+    local lbl = H.Txt(U.heroFilter, F.B, 13, C.MUTED, "LEFT")
+    lbl:SetPoint("LEFT", 0, 0)
+    lbl:SetText("CLASSE")
+    U.classBtn = CaretPill(U.heroFilter, 180, 30, "")
+    U.classBtn:SetPoint("LEFT", 56, 0)
+    U.classBtn:SetScript("OnClick", function() PlayClick(); ToggleClassMenu(U.classBtn) end)
+    U.onlyBtn = CheckPill(U.heroFilter, 220, 30, "Só o que eu uso")
+    U.onlyBtn:SetPoint("LEFT", 246, 0)
+    U.onlyBtn:SetScript("OnClick", function()
+        PlayClick()
+        U.onlyMine = not U.onlyMine
+        U.onlyBtn:SetChecked(U.onlyMine)
+        U.lOff = 0
+        PaintItems()
+    end)
+    U.upBtn = CheckPill(U.heroFilter, 200, 30, "Só melhorias")
+    U.upBtn:SetPoint("LEFT", 476, 0)
+    U.upBtn:SetScript("OnClick", function()
+        PlayClick()
+        U.onlyUp = not U.onlyUp
+        U.upBtn:SetChecked(U.onlyUp)
+        U.lOff = 0
+        PaintItems()
+    end)
+    U.sortItem = CaretPill(U.heroFilter, 160, 30, "QUEDA")
+    U.sortItem:SetPoint("RIGHT", 0, 0)
+    U.sortItem:SetScript("OnClick", function()
+        U.itemSort = U.itemSort == "pct" and "name" or (U.itemSort == "name" and "ilvl" or "pct")
+        PaintItems()
+    end)
+    local filterLine = U.heroFilter:CreateTexture(nil, "BORDER", nil, 1)
+    filterLine:SetPoint("BOTTOMLEFT", 0, 0); filterLine:SetPoint("BOTTOMRIGHT", 0, 0); filterLine:SetHeight(1)
+    filterLine:SetColorTexture(0.47, 0.65, 0.80, 0.12)
+
+    U.cards = {}
+    for i = 1, CARD_ROWS * CARD_COLS do U.cards[i] = MakeCard(p, i) end
+    U.questRows = {}
+    for i = 1, QUEST_ROWS do U.questRows[i] = MakeQuestRow(p, i) end
+
+    local fl = p:CreateTexture(nil, "BORDER", nil, 1)
+    fl:SetPoint("BOTTOMLEFT", 26, 12); fl:SetPoint("BOTTOMRIGHT", -26, 12); fl:SetHeight(1)
+    fl:SetColorTexture(0.47, 0.65, 0.80, 0.08)
+    local f1 = H.Txt(p, F.B, 12.5, C.MUTED, "LEFT")
+    f1:SetPoint("BOTTOMLEFT", 26, 16)
+    f1:SetText("SHIFT + CLIQUE LINKA NO CHAT   ·")
+    local fstar = p:CreateTexture(nil, "ARTWORK")
+    StarTex(fstar, 10)
+    fstar:SetPoint("BOTTOMLEFT", 270, 17)
+    fstar:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], 0.85)
+    local f1b = H.Txt(p, F.B, 12.5, C.MUTED, "LEFT")
+    f1b:SetPoint("BOTTOMLEFT", 282, 16)
+    f1b:SetText("FAVORITAR")
+    U.footItems = H.Txt(p, F.B, 12.5, C.MUTED, "RIGHT")
+    U.footItems:SetPoint("BOTTOMRIGHT", -26, 16)
+    U.footItems:SetText("0 ITENS · 0 CONJUNTO · 0 COLECIONÁVEIS")
+
+    p:EnableMouseWheel(true)
+    p:SetScript("OnMouseWheel", function(_, delta)
+        if U.mode == "quests" then
+            local maxOff = max(0, #(U.questList or {}) - QUEST_ROWS)
+            U.qOff = min(maxOff, max(0, U.qOff - delta))
+            PaintQuests()
+        else
+            local maxOff = max(0, #(U.itemList or {}) - CARD_ROWS * CARD_COLS)
+            U.lOff = min(maxOff, max(0, U.lOff - delta * CARD_COLS))
+            PaintItems()
+        end
+    end)
+
+    U.classBtn.label:SetText(Azaath.Upper(ClassName(U.class)))
+    U.onlyBtn:SetChecked(U.onlyMine)
+    U.upBtn:SetChecked(U.onlyUp)
+end
+
+--------------------------------------------------------------------------------
+-- Página
+--------------------------------------------------------------------------------
+local function BuildPageImpl(parent, cw, ch)
     if not parent or parent.dungeons then return end
     SD = Azaath:GetModule("SheetDrops")
     if not (SD and SD.H and SD.GetFonts and SD:GetFonts().B) then
         error("a aba Drops precisa ser montada antes da aba Masmorras")
     end
     H, C, QC = SD.H, SD.C, SD.QUALITY_COLORS
-    U.F = SD:GetFonts()
+    F = SD:GetFonts()
     U.page = parent
     parent.dungeons = true
-    U.class = Azaath.db and Azaath.db.dungeonClass or select(2, UnitClass("player")) or "ALL"
+    local playerClass = select(2, UnitClass("player")) or "ALL"
+    if Azaath.db then
+        -- a primeira versão gravava a classe de teste (Guerreiro); recompõe uma vez com a classe do jogador
+        if not Azaath.db.dungeonClassV2 then
+            Azaath.db.dungeonClass = playerClass
+            Azaath.db.dungeonClassV2 = true
+        end
+        U.class = Azaath.db.dungeonClass or playerClass
+    else
+        U.class = playerClass
+    end
+    U.fav = (Azaath.db and Azaath.db.dungeonFav) or {}
+    if Azaath.db and not Azaath.db.dungeonFav then Azaath.db.dungeonFav = U.fav end
 
     local root = parent:GetParent() and parent:GetParent():GetParent() or UIParent
     local art = CreateFrame("Frame", nil, parent)
@@ -1233,22 +2281,79 @@ function M:BuildPage(parent, cw, ch)
     veil:SetAllPoints(art)
     veil:SetColorTexture(0.01, 0.024, 0.042, 0.24)
 
-    BuildCatalogPanel(art)
-    BuildBossPanel(art)
-    BuildLootPanel(art)
-    U.PaintClassBar()
+    local strip = art:CreateTexture(nil, "BACKGROUND", nil, 1)
+    strip:SetPoint("TOPLEFT", 0, -96)
+    strip:SetPoint("TOPRIGHT", 0, -96)
+    strip:SetHeight(72)
+    Grad(strip, "VERTICAL", 0.02, 0.04, 0.07, 0.97, 0.02, 0.04, 0.07, 0.45)
+    local stripLine = art:CreateTexture(nil, "BORDER", nil, 1)
+    stripLine:SetPoint("TOPLEFT", 0, -96)
+    stripLine:SetPoint("TOPRIGHT", 0, -96)
+    stripLine:SetHeight(1)
+    stripLine:SetColorTexture(0.94, 0.78, 0.38, 0.10)
 
-    -- itens/missões ainda não carregados no cliente e mudanças no diário ou no grupo: repinta
+    BuildBar(art)
+    BuildCatalog(art)
+    BuildHero(art)
+    BuildLoot(art)
+
     local ev, pending = CreateFrame("Frame", nil, parent), 0
     for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
-                         "GROUP_ROSTER_UPDATE", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP" }) do
+                         "GROUP_ROSTER_UPDATE", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", function() pending = 0.2 end)
+    ev:SetScript("OnEvent", function()
+        pending = 0.2
+        for _, d in ipairs(catalog or {}) do d._usable = nil; d._extra = nil end
+    end)
     ev:SetScript("OnUpdate", function(_, el)
         if pending > 0 then
             pending = pending - el
-            if pending <= 0 and parent:IsShown() then PaintLoot() end
+            if pending <= 0 and parent:IsShown() then
+                PaintHero(); PaintLoot(); PaintList()
+            end
         end
     end)
+    M:Refresh()
 end
+
+function M:BuildPage(parent, cw, ch)
+    local ok, err = pcall(BuildPageImpl, parent, cw, ch)
+    if not ok then
+        Azaath:Print("Masmorras: falha ao montar a aba: " .. tostring(err))
+        if Azaath.LogError then Azaath.LogError("Masmorras: " .. tostring(err)) end
+    end
+end
+
+function M:Refresh()
+    if not (U.page and U.page:IsShown()) then return end
+    if not U.count then return end -- página ainda não construída (BuildPage falhou ou não rodou)
+    EnsureCatalog()
+    if not U.dungeon then
+        local list = Filtered()
+        if #list > 0 then SelectDungeon(list[1]) return end
+    end
+    PaintList(); PaintHero(); PaintBosses(); PaintLoot()
+end
+
+-- Abre a aba já no chefe (botão VER CHEFE da aba Drops)
+function M:ShowBoss(key)
+    EnsureCatalog()
+    local b = key and byKey[key]
+    if not b then return false end
+    U.filter, U.query = "all", ""
+    if U.search then
+        U.search:SetText("")
+        if U.searchHint then U.searchHint:Show() end
+    end
+    local list = Filtered()
+    for i, d in ipairs(list) do
+        if d == b.dungeon then U.dOff = max(0, i - floor(LIST_ROWS / 2)) break end
+    end
+    U.dungeon, U.boss = nil, nil
+    local sheet = Azaath:GetModule("Sheet")
+    if sheet and sheet.Open then sheet:Open("dungeons") end
+    SelectDungeon(b.dungeon, b)
+    return true
+end
+

@@ -14,18 +14,16 @@ const fs = require("fs");
 const path = require("path");
 
 const CACHE_ROOT = path.join(__dirname, "../.cache/polestar");
-const WOW_ADDONS = "C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns";
 
-const QDB_DIR = process.env.POLESTAR_DB
-  || (fs.existsSync(path.join(CACHE_ROOT, "Polestar_QuestDB")) ? path.join(CACHE_ROOT, "Polestar_QuestDB") : path.join(WOW_ADDONS, "Polestar_QuestDB"));
-const IDB_DIR = fs.existsSync(path.join(CACHE_ROOT, "Polestar_ItemDB"))
-  ? path.join(CACHE_ROOT, "Polestar_ItemDB")
-  : path.join(WOW_ADDONS, "Polestar_ItemDB");
+const QDB_DIR = process.env.POLESTAR_DB || path.join(CACHE_ROOT, "Polestar_QuestDB");
+const IDB_DIR = path.join(CACHE_ROOT, "Polestar_ItemDB");
+const FDB_DIR = path.join(CACHE_ROOT, "forever-db");
 const PF_DB = process.env.PF_DB || path.join(__dirname, "../.cache/pfquest");
 const { readAcQuestRewards, readAcLoot, readAcVendors } = require("./azerothcore.js");
-const { readOneForAll, slotInfo } = require("./oneforall.js");
-const { readClientItems, consumableTag } = require("./item-client.js");
+const { readOneForAll, slotInfo, parseLua } = require("./oneforall.js");
+const { readClientItems, consumableTag, readDbCacheItems } = require("./item-client.js");
 const { makeTranslator, locationPt, questieNames, clientItemNames, readPtNames } = require("./names-ptbr.js");
+const MISSING_FILE = path.join(__dirname, "../../AzaathUI/Data/Quests/MissingItems.lua");
 const OUT_FILE = path.join(__dirname, "../../AzaathUI/Data/Quests/ItemDrops.lua");
 
 function decode(s) {
@@ -75,7 +73,7 @@ function readItemMeta() {
     const fp = path.join(IDB_DIR, file);
     if (!fs.existsSync(fp)) continue;
     let src = fs.readFileSync(fp, "utf8");
-    const lvlCut = src.indexOf("DB.RegisterLeveling");
+    const lvlCut = src.indexOf("DB.RegisterLeveling({");
     if (lvlCut >= 0) src = src.slice(0, lvlCut);
     for (const m of src.matchAll(/\[(\d+)\]="([^"]+)"/g)) {
       const parts = m[2].split(" ");
@@ -143,7 +141,7 @@ function readPtBRItemNames() {
       if (tab <= 0) continue;
       const id = Number(line.slice(0, tab));
       const name = line.slice(tab + 1).trim();
-      if (id > 0 && name) ptItems.set(id, name);
+      if (id > 0 && name && name !== "Itens - World of Warcraft") ptItems.set(id, name);
     }
   }
   return ptItems;
@@ -248,22 +246,163 @@ function readPfQuest(pstNpcs) {
   return { rates, npcs: place(unitNames, unitPos), objs: place(objNames, objPos), items: out, itemNames, zoneToUi };
 }
 
-// --- QuestieDB Classic (GPL-3.0; https://github.com/Questie/QuestieDB): spawns de NPCs e objetos ---
+// --- QuestieDB Classic + Forever (GPL-3.0; https://github.com/Questie/QuestieDB): spawns de NPCs e objetos ---
 // "n<id>"/"o<id>" -> [[zona (AreaTable), x, y], ...]; dentro de instâncias x/y vêm -1 (só a zona vale).
 // Os arquivos ficam em thirdparty/questiedb e são só LIDOS como texto, nunca executados.
 function readQuestieSpawns() {
   const out = new Map();
-  for (const [file, pre] of [["classicNpcDB.lua", "n"], ["classicObjectDB.lua", "o"]]) {
+  const names = { n: new Map(), o: new Map() };
+  for (const [file, pre] of [
+    ["classicNpcDB.lua", "n"], ["classicObjectDB.lua", "o"],
+    ["foreverNpcDB.lua", "n"], ["foreverObjectDB.lua", "o"],
+  ]) {
     const fp = path.join(__dirname, "thirdparty/questiedb", file);
-    if (!fs.existsSync(fp)) throw new Error("QuestieDB: faltou " + fp);
+    if (!fs.existsSync(fp)) continue;
     for (const line of fs.readFileSync(fp, "utf8").split(/\r?\n/)) {
-      const m = line.match(/^\[(\d+)\] = \{/);
+      const m = line.match(/^\[(\d+)\] = \{'((?:\\.|[^'\\])*)'/);
       if (!m) continue;
+      names[pre].set(Number(m[1]), m[2].replace(/\\(.)/g, "$1"));
       const sp = [...line.matchAll(/\[(\d+)\]=\{\{([\d.-]+),([\d.-]+)\}/g)].map((z) => [Number(z[1]), Number(z[2]), Number(z[3])]);
       if (sp.length) out.set(pre + m[1], sp);
     }
   }
+  out.names = names;
   return out;
+}
+
+// QuestieDB Forever items (foreverItemDB.lua): drops, objetos, vendedores, recompensas e metadados
+function readQuestieForeverItems() {
+  const out = new Map();
+  const fp = path.join(__dirname, "thirdparty/questiedb/foreverItemDB.lua");
+  if (!fs.existsSync(fp)) return out;
+  const src = fs.readFileSync(fp, "utf8");
+  const re = /^\[(\d+)\] = (?=\{)/gm;
+  let m;
+  const arrNums = (v) => (Array.isArray(v) ? v.map(Number).filter((n) => n > 0) : []);
+  while ((m = re.exec(src))) {
+    try {
+      const [rec] = parseLua(src, m.index + m[0].length);
+      if (!Array.isArray(rec)) continue;
+      out.set(Number(m[1]), {
+        name: rec[0] || "",
+        drops: arrNums(rec[1]),
+        objs: arrNums(rec[2]),
+        qRewards: arrNums(rec[5]),
+        ilvl: Number(rec[8]) || 0,
+        req: Number(rec[9]) || 0,
+        cid: Number(rec[11]) || 0,
+        scid: Number(rec[12]) || 0,
+        vendors: arrNums(rec[13]),
+      });
+    } catch {}
+  }
+  return out;
+}
+
+// Itens confirmados como inexistentes no servidor (/azscan)
+function readMissingItems() {
+  const out = new Set();
+  if (!fs.existsSync(MISSING_FILE)) return out;
+  const src = fs.readFileSync(MISSING_FILE, "utf8");
+  for (const m of src.matchAll(/\[(\d+)\]=true/g)) out.add(Number(m[1]));
+  return out;
+}
+
+// Polestar forever-db (CC-BY-4.0): universo real de itens do Forever, fontes (npc/object), recompensas e spawns
+function readForeverDb() {
+  const items = new Map();       // id -> enName
+  const sources = new Map();     // id -> [{ kind, id, pct }]
+  const qRewards = new Map();    // id -> [questID]
+  const npcs = new Map();        // id -> name
+  const objs = new Map();        // id -> name
+  const spawns = new Map();      // "n<id>"|"o<id>" -> { map, x, y }
+  const readJsonl = (file, fn) => {
+    const fp = path.join(FDB_DIR, file);
+    if (!fs.existsSync(fp)) return;
+    for (const line of fs.readFileSync(fp, "utf8").split(/\r?\n/)) {
+      if (!line) continue;
+      try { fn(JSON.parse(line)); } catch {}
+    }
+  };
+  readJsonl("item.jsonl", (r) => { if (r.id > 0 && r.name) items.set(r.id, r.name); });
+  readJsonl("npc.jsonl", (r) => { if (r.id > 0 && r.name) npcs.set(r.id, r.name); });
+  readJsonl("object.jsonl", (r) => { if (r.id > 0 && r.name) objs.set(r.id, r.name); });
+  readJsonl("item_source.jsonl", (r) => {
+    if (!(r.item > 0 && r.id > 0)) return;
+    if (!sources.has(r.item)) sources.set(r.item, []);
+    sources.get(r.item).push({ kind: r.kind, id: r.id, pct: Number(r.chance) || 0 });
+  });
+  readJsonl("quest_reward.jsonl", (r) => {
+    if ((r.kind === "item" || r.kind === "choice") && r.id > 0 && r.quest > 0) {
+      if (!qRewards.has(r.id)) qRewards.set(r.id, []);
+      const arr = qRewards.get(r.id);
+      if (!arr.includes(r.quest)) arr.push(r.quest);
+    }
+  });
+  const uiMaps = new Map(); // continent map -> [uiMap]
+  readJsonl("ui_map.jsonl", (r) => {
+    if (r.map == null || !r.ui_map) return;
+    if (!uiMaps.has(r.map)) uiMaps.set(r.map, []);
+    uiMaps.get(r.map).push(r);
+  });
+  readJsonl("spawn.jsonl", (r) => {
+    const key = (r.kind === "object" ? "o" : "n") + r.id;
+    if (spawns.has(key)) return;
+    for (const um of uiMaps.get(r.map) || []) {
+      const xp = ((um.left - r.y) / (um.left - um.right)) * 100;
+      const yp = ((um.top - r.x) / (um.top - um.bottom)) * 100;
+      if (xp >= 0 && xp <= 100 && yp >= 0 && yp <= 100) {
+        spawns.set(key, { map: um.ui_map, x: Math.round(xp * 10) / 10, y: Math.round(yp * 10) / 10 });
+        break;
+      }
+    }
+  });
+  return { items, sources, qRewards, npcs, objs, spawns };
+}
+
+// Polestar data/codex/recorded.json: gravações de jogadores no Forever (vendedores, drops, objetos e recompensas)
+function readRecorded() {
+  const vendors = new Map(), drops = new Map(), objs = new Map(), rewards = new Map();
+  const fp = path.join(CACHE_ROOT, "recorded.json");
+  if (!fs.existsSync(fp)) return { vendors, drops, objs, rewards };
+  const rec = JSON.parse(fs.readFileSync(fp, "utf8"));
+  const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+
+  for (const [npcStr, itemsObj] of Object.entries(rec.vendors || {})) {
+    const npc = Number(npcStr);
+    if (!(npc > 0)) continue;
+    for (const [itStr, info] of Object.entries(itemsObj || {})) {
+      if (info && info.trusted) push(vendors, Number(itStr), { npc, voters: info.voters || 0 });
+    }
+  }
+  for (const [npcStr, entry] of Object.entries(rec.drops || {})) {
+    const npc = Number(npcStr);
+    if (!(npc > 0)) continue;
+    for (const [itStr, info] of Object.entries((entry && entry.items) || {})) {
+      if (info && info.trusted) push(drops, Number(itStr), { npc, pct: Number(info.chance) || 0, voters: info.voters || 0 });
+    }
+  }
+  for (const [objStr, entry] of Object.entries(rec.objects || {})) {
+    const obj = Number(objStr);
+    if (!(obj > 0)) continue;
+    for (const [itStr, info] of Object.entries((entry && entry.items) || {})) {
+      if (info && info.trusted) push(objs, Number(itStr), { obj, pct: Number(info.chance) || 0, voters: info.voters || 0 });
+    }
+  }
+  for (const [qStr, info] of Object.entries(rec.rewards || {})) {
+    const qid = Number(qStr);
+    if (!(qid > 0) || !info || !info.trusted) continue;
+    for (const it of [...(info.items || []), ...(info.choices || [])]) {
+      if (it > 0) {
+        if (!rewards.has(it)) rewards.set(it, []);
+        if (!rewards.get(it).includes(qid)) rewards.get(it).push(qid);
+      }
+    }
+  }
+  for (const arr of vendors.values()) arr.sort((a, b) => b.voters - a.voters);
+  for (const arr of drops.values()) arr.sort((a, b) => (b.pct - a.pct) || (b.voters - a.voters));
+  for (const arr of objs.values()) arr.sort((a, b) => (b.pct - a.pct) || (b.voters - a.voters));
+  return { vendors, drops, objs, rewards };
 }
 
 // Arte da masmorra no próprio cliente (FileDataID): botão do Diário de Masmorras ("ej", 256x128) ou
@@ -329,21 +468,38 @@ function main() {
   }
   const enItemNames = clientItemNames("enUS");
   const clientItems = readClientItems();
+  const dbcItems = readDbCacheItems("ptBR");
+  const fdb = readForeverDb();
+  const recorded = readRecorded();
+  const qdbItems = readQuestieForeverItems();
+  const missingItems = readMissingItems();
   const pst = readPtNames();
   const ptSrcNames = {
     n: new Map([...(pst.npc || []), ...questieNames("Npcs")]),
     o: new Map([...(pst.object || []), ...questieNames("Objects")]),
   };
 
-  const recipeByProduct = new Map(); // lowercase enName -> qmItem
+  const RECIPE_SCID_TO_PROF = { 1: 5, 2: 6, 3: 4, 4: 2, 5: 11, 6: 1, 7: 12, 8: 3, 9: 13, 10: 7 };
+  const recipeByProduct = new Map(); // lowercase enName -> [{ id, prof, skill, name, qm }]
+  const addRecipeCandidate = (id, name, prof, skill, qm) => {
+    const m = name && name.match(/^(?:Pattern|Plans|Schematic|Recipe|Formula|Design|Manual):\s*(.+)$/i);
+    if (!m) return;
+    const prod = m[1].trim().toLowerCase();
+    let arr = recipeByProduct.get(prod);
+    if (!arr) recipeByProduct.set(prod, arr = []);
+    if (!arr.some((x) => x.id === id)) arr.push({ id, prof, skill, name, qm });
+  };
   for (const rqm of qmItems.values()) {
     if (rqm.cid === 9 && rqm.name) {
-      const m = rqm.name.match(/^(?:Pattern|Plans|Schematic|Recipe|Formula|Design|Manual):\s*(.+)$/i);
-      if (m) {
-        const prod = m[1].trim().toLowerCase();
-        if (!recipeByProduct.has(prod)) recipeByProduct.set(prod, rqm);
-      }
+      const ciR = clientItems.get(rqm.id);
+      addRecipeCandidate(rqm.id, rqm.name, (ciR && RECIPE_SCID_TO_PROF[ciR.scid]) || 0, (ciR && ciR.reqSkill) || 0, rqm);
     }
+  }
+  for (const [id, ciR] of clientItems) {
+    if (ciR.cid !== 9 || !RECIPE_SCID_TO_PROF[ciR.scid]) continue;
+    if (!fdb.items.has(id) && !ciR.inEra && !qdbItems.has(id) && !dbcItems.has(id)) continue;
+    const nm = (ciR.name || enItemNames.get(id) || fdb.items.get(id) || "");
+    addRecipeCandidate(id, nm, RECIPE_SCID_TO_PROF[ciR.scid], ciR.reqSkill || 0, qmItems.get(id));
   }
   const usedRecipes = new Map(); // recipeID -> pt/en name
 
@@ -375,6 +531,12 @@ function main() {
       usedSrc.set(key, { name: qn.name.replace(/[\r\n\t;]/g, " "), map: qn.map || 0, x: qn.x || 0, y: qn.y || 0 });
       return key;
     }
+    const qnName = qSpawns.names.n.get(nid) || fdb.npcs.get(nid);
+    if (qnName) {
+      const fsp = fdb.spawns.get(key);
+      usedSrc.set(key, { name: qnName.replace(/[\r\n\t;]/g, " "), map: (fsp && fsp.map) || 0, x: (fsp && fsp.x) || 0, y: (fsp && fsp.y) || 0 });
+      return key;
+    }
     return null;
   };
 
@@ -390,6 +552,12 @@ function main() {
     const po = pf.objs.get(oid);
     if (po) {
       usedSrc.set(key, { name: po.name.replace(/[\r\n\t;]/g, " "), map: po.map || 0, x: po.x || 0, y: po.y || 0 });
+      return key;
+    }
+    const qoName = qSpawns.names.o.get(oid) || fdb.objs.get(oid);
+    if (qoName) {
+      const fsp = fdb.spawns.get(key);
+      usedSrc.set(key, { name: qoName.replace(/[\r\n\t;]/g, " "), map: (fsp && fsp.map) || 0, x: (fsp && fsp.x) || 0, y: (fsp && fsp.y) || 0 });
       return key;
     }
     return null;
@@ -471,17 +639,69 @@ function main() {
   }
   console.log(`OneForAll: ${ofa.dungeons.length} masmorras, ${ofaSrc.size} itens`);
 
-  const allIDs = new Set([...qItems.keys(), ...extraSrc.keys(), ...qmItems.keys(), ...acLoot.keys(), ...ofaSrc.keys()]);
+  // Universo real de itens do Forever (exclui itens removidos / MissingItems / lixo de teste)
+  const allIDs = new Set([
+    ...fdb.items.keys(),
+    ...recorded.vendors.keys(),
+    ...recorded.drops.keys(),
+    ...recorded.objs.keys(),
+    ...recorded.rewards.keys(),
+    ...qItems.keys(),
+    ...extraSrc.keys(),
+    ...qdbItems.keys(),
+    ...ofaSrc.keys(),
+    ...dbcItems.keys(),
+  ]);
+  for (const id of metaMap.keys()) if (id >= 200000) allIDs.add(id);
+  for (const id of [...qmItems.keys(), ...acLoot.keys()]) {
+    if (fdb.items.has(id) || clientItems.has(id)) allIDs.add(id);
+  }
+  const JUNK_OLD = /^\(OLD\)|^OLD(?=[A-Z\s_])/;
+  const JUNK_NAME = /^Monster\s*-|^TEST\b|\(\s*test\s*\)|\bTest\s+(?:Item|2h|sword|Dagger|Crossbow|Bow|Speed)\b|\btest\s+copy\b|\bRunecarving Test\b|\bCritical Testing\b|^Deprecated\b|\bDEPRECATED\b|\bDepricated\b|^PH\b|\[PH\]|\[TMP\]|\[NYI\]|\[TEMP\]|^ZZOLD|^\[DNT\]|^QA\b|\bUNUSED\b|^\s*<.*>\s*$|^\d+\s+(?:Green|Blue|Epic|White|Grey|Gray|Purple|Rare|Uncommon)\b|^\d+%?\s+Test\b|\bMartin (?:Fury|Thunder)\b|\bGamemaster's\b|\bGM Only\b|\bDEBUG\b|^Internal\s+.*Equipment Kit|^Template Item$|^Placeholder$|^Dummy Mask$|Transmog UI|^Itens - World of Warcraft$/i;
+  const isJunkName = (s) => !!s && (JUNK_OLD.test(s) || JUNK_NAME.test(s));
+  const addRecipeSources = (recID, sources, seenKeys) => {
+    const rqm = qmItems.get(recID);
+    const rqdb = qdbItems.get(recID);
+    const rRateMap = qmRates.get(recID);
+    let rAdded = 0;
+    const pushR = (tok) => { if (rAdded < 3 && sources.length < 6) { sources.push(tok); rAdded++; } };
+    for (const nid of [...((rqm && rqm.vendors) || []), ...((rqdb && rqdb.vendors) || []), ...(acVendors.get(recID) || [])]) {
+      if (rAdded >= 3 || sources.length >= 6) break;
+      const key = ensureNpc(nid);
+      if (key && !seenKeys.has("r" + key)) { seenKeys.add("r" + key); pushR("r:" + key + ":v"); }
+    }
+    for (const nid of [...((rqm && rqm.drops) || []), ...((rqdb && rqdb.drops) || [])]) {
+      if (rAdded >= 3 || sources.length >= 6) break;
+      const key = ensureNpc(nid);
+      if (key && !seenKeys.has("r" + key)) {
+        seenKeys.add("r" + key);
+        const pct = (rRateMap && rRateMap.get(nid)) || acLoot.chance(recID, key) || 0;
+        pushR("r:" + key + ":" + pct);
+      }
+    }
+    for (const fs of fdb.sources.get(recID) || []) {
+      if (rAdded >= 3 || sources.length >= 6) break;
+      const key = fs.kind === "object" ? ensureObj(fs.id) : ensureNpc(fs.id);
+      if (key && !seenKeys.has("r" + key)) { seenKeys.add("r" + key); pushR("r:" + key + ":" + (fs.pct || 0)); }
+    }
+    for (const qid of [...((rqm && rqm.qRewards) || []), ...((rqdb && rqdb.qRewards) || []), ...(fdb.qRewards.get(recID) || [])]) {
+      if (rAdded >= 3 || sources.length >= 6) break;
+      if (!seenKeys.has("rq" + qid)) { seenKeys.add("rq" + qid); pushR("r:q" + qid + ":100"); }
+    }
+  };
+  let skippedNoSrc = 0, craftRecovered = 0;
 
   for (const id of allIDs) {
+    if (missingItems.has(id)) continue;
     const rec = qItems.get(id);
     const meta = metaMap.get(id);
     const qm = qmItems.get(id);
     const om = ofaMeta.get(id);
-    const enName = ((rec && rec[0]) || extraNames.get(id) || (qm && qm.name) || (om && om.name) || enItemNames.get(id) || "").replace(/[\r\n\t;]/g, " ");
+    const qdb = qdbItems.get(id);
+    const enName = ((rec && rec[0]) || extraNames.get(id) || fdb.items.get(id) || (qdb && qdb.name) || (qm && qm.name) || (om && om.name) || enItemNames.get(id) || "").replace(/[\r\n\t;]/g, " ");
     const ptName = (ptItemNames.get(id) || "").replace(/[\r\n\t;]/g, " ");
     const name = ptName || enName;
-    if (!name) continue;
+    if (!name || isJunkName(name) || isJunkName(enName)) continue;
     const altName = (ptName && enName && ptName !== enName) ? enName : "";
 
     const sources = [];
@@ -523,36 +743,12 @@ function main() {
       for (const s of ex) {
         if (s.kind === "craft") {
           kindMask |= 4;
-          const rqm = enName ? recipeByProduct.get(enName.toLowerCase()) : null;
-          if (rqm) {
-            usedRecipes.set(rqm.id, (ptItemNames.get(rqm.id) || rqm.name).replace(/[\r\n\t;]/g, " "));
-            sources.push("c:" + s.prof + ":" + s.skill + ":" + rqm.id);
-            const rRateMap = qmRates.get(rqm.id);
-            let rAdded = 0;
-            for (const nid of rqm.vendors || []) {
-              if (rAdded >= 3 || sources.length >= 6) break;
-              const key = ensureNpc(nid);
-              if (key && !seenKeys.has("r" + key)) {
-                seenKeys.add("r" + key);
-                sources.push("r:" + key + ":v");
-                rAdded++;
-              }
-            }
-            for (const nid of rqm.drops || []) {
-              if (rAdded >= 3 || sources.length >= 6) break;
-              const key = ensureNpc(nid);
-              if (key && !seenKeys.has("r" + key)) {
-                seenKeys.add("r" + key);
-                const pct = (rRateMap && rRateMap.get(nid)) || 0;
-                sources.push("r:" + key + ":" + pct);
-                rAdded++;
-              }
-            }
-            for (const qid of rqm.qRewards || []) {
-              if (rAdded >= 3 || sources.length >= 6) break;
-              sources.push("r:q" + qid + ":100");
-              rAdded++;
-            }
+          const rList = enName ? recipeByProduct.get(enName.toLowerCase()) : null;
+          const rEntry = rList && (rList.find((x) => (x.id >= 200000) === (id >= 200000)) || rList[0]);
+          if (rEntry) {
+            usedRecipes.set(rEntry.id, (ptItemNames.get(rEntry.id) || rEntry.name).replace(/[\r\n\t;]/g, " "));
+            sources.push("c:" + s.prof + ":" + s.skill + ":" + rEntry.id);
+            addRecipeSources(rEntry.id, sources, seenKeys);
           } else {
             sources.push("c:" + s.prof + ":" + s.skill);
           }
@@ -627,6 +823,99 @@ function main() {
       }
     }
 
+    // Polestar forever-db (fontes novas do Forever)
+    const fsrcs = fdb.sources.get(id);
+    if (fsrcs) {
+      for (const fs of fsrcs) {
+        if (sources.length >= 6) break;
+        const key = fs.kind === "object" ? ensureObj(fs.id) : ensureNpc(fs.id);
+        if (!key) continue;
+        const at = sources.findIndex((x) => x.startsWith(key + ":"));
+        if (at >= 0) { if (/:0$/.test(sources[at]) && fs.pct > 0) sources[at] = key + ":" + fs.pct; continue; }
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        kindMask |= usedSrc.get(key).map > 0 ? 1 : 2;
+        sources.push(key + ":" + (fs.pct || 0));
+      }
+    }
+    for (const qid of fdb.qRewards.get(id) || []) {
+      if (sources.length >= 6) break;
+      kindMask |= 8;
+      if (!sources.some((x) => x === "q:" + qid)) sources.push("q:" + qid);
+    }
+
+    // QuestieDB Forever (foreverItemDB.lua): vendedores, drops, objetos e missões
+    if (qdb) {
+      for (const nid of qdb.vendors) {
+        if (sources.length >= 6) break;
+        const key = ensureNpc(nid);
+        if (key && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          kindMask |= 1;
+          sources.push(key + ":v");
+        }
+      }
+      for (const nid of qdb.drops) {
+        if (sources.length >= 6) break;
+        const key = ensureNpc(nid);
+        if (key && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          kindMask |= usedSrc.get(key).map > 0 ? 1 : 2;
+          sources.push(key + ":0");
+        }
+      }
+      for (const oid of qdb.objs) {
+        if (sources.length >= 6) break;
+        const key = ensureObj(oid);
+        if (key && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          kindMask |= usedSrc.get(key).map > 0 ? 1 : 2;
+          sources.push(key + ":0");
+        }
+      }
+      for (const qid of qdb.qRewards) {
+        if (sources.length >= 6) break;
+        kindMask |= 8;
+        if (!sources.some((x) => x === "q:" + qid)) sources.push("q:" + qid);
+      }
+    }
+
+    // Polestar recorded.json (dados gravados por jogadores no Forever: vendedores, drops, objetos, missões)
+    for (const v of recorded.vendors.get(id) || []) {
+      if (sources.length >= 6) break;
+      const key = ensureNpc(v.npc);
+      if (key && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        kindMask |= 1;
+        sources.push(key + ":v");
+      }
+    }
+    for (const d of recorded.drops.get(id) || []) {
+      const key = ensureNpc(d.npc);
+      if (!key) continue;
+      const at = sources.findIndex((x) => x.startsWith(key + ":"));
+      if (at >= 0) { if (/:0$/.test(sources[at]) && d.pct > 0) sources[at] = key + ":" + d.pct; continue; }
+      if (sources.length >= 6) continue;
+      seenKeys.add(key);
+      kindMask |= usedSrc.get(key).map > 0 ? 1 : 2;
+      sources.push(key + ":" + (d.pct || 0));
+    }
+    for (const o of recorded.objs.get(id) || []) {
+      const key = ensureObj(o.obj);
+      if (!key) continue;
+      const at = sources.findIndex((x) => x.startsWith(key + ":"));
+      if (at >= 0) { if (/:0$/.test(sources[at]) && o.pct > 0) sources[at] = key + ":" + o.pct; continue; }
+      if (sources.length >= 6) continue;
+      seenKeys.add(key);
+      kindMask |= usedSrc.get(key).map > 0 ? 1 : 2;
+      sources.push(key + ":" + (o.pct || 0));
+    }
+    for (const qid of recorded.rewards.get(id) || []) {
+      if (sources.length >= 6) break;
+      kindMask |= 8;
+      if (!sources.some((x) => x === "q:" + qid)) sources.push("q:" + qid);
+    }
+
     // OneForAll: o chefe da masmorra entra na frente (é a fonte mais útil); se já existe, completa a %
     const ofl = ofaSrc.get(id);
     if (ofl) {
@@ -659,21 +948,52 @@ function main() {
       kindMask |= (m[2] === "v" || (info && info.map > 0)) ? 1 : 2;
     }
 
-    if (sources.length === 0) continue;
-
     const os = om ? (/^Receita: /.test(om.name) ? { cid: 9, scid: 0, inv: 0 } : slotInfo(om.slot)) : null; // fatia pelo texto do OneForAll, se o ItemDB não souber
     // o próprio cliente manda na classe/subclasse/encaixe (o ItemDB do Polestar só classifica equipamento)
     const ci = clientItems.get(id);
     const hasCi = ci && ci.cid !== undefined;
-    const q = (ci && ci.q) || (meta ? meta.quality : ((om && om.quality) || 1));
-    const req = (meta && meta.req) || (ci && ci.req) || (qm && qm.req) || 0;
-    const ilvl = (meta && meta.ilvl) || (ci && ci.ilvl) || (qm && qm.ilvl) || 0;
-    const cid = hasCi ? ci.cid : ((meta && meta.classID) || (qm && qm.cid) || (os && os.cid) || 0);
-    const scid = hasCi ? ci.scid : ((meta && meta.subclassID) || (qm && qm.scid) || (os && os.scid) || 0);
-    const inv = (hasCi && ci.inv) || (meta && meta.inv) || (os && os.inv) || 0;
+    const q = (ci && ci.q !== undefined) ? ci.q : (meta ? meta.quality : ((om && om.quality) || 1));
+    const req = (meta && meta.req) || (ci && ci.req) || (qdb && qdb.req) || (qm && qm.req) || 0;
+    const ilvl = (meta && meta.ilvl) || (ci && ci.ilvl) || (qdb && qdb.ilvl) || (qm && qm.ilvl) || 0;
+    const cid = hasCi ? ci.cid : ((meta && meta.classID) || (qdb && qdb.cid) || (qm && qm.cid) || (os && os.cid) || 0);
+    const scid = hasCi ? ci.scid : ((meta && meta.subclassID) || (qdb && qdb.scid) || (qm && qm.scid) || (os && os.scid) || 0);
+    const inv = (hasCi && ci.inv) || (ci && ci.inv) || (meta && meta.inv) || (os && os.inv) || 0;
     const stats = (meta && meta.stats) || "";
     // 13º campo: etiqueta fina dos consumíveis (comida por atributo, poção de vida/mana...)
     const tag = consumableTag(enName, ci && ci.use, cid, scid);
+
+    // Ofícios recuperados via OneForAll ProfessionData ou receita correspondente (Plans:/Pattern:/Schematic:/Recipe:/Formula:)
+    if (!sources.some((x) => x.startsWith("c:"))) {
+      const oc = ofa.crafts.get(id);
+      let cProf = oc ? oc.prof : 0, cSkill = oc ? oc.skill : 0, cRec = oc ? oc.recipeID : 0;
+      if (!cProf && cid !== 9 && cid !== 12 && enName) {
+        const rList = recipeByProduct.get(enName.toLowerCase());
+        const rEntry = rList && (rList.find((x) => (x.id >= 200000) === (id >= 200000)) || rList[0]);
+        if (rEntry && rEntry.prof > 0) {
+          cProf = rEntry.prof;
+          cSkill = rEntry.skill || 0;
+          cRec = rEntry.id;
+        }
+      }
+      if (cProf > 0) {
+        kindMask |= 4;
+        craftRecovered++;
+        if (cRec > 0) {
+          const recCi = clientItems.get(cRec);
+          const recNm = ptItemNames.get(cRec) || (recCi && recCi.name) || enItemNames.get(cRec) || fdb.items.get(cRec) || "";
+          if (recNm) usedRecipes.set(cRec, recNm.replace(/[\r\n\t;]/g, " "));
+          sources.unshift("c:" + cProf + ":" + cSkill + ":" + cRec);
+          addRecipeSources(cRec, sources, seenKeys);
+        } else {
+          sources.unshift("c:" + cProf + ":" + cSkill);
+        }
+      }
+    }
+
+    if (sources.length === 0) {
+      skippedNoSrc++;
+      continue;
+    }
 
     emitted.add(id);
     for (const x of sources) {
@@ -685,7 +1005,7 @@ function main() {
     ].join("\t"));
   }
 
-  console.log(`QuestieDB: ${qPos} fontes ganharam posição, ${qArea} ganharam a zona da masmorra`);
+  console.log(`QuestieDB: ${qPos} fontes ganharam posição, ${qArea} ganharam a zona da masmorra | Ofícios recuperados: ${craftRecovered} | Sem fonte (omitidos): ${skippedNoSrc}`);
   const srcLines = [];
   for (const [key, s] of usedSrc.entries()) {
     // 6º campo: zona da masmorra (0 = nenhuma); 7º: nome em pt-BR (vazio = igual ao inglês)

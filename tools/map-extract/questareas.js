@@ -15,7 +15,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const DB_DIR = process.env.POLESTAR_DB || "C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/Polestar_QuestDB";
+const DB_DIR = process.env.POLESTAR_DB || path.join(__dirname, "../.cache/polestar/Polestar_QuestDB");
 
 // um registro: campos por ";" (vazio = nil), "'" texto, "{" lista de números por ",", senão número
 function decode(s) {

@@ -271,6 +271,56 @@ local function BuildFrame(f)
     db:SetScript("OnLeave", function() GameTooltip:Hide() end)
     U.dockBtn = db
 
+    -- controle discreto de zoom (+ / -) no canto inferior direito do mapa, acima do botão da gaveta
+    local zb = CreateFrame("Frame", nil, fr)
+    zb:SetSize(28, 54)
+    zb:SetFrameLevel(fr:GetFrameLevel() + 6)
+    M.RoundBox(zb, 6, { 0.08, 0.11, 0.13, 0.90 }, { 0.72, 0.60, 0.36, 0.78 })
+    zb:SetAlpha(0.75)
+    local zdiv = zb:CreateTexture(nil, "BORDER", nil, 2)
+    zdiv:SetColorTexture(0.72, 0.60, 0.36, 0.30)
+    zdiv:SetPoint("LEFT", 5, 0)
+    zdiv:SetPoint("RIGHT", -5, 0)
+    zdiv:SetHeight(Pixel(zb))
+
+    local function MakeZoomBtn(anchor, iconName, tip, onClick)
+        local b = CreateFrame("Button", nil, zb)
+        b:SetSize(28, 27)
+        b:SetPoint(anchor, zb, anchor)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetPoint("TOPLEFT", 2, -2)
+        hl:SetPoint("BOTTOMRIGHT", -2, 2)
+        hl:SetColorTexture(0.95, 0.82, 0.45, 0.18)
+        b.ico = b:CreateTexture(nil, "OVERLAY")
+        b.ico:SetSize(13, 13)
+        b.ico:SetPoint("CENTER")
+        b.ico:SetTexture((Azaath.media.path .. "MapUI\\") .. iconName)
+        b.ico:SetVertexColor(0.95, 0.82, 0.42)
+        b:SetScript("OnClick", onClick)
+        b:SetScript("OnMouseDown", function(self) if self._canZoom ~= false then self.ico:SetAlpha(0.65) end end)
+        b:SetScript("OnMouseUp", function(self) self.ico:SetAlpha(self._canZoom == false and 0.28 or 1) end)
+        b:SetScript("OnEnter", function(self)
+            zb:SetAlpha(1)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetText(tip)
+            GameTooltip:AddLine("A roda do mouse também ajusta o zoom", 0.7, 0.7, 0.7)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function()
+            if not zb:IsMouseOver() then zb:SetAlpha(0.75) end
+            GameTooltip:Hide()
+        end)
+        return b
+    end
+
+    U.zoomIn = MakeZoomBtn("TOP", "Plus.tga", "Aproximar", function()
+        if api and api.ZoomIn then api.ZoomIn() end
+    end)
+    U.zoomOut = MakeZoomBtn("BOTTOM", "Minus.tga", "Afastar", function()
+        if api and api.ZoomOut then api.ZoomOut() end
+    end)
+    U.zoomBox = zb
+
     -- alça de redimensionar a janela inteira do mapa (canto inferior direito, modo janela)
     local rg = CreateFrame("Button", nil, fr)
     rg:SetSize(20, 20)
@@ -543,6 +593,7 @@ local function MenuItems(which)
                   db.interiors = m == "auto" and "all" or m == "all" and "off" or "auto"
               end },
             { label = "Rota entre as missões", get = function() return db.multiRoute ~= false end, set = function(on) db.multiRoute = on end },
+            { label = "Lembrar último zoom", get = function() return db.rememberZoom ~= false end, set = function(on) db.rememberZoom = on end },
         }, "Configurações do mapa"
     end
 end
@@ -717,6 +768,10 @@ local function Layout()
         U.dockBtn:ClearAllPoints()
         U.dockBtn:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -10, 10)
     end
+    if U.zoomBox and U.dockBtn then
+        U.zoomBox:ClearAllPoints()
+        U.zoomBox:SetPoint("BOTTOM", U.dockBtn, "TOP", 0, 6)
+    end
 
     -- estandarte do menu à direita do mapa (acompanha a borda direita de v)
     P.ExpFlag:SetPoint("TOPRIGHT", v, "TOPRIGHT", -6 * k, -15 * k); Size(P.ExpFlag, 260, 580)
@@ -750,11 +805,25 @@ local function Layout()
 end
 U.Layout = Layout
 
--- o botão ativo respira em azul azaath
+-- o botão ativo respira em azul azaath e os botões de zoom refletem os limites atuais
 local function Effects()
-    if not U.active then return end
-    local b = U.btnByKey and U.btnByKey[U.active]
-    if b then b.glow:SetAlpha(0.35 + 0.35 * (0.5 + 0.5 * sin(GetTime() * 2.2))) end
+    if U.active then
+        local b = U.btnByKey and U.btnByKey[U.active]
+        if b then b.glow:SetAlpha(0.35 + 0.35 * (0.5 + 0.5 * sin(GetTime() * 2.2))) end
+    end
+    if U.zoomIn and U.zoomOut and api and api.S then
+        local s = api.S
+        local canIn = (s.zoom or 1) < (s.maxZoom or 8) - 1e-4
+        local canOut = (s.zoom or 1) > (s.zmin or 1) + 1e-4 or s.mode == "art"
+        if U.zoomIn._canZoom ~= canIn then
+            U.zoomIn._canZoom = canIn
+            U.zoomIn.ico:SetAlpha(canIn and 1 or 0.28)
+        end
+        if U.zoomOut._canZoom ~= canOut then
+            U.zoomOut._canZoom = canOut
+            U.zoomOut.ico:SetAlpha(canOut and 1 or 0.28)
+        end
+    end
 end
 
 ---------------------------------------------------------------------------

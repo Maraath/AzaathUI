@@ -135,9 +135,16 @@ function N.Apply()
     for _, name in ipairs(N.MANAGED) do
         if db.savedCVars[name] == nil then db.savedCVars[name] = Get(name) or false end
     end
+    local ac = Azaath.ActionCam
+    local reticleAim = ac and ac.IsReticleControllingInteract and ac.IsReticleControllingInteract()
+    local wantedRange = N.WantedRange()
+    if reticleAim and not fishingOut then
+        local acDb = ac.DB and ac.DB()
+        wantedRange = (acDb and tonumber(acDb.softTargetInteractRange)) or wantedRange
+    end
     Set("SoftTargetInteract", 3)
-    Set("SoftTargetInteractRange", N.WantedRange())
-    Set("SoftTargetInteractArc", LootBeamOn() and 2 or db.arc)
+    Set("SoftTargetInteractRange", wantedRange)
+    Set("SoftTargetInteractArc", reticleAim and 0 or (LootBeamOn() and 2 or db.arc))
     Set("SoftTargetInteractOnlyInRange", 0)
     Set("SoftTargetInteractRangeIsHard", 0)
     local ownDistance = tonumber(db.savedCVars.nameplateGameObjectMaxDistance) or 0

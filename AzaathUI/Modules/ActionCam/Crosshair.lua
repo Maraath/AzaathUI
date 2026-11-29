@@ -87,13 +87,19 @@ local function EnsureCrosshair()
     s1:SetSmoothing("OUT")
     lockInAnim = ag
 
-    -- Interaction HUD (medalhão compacto e ornamentado ao lado direito da mira)
-    interactHUD = CreateFrame("Frame", "AzaathUIInteractionHUD", crosshairFrame)
+    -- Interaction HUD (medalhão compacto e ornamentado ao lado direito da mira;
+    -- pai UIParent para que sua escala seja independente de crosshairScale)
+    interactHUD = CreateFrame("Frame", "AzaathUIInteractionHUD", UIParent)
     interactHUD:SetSize(200, 26)
     interactHUD:SetScale(0.80)
+    interactHUD:SetFrameStrata("MEDIUM")
     interactHUD:SetPoint("LEFT", crosshairFrame, "RIGHT", 10, 0)
     interactHUD:EnableMouse(false)
     interactHUD:Hide()
+
+    crosshairFrame:HookScript("OnHide", function()
+        if interactHUD then interactHUD:Hide() end
+    end)
 
     local iconBg = interactHUD:CreateTexture(nil, "BACKGROUND")
     iconBg:SetSize(22, 22)
@@ -186,8 +192,16 @@ function AC.ApplyCrosshairLayout()
     local y = tonumber(db.crosshairY) or 100
     f:SetScale(scale)
     f:ClearAllPoints()
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, y)
+    -- Divide por scale para crosshairY corresponder a pixels reais de UIParent (e a CursorCenteredYPos)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, y / scale)
     AC.SyncCursorCenteredYPos()
+
+    if interactHUD then
+        local hudScale = tonumber(db.interactionHUDScale) or 1.0
+        interactHUD:SetScale(0.80 * hudScale)
+        interactHUD:ClearAllPoints()
+        interactHUD:SetPoint("LEFT", f, "RIGHT", 10, 0)
+    end
 
     -- Assist HUD side/scale/padding
     local side = db.assistedHighlightSide or "RIGHT"
@@ -214,6 +228,7 @@ function AC.DisplayCrosshair(show)
         AC.UpdateCrosshairReaction()
     else
         f:Hide()
+        if interactHUD then interactHUD:Hide() end
         if targetPreviewFrame then targetPreviewFrame:Hide() end
     end
 end
@@ -278,15 +293,23 @@ function AC.UpdateCrosshairReaction()
         crosshairTex:Show()
     end
 
-    -- Cor por reação
+    -- Cor por reação (mouseover sempre tem prioridade sobre SoftTarget)
     local colorKey = "idle"
     if db.supportModeActive then
         colorKey = "support"
-    elseif UnitExists("softenemy") or (UnitExists("mouseover") and UnitCanAttack("player", "mouseover") and not UnitIsDeadOrGhost("mouseover")) then
+    elseif UnitExists("mouseover") then
+        if UnitCanAttack("player", "mouseover") and not UnitIsDeadOrGhost("mouseover") then
+            colorKey = "hostile"
+        elseif UnitIsFriend("player", "mouseover") then
+            colorKey = "friendly"
+        else
+            colorKey = "interact"
+        end
+    elseif UnitExists("softenemy") then
         colorKey = "hostile"
     elseif UnitExists("softinteract") then
         colorKey = "interact"
-    elseif UnitExists("mouseover") and UnitIsFriend("player", "mouseover") then
+    elseif UnitExists("softfriend") then
         colorKey = "friendly"
     elseif UnitExists("focus") then
         colorKey = "targetlock"
@@ -299,10 +322,11 @@ function AC.UpdateCrosshairReaction()
 
     -- Interaction HUD (minérios, ervas, baús, NPCs, objetos e jogadores)
     if db.interactionHUD then
+        local hasMouseover = UnitExists("mouseover")
         local hasSoftInteract = UnitExists("softinteract")
             or (_G.UnitGUID and _G.UnitGUID("softinteract") ~= nil)
             or (_G.UnitIsGameObject and not Azaath.IsSecret(_G.UnitIsGameObject("softinteract")) and _G.UnitIsGameObject("softinteract"))
-        local unit = hasSoftInteract and "softinteract" or (UnitExists("mouseover") and "mouseover" or nil)
+        local unit = hasMouseover and "mouseover" or (hasSoftInteract and "softinteract" or nil)
         if unit then
             local isPlayer = UnitIsPlayer(unit)
             if not Azaath.IsSecret(isPlayer) and isPlayer and not db.interactionHUDPlayers then
@@ -312,7 +336,12 @@ function AC.UpdateCrosshairReaction()
                 unit = nil
             end
         end
-        if unit and (unit == "softinteract" or not UnitCanAttack("player", unit)) then
+        local isDead = false
+        if unit and unit ~= "softinteract" then
+            local d = UnitIsDeadOrGhost(unit)
+            isDead = not Azaath.IsSecret(d) and d and true or false
+        end
+        if unit and (unit == "softinteract" or isDead or not UnitCanAttack("player", unit)) then
             local name = SafeUnitName(unit)
                 or SafeUnitNameUnmodified(unit)
                 or (_G.GetUnitName and _G.GetUnitName(unit, false))
@@ -380,7 +409,7 @@ end
 --------------------------------------------------------------------------------
 -- Prévia de Placa do Alvo sob a Mira (Estilo Azaath, Canto Inferior Direito)
 --------------------------------------------------------------------------------
-local PREVIEW_UNITS = { "softenemy", "mouseover", "softfriend", "softinteract" }
+local PREVIEW_UNITS = { "mouseover", "softenemy", "softfriend", "softinteract" }
 local CLASSIF_LABELS = {
     rare      = "Raro",
     elite     = "Elite",

@@ -27,7 +27,7 @@ Azaath.version = Azaath.API.GetAddOnMetadata(ADDON_NAME, "Version") or "dev"
 Azaath.defaults = {
     enabled = true, -- visibilidade da camada Azaath (/azaath toggle)
     scale   = 1,    -- escala geral de todos os elementos Azaath
-    skin    = "modern", -- skin da Azaath UI (barra de tarefas + frame do personagem): "modern", "azaath", "bdo" ou "blizzard"
+    skin    = "modern", -- skin da Azaath UI (barra de tarefas + frame do personagem): "modern", "bdo" ou "blizzard"
 
     -- Painel de configuração (/azaath): idioma ("auto" segue o cliente, "ptBR", "enUS"),
     -- tamanho da janela e última aba aberta
@@ -44,20 +44,11 @@ Azaath.defaults = {
         offsetY = 6,  -- distância do topo da tela
     },
 
-    -- Skin Azaath: HUD única (painéis de ação + vida/recurso/XP + medalhão)
-    -- recortada da arte de conceito (Modules/AzaathHUD.lua, tools/actionbar-concept)
-    azaath = {
-        scale   = 1,
-        offsetX = 0,
-        offsetY = 10,   -- distância da base da tela
-        page    = 1,    -- aba ativa do painel esquerdo: 1 = barra 2 (CF1), 2 = barra 3 (CF2)
-        glow    = true, -- gemas e filetes ciano pulsando
-    },
-
     hideBlizzard = {
         actionBars  = true, -- MainMenuBar (+ XP/rep e barras inferiores)
         playerFrame = true,
         targetFrame = true,
+        petFrame    = true,
         minimap     = true, -- MinimapCluster (indicadores de fila/correio são preservados)
         buffs       = true, -- BuffFrame / TemporaryEnchantFrame
         questTracker = true, -- WatchFrame (substituído pelo módulo QuestTracker)
@@ -104,6 +95,37 @@ Azaath.defaults = {
             offsetX      = 0,
             offsetY      = -78, -- distância do topo da tela
         },
+        -- Pet: quadro do ajudante (caçador, bruxo etc.), segue a skin do personagem
+        pet = {
+            enabled      = true,
+            width        = 180,
+            healthHeight = 14,
+            powerHeight  = 5,
+            healthFont   = 10,
+            powerFont    = 0,
+            nameFont     = 12,
+            scale        = 1,
+            offsetX      = 270,
+            offsetY      = 226,
+        },
+        -- Cópia Azaath do PlayerFrame da Blizzard (skin "blizzard")
+        blizzPlayer = {
+            border  = "paladin", -- "paladin" | "auto" | "none"
+            scale   = 1,
+            offsetX = 18,
+            offsetY = -12,
+        },
+    },
+
+    -- Contador compacto e editável de munições (Losango + Pílula)
+    ammo = {
+        enabled      = true,
+        alwaysShow   = false, -- mostra mesmo sem arma/munição equipada
+        lowThreshold = 50,    -- destaque visual quando restar igual ou menos que isso
+        size         = 44,
+        scale        = 1,
+        offsetX      = 136,
+        offsetY      = 226,
     },
 
     -- Placas de nome dos inimigos (sobre a cabeça) no estilo Azaath:
@@ -115,6 +137,7 @@ Azaath.defaults = {
         -- "azaath" (pincel e tinta), "zerker" (paralelogramo) ou "minimal" (estilo BDO)
         style         = "auto",
         castBar       = true, -- barra de conjuração tática nos inimigos
+        comboPoints   = true, -- pontos de combo (ladino/druida) na placa do alvo
         width         = 110,  -- discreta: ~70% da barra do Azaath (155 x 10 px em 1080p)
         healthHeight  = 6,
         nameFont      = 15,   -- escala com a largura: ~11 px na barra de 110
@@ -131,26 +154,40 @@ Azaath.defaults = {
         pets          = true, -- pets amigos: placa de aliado em tamanho menor
         petScale      = 0.72,
         utilityNPCs   = true, -- placas para NPCs utilitários (leilão, conserto, venda, estalagem, quests)
+        showMyPet     = true, -- mostra placa do seu próprio pet/ajudante de combate
+        showAllyPets  = true, -- mostra placas dos pets/ajudantes dos aliados
+        showCompanions = false, -- mostra nomes 3D de mascotes (suas e de aliados) e criaturas no mundo
         hideWorldNames = true, -- some com o nome padrão do WoW de aliados/pets fora do alcance das placas
     },
 
     actionbars = {
         enabled       = true,  -- exige hideBlizzard.actionBars = true
-        layout        = "az",  -- "az" = Opção 1 (HUD Azaath: barra 1 à direita, barra 2 à esquerda da vida) · "split" = Opção 2 (duas barras 6x2 na base, uma de cada lado da vida)
-        bars          = 3,     -- 1 = principal, 2 = + inferior esquerda, 3 = + inferior direita
+        layout        = "az",  -- "az" = barra 1 à direita e barra 2 à esquerda da vida · "split" = duas barras 6x2 na base · "blizzard" = barras do jogo
+        bars          = 3,     -- 1 = principal, 2 = + inferior esquerda, 3 = + inferior direita, 4 = + barra extra
+        orientation   = "horizontal", -- "horizontal" (botões por linha) ou "vertical" (botões por fileira/coluna)
         buttonSize    = 46,    -- barra principal
-        smallSize     = 36,    -- barras secundárias (2 e 3) no layout "az"
+        smallSize     = 36,    -- barras secundárias (2, 3 e 4) no layout "az"
         spacing       = 6,
         scale         = 1,
-        offsetX       = -28,   -- layout "az": distância da borda direita
+        offsetX       = 0,     -- layout "az"/"split": deslocamento horizontal de todas as barras
         offsetY       = 34,    -- distância da base da tela
         showHotkeys   = true,
         bagButton     = true,  -- botão redondo de inventário (layout "az")
+        blizzEndCap   = "paladin", -- cantos da barra Blizzard: "paladin" | "auto" | "gryphon"
+        blizzWidth    = 0,     -- largura da barra Blizzard (0 = 1024 padrão)
+        blizzBtnSize  = 0,     -- tamanho dos botões da barra Blizzard (0 = 36 padrão)
+        blizzCols     = 0,     -- botões por linha na barra Blizzard (0 = 12 padrão)
+        -- Modo de Edição da barra Blizzard: acoplado = tudo junto (como sempre
+        -- foi); desacoplado = barra 1, 2, 3, 4, micromenu e bolsas soltos.
+        blizzAttached = true,
+        blizzMicro    = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, customPos = false },
+        blizzBags     = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, customPos = false },
         rangeInterval = 0.2,   -- throttle da checagem de alcance
 
-        bar1 = { scale = 1, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
-        bar2 = { scale = 1, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
-        bar3 = { scale = 1, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
+        bar1 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
+        bar2 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
+        bar3 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
+        bar4 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
         bag  = { scale = 1, size = 42, offsetX = -24, offsetY = 30 },
 
         -- Postura/forma/aura/presença: alinhada à esquerda, acima da barra superior.
@@ -307,7 +344,7 @@ Azaath.defaults = {
     inventory = {
         enabled       = true,  -- janela única para as bolsas 0-4 (o banco continua Blizzard)
         style         = "classic", -- "classic" (padrão) ou "azaath" (moldura do conceito, InventorySkin.lua)
-        viewMode      = "az",  -- "az" (categorias estilo Azaath) ou "bags" (bolsas separadas)
+        viewMode      = "az",  -- "az" (categorias estilo Azaath), "bags" (bolsas separadas) ou "unified" (grade única)
         columns       = 8,     -- total: metade por coluna de seções (2 colunas, como no Azaath)
         buttonSize    = 36,    -- (antigo; o layout Azaath usa slotSize)
         slotSize      = 44,    -- tamanho dos espaços de item no painel Azaath
@@ -346,8 +383,9 @@ Azaath.defaults = {
     },
 
     lootBeam = {
-        enabled        = true,  -- facho de luz sobre corpos com saque (estilo Azaath)
-        showOnUnopened = true,  -- mostrar luz sob o corpo antes de abrir se houver drop
+        enabled        = true,   -- facho de luz sobre corpos com saque (estilo Azaath)
+        effect         = "aura", -- desenho do efeito (reutiliza os efeitos do Olho de Azaath)
+        showOnUnopened = true,   -- mostrar luz sob o corpo antes de abrir se houver drop
         rarityBurst    = true,  -- explosão de luz na cor da maior raridade (Verde/Azul/Roxo/Laranja)
         persistRarity  = true,  -- manter o facho na cor da raridade enquanto sobrar item no corpo
         beamHeight     = 180,   -- altura do feixe vertical
@@ -476,6 +514,9 @@ Azaath.defaults = {
         revealAll      = false, -- mostra as não exploradas coloridas, como se estivessem exploradas
         terrain        = true,  -- visão de terreno (imagens do minimapa) no lugar da arte pintada
         showNames      = true,  -- nomes das zonas e sub-regiões na visão de terreno
+        rememberZoom   = true,  -- sempre abre o mapa no último zoom escolhido pelo usuário
+        lastZoom       = nil,   -- último zoom relativo (zoom / zmin) na visão de terreno
+        lastArtZoom    = nil,   -- último zoom relativo na visão de arte pintada
         maximized      = false, -- mapa em tela cheia (botão da barra superior / dois cliques nela)
         questCollapsed = {},    -- [zona] = true: grupo recolhido na lista de missões do mapa
         poiTaxi        = true,  -- mestres de voo no mapa (o seu lado e os neutros)
@@ -534,7 +575,7 @@ Azaath.defaults = {
         tooltipModifier            = "ALT",  -- tecla para espiar tooltip: ALT | CTRL | SHIFT
         sheathWeaponsWithMouselook = false,  -- embainha armas ao sair do Mouse Look
         closeWindowsOnMouseLook    = false,  -- tecla Mouse Look fecha janelas abertas
-        ctrlToggle                 = false,  -- toque rápido no Ctrl alterna o Mouse Look (como a tecla V)
+        ctrlToggle                 = true,   -- toque rápido no Ctrl alterna o Mouse Look (como a tecla V)
         interactUnit               = "target",
         -- Sons
         soundMouseLook             = true,
@@ -547,11 +588,13 @@ Azaath.defaults = {
         crosshairCastFeedback      = true,
         crosshairScale             = 1.0,
         crosshairY                 = 100,    -- deslocamento vertical em pixels
+        crosshairSteadyAim         = false,  -- reduz/zera balanço de cabeça da câmera para mira firme
         crosshairColors            = {},     -- overrides de cor por reação
         crosshairSituationalCondition = "local d = UnitIsDeadOrGhost and UnitIsDeadOrGhost('player')\nif d then return true end\nreturn false",
         crosshairSituationalStyle     = "hidden",
         -- HUD de Interação e Assistência
         interactionHUD             = true,   -- mostra prompt de interação abaixo da mira
+        interactionHUDScale        = 1.0,    -- escala do texto/ícone de interação (independente da mira)
         crosshairTargetPreview     = true,   -- mostra prévia Azaath do alvo sob a mira no canto inferior direito
         interactionHUDPlayers      = true,   -- mostra nome/retrato de outros jogadores sob a mira
         disablePlayerInteract      = false,  -- desativa menu de contexto em jogadores ao interagir
@@ -562,10 +605,13 @@ Azaath.defaults = {
         assistedHighlightPadding   = 24,
         -- Reticle Targeting (Soft Target)
         reticleTargeting           = true,   -- mira reticular (SoftTarget)
+        softTargetEnemyRange       = 35,     -- alcance do SoftTargetEnemy/Friend (jardas)
+        softTargetInteractRange    = 15,     -- alcance do SoftTargetInteract (jardas)
         reticleOutline             = true,   -- contorno brilhante no alvo (Outline 3)
         selectionCircleMode        = "target", -- "target" | "locked" | "soft" | "hidden"
         autoTargetLockOnAttack     = false,  -- trava foco automaticamente ao atacar
         targetLockBehavior         = "toggle", -- "toggle" | "switch"
+        targetMenuKey              = "'",     -- tecla que abre o menu do alvo ("" = desligado)
         reticleCVarOverrides       = {},
         priorCVarSnapshot          = nil,
         -- Click Casting (botões do mouse no Mouse Look)
@@ -574,8 +620,8 @@ Azaath.defaults = {
         excludeFromTargetingSpells = "",
         castAtCursorSpells         = "",
         bindings = {
-            button1      = { enabled = true, key = "BUTTON1",       value = "ACTIONBUTTON1",   macroName = "" },
-            button2      = { enabled = true, key = "BUTTON2",       value = "ACTIONBUTTON2",   macroName = "" },
+            button1      = { enabled = true, key = "BUTTON1",       value = "TARGETMOUSEOVER", macroName = "" },
+            button2      = { enabled = true, key = "BUTTON2",       value = "STARTATTACK",     macroName = "" },
             shiftbutton1 = { enabled = true, key = "SHIFT-BUTTON1", value = "ACTIONBUTTON3",   macroName = "" },
             shiftbutton2 = { enabled = true, key = "SHIFT-BUTTON2", value = "ACTIONBUTTON4",   macroName = "" },
             ctrlbutton1  = { enabled = true, key = "CTRL-BUTTON1",  value = "ACTIONBUTTON5",   macroName = "" },
@@ -606,20 +652,6 @@ Azaath.defaults = {
         radialSpells               = {},       -- habilidades da aba Habilidades (IDs de feitiço)
         radialWheels               = {},
         partyWheelSpells           = "",
-        -- Câmera de Combate (estilo Black Desert)
-        bdoEnabled                 = true,
-        bdoIntensity               = 0.65,
-        bdoCastFocus               = true,
-        bdoSkillPunch              = true,
-        bdoHitShake                = true,
-        bdoCritImpact              = true,
-        bdoMoves                   = true,   -- gesto de câmera por habilidade (investida, giro, golpe pesado, brado)
-        bdoHurtShake               = true,   -- tremor ao levar dano
-        bdoCritSound               = true,
-        bdoCritSoundStyle          = "impact",
-        bdoSpeedZoom               = true,
-        bdoCameraInertia           = true,
-        bdoCombatZoomOut           = false,
         -- Auto Cursor Unlock
         frameWatching              = true,
         watchlist                  = {},
@@ -1118,7 +1150,7 @@ function Azaath.ClampToScreen(frame, pad)
 end
 
 local SCALE_LAYOUT_MODULES = {
-    "AzaathHUD", "BDOHUD", "UnitFrames", "Experience", "Compass",
+    "BDOHUD", "UnitFrames", "PetFrame", "AmmoFrame", "Experience", "Compass",
     "ActionBars", "StancePetBars", "CastBar", "Minimap", "Auras",
     "PartyFrames", "QuestTracker", "MicroMenu", "Dialog", "Loot",
     "Chat", "Merchant",
@@ -1161,8 +1193,8 @@ function Azaath:ApplyScale()
 end
 
 --------------------------------------------------------------------------------
--- Perfis de geometria por disposição ("az" = Azaath Modern, "center" =
--- Custom, e as que vierem depois). Mexer nos elementos (Modo de Edição ou
+-- Perfis de geometria por disposição ("az" = skin Modern, "split" = NextGen,
+-- "blizzard" = barras do jogo). Mexer nos elementos (Modo de Edição ou
 -- opções) numa disposição não altera as outras: cada uma guarda a sua cópia
 -- de posição/tamanho/escala. Opções de comportamento (ligado/desligado,
 -- atalhos, fontes...) continuam compartilhadas.
@@ -1171,9 +1203,10 @@ end
 local GEO_PATHS = {
     "experience", "compass", "minimap", "party", "questtracker", "micromenu",
     "dialog", "loot", "chat",
-    "unitframes.player", "unitframes.target",
+    "unitframes.player", "unitframes.target", "unitframes.pet", "ammo",
     "castbar.player", "castbar.target",
     "actionbars", "actionbars.bar1", "actionbars.bar2", "actionbars.bar3",
+    "actionbars.bar4", "actionbars.blizzMicro", "actionbars.blizzBags",
     "actionbars.bag", "actionbars.pet", "actionbars.stance",
     "auras.playerBuffs", "auras.playerDebuffs", "auras.target",
     "lootCelebration",
@@ -1183,13 +1216,14 @@ local GEO_KEYS = {
     "smallSize", "spacing", "cols", "perRow", "customPos", "healthHeight",
     "powerHeight", "segments", "maxHeight", "barHeight", "nameFont", "fov",
     "badgeX", "badgeY", "badgeSize", "badgeScale", "feedX", "feedY", "feedScale",
-    "ringSize", "anchor",
+    "ringSize", "anchor", "blizzWidth", "blizzBtnSize", "blizzCols", "blizzAttached", "scaleCustom", "orientation",
 }
 Azaath.LAYOUT_GEO_PATHS, Azaath.LAYOUT_GEO_KEYS = GEO_PATHS, GEO_KEYS
 
 -- Skins da Azaath UI (apenas barra de tarefas e frame do personagem):
 -- "modern" = Azaath Modern (HUD com losango/XP sob a vida)
--- "azaath"  = Azaath Reforged (arte de conceito)
+-- "bdo"    = Black Desert (HUD própria, BDOHUD.lua)
+-- "blizzard" = quadros padrão do jogo
 function Azaath.IsAzLayout(layout)
     return layout == "az" or layout == "azclassic"
 end
@@ -1206,7 +1240,6 @@ end
 
 function Azaath.GetSkin()
     local s = Azaath.db and Azaath.db.skin
-    if s == "azaath" then return "azaath" end
     if s == "bdo"   then return "bdo" end
     if s == "blizzard" then return "blizzard" end
     return "modern"
@@ -1227,14 +1260,14 @@ function Azaath.IsBlizzPlates()
     local np = Azaath.db and Azaath.db.nameplates
     return np ~= nil and np.style == "blizzard"
 end
--- hideBlizzard[key] já descontando as opções "Blizzard" acima
+-- hideBlizzard[key] já descontando as opções "Blizzard" (alvo, pet e placas)
 function Azaath.HideBlizzOn(key)
     local hb = Azaath.db and Azaath.db.hideBlizzard
     if not (hb and hb[key]) then return false end
-    if key == "actionBars" and Azaath.IsBlizzBars() then return false end
-    if (key == "playerFrame" or key == "targetFrame") and Azaath.IsBlizzSkin() then return false end
+    if (key == "targetFrame" or key == "petFrame") and Azaath.IsBlizzSkin() then return false end
     -- "Ativar quadro do alvo" desligado: volta o quadro de alvo da Blizzard (em qualquer skin)
     if key == "targetFrame" and not Azaath.TargetFrameOn() then return false end
+    if key == "petFrame" and not Azaath.PetFrameOn() then return false end
     return true
 end
 
@@ -1244,15 +1277,10 @@ function Azaath.TargetFrameOn()
     return t ~= nil and t.enabled ~= false and not Azaath.IsBlizzSkin()
 end
 
--- Skin Azaath Reforged: moldura central própria (vida/recurso/XP) em AzaathHUD.lua
-function Azaath.IsAzaath()
-    return Azaath.GetSkin() == "azaath"
-end
-
--- Opção 4 (Reforged): painéis da arte de conceito como barras livres, em qualquer skin
-function Azaath.IsReforgedBars()
-    local ab = Azaath.db and Azaath.db.actionbars
-    return ab ~= nil and ab.layout == "reforged" and Azaath.AZAATH ~= nil
+-- quadro de pet do Azaath (PetFrame): ligado no menu e fora da skin Blizzard
+function Azaath.PetFrameOn()
+    local p = Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.pet
+    return p ~= nil and p.enabled ~= false and not Azaath.IsBlizzSkin()
 end
 
 -- Skin BDO: HUD própria em BDOHUD.lua
@@ -1260,39 +1288,49 @@ function Azaath.IsBDO()
     return Azaath.GetSkin() == "bdo"
 end
 
--- Chave do perfil de medidas: uma por skin ("modern" ou "azaath")
+-- Chave do perfil de medidas: uma por skin ("modern", "bdo" ou "blizzard")
 -- A skin só muda vida/recurso, XP e nível; a barra de ação é escolha à parte (actionbars.layout):
--- "bdo" = Opção 1, "split" = Opção 2, "az" = Opção 3. Cada combinação skin + barra tem as suas medidas
--- (a combinação "natural" — BDO com "bdo", as outras com "az" — usa só o nome da skin).
--- "reforged" = Opção 4 (painéis da Reforged), natural da skin Azaath Reforged.
+-- "split" = Opção 2, "az" = Opção 1. Cada combinação skin + barra tem as suas medidas
+-- (a combinação "natural" usa só o nome da skin).
 function Azaath.LayoutKey()
     local skin = Azaath.GetSkin()
     local ab = Azaath.db and Azaath.db.actionbars
     local layout = ab and ab.layout or "az"
     if layout == "azclassic" then layout = "az" end
-    local natural = (skin == "bdo") and "bdo" or (skin == "azaath") and "reforged" or (skin == "blizzard") and "blizzard" or "az"
+    local natural = (skin == "blizzard") and "blizzard" or "az"
     if layout ~= natural then return skin .. "_" .. layout end
     return skin
 end
 
--- Garante que barras e skin estejam sempre nos valores suportados ("modern", "azaath" ou "bdo")
+-- Garante que barras e skin estejam sempre nos valores suportados ("modern", "bdo" ou "blizzard")
 function Azaath.EnforceSkinBars()
     local db = Azaath.db
-    if db and (db.skin == "classic" or db.skin == "azoth_crystal") then db.skin = "modern" end
-    -- BDO: barras de ação ficam livres (sem forçar layout "az")
-    if db and db.skin == "bdo" then return end
+    if db and (db.skin == "classic" or db.skin == "azoth_crystal" or db.skin == "azaath") then
+        db.skin = "modern"
+    end
     local ab = db and db.actionbars
-    if type(ab) == "table" and ab.layout == "center" then
-        ab.layout = "az"
+    if type(ab) == "table" then
+        -- "center"/"reforged" e "bdo" (Losyx) saíram do addon: voltam para o layout "az"
+        if ab.layout == "center" or ab.layout == "reforged" or ab.layout == "bdo"
+            or ab.layout == "azclassic" then
+            ab.layout = "az"
+        end
+        if type(ab.bars) == "number" then
+            ab.bars = math.max(1, math.min(4, ab.bars))
+        end
     end
 end
 
 -- Medidas iniciais de uma combinação na primeira vez que é escolhida.
 local LAYOUT_SEEDS = {
-    -- Azaath Reforged: buffs no canto superior esquerdo da moldura central (34 px, como no conceito)
-    azaath = {
-        ["auras.playerBuffs"] = { size = 34, spacing = 6, perRow = 10, scale = 1, offsetX = 0, offsetY = 0, customPos = false },
-        ["auras.playerDebuffs"] = { size = 34, spacing = 6, perRow = 10, scale = 1, offsetX = 0, offsetY = 0, customPos = false },
+    bdo = {
+        ["unitframes.pet"] = { offsetX = 122, offsetY = -100, scale = 1 },
+    },
+    bdo_az = {
+        ["unitframes.pet"] = { offsetX = 122, offsetY = -100, scale = 1 },
+    },
+    bdo_split = {
+        ["unitframes.pet"] = { offsetX = 122, offsetY = -100, scale = 1 },
     },
 }
 
@@ -1362,42 +1400,104 @@ end
 function Azaath.MigrateSkins()
     local db = Azaath.db
     local ab = db.actionbars
-    -- 20/11/2026: o nome Azoth virou Azaath; leva a escolha e as medidas salvas com o nome antigo
+    -- 20/11/2026: o nome Azoth virou Azaath; as medidas antigas não são mais usadas
     local OLD = "az" .. "oth"
-    if db.skin == OLD then db.skin = "azaath" end
-    if db[OLD] ~= nil then
-        db.azaath = db[OLD] -- o antigo é o do jogador; o novo pode ser só o padrão recém-criado
-        db[OLD] = nil
-    end
-    if db[OLD .. "V1"] then db.azaathV1, db[OLD .. "V1"] = true, nil end
+    if db.skin == OLD then db.skin = "modern" end
+    if db[OLD] ~= nil then db[OLD] = nil end
+    if db[OLD .. "V1"] then db[OLD .. "V1"] = nil end
+    if db.skin == "azaath" then db.skin = "modern" end
     local lp0 = db.layoutProfiles
     if type(lp0) == "table" then
-        if lp0.active == OLD then lp0.active = "azaath" end
-        if lp0[OLD] ~= nil then
-            lp0.azaath = lp0[OLD]
-            lp0[OLD] = nil
-        end
+        if lp0.active == OLD then lp0.active = "modern" end
+        if lp0[OLD] ~= nil then lp0[OLD] = nil end
     end
     if not db.skinV1 then
         if type(ab) == "table" and (ab.layout == "azclassic" or ab.layout == "center") then
             ab.layout = "az"
         end
-        if db.skin ~= "azaath" then db.skin = "modern" end
+        if db.skin ~= "bdo" and db.skin ~= "blizzard" then db.skin = "modern" end
         local lp = db.layoutProfiles
         if type(lp) == "table" then
             if type(lp.az) == "table" and lp.modern == nil then lp.modern = lp.az end
             lp.az, lp.azclassic, lp.center, lp.classic, lp.classic_custom, lp.modern_custom = nil, nil, nil, nil, nil, nil
-            if lp.active and lp.active ~= "azaath" then lp.active = "modern" end
+            if lp.active and lp.active ~= "bdo" and lp.active ~= "blizzard" then lp.active = "modern" end
         end
         db.skinV1 = true
     end
     if db.skin == "classic" or db.skin == "azoth_crystal" then db.skin = "modern" end
-    -- 19/11/2026: a skin não decide mais a barra de ação. Quem usava a skin BDO ficava com as barras BDO:
-    -- passam a ser a Opção 1 ("bdo"); as demais combinações seguem como estavam.
-    if not db.barOptV1 then
-        if db.skin == "bdo" and type(ab) == "table" and (ab.layout == "az" or ab.layout == nil) then ab.layout = "bdo" end
-        db.barOptV1 = true
+    -- 26/11/2026: skins Azaath Reforged e barras Losyx (bdo) removidas do addon.
+    -- Quem as usava volta para a skin Modern e para as barras "az".
+    if not db.barEditV2 then
+        db.barEditV2 = true
+        if db.skin == "azaath" then db.skin = "modern" end
+        if db.azaath ~= nil then db.azaath = nil end
+        if type(ab) == "table" and (ab.layout == "reforged" or ab.layout == "bdo") then
+            ab.layout = "az"
+        end
+        -- o deslocamento horizontal global era ignorado; o padrão antigo (-28) viraria um salto
+        if type(ab) == "table" and ab.offsetX == -28 then ab.offsetX = 0 end
+        local lp = db.layoutProfiles
+        if type(lp) == "table" then
+            for k in pairs(lp) do
+                if k ~= "active" and (k == "azaath" or k == "azaath_az" or k == "bdo_reforged"
+                    or k == "modern_reforged" or k == "bdo_bdo" or k == "modern_bdo"
+                    or k == "blizzard_reforged" or k == "blizzard_bdo") then
+                    lp[k] = nil
+                end
+            end
+            if lp.active == "azaath" or lp.active == "azaath_az" or lp.active == "bdo_reforged" then
+                lp.active = "modern"
+            end
+        end
     end
+end
+
+-- 27/11/2026: a primeira versão da edição em módulos da barra Blizzard deixava
+-- o tamanho acoplado contaminado ao redimensionar a barra 1 separada
+-- (blizzBtnSize/blizzWidth enormes). Corrige uma vez os perfis já salvos.
+function Azaath.RepairBlizzModuleSizes()
+    local db = Azaath.db
+    if not db or db.blizzModuleSizeFix then return end
+    db.blizzModuleSizeFix = true
+    local ab = db.actionbars
+    if type(ab) ~= "table" then return end
+    local function ResetGlobals(t)
+        if type(t) ~= "table" then return end
+        t.blizzWidth, t.blizzBtnSize, t.blizzCols = 0, 0, 0
+        t.scale = 1
+        t.blizzAttachedSize = nil
+    end
+    local function ResetModules(t)
+        if type(t) ~= "table" then return end
+        for id = 2, 4 do
+            local b = t["bar" .. id]
+            if type(b) == "table" then
+                b.buttonSize, b.cols, b.scale, b.scaleCustom = 0, 0, 1, false
+            end
+        end
+        for _, key in ipairs({ "blizzMicro", "blizzBags" }) do
+            local c = t[key]
+            if type(c) == "table" then c.scale, c.scaleCustom = 1, false end
+        end
+    end
+    ResetGlobals(ab)
+    ResetModules(ab)
+    local lp = db.layoutProfiles
+    if type(lp) == "table" then
+        for key, prof in pairs(lp) do
+            if type(prof) == "table" and tostring(key):find("blizzard", 1, true) then
+                ResetGlobals(prof["actionbars"])
+                ResetModules({
+                    bar2 = prof["actionbars.bar2"],
+                    bar3 = prof["actionbars.bar3"],
+                    bar4 = prof["actionbars.bar4"],
+                    blizzMicro = prof["actionbars.blizzMicro"],
+                    blizzBags = prof["actionbars.blizzBags"],
+                })
+            end
+        end
+    end
+    if Azaath.SaveLayoutProfile then Azaath.SaveLayoutProfile() end
 end
 
 function Azaath.InitLayoutProfiles()
@@ -1561,29 +1661,19 @@ events:SetScript("OnEvent", function(self, event, arg1)
         Azaath.db = AzaathUIDB
         AzaathUICharDB = AzaathUIDB -- (MergeDefaults pode ter criado a tabela)
         Azaath.MigrateSkins()
-        -- 23/11/2026: barras da Reforged soltas da HUD (Opção 4); quem usa a skin fica com elas
-        if not AzaathUIDB.reforgedBarsV1 then
-            AzaathUIDB.reforgedBarsV1 = true
-            local ab, az = AzaathUIDB.actionbars, AzaathUIDB.azaath or {}
-            if AzaathUIDB.skin == "azaath" and type(ab) == "table" then
-                ab.layout = "reforged"
-                -- painéis nascem onde estavam: mesma escala e deslocamento da HUD antiga
-                local s = (az.scale and az.scale > 0) and az.scale or 1
-                for _, k in ipairs({ "bar1", "bar2", "bar3" }) do
-                    ab[k] = type(ab[k]) == "table" and ab[k] or {}
-                    ab[k].scale, ab[k].offsetX, ab[k].offsetY = s, az.offsetX or 0, (az.offsetY or 10) - 10
-                end
-            end
-        end
         Azaath.EnforceSkinBars()
         Azaath.InitLayoutProfiles()
-        -- 15/11/2026: skin Azaath (arte de conceito) passa a ser a ativa, uma vez
-        if not AzaathUIDB.azaathV1 then
-            AzaathUIDB.azaathV1 = true
-            AzaathUIDB.skin = "azaath"
-            if type(AzaathUIDB.actionbars) == "table" then AzaathUIDB.actionbars.layout = "reforged" end
-            Azaath.EnforceSkinBars()
-            Azaath.SwitchLayoutProfile(Azaath.LayoutKey())
+        Azaath.RepairBlizzModuleSizes()
+        -- Quadro do pet: ajusta a posição inicial conforme a skin já ativa
+        if not AzaathUIDB.petFrameV1 then
+            AzaathUIDB.petFrameV1 = true
+            local pt = AzaathUIDB.unitframes and AzaathUIDB.unitframes.pet
+            if pt and Azaath.IsBDO() then
+                pt.offsetX, pt.offsetY = 122, -100
+            end
+        end
+        if not AzaathUIDB.ammoFrameV1 then
+            AzaathUIDB.ammoFrameV1 = true
         end
         -- 19/11/2026: Micro Menu estilo Black Desert no canto inferior direito
         if not AzaathUIDB.bdoMicroV1 then
@@ -1641,6 +1731,7 @@ local BLIZZ_KEYS = {
     actionbars = "actionBars", bars = "actionBars",
     player = "playerFrame",
     target = "targetFrame",
+    pet = "petFrame",
     minimap = "minimap", map = "minimap",
     buffs = "buffs",
 }
@@ -1780,7 +1871,7 @@ commands.blizz = function(arg)
     if arg and arg ~= "" then
         local key = BLIZZ_KEYS[arg]
         if not key then
-            Azaath:Print("parte desconhecida '%s'. Use: actionbars, player, target, minimap, buffs.", arg)
+            Azaath:Print("parte desconhecida '%s'. Use: actionbars, player, target, pet, minimap, buffs.", arg)
             return
         end
         hb[key] = not hb[key]
@@ -1896,7 +1987,8 @@ commands.help = function()
     Azaath:Print("comandos:")
     local c = "|cffe3c78b"
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath|r ou |cffe3c78b/azaath config|r - abre o painel de configuração")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath setup|r ou |cffe3c78b/azaath tutorial|r - assistente Primeiros Passos (módulos Addon/Blizzard, skin, barras, escala)")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath tutorial|r - tutorial ilustrado: passeio por todas as abas, barras, placas, quadros e mochila")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath setup|r - assistente de configuração (módulos Addon/Blizzard, skin, barras, escala)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath edit|r ou |cffe3c78b/azaath layout|r - modo de edição (mover e redimensionar todos os elementos)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reload|r - recarrega a interface")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath toggle|r - mostra/esconde a interface AzaathUI")
@@ -1910,10 +2002,71 @@ commands.help = function()
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath char|r - abre a ficha do personagem (tecla C)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath bag|r - abre a mochila com o equipamento (tecla B)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath map|r - abre o mapa-múndi Azaath (tecla M)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath blizz [actionbars|player|target|minimap|buffs]|r - restaura/oculta frames da Blizzard (recarrega)")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath blizz [actionbars|player|target|pet|minimap|buffs]|r - restaura/oculta frames da Blizzard (recarrega)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath perf|r - mostra a memória e a CPU que o AzaathUI usa")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath cd [nome]|r - diagnóstico da recarga dos botões das barras")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reset|r - volta as configurações DESTE personagem ao padrão (recarrega)")
+end
+
+--------------------------------------------------------------------------------
+-- Pontos de Combo (Ladino e Druida em Forma de Felino)
+--------------------------------------------------------------------------------
+function Azaath.IsComboClass()
+    local _, cls = UnitClass("player")
+    if cls == "ROGUE" then return true, false end
+    if cls == "DRUID" then
+        local cat = (_G.GetShapeshiftFormID and _G.GetShapeshiftFormID() == 1)
+            or (_G.UnitPowerType and _G.UnitPowerType("player") == 3)
+        return cat == true, true
+    end
+    return false, false
+end
+
+function Azaath.GetComboPointsState()
+    local active, isDruid = Azaath.IsComboClass()
+    if not active then return false, 0, 5, false end
+    local pt = _G.Enum and _G.Enum.PowerType and _G.Enum.PowerType.ComboPoints
+    local mx = (pt and _G.UnitPowerMax) and _G.UnitPowerMax("player", pt) or nil
+    if Azaath.IsSecret(mx) or type(mx) ~= "number" or mx <= 0 then
+        mx = _G.MAX_COMBO_POINTS or 5
+    end
+    if mx > 10 then mx = 10 end
+
+    local cur
+    if _G.GetComboPoints then
+        local u = (_G.UnitHasVehicleUI and _G.UnitHasVehicleUI("player")) and "vehicle" or "player"
+        local cp = _G.GetComboPoints(u, "target")
+        if Azaath.IsSecret(cp) then
+            cur = cp
+        elseif type(cp) == "number" and cp > 0 then
+            cur = cp
+        end
+    end
+    if cur == nil and pt and _G.UnitPower then
+        local up = _G.UnitPower("player", pt)
+        if Azaath.IsSecret(up) then
+            cur = up
+        elseif type(up) == "number" and up > 0 then
+            cur = up
+        end
+    end
+    return true, cur or 0, mx, isDruid
+end
+
+function Azaath.RegisterComboEvents(frame)
+    if not frame then return end
+    for _, ev in ipairs({
+        "UNIT_COMBO_POINTS",
+        "UNIT_POWER_UPDATE",
+        "UNIT_POWER_FREQUENT",
+        "UNIT_MAXPOWER",
+        "UNIT_DISPLAYPOWER",
+        "PLAYER_TARGET_CHANGED",
+        "UPDATE_SHAPESHIFT_FORM",
+        "PLAYER_ENTERING_WORLD",
+    }) do
+        Azaath.SafeRegister(frame, ev)
+    end
 end
 
 SLASH_AZAATHUI1 = "/azaath"

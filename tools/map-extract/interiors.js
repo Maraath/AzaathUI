@@ -51,7 +51,7 @@ const chunkList = (b) => {
 function buildInteriors(write, header, casc, continents, root, wowDir) {
   const tmp = path.join(os.tmpdir(), "azaath_int.blp");
   const blp = (fid) => { const b = casc.readFid(fid); if (!b) return null; fs.writeFileSync(tmp, b); return readBLP(tmp); };
-  const dirs = [path.join(root, "AzaathUI/Media/MapInterior"), path.join(wowDir, "_forever_/Interface/AddOns/AzaathUI/Media/MapInterior")];
+  const dirs = [path.join(root, "AzaathUI/Media/MapInterior")];
   for (const d of dirs) {
     try {
       fs.mkdirSync(d, { recursive: true });

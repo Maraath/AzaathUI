@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>AzaathUI — topo sem identidade · 3 opções</title>
+<link rel="stylesheet" href="nav.css">
+<style>
+  .slot { position: absolute; left: 0; width: 1920px; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div class="eyebrow">AzaathUI · Ficha do personagem</div>
+    <div class="title">Três opções para o novo <i>menu superior</i></div>
+    <div class="sub">Sem identidade e sem poder de item · <b>eles vão para a aba Santuário</b></div>
+  </div>
+  <div class="head-rule"></div>
+  <div class="badge">Estudo <em>02</em> · 3 opções</div>
+
+  <!-- ================= ANTES ================= -->
+  <div class="sec-label" style="top:158px">
+    <span class="num">00</span><span class="nm">Antes <s>· o menu atual</s></span>
+    <span class="ds">identidade + poder de item + controles</span>
+  </div>
+  <div class="antes">
+    <img src="tela.png" alt="Menu atual">
+    <div class="edge-t"></div><div class="edge-b"></div>
+  </div>
+
+  <!-- ================= 01 FIO ================= -->
+  <div class="sec-label" style="top:330px">
+    <span class="num">01</span><span class="nm">Fio</span>
+    <span class="ds">só a linha do horizonte · <b>abas soltas</b> · o mais leve</span>
+  </div>
+  <div class="slot" data-kind="f" data-active="MASMORRAS" style="top:354px"></div>
+  <div class="zoom-tag" style="top:448px"><b>1,51×</b> abas · linha · estado ativo</div>
+  <div class="zoom" style="top:466px">
+    <div class="inner" data-kind="f" data-active="MASMORRAS" style="transform:translateX(-573.8px) scale(1.51)"></div>
+    <div class="cap">conceito 01 · detalhe</div>
+  </div>
+
+  <!-- ================= 02 PLACA ================= -->
+  <div class="sec-label" style="top:644px">
+    <span class="num">02</span><span class="nm">Placa</span><span class="rec">recomendado</span>
+    <span class="ds">moldura curta central · <b>presença sem peso</b> · controles soltos</span>
+  </div>
+  <div class="slot" data-kind="p" data-active="MASMORRAS" style="top:668px"></div>
+  <div class="zoom-tag" style="top:762px"><b>1,51×</b> abas · recesso · gema</div>
+  <div class="zoom" style="top:780px">
+    <div class="inner" data-kind="p" data-active="MASMORRAS" style="transform:translateX(-573.8px) scale(1.51)"></div>
+    <div class="cap">conceito 02 · detalhe</div>
+  </div>
+
+  <!-- ================= 03 FRISO ================= -->
+  <div class="sec-label" style="top:958px">
+    <span class="num">03</span><span class="nm">Friso</span>
+    <span class="ds">células entalhadas · <b>nicho aceso</b> · mais arquitetônico</span>
+  </div>
+  <div class="slot" data-kind="r" data-active="MASMORRAS" style="top:982px"></div>
+  <div class="zoom-tag" style="top:1076px"><b>2,0×</b> células · capitéis · nicho ativo</div>
+  <div class="zoom" style="top:1094px">
+    <div class="inner" data-kind="r" data-active="MASMORRAS" style="transform:translateX(-1170px) scale(2)"></div>
+    <div class="cap">conceito 03 · detalhe</div>
+  </div>
+
+  <!-- ================= RODAPÉ ================= -->
+  <div class="foot">
+    <div class="col">
+      <h4>O que sai do topo</h4>
+      <p>Retrato, nome, nível e poder de item saem daqui e passam a viver na <b>aba Santuário</b>.
+      O menu fica só com a navegação e janela/fechar.</p>
+    </div>
+    <div class="col">
+      <h4>As três opções</h4>
+      <p><b>Fio</b> é só a linha e as abas. <b>Placa</b> é uma moldura curta central.
+      <b>Friso</b> divide o topo em células com capitéis e um nicho aceso.</p>
+    </div>
+    <div class="col">
+      <h4>Implementação</h4>
+      <p>Texturas 9-slice geradas + FontStrings (Cinzel / Noto). Ordem das abas, atalhos, tooltips e
+      arraste intactos. <b>Nada foi alterado no addon.</b></p>
+    </div>
+    <div class="col" style="flex:0 0 170px">
+      <h4>Paleta</h4>
+      <div class="swatches">
+        <span style="background:#05080c"></span>
+        <span style="background:#17202a"></span>
+        <span style="background:#c9ae78"></span>
+        <span style="background:#8fe6ff"></span>
+        <span style="background:#f2ecdc"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="nav.js"></script>
+</body>
+</html>

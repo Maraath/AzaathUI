@@ -24,7 +24,6 @@ if exist "D:\ProjectAzaath\tools\.cache\polestar\Polestar_QuestDB\Quests.lua" (
 echo [Azaath] Atualizando banco de missoes, rotas e drops...
 node tools\map-extract\questdb.js || goto :falha
 node tools\map-extract\itemdrops.js || goto :falha
-node tools\map-extract\tryhard-routes.js || goto :falha
 rem missoes das masmorras: o cache do cliente ptBR traz as traducoes do que ja foi visto no jogo
 node tools\map-extract\dungeonquests.js || goto :falha
 

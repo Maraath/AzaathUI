@@ -57,7 +57,7 @@ local GetContainerItemDurability = (_G.C_Container and C_Container.GetContainerI
 -- Medidas do painel (unidades de UI)
 --------------------------------------------------------------------------------
 local PAD          = 26   -- recuo do conteúdo (a moldura rasgada ocupa ~12)
-local HEADER_H     = 88   -- faixa azul até o filete
+local HEADER_H     = 104  -- faixa azul até o filete
 local BODY_TOP     = 12   -- respiro entre o filete e a primeira seção
 local FOOTER_H     = 56   -- do filete do rodapé até a base do painel
 local SECTION_HEAD = 24   -- título + filete duplo
@@ -149,7 +149,7 @@ local headers = {}     -- pool de títulos de seção
 local filter = ""
 local dirty = true
 local docked, dockHeight = false, nil -- encaixado ao lado do personagem (ver M:Reposition)
-local UpdateViewTabs, AnyBagOpen
+local UpdateViewTabs, AnyBagOpen, ReattachHovered
 
 -- Cliente moderno: usar/vender item da bolsa é ação PROTEGIDA (chamar
 -- C_Container.UseContainerItem do addon gera "ação bloqueada"). Um único
@@ -470,7 +470,14 @@ local function ItemLeftClick(b)
             _G.OpenStackSplitFrame(c, b, "BOTTOMRIGHT", "TOPRIGHT")
         end
     elseif SpellIsTargeting and SpellIsTargeting() then
-        if UseContainerItem then UseContainerItem(b.bag, b.slot) end
+        if not USE_SECURE then
+            if UseContainerItem then UseContainerItem(b.bag, b.slot) end
+        elseif UIErrorsFrame then
+            UIErrorsFrame:AddMessage(
+                InCombatLockdown() and "Em combate, finalize a mira fora da mochila."
+                    or "Mova o cursor sobre o item e tente novamente.",
+                1, 0.3, 0.3)
+        end
     elseif PickupContainerItem then
         PickupContainerItem(b.bag, b.slot)
     end
@@ -515,12 +522,12 @@ local function AttachSecure(owner, mode)
         secureUse:SetAttribute("macrotext1", nil)
         secureUse:SetAttribute("macrotext2", nil)
     elseif SpellIsTargeting and SpellIsTargeting() then
-        -- Com feitiço/item aguardando alvo (kit de armadura, encantamento etc.),
-        -- o clique esquerdo aplica no item e o direito cancela a mira.
+        -- Com feitiço/item aguardando alvo (kit de armadura, encantamento, alimentar ajudante etc.),
+        -- o clique esquerdo aplica no item e o direito cancela a mira de forma segura.
         secureUse:SetAttribute("type1", "macro")
         secureUse:SetAttribute("macrotext1", macro)
-        secureUse:SetAttribute("type2", nil)
-        secureUse:SetAttribute("macrotext2", nil)
+        secureUse:SetAttribute("type2", "macro")
+        secureUse:SetAttribute("macrotext2", "/stopspelltarget")
     elseif IsAuctionOpen() then
         -- Com leilão aberto, direito deve levantar o item (PostClick faz PickupContainerItem).
         secureUse:SetAttribute("type1", nil)
@@ -577,7 +584,7 @@ local function CreateSecureUse()
             elseif button == "RightButton" and not hadType2 then
                 if IsAuctionOpen() then
                     SendToAuction(owner.bag, owner.slot)
-                elseif SpellIsTargeting and SpellIsTargeting() then
+                elseif not USE_SECURE and SpellIsTargeting and SpellIsTargeting() then
                     if SpellStopTargeting then pcall(SpellStopTargeting) end
                 end
             end
@@ -588,9 +595,13 @@ local function CreateSecureUse()
     end)
 
     pcall(o.RegisterEvent, o, "CURRENT_SPELL_CAST_CHANGED")
+    pcall(o.RegisterEvent, o, "CURSOR_CHANGED")
+    pcall(o.RegisterEvent, o, "SPELL_UPDATE_USABLE")
     o:SetScript("OnEvent", function(self)
         if self:IsShown() and self.owner and not InCombatLockdown() then
             AttachSecure(self.owner, self.mode)
+        else
+            ReattachHovered()
         end
     end)
 
@@ -607,6 +618,20 @@ local function CreateSecureUse()
         end
     end)
     secureUse = o
+end
+
+ReattachHovered = function()
+    if not (USE_SECURE and secureUse and frame and frame:IsVisible() and scroll and scroll:IsMouseOver()) then return end
+    if InCombatLockdown() then return end
+    for _, list in pairs(buttons) do
+        for _, b in pairs(list) do
+            if b:IsVisible() and b:IsMouseOver() then
+                AttachSecure(b, "item")
+                if secureUse:IsShown() and b.LockHighlight then b:LockHighlight() end
+                return
+            end
+        end
+    end
 end
 
 local function GetButton(bag, slot)
@@ -1259,11 +1284,50 @@ local function Rebuild()
         colY[col] = top + max(0, rows * step - SPACING) + SECTION_GAP
     end
 
-    local function Place(b, x, top, i)
-        local c, r = (i - 1) % perCol, floor((i - 1) / perCol)
+    local function Place(b, x, top, i, cols)
+        local n = cols or perCol
+        local c, r = (i - 1) % n, floor((i - 1) / n)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", child, "TOPLEFT", x + c * step, -(top + r * step))
         b:Show()
+    end
+
+    local function ClearEmptyButton(b)
+        SetSlotKind(b, "slot")
+        b.azBg:SetVertexColor(1, 1, 1)
+        b.azLevel:SetText("")
+        b.azBadge:Hide()
+        b.azLock:Hide()
+        b.azCat = nil
+        b.azQuestBang:Hide()
+        b.azDur:Hide()
+        b.azFree:SetText("")
+        b.azName = ""
+        if b.icon then
+            b.icon:SetTexture(nil)
+            b.icon:Hide()
+        end
+        if b.Count then b.Count:Hide() end
+        if b.Cooldown then b.Cooldown:Hide() end
+    end
+
+    local function ReadSlotInfo(bag, slot, b)
+        local texture, count, locked, quality = GetContainerItemInfo(bag, slot)
+        if not texture then return nil end
+        local link = GetContainerItemLink(bag, slot)
+        local name, _, q, level, _, itemType = Azaath.API.GetItemInfo(link or "")
+        if Azaath.IsSecret(quality) or not quality or quality < 0 then
+            quality = q
+        end
+        local classID = API.GetItemInfoInstant and link and select(6, API.GetItemInfoInstant(link))
+        local info = {
+            bag = bag, slot = slot, button = b, texture = texture, count = count,
+            locked = locked, quality = quality, level = level, name = name,
+            new = IsNewItem(bag, slot),
+            cat = Categorize(quality, itemType, classID),
+        }
+        ApplyQuestInfo(info, bag, slot)
+        return info
     end
 
     local sorter = SORTERS[db.sort] or SORTERS.recent
@@ -1279,22 +1343,10 @@ local function Rebuild()
                 local occupied = 0
                 for slot = 1, slots do
                     local b = GetButton(bag, slot)
-                    local texture, count, locked, quality = GetContainerItemInfo(bag, slot)
-                    if texture then
+                    local info = ReadSlotInfo(bag, slot, b)
+                    if info then
                         occupied = occupied + 1
-                        local link = GetContainerItemLink(bag, slot)
-                        local name, _, q, level, _, itemType = Azaath.API.GetItemInfo(link or "")
-                        if Azaath.IsSecret(quality) or not quality or quality < 0 then
-                            quality = q
-                        end
-                        local classID = API.GetItemInfoInstant and link and select(6, API.GetItemInfoInstant(link))
-                        bagItems[slot] = {
-                            bag = bag, slot = slot, button = b, texture = texture, count = count,
-                            locked = locked, quality = quality, level = level, name = name,
-                            new = IsNewItem(bag, slot),
-                            cat = Categorize(quality, itemType, classID),
-                        }
-                        ApplyQuestInfo(bagItems[slot], bag, slot)
+                        bagItems[slot] = info
                     else
                         bagItems[slot] = false
                     end
@@ -1341,22 +1393,7 @@ local function Rebuild()
                         if info then
                             FillButton(b, bag, slot, info)
                         else
-                            SetSlotKind(b, "slot")
-                            b.azBg:SetVertexColor(1, 1, 1)
-                            b.azLevel:SetText("")
-                            b.azBadge:Hide()
-                            b.azLock:Hide()
-                            b.azCat = nil
-                            b.azQuestBang:Hide()
-                            b.azDur:Hide()
-                            b.azFree:SetText("")
-                            b.azName = ""
-                            if b.icon then
-                                b.icon:SetTexture(nil)
-                                b.icon:Hide()
-                            end
-                            if b.Count then b.Count:Hide() end
-                            if b.Cooldown then b.Cooldown:Hide() end
+                            ClearEmptyButton(b)
                         end
                         Place(b, x, top, i)
                         b:Show()
@@ -1375,6 +1412,59 @@ local function Rebuild()
                 end
             end
         end
+    elseif viewMode == "unified" then
+        ------------------------------------------------------------------------
+        -- Modo Unificado: todas as bolsas juntas em uma única grade contínua
+        ------------------------------------------------------------------------
+        local entries = {}
+        for bag = FIRST_BAG, LAST_BAG do
+            local slots = BagVisible(bag) and GetContainerNumSlots(bag) or 0
+            for slot = 1, slots do
+                local b = GetButton(bag, slot)
+                local info = ReadSlotInfo(bag, slot, b)
+                entries[#entries + 1] = { bag = bag, slot = slot, button = b, info = info }
+            end
+            local list = buttons[bag]
+            if list then
+                for slot = slots + 1, #list do list[slot]:Hide() end
+            end
+        end
+
+        if db.sort ~= "recent" then
+            local occupiedList, emptyList = {}, {}
+            for _, entry in ipairs(entries) do
+                if entry.info then
+                    occupiedList[#occupiedList + 1] = entry.info
+                else
+                    emptyList[#emptyList + 1] = entry
+                end
+            end
+            table.sort(occupiedList, sorter)
+            local sorted = {}
+            for _, info in ipairs(occupiedList) do
+                sorted[#sorted + 1] = { bag = info.bag, slot = info.slot, button = info.button, info = info }
+            end
+            for _, entry in ipairs(emptyList) do
+                sorted[#sorted + 1] = entry
+            end
+            entries = sorted
+        end
+
+        local totalCols = perCol * 2
+        local startX = floor((COL_GAP - SPACING) / 2)
+        for i, entry in ipairs(entries) do
+            local b = entry.button
+            if entry.info then
+                FillButton(b, entry.bag, entry.slot, entry.info)
+            else
+                ClearEmptyButton(b)
+            end
+            Place(b, startX, 0, i, totalCols)
+            b:Show()
+        end
+        local rows = math.ceil(#entries / totalCols)
+        colY[1] = max(0, rows * step - SPACING) + SECTION_GAP
+        colY[2] = colY[1]
     else
         ------------------------------------------------------------------------
         -- Modo Estilo Azaath: agrupamento por categorias
@@ -1387,21 +1477,8 @@ local function Rebuild()
             local slots = BagVisible(bag) and GetContainerNumSlots(bag) or 0
             for slot = 1, slots do
                 local b = GetButton(bag, slot)
-                local texture, count, locked, quality = GetContainerItemInfo(bag, slot)
-                if texture then
-                    local link = GetContainerItemLink(bag, slot)
-                    local name, _, q, level, _, itemType = Azaath.API.GetItemInfo(link or "")
-                    if Azaath.IsSecret(quality) or not quality or quality < 0 then
-                        quality = q
-                    end
-                    local info = {
-                        bag = bag, slot = slot, button = b, texture = texture, count = count,
-                        locked = locked, quality = quality, level = level, name = name,
-                        new = IsNewItem(bag, slot),
-                    }
-                    local classID = API.GetItemInfoInstant and link and select(6, API.GetItemInfoInstant(link))
-                    info.cat = Categorize(quality, itemType, classID)
-                    ApplyQuestInfo(info, bag, slot)
+                local info = ReadSlotInfo(bag, slot, b)
+                if info then
                     local g = groups[info.cat]
                     g[#g + 1] = info
                 else
@@ -1497,9 +1574,10 @@ local function Rebuild()
     if M.SkinUpdate then M.SkinUpdate() end
     UpdateMoney()
     ApplyFilter()
-    -- os botões mudaram de lugar: solta o botão seguro (o item sob o mouse
-    -- recebe OnEnter de novo e o reposiciona)
+    -- os botões mudaram de lugar: solta o botão seguro e reacopla se o cursor
+    -- ainda estiver sobre um espaço visível (sem depender de novo OnEnter)
     DetachSecure()
+    ReattachHovered()
 end
 
 --------------------------------------------------------------------------------
@@ -1605,8 +1683,8 @@ local function BuildSort(header)
         if prev then
             sb:SetPoint("RIGHT", prev, "LEFT", -GAP, 0)
         else
-            -- alinhado verticalmente com a busca (y -52, altura 20)
-            sb:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(PAD + 2), -54.5)
+            -- alinhado verticalmente com a busca (y -68, altura 20)
+            sb:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(PAD + 2), -70.5)
         end
         sb.icon = sb:CreateTexture(nil, "ARTWORK")
         sb.icon:SetTexture(TEX .. s.tex)
@@ -1665,25 +1743,27 @@ function UpdateViewTabs()
 end
 
 local VIEW_MODES = {
-    { key = "az",   label = "Categorias", tip = "Estilo Azaath",
+    { key = "az",      label = "Categorias", tip = "Estilo Azaath",
       desc = "Agrupa os itens por categorias (armas, consumíveis, materiais...)." },
-    { key = "bags", label = "Bolsas",     tip = "Bolsas separadas",
+    { key = "bags",    label = "Bolsas",     tip = "Bolsas separadas",
       desc = "Exibe cada bolsa em uma seção individual." },
+    { key = "unified", label = "Unificado",  tip = "Inventário único",
+      desc = "Exibe todas as bolsas juntas em uma única grade contínua." },
 }
 
 local function BuildViewTabs(header)
     local media = Azaath.media
     local prev
-    for i = #VIEW_MODES, 1, -1 do
+    for i = 1, #VIEW_MODES do
         local def = VIEW_MODES[i]
         local t = CreateFrame("Button", nil, header)
         t.key = def.key
-        t:SetHeight(22)
-        t.text = Text(t, fontSection, 12, COL.tabOff)
+        t:SetHeight(20)
+        t.text = Text(t, fontSection, 11, COL.tabOff)
         t.text:SetPoint("CENTER", t, "CENTER", 0, 1)
         t.text:SetText(Azaath.Tracked(def.label))
         local tw = t.text:GetStringWidth() or 50
-        t:SetWidth(tw + 14)
+        t:SetWidth(tw + 12)
 
         t.under = t:CreateTexture(nil, "ARTWORK")
         t.under:SetTexture(media.blank)
@@ -1693,9 +1773,9 @@ local function BuildViewTabs(header)
         t.under:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -2, -1)
 
         if prev then
-            t:SetPoint("RIGHT", prev, "LEFT", -6, 0)
+            t:SetPoint("LEFT", prev, "RIGHT", 10, 0)
         else
-            t:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(PAD + 2), -22)
+            t:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -40)
         end
 
         t:SetScript("OnClick", function(self)
@@ -1778,8 +1858,45 @@ local function Build()
     end
 
     local title = Text(header, fontSection, 19, COL.title)
-    title:SetPoint("TOPLEFT", header, "TOPLEFT", PAD + 2, -22)
+    title:SetPoint("TOPLEFT", header, "TOPLEFT", PAD + 2, -15)
     title:SetText(Azaath.Tracked("Inventário"))
+
+    -- Botão "Organizar tudo" (API nativa da Blizzard para ordenar os itens nas bolsas)
+    local sortBagsBtn = CreateFrame("Button", nil, header)
+    sortBagsBtn:SetSize(108, 22)
+    sortBagsBtn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -PAD, -14)
+    Azaath.SetBackdrop(sortBagsBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
+    sortBagsBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
+    sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+    local sbIcon = sortBagsBtn:CreateTexture(nil, "ARTWORK")
+    sbIcon:SetSize(13, 13)
+    sbIcon:SetPoint("LEFT", 7, 0)
+    sbIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+    sbIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local sbText = Text(sortBagsBtn, media.fontBold, 11, COL.title)
+    sbText:SetPoint("LEFT", sbIcon, "RIGHT", 5, 0)
+    sbText:SetText("Organizar tudo")
+    sortBagsBtn:SetScript("OnClick", function()
+        if InCombatLockdown() then
+            UIErrorsFrame:AddMessage("Não é possível organizar as bolsas em combate.", 1.0, 0.2, 0.2)
+            return
+        end
+        if API.SortBags then
+            API.SortBags()
+            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+        end
+    end)
+    sortBagsBtn:SetScript("OnEnter", function(self)
+        sortBagsBtn:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Organizar tudo")
+        GameTooltip:AddLine("Organiza automaticamente todos os itens nas suas bolsas.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    sortBagsBtn:SetScript("OnLeave", function()
+        sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+        GameTooltip:Hide()
+    end)
 
     BuildViewTabs(header)
 
@@ -1796,7 +1913,7 @@ local function Build()
     searchBox:SetBackdropBorderColor(COL.searchBd[1], COL.searchBd[2], COL.searchBd[3], 1)
 
     local sortLabel = BuildSort(header)
-    searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -52)
+    searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -68)
     searchBox:SetPoint("RIGHT", sortLabel, "LEFT", -22, 0)
 
     local placeholder = searchBox:CreateFontString(nil, "OVERLAY")
@@ -1857,6 +1974,7 @@ local function Build()
         DetachSecure() -- o item sob o mouse muda ao rolar
         local v = self:GetVerticalScroll() - delta * (SlotSize() + SPACING) * 2
         self:SetVerticalScroll(max(0, min(v, self:GetVerticalScrollRange())))
+        ReattachHovered()
     end)
     child = CreateFrame("Frame", nil, scroll)
     child:SetWidth(1)
@@ -1933,6 +2051,7 @@ local function Build()
         IL.onModeChanged = function(on)
             Paint(on)
             DetachSecure() -- o botão seguro sob o mouse refaz o clique direito
+            ReattachHovered()
         end
         lockBtn:SetScript("OnClick", function() IL.SetMode(not IL.mode) end)
         lockBtn:SetScript("OnEnter", function(self)
@@ -2187,7 +2306,8 @@ local function Build()
 
     -- peças que a skin Azaath (Modules/InventorySkin.lua) reveste e reposiciona
     M.ui = { header = header, title = title, search = searchBox, placeholder = placeholder, sortLabel = sortLabel,
-             sortButtons = sortButtons, viewTabs = viewTabs, scroll = scroll, money = moneyBox,
+             sortButtons = sortButtons, sortBagsBtn = sortBagsBtn, sortBagsText = sbText,
+             viewTabs = viewTabs, scroll = scroll, money = moneyBox,
              radialBtn = miniRadialBtn, radialText = mrBtnText, radialIcon = mrBtnIcon,
              headerTex = headerTex, bodyTex = bodyTex, footerTex = footerTex, pad = PAD, footerH = FOOTER_H }
     local skin = Azaath.InventorySkin

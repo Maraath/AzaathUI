@@ -17,26 +17,26 @@ Azaath.ActionCam = AC
 local GetTime = _G.GetTime
 local abs = math.abs
 
--- mul = fração do ombro do jogador; pitch = soma na inclinação; dur = transição (s);
--- zoom = afastamento extra enquanto durar (jardas, camada "situacao" do diretor)
+-- mul = fração do ombro; pitch = soma na inclinação; dur = transição (s);
+-- zoom = afastamento extra (jardas); head = balanço da cabeça
 local PROFILES = {
-    morte      = { mul = 0.00, pitch = 0.18, dur = 1.20, zoom = 2.0 },
-    voo        = { mul = 0.35, pitch = 0.12, dur = 0.90 },
-    chefe      = { mul = 0.75, pitch = 0.14, dur = 0.80, zoom = 3.0 },
-    combate    = { mul = 0.85, pitch = 0.08, dur = 0.50, zoom = 1.5 },
-    montaria   = { mul = 0.55, pitch = 0.06, dur = 0.80 },
-    nado       = { mul = 0.80, pitch = 0.04, dur = 0.80 },
-    masmorra   = { mul = 0.85, pitch = 0.00, dur = 0.70 },
-    interior   = { mul = 0.65, pitch = -0.08, dur = 0.70 },
-    descanso   = { mul = 0.90, pitch = 0.04, dur = 1.00 },
-    exploracao = { mul = 1.00, pitch = 0.00, dur = 0.80 },
+    morte      = { mul = 0.00, pitch = 0.18, dur = 1.00, zoom = 2.0, head = 0.00 },
+    voo        = { mul = 0.80, pitch = 0.28, dur = 0.75, zoom = 2.5, head = 1.80 },
+    chefe      = { mul = 0.90, pitch = 0.18, dur = 0.50, zoom = 2.8, head = 1.00 },
+    combate    = { mul = 1.15, pitch = 0.12, dur = 0.30, zoom = 1.2, head = 1.15 },
+    montaria   = { mul = 0.45, pitch = 0.06, dur = 0.45, zoom = 2.2, head = 0.55 },
+    nado       = { mul = 0.65, pitch = 0.05, dur = 0.55, zoom = 0.0, head = 0.90 },
+    masmorra   = { mul = 0.85, pitch = 0.04, dur = 0.55, zoom = 0.0, head = 0.80 },
+    interior   = { mul = 0.50, pitch = -0.08, dur = 0.40, zoom = 0.0, head = 0.45 },
+    correndo   = { mul = 0.50, pitch = 0.07, dur = 0.55, zoom = 0.0, head = 0.85 },
+    descanso   = { mul = 0.95, pitch = 0.03, dur = 0.80, zoom = 0.0, head = 0.30 },
+    exploracao = { mul = 1.00, pitch = 0.00, dur = 0.45, zoom = 0.0, head = 0.55 },
 }
 AC.CameraSituations = PROFILES
 
--- Entram na hora; as demais precisam ficar estáveis por HOLD segundos
--- (evita pisca-pisca em portas, saltos de montaria, fim de combate etc.)
-local URGENT = { morte = true, chefe = true, combate = true }
-local HOLD = 0.4
+-- Entram na hora; as demais esperam 0.35s para evitar troca em passos curtos ou portas
+local URGENT = { morte = true, chefe = true, combate = true, voo = true }
+local HOLD = 0.25
 
 local current = nil
 local candidate, candidateSince = nil, 0
@@ -73,7 +73,7 @@ end
 
 function AC.DetectCameraSituation()
     if Call(_G.UnitIsDeadOrGhost, "player") then return "morte" end
-    if Call(_G.IsFlying) then return "voo" end
+    if Call(_G.UnitOnTaxi, "player") or Call(_G.IsFlying) then return "voo" end
     local inCombat = Call(_G.UnitAffectingCombat, "player")
     if inCombat then
         return IsBossFight() and "chefe" or "combate"
@@ -82,6 +82,8 @@ function AC.DetectCameraSituation()
     if Call(_G.IsSwimming) then return "nado" end
     if InGroupInstance() then return "masmorra" end
     if Call(_G.IsIndoors) then return "interior" end
+    local spd = Call(_G.GetUnitSpeed, "player")
+    if (spd and spd >= 6.8) or (spd == nil and Call(_G.IsPlayerMoving)) then return "correndo" end
     if Call(_G.IsResting) then return "descanso" end
     return "exploracao"
 end
@@ -91,23 +93,32 @@ local function ZoomMemory(db)
     return db.situationZoom
 end
 
+local function MemKey(name)
+    return (name == "correndo" or name == "descanso") and "exploracao" or name
+end
+
 local function Switch(db, name)
     local Cam = AC.Cam
     local mem = ZoomMemory(db)
+    mem.correndo = nil
     local userZoom = Cam.GetUserZoom()
+    local fromKey = current and MemKey(current) or nil
+    local toKey = MemKey(name)
 
     -- guarda a distância usada na situação que está saindo
-    if current and userZoom then
-        mem[current] = userZoom
+    if fromKey and userZoom then
+        mem[fromKey] = userZoom
     end
-    -- e volta à distância lembrada da nova (só se o jogador já usou uma lá)
-    if db.situationZoomMemory ~= false and userZoom and mem[name] and abs(mem[name] - userZoom) >= 0.5 then
-        Cam.ZoomBy(mem[name] - userZoom)
+    -- só restaura memória de zoom ao trocar de categoria (nunca entre parado e andando)
+    if db.situationZoomMemory ~= false and fromKey ~= toKey and userZoom and mem[toKey] and abs(mem[toKey] - userZoom) >= 0.5 then
+        Cam.ZoomBy(mem[toKey] - userZoom)
     end
 
+    local exitingCombat = (current == "combate" or current == "chefe") and (name == "exploracao" or name == "descanso")
     current = name
     local p = PROFILES[name] or PROFILES.exploracao
-    Cam.SetSituation(name, p.mul, p.pitch, p.dur)
+    local dur = exitingCombat and 1.05 or p.dur
+    Cam.SetSituation(name, p.mul, p.pitch, dur, p.head)
     Cam.SetZoom("situacao", p.zoom)
 end
 

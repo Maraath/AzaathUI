@@ -66,14 +66,25 @@ local function CurrentResource()
     local key
     if cls == "PALADIN" then key = "holyPower"
     elseif cls == "ROGUE" then key = "comboPoints"
-    elseif cls == "DRUID" then if _G.GetShapeshiftFormID and _G.GetShapeshiftFormID() == 1 then key = "comboPoints" end
+    elseif cls == "DRUID" then
+        if (_G.GetShapeshiftFormID and _G.GetShapeshiftFormID() == 1)
+            or (_G.UnitPowerType and _G.UnitPowerType("player") == 3) then
+            key = "comboPoints"
+        end
     elseif cls == "DEATHKNIGHT" then key = "runes"
     elseif cls == "MONK" then local s = SpecID(); if s == nil or s == 269 then key = "chi" end
     elseif cls == "MAGE" then local s = SpecID(); if s == nil or s == 62 then key = "arcaneCharges" end
     elseif cls == "WARLOCK" then key = "soulShards"
     elseif cls == "EVOKER" then key = "essence" end
     local r = key and RESOURCES[key]
-    if not r or r.type == nil then return nil end
+    if not r then return nil end
+    if key == "comboPoints" then
+        local mx = (r.type ~= nil and _G.UnitPowerMax) and _G.UnitPowerMax("player", r.type) or nil
+        if NP.IsSecret(mx) then return key, r.max end
+        if type(mx) ~= "number" or mx <= 0 then mx = _G.MAX_COMBO_POINTS or r.max end
+        return key, min(mx, MAX_PIPS)
+    end
+    if r.type == nil then return nil end
     local mx = _G.UnitPowerMax("player", r.type)
     if NP.IsSecret(mx) then return key, r.max end
     if type(mx) ~= "number" or mx <= 0 then return nil end
@@ -210,7 +221,13 @@ local function UpdateResourceValues(f)
         end
         return
     end
-    local cur = (key == "comboPoints" and _G.GetComboPoints) and _G.GetComboPoints("player", "target") or _G.UnitPower("player", r.type)
+    local cur
+    if key == "comboPoints" and Azaath.GetComboPointsState then
+        local _, cp = Azaath.GetComboPointsState()
+        cur = cp
+    else
+        cur = (key == "comboPoints" and _G.GetComboPoints) and _G.GetComboPoints("player", "target") or _G.UnitPower("player", r.type)
+    end
     local secret = NP.IsSecret(cur)
     for i = 1, bar.count do
         local p = bar.pips[i]
@@ -440,17 +457,95 @@ function Extras:Preview(f, st)
 end
 NP.RegisterElement("Extras", Extras)
 
+local blizzComboBar
+local function RefreshBlizzCombo()
+    local npCfg = Azaath.db and Azaath.db.nameplates
+    local show = Azaath.IsBlizzPlates and Azaath.IsBlizzPlates()
+        and npCfg and npCfg.enabled ~= false and npCfg.comboPoints ~= false
+        and _G.C_NamePlate and _G.C_NamePlate.GetNamePlateForUnit
+    local plate = show and _G.C_NamePlate.GetNamePlateForUnit("target") or nil
+    if show and plate and _G.UnitCanAttack and not NP.Truthy(_G.UnitCanAttack("player", "target"), false) then
+        plate = nil
+    end
+    local active, cur, mx, isDruid = false, 0, 5, false
+    if plate and Azaath.GetComboPointsState then
+        active, cur, mx, isDruid = Azaath.GetComboPointsState()
+    end
+    if not (plate and active) then
+        if blizzComboBar then blizzComboBar:Hide() end
+        return
+    end
+    if not blizzComboBar then
+        local cb = _G.CreateFrame("Frame", nil, _G.UIParent)
+        cb:SetSize(1, 14)
+        cb.pips = {}
+        for i = 1, MAX_PIPS do
+            local p = _G.CreateFrame("StatusBar", nil, cb)
+            p:SetSize(13, 13)
+            p:SetMinMaxValues(i - 1, i)
+            p:SetValue(0)
+            local slot = p:CreateTexture(nil, "BACKGROUND", nil, 1)
+            slot:SetAllPoints()
+            p.slot = slot
+            p:Hide()
+            cb.pips[i] = p
+        end
+        blizzComboBar = cb
+    end
+    local sz, sp = 13, 2
+    blizzComboBar:SetParent(plate)
+    blizzComboBar:SetFrameLevel(plate:GetFrameLevel() + 10)
+    blizzComboBar:ClearAllPoints()
+    blizzComboBar:SetPoint("BOTTOM", plate, "TOP", 0, 2)
+    blizzComboBar:SetSize(mx * sz + (mx - 1) * sp, sz)
+    local bgAtlas = isDruid and "UF-DruidCP-BG-Dis" or "uf-roguecp-bg-dis"
+    local fillAtlas = isDruid and "UF-DruidCP-Icon" or "uf-roguecp-icon-red"
+    for i = 1, MAX_PIPS do
+        local p = blizzComboBar.pips[i]
+        if i <= mx then
+            p:ClearAllPoints()
+            p:SetPoint("LEFT", blizzComboBar, "LEFT", (i - 1) * (sz + sp), 0)
+            local tex = p:GetStatusBarTexture()
+            local okAtlas = tex and tex.SetAtlas and pcall(tex.SetAtlas, tex, fillAtlas) and tex:GetAtlas()
+                and p.slot.SetAtlas and pcall(p.slot.SetAtlas, p.slot, bgAtlas) and p.slot:GetAtlas()
+            if okAtlas then
+                p:SetOrientation("HORIZONTAL")
+                p:SetStatusBarColor(1, 1, 1, 1)
+                p.slot:SetVertexColor(1, 1, 1, 1)
+            else
+                p:SetOrientation("VERTICAL")
+                p:SetStatusBarTexture(RES_TEX .. "orbs-body.png")
+                p:SetStatusBarColor(isDruid and 1 or 0.92, isDruid and 0.45 or 0.16, isDruid and 0.14 or 0.14, 1)
+                p.slot:SetTexture(RES_TEX .. "orbs-slot.png")
+                p.slot:SetVertexColor(0.30, 0.28, 0.28, 0.90)
+            end
+            p:SetValue(cur)
+            p:Show()
+        else
+            p:Hide()
+        end
+    end
+    blizzComboBar:Show()
+end
+NP.RefreshBlizzCombo = RefreshBlizzCombo
+
 local resWatcher = _G.CreateFrame("Frame")
 resWatcher:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
 resWatcher:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 resWatcher:RegisterUnitEvent("UNIT_MAXPOWER", "player")
 resWatcher:RegisterUnitEvent("UNIT_HEALTH", "player")
 resWatcher:RegisterUnitEvent("UNIT_MAXHEALTH", "player")
+Azaath.SafeRegister(resWatcher, "UNIT_COMBO_POINTS")
+Azaath.SafeRegister(resWatcher, "PLAYER_TARGET_CHANGED")
 Azaath.SafeRegister(resWatcher, "RUNE_POWER_UPDATE")
 Azaath.SafeRegister(resWatcher, "UPDATE_SHAPESHIFT_FORM")
 Azaath.SafeRegister(resWatcher, "PLAYER_REGEN_DISABLED")
 Azaath.SafeRegister(resWatcher, "PLAYER_REGEN_ENABLED")
 resWatcher:SetScript("OnEvent", function(_, event)
+    if Azaath.IsBlizzPlates and Azaath.IsBlizzPlates() then
+        RefreshBlizzCombo()
+        return
+    end
     if not NP.db then return end
     local f = NP.targetPlate and NP.targetPlate.AzNPFrame
     if not (f and f.active and f.isTarget) then return end

@@ -320,18 +320,14 @@ local function StyleNativeButton(c, b, harmful)
     edge:SetAllPoints(b)
     local col = harmful and DEBUFF_FALLBACK or colors.gold
     edge:SetColorTexture(col[1] or col.r, col[2] or col.g, col[3] or col.b, harmful and 0.95 or 0.45)
-    -- Azaath: filete claro de pedra (2 px), vão escuro e o ícone (como no conceito)
-    local az = c.azaathStyle
-    if az and not harmful then edge:SetColorTexture(0.62, 0.58, 0.50, 1) end
     local bg = b:CreateTexture(nil, "BACKGROUND", nil, -1)
-    bg:SetPoint("TOPLEFT", b, "TOPLEFT", az and 2 or 1, az and -2 or -1)
-    bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", az and -2 or -1, az and 2 or 1)
-    bg:SetColorTexture(colors.dark[1], colors.dark[2], colors.dark[3], az and 1 or 0.8)
+    bg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    bg:SetColorTexture(colors.dark[1], colors.dark[2], colors.dark[3], 0.8)
 
     local icon = b:CreateTexture(nil, "ARTWORK")
-    local ii = az and 3 or 1
-    icon:SetPoint("TOPLEFT", b, "TOPLEFT", ii, -ii)
-    icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -ii, ii)
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     b:SetIcon(icon)
 
@@ -354,18 +350,12 @@ local function StyleNativeButton(c, b, harmful)
     texts:SetFrameLevel(level + 2)
 
     local timer = CreateText(texts, c.timeBelow and 10 or 9)
-    if az then
-        timer:SetFont(Azaath.media.fontCardR or Azaath.media.font, 13, "")
-        timer:SetShadowOffset(1, -1)
-        timer:SetShadowColor(0, 0, 0, 0.9)
-    end
     if c.timeBelow then
-        timer:SetPoint("TOP", b, "BOTTOM", 0, az and -3 or -2)
+        timer:SetPoint("TOP", b, "BOTTOM", 0, -2)
     else
         timer:SetPoint("TOP", b, "TOP", 0, -1)
     end
-    local cream = az and { 0.84, 0.84, 0.82 } or colors.cream
-    timer:SetTextColor(cream[1], cream[2], cream[3])
+    timer:SetTextColor(colors.cream[1], colors.cream[2], colors.cream[3])
     local fmt = TimeFormatter()
     if not (fmt and pcall(b.SetDurationText, b, timer, { textFormatter = fmt })) then
         timer:Hide()
@@ -645,10 +635,6 @@ local function CreateContainer(key, name, cfg, opts)
     local c = CreateFrame("Frame", name, opts.parent or Azaath.root)
     c:SetFrameStrata("LOW")
     local scale = (cfg.scale and cfg.scale > 0) and cfg.scale or 1
-    if (key == "playerBuffs" or key == "playerDebuffs") and Azaath.IsAzaath and Azaath.IsAzaath() then
-        local hud = Azaath.GetAzaathFrame and Azaath.GetAzaathFrame()
-        if hud then scale = hud:GetScale() end
-    end
     c:SetScale(scale)
     c:SetWidth(cfg.perRow * (cfg.size + cfg.spacing) - cfg.spacing)
     c:SetHeight(cfg.size)
@@ -792,10 +778,6 @@ local function RefreshContainerGeometry(c)
     local spacing = cfg.spacing or 4
     local perRow = cfg.perRow or 10
     local scale = (cfg.scale and cfg.scale > 0) and cfg.scale or 1
-    if (c.key == "playerBuffs" or c.key == "playerDebuffs") and Azaath.IsAzaath and Azaath.IsAzaath() then
-        local hud = Azaath.GetAzaathFrame and Azaath.GetAzaathFrame()
-        if hud then scale = hud:GetScale() end
-    end
     c:SetScale(scale)
     c:SetWidth(perRow * (size + spacing) - spacing)
     c:SetHeight(size)
@@ -825,7 +807,6 @@ function M:ApplyLayout()
             y = minimap and 0 or (cfg.offsetY or -52),
             growX = -1, growY = -1, timeBelow = true, spiral = false,
             timePlate = Azaath.IsHudLayout and Azaath.IsHudLayout() or nil,
-            azaathStyle = Azaath.IsAzaath and Azaath.IsAzaath() or nil,
             weapon = cfg.weaponEnchants, cancelable = true,
             tooltipAnchor = "ANCHOR_BOTTOMLEFT",
         })
@@ -836,7 +817,6 @@ function M:ApplyLayout()
         c.cfg = cfg
         c.weapon = cfg.weaponEnchants
         c.timePlate = Azaath.IsHudLayout and Azaath.IsHudLayout() or nil
-        c.azaathStyle = Azaath.IsAzaath and Azaath.IsAzaath() or nil
         weaponContainer = cfg.weaponEnchants and c or nil
         if not (cfg.enabled and playerAurasAllowed) then
             c:Hide()
@@ -847,14 +827,9 @@ function M:ApplyLayout()
             local minimap = _G.AzaathUIMinimap
             local pf = _G.AzaathUIPlayer
             local hudAnchor = Azaath.IsHudLayout and Azaath.IsHudLayout() and pf and pf:IsShown() and pf
-            local azaath = Azaath.AzaathAnchor and Azaath.AzaathAnchor("buffs")
-            c.centered = (hudAnchor and not azaath) and true or nil
+            c.centered = hudAnchor and true or nil
             c.laidOut = nil
-            if azaath then
-                -- Azaath: fileira da esquerda para a direita sobre a moldura central (presa à HUD)
-                c.point, c.growX, c.growY = "BOTTOMLEFT", 1, 1
-                c:SetPoint("BOTTOMLEFT", azaath, "BOTTOMLEFT", 0, 0)
-            elseif hudAnchor then
+            if hudAnchor then
                 -- HUD Azaath: fileira centralizada logo acima da placa de vida/recurso
                 c:SetPoint("BOTTOM", hudAnchor, "TOP", cfg.offsetX or 0, 10 + TIME_ROW + (cfg.offsetY or 0))
             elseif Azaath.IsBDO and Azaath.IsBDO() then
@@ -890,7 +865,6 @@ function M:ApplyLayout()
             y = anchor and (8 + TIME_ROW) or 250,
             centered = true, timeBelow = true, spiral = true,
             timePlate = Azaath.IsHudLayout and Azaath.IsHudLayout() or nil,
-            azaathStyle = Azaath.IsAzaath and Azaath.IsAzaath() or nil,
             tooltipAnchor = "ANCHOR_TOP",
         })
     end
@@ -899,7 +873,6 @@ function M:ApplyLayout()
         local cfg = db.playerDebuffs
         c.cfg = cfg
         c.timePlate = Azaath.IsHudLayout and Azaath.IsHudLayout() or nil
-        c.azaathStyle = Azaath.IsAzaath and Azaath.IsAzaath() or nil
         if not (cfg.enabled and playerAurasAllowed) then
             c:Hide()
         else
@@ -909,14 +882,9 @@ function M:ApplyLayout()
             local pf = _G.AzaathUIPlayer
             local anchor = _G.AzaathUICastBarPlayer or (pf and pf:IsShown() and pf)
             local hudAnchor = Azaath.IsHudLayout and Azaath.IsHudLayout() and pf and pf:IsShown() and pf
-            local azaath = Azaath.AzaathAnchor and Azaath.AzaathAnchor("debuffs")
-            c.centeredDown = (hudAnchor and not azaath) and true or nil
+            c.centeredDown = hudAnchor and true or nil
             c.laidOut = nil
-            if azaath then
-                -- Azaath: à direita da crista central, crescendo para a direita (presa à HUD)
-                c.point, c.growX, c.growY = "BOTTOMLEFT", 1, 1
-                c:SetPoint("BOTTOMLEFT", azaath, "BOTTOMLEFT", 0, 0)
-            elseif hudAnchor then
+            if hudAnchor then
                 -- HUD Azaath: fileira centralizada abaixo do losango de nível/XP, crescendo para baixo
                 c:SetPoint("TOP", hudAnchor, "BOTTOM", cfg.offsetX or 0, -40 + (cfg.offsetY or 0))
             elseif anchor then

@@ -1,0 +1,61 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+@font-face{font-family:cinzel;src:url("file:///D:/ProjectAzaath/AzaathUI/Media/Fonts/Cinzel-Regular.ttf")}
+@font-face{font-family:cinzelB;src:url("file:///D:/ProjectAzaath/AzaathUI/Media/Fonts/Cinzel-Bold.ttf")}
+@font-face{font-family:body;src:url("file:///D:/ProjectAzaath/AzaathUI/Media/Fonts/NotoSans-Medium.ttf")}
+@font-face{font-family:seg;src:url("file:///D:/ProjectAzaath/AzaathUI/Media/Fonts/SegoeUI-Regular.ttf")}
+body{background:#05090f;color:#dbe6f2;font-family:body;-webkit-font-smoothing:antialiased}
+.stage{position:relative;overflow:hidden;
+  background:
+    radial-gradient(90% 70% at 50% -10%,rgba(56,110,150,.16),transparent 60%),
+    radial-gradient(70% 60% at 50% 110%,rgba(30,70,110,.14),transparent 60%),
+    linear-gradient(180deg,#070d15,#04080d);
+}
+.kick{font-family:cinzel;font-size:11px;letter-spacing:3.4px;color:#c9a86a}
+.h1{font-family:cinzelB;font-size:26px;letter-spacing:1.4px;color:#f3f8fe;margin-top:4px}
+.sub{font-family:seg;font-size:12.5px;color:#8ea3b6;margin-top:6px;line-height:18px}
+.hr{height:1px;background:linear-gradient(90deg,transparent,rgba(190,215,235,.28),transparent)}
+.cap{font-family:cinzel;font-size:10.5px;letter-spacing:2.2px;color:#d9c08a;text-align:center}
+.cap2{font-family:seg;font-size:11.5px;color:#8ea3b6;text-align:center;line-height:16px;margin-top:4px}
+.num{position:absolute;width:19px;height:19px;border-radius:50%;border:1px solid rgba(150,225,255,.85);
+  background:#06121c;color:#cdf3ff;font-family:cinzelB;font-size:10px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 10px rgba(90,200,255,.5),0 0 2px #000;z-index:5}
+.leg{display:flex;gap:9px;align-items:flex-start;margin-bottom:11px}
+.leg .n{flex:0 0 19px;width:19px;height:19px;border-radius:50%;border:1px solid rgba(150,225,255,.7);
+  color:#cdf3ff;font-family:cinzelB;font-size:10px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.leg .t{font-family:seg;font-size:11.8px;line-height:17px;color:#b9c9d8}
+.leg .t b{color:#f2f8fe;font-weight:600}
+.fx{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+.fx .d{flex:0 0 5px;width:5px;height:5px;margin-top:6px;transform:rotate(45deg);background:#7fe6ff;box-shadow:0 0 6px #7fe6ff}
+.fx .t{font-family:seg;font-size:11.6px;line-height:17px;color:#a9bccd}
+.fx .t b{color:#e8f4fc;font-weight:600}
+
+html,body{width:1150px;height:930px;overflow:hidden}</style></head>
+<body><div class="stage" style="width:1150px;height:930px">
+<div style="padding:30px 40px 0">
+  <div class="kick">CARD DE DETALHES &middot; V2</div>
+  <div class="h1" style="font-size:24px">O QUE MUDOU, PONTO A PONTO</div>
+</div>
+<div style="position:absolute;left:40px;top:112px;width:400px;height:769px">
+  <img src="file:///D:/ProjectAzaath/tools/card-concept/v2/card-progresso.png" style="display:block;width:400px;height:769px;filter:drop-shadow(0 8px 30px rgba(0,0,0,.6))">
+  <div class="num" style="left:30px;top:141px">1</div><div class="num" style="left:372px;top:174px">2</div><div class="num" style="left:372px;top:222px">3</div><div class="num" style="left:25px;top:300px">4</div><div class="num" style="left:374px;top:306px">5</div><div class="num" style="left:10px;top:420px">6</div><div class="num" style="left:374px;top:505px">7</div><div class="num" style="left:150px;top:583px">8</div><div class="num" style="left:374px;top:645px">9</div><div class="num" style="left:10px;top:719px">10</div>
+</div>
+<div style="position:absolute;left:486px;top:112px;right:40px">
+  <div class="leg"><div class="n">1</div><div class="t"><b>Placa de contexto</b> &mdash; senda e círculo numa linha só, com filete dourado dos dois lados.</div></div>
+  <div class="leg"><div class="n">2</div><div class="t"><b>Nome em 19 px</b> (antes 14 px), Cinzel, com brilho ciano suave: é o primeiro ponto de leitura.</div></div>
+  <div class="leg"><div class="n">3</div><div class="t"><b>Estado em uma linha</b> &mdash; a cor já diz a ação: ciano = pode infundir, ouro = máximo, vermelho = bloqueado (aí os requisitos entram em bloco próprio).</div></div>
+  <div class="leg"><div class="n">4</div><div class="t"><b>Emblema + grau lado a lado</b> &mdash; recupera ~90 px de altura que antes viravam espaço vazio.</div></div>
+  <div class="leg"><div class="n">5</div><div class="t"><b>Pips maiores</b> (10 px) com prévia: dourado = grau atual, ciano = ponto da prévia, tracejado = próximo grau; ao lado, “Grau 3/5”, o tipo e o custo.</div></div>
+  <div class="leg"><div class="n">6</div><div class="t"><b>Corpo em 14 px</b>, alinhado à esquerda, com números em destaque &mdash; o motivo principal da mudança.</div></div>
+  <div class="leg"><div class="n">7</div><div class="t"><b>“Próximo grau” em seção própria</b>, separada por régua com losango: comparar agora &times; depois sem reler o texto.</div></div>
+  <div class="leg"><div class="n">8</div><div class="t"><b>Atalho discreto</b> acima do botão: clique esquerdo infunde, direito devolve o ponto.</div></div>
+  <div class="leg"><div class="n">9</div><div class="t"><b>Ação principal grande</b> (47 px de altura), com cristais nas pontas e na cor do estado.</div></div>
+  <div class="leg"><div class="n">10</div><div class="t"><b>Purificar / Selar dentro do card</b>, discretos no rodapé &mdash; somem os dois botões soltos embaixo.</div></div>
+  <div class="hr" style="margin:12px 0 11px"></div>
+  <div class="kick" style="font-size:9.5px;letter-spacing:2.6px;margin-bottom:9px">EFEITOS PLANEJADOS</div>
+  <div class="fx"><i class="d"></i><div class="t"><b>Varredura de luz</b> diagonal a cada ~9 s, mais um clarão curto ao trocar de talento.</div></div>
+  <div class="fx"><i class="d"></i><div class="t"><b>Runas do emblema</b> pulsando e girando devagar, na cor da senda.</div></div>
+  <div class="fx"><i class="d"></i><div class="t"><b>Losangos acesos em sequência</b> ao infundir, com clarão no emblema.</div></div>
+  <div class="fx"><i class="d"></i><div class="t"><b>Botão com cristais que acendem</b> no hover e ondulação no clique.</div></div>
+  <div class="fx"><i class="d"></i><div class="t"><b>Moldura que respira</b> na cor do estado (ciano/ouro/vermelho) e tremor curto ao tentar algo bloqueado.</div></div>
+</div></div></body></html>

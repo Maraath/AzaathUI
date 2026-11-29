@@ -25,16 +25,17 @@ local Tr = U.Tr
 -- aplicação ao vivo (Options.lua)
 local A = U.Apply
 local ApplyCompass, ApplyExperience, ApplyUnitFrames = A.Compass, A.Experience, A.UnitFrames
+local ApplyPetFrame, ApplyAmmoFrame, ApplyBlizzPlayer = A.PetFrame, A.AmmoFrame, A.BlizzPlayer
 local ApplyActionBars, ApplyStancePet, ApplyMicroMenu = A.ActionBars, A.StancePet, A.MicroMenu
 local ApplyCastBar, ApplyAuras, ApplyParty = A.CastBar, A.Auras, A.Party
 local ApplyQuestTracker, ApplyMinimap, ApplyDialog = A.QuestTracker, A.Minimap, A.Dialog
-local ApplyLoot, ApplyLootFeed, ApplyAzaathHUD, ApplyBDOHUD = A.Loot, A.LootFeed, A.AzaathHUD, A.BDOHUD
+local ApplyLoot, ApplyLootFeed, ApplyBDOHUD = A.Loot, A.LootFeed, A.BDOHUD
 
 
 --------------------------------------------------------------------------------
 -- MODO DE EDIÇÃO VISUAL (Mover, Redimensionar ◢, Roda = Escala, Inspetor)
 --------------------------------------------------------------------------------
-local editorFrame, gridFrame, inspectorFrame
+local editorFrame, gridFrame, inspectorFrame, barPanel
 local handles = {}
 local selectedElem = nil
 
@@ -74,56 +75,202 @@ local function ResetPath(path)
     end
 end
 
-local EDITOR_ELEMENTS = {
-    {
-        key = "azaathHUD",
-        frameName = "AzaathUIAzaath",
-        label = "HUD Azaath Reforged (Vida)",
-        scaleOnResize = true,
+-- A barra Blizzard pode ser editada de dois jeitos: acoplada (uma peça só,
+-- como sempre foi) ou com os módulos soltos (barra 1, 2, 3, 4, micromenu e
+-- bolsas), cada um arrastável como nas outras skins.
+local function BlizzDetached()
+    local BB = Azaath.BlizzBar
+    return (BB and BB.IsDetached and BB.IsDetached()) or false
+end
+
+local function BarGapFor(sz)
+    return (sz <= 36) and max(3, floor(sz / 6 + 0.5)) or 6
+end
+
+-- Elemento de edição de uma barra de ação (1 a 4). O tamanho mostrado no
+-- Modo de Edição respeita a orientação: horizontal conta botões por linha,
+-- vertical conta botões por fileira (coluna).
+local function BarElement(id)
+    local function Cfg() return Azaath.db.actionbars["bar" .. id] or {} end
+    local function DetachedBar()
+        return id >= 2 and BlizzDetached()
+    end
+    local function PerLine(ab)
+        local b = ab["bar" .. id] or {}
+        local fallback = 6
+        if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
+            fallback = (ab.blizzCols and ab.blizzCols > 0) and ab.blizzCols or 12
+        end
+        return math.min(12, (b.cols and b.cols > 0) and b.cols or fallback)
+    end
+    local function DefaultSize(ab)
+        if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
+            return (ab.blizzBtnSize and ab.blizzBtnSize > 0) and ab.blizzBtnSize or 36
+        end
+        return (id == 1) and (ab.buttonSize or 46) or (ab.smallSize or 36)
+    end
+    -- Medidas da barra solta no layout Blizzard (tamanho/colunas dela).
+    local function BlizzSize()
+        local ab = Azaath.db.actionbars
+        local b = ab["bar" .. id] or {}
+        local L = Azaath.BlizzBar and Azaath.BlizzBar.ComputeLayout
+            and Azaath.BlizzBar.ComputeLayout(ab) or {}
+        local sz = (b.buttonSize and b.buttonSize > 0) and b.buttonSize or ((L.btnSz) or 36)
+        local cols = (b.cols and b.cols > 0) and math.min(12, b.cols) or ((L.cols) or 12)
+        local gap = BarGapFor(sz)
+        local rows = math.ceil(12 / cols)
+        return cols * sz + (cols - 1) * gap, rows * sz + (rows - 1) * gap, sz, cols, gap
+    end
+    return {
+        key = "actionBar" .. id,
+        frameName = "AzaathUIBar" .. id,
+        label = "Barra de Ação " .. id,
         point = "BOTTOM",
         getPos = function()
-            local az = Azaath.db.azaath or {}
-            return az.offsetX or 0, az.offsetY or 10
+            local b = Cfg()
+            if DetachedBar() and not b.customPos then
+                local f = _G["AzaathUIBar" .. id]
+                if f and Azaath.BlizzBar and Azaath.BlizzBar.GetRootOffset then
+                    return Azaath.BlizzBar.GetRootOffset(f)
+                end
+            end
+            return b.offsetX or 0, b.offsetY or 0
         end,
         setPos = function(x, y)
-            Azaath.db.azaath = Azaath.db.azaath or {}
-            Azaath.db.azaath.offsetX = x
-            Azaath.db.azaath.offsetY = y
+            local b = Azaath.db.actionbars["bar" .. id]
+            b.offsetX, b.offsetY = x, y
+            if DetachedBar() then b.customPos = true end
         end,
         getSize = function()
-            local A = Azaath.AZAATH
-            local bw = (A and A.pieces and A.pieces[2].w) or 476
-            local bh = (A and A.hud and A.hud.h) or 178
-            local sc = (Azaath.db.azaath and Azaath.db.azaath.scale) or 1
-            return bw * sc, bh * sc
-        end,
-        setSize = function(w, h)
-            local A = Azaath.AZAATH
-            local bw = (A and A.pieces and A.pieces[2].w) or 476
-            local bh = (A and A.hud and A.hud.h) or 178
-            local sc = max(0.5, min(1.5, floor(max(w / bw, h / bh) * 20 + 0.5) / 20))
-            Azaath.db.azaath = Azaath.db.azaath or {}
-            Azaath.db.azaath.scale = sc
-        end,
-        isEnabled = function() return Azaath.IsAzaath and Azaath.IsAzaath() end,
-        minScale = 0.5,
-        maxScale = 1.5,
-        getScale = function() return (Azaath.db.azaath and Azaath.db.azaath.scale) or 1 end,
-        setScale = function(s)
-            Azaath.db.azaath = Azaath.db.azaath or {}
-            Azaath.db.azaath.scale = max(0.5, min(1.5, s))
-        end,
-        apply = ApplyAzaathHUD,
-        reset = function()
-            if Azaath.db.azaath then
-                local d = Azaath.defaults.azaath or {}
-                Azaath.db.azaath.scale = d.scale or 1
-                Azaath.db.azaath.offsetX = d.offsetX or 0
-                Azaath.db.azaath.offsetY = d.offsetY or 10
+            if DetachedBar() then
+                local w, h = BlizzSize()
+                return w, h
             end
-            ApplyAzaathHUD()
+            local ab = Azaath.db.actionbars
+            local b = ab["bar" .. id] or {}
+            local sz = (b.buttonSize and b.buttonSize > 0) and b.buttonSize or DefaultSize(ab)
+            local sp = ab.spacing or 6
+            local per = PerLine(ab)
+            local vertical = ab.orientation == "vertical"
+            local nCols = vertical and math.ceil(12 / per) or per
+            local nRows = vertical and per or math.ceil(12 / per)
+            return nCols * sz + (nCols - 1) * sp, nRows * (sz + sp + 21) - sp
         end,
-    },
+        setSize = function(w)
+            if DetachedBar() then
+                local _, _, _, cols, gap = BlizzSize()
+                local b = Azaath.db.actionbars["bar" .. id]
+                b.buttonSize = max(24, min(64, floor((w - (cols - 1) * gap) / cols + 0.5)))
+                return
+            end
+            local ab = Azaath.db.actionbars
+            local b = ab["bar" .. id]
+            local sp = ab.spacing or 6
+            local per = PerLine(ab)
+            local vertical = ab.orientation == "vertical"
+            local nCols = vertical and math.ceil(12 / per) or per
+            b.buttonSize = max(12, min(64, floor((w - (nCols - 1) * sp) / nCols + 0.5)))
+        end,
+        isEnabled = function()
+            local ab = Azaath.db.actionbars
+            if not (ab and ab.enabled and Azaath.HideBlizzOn("actionBars") and (ab.bars or 3) >= id) then
+                return false
+            end
+            if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
+                return DetachedBar()
+            end
+            return true
+        end,
+        wSpec = { label = "Tamanho dos Botões", min = 12, max = 64, step = 1,
+                  get = function()
+                      local ab = Azaath.db.actionbars
+                      local b = ab["bar" .. id] or {}
+                      return (b.buttonSize and b.buttonSize > 0) and b.buttonSize or DefaultSize(ab)
+                  end,
+                  set = function(v) Azaath.db.actionbars["bar" .. id].buttonSize = v end },
+        extraSpec = { label = "Botões por linha ou fileira", min = 1, max = 12, step = 1,
+                      get = function() return PerLine(Azaath.db.actionbars) end,
+                      set = function(v) Azaath.db.actionbars["bar" .. id].cols = v end },
+        getScale = function()
+            local ab = Azaath.db.actionbars
+            local b = Cfg()
+            if DetachedBar() and not b.scaleCustom then
+                return (ab.scale and ab.scale > 0) and ab.scale or 1
+            end
+            local s = b.scale
+            if not s or s <= 0 then s = ab.scale or 1 end
+            return s
+        end,
+        setScale = function(s)
+            local b = Azaath.db.actionbars["bar" .. id]
+            b.scale = s
+            if DetachedBar() then b.scaleCustom = true end
+        end,
+        apply = ApplyActionBars,
+        reset = function() ResetPath("actionbars.bar" .. id); ApplyActionBars() end,
+    }
+end
+
+-- Elementos dos módulos soltos da barra Blizzard (micromenu e bolsas). Cada
+-- um se move como um bloco único, com escala própria.
+local function BlizzUtilityElement(key, frameName, label, sizeKey)
+    local function Cfg()
+        local ab = Azaath.db.actionbars
+        local c = ab[key]
+        if type(c) ~= "table" then c = {}; ab[key] = c end
+        return c
+    end
+    local baseW, baseH = 269, 33
+    if Azaath.BlizzBar and Azaath.BlizzBar.GetUtilitySize then
+        baseW, baseH = Azaath.BlizzBar.GetUtilitySize(sizeKey)
+    end
+    return {
+        key = key,
+        frameName = frameName,
+        label = label,
+        point = "BOTTOM",
+        noResize = true,
+        getPos = function()
+            local c = Cfg()
+            if c.customPos then return c.offsetX or 0, c.offsetY or 0 end
+            local f = _G[frameName]
+            if f and Azaath.BlizzBar and Azaath.BlizzBar.GetRootOffset then
+                return Azaath.BlizzBar.GetRootOffset(f)
+            end
+            return 0, 0
+        end,
+        setPos = function(x, y)
+            local c = Cfg()
+            c.offsetX, c.offsetY = x, y
+            c.customPos = true
+        end,
+        getSize = function() return baseW, baseH end,
+        getScale = function()
+            local c = Cfg()
+            if c.scaleCustom and c.scale and c.scale > 0 then return c.scale end
+            local ab = Azaath.db.actionbars
+            return (ab.scale and ab.scale > 0) and ab.scale or 1
+        end,
+        setScale = function(s)
+            local c = Cfg()
+            c.scale = s
+            c.scaleCustom = true
+        end,
+        isEnabled = function()
+            local ab = Azaath.db.actionbars
+            return ab and ab.enabled and Azaath.HideBlizzOn("actionBars")
+                and Azaath.IsBlizzBars and Azaath.IsBlizzBars() and BlizzDetached()
+        end,
+        apply = ApplyActionBars,
+        reset = function()
+            Azaath.db.actionbars[key] = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, customPos = false }
+            ApplyActionBars()
+        end,
+    }
+end
+
+
+local EDITOR_ELEMENTS = {
     {
         key = "bdoHUD",
         frameName = "AzaathUIBDO",
@@ -179,8 +326,8 @@ local EDITOR_ELEMENTS = {
         label = "Barra de Experiência (XP)",
         isEnabled = function()
             return Azaath.db.experience and Azaath.db.experience.enabled
-                and not (Azaath.IsAzaath and Azaath.IsAzaath())
                 and not (Azaath.IsBDO and Azaath.IsBDO())
+                and not (Azaath.IsBlizzBars and Azaath.IsBlizzBars())
         end,
         point = "BOTTOM",
         getPos = function() return Azaath.db.experience.offsetX or 0, Azaath.db.experience.offsetY or 6 end,
@@ -254,13 +401,64 @@ local EDITOR_ELEMENTS = {
         reset = function() ResetPath("compass"); ApplyCompass() end,
     },
     {
+        key = "blizzPlayer",
+        frameName = "AzaathUIBlizzPlayer",
+        label = "Quadro Blizzard (Jogador)",
+        scaleOnResize = true,
+        point = "TOPLEFT",
+        getPos = function()
+            local bp = Azaath.db.unitframes and Azaath.db.unitframes.blizzPlayer or {}
+            return bp.offsetX or 18, bp.offsetY or -12
+        end,
+        setPos = function(x, y)
+            Azaath.db.unitframes.blizzPlayer = Azaath.db.unitframes.blizzPlayer or {}
+            Azaath.db.unitframes.blizzPlayer.offsetX = x
+            Azaath.db.unitframes.blizzPlayer.offsetY = y
+        end,
+        getSize = function()
+            local bp = Azaath.db.unitframes and Azaath.db.unitframes.blizzPlayer or {}
+            local sc = (bp.scale and bp.scale > 0) and bp.scale or 1
+            local mode = bp.border or "paladin"
+            local pal = mode == "paladin" or (mode == "auto" and select(2, UnitClass("player")) == "PALADIN")
+            local w, h = pal and 297 or 232, pal and 148 or 100
+            return w * sc, h * sc
+        end,
+        setSize = function(w, h)
+            local bp = Azaath.db.unitframes and Azaath.db.unitframes.blizzPlayer or {}
+            local mode = bp.border or "paladin"
+            local pal = mode == "paladin" or (mode == "auto" and select(2, UnitClass("player")) == "PALADIN")
+            local bw, bh = pal and 297 or 232, pal and 148 or 100
+            local sc = max(0.5, min(2.0, floor(max(w / bw, h / bh) * 20 + 0.5) / 20))
+            Azaath.db.unitframes.blizzPlayer = Azaath.db.unitframes.blizzPlayer or {}
+            Azaath.db.unitframes.blizzPlayer.scale = sc
+        end,
+        isEnabled = function()
+            local p = Azaath.db.unitframes and Azaath.db.unitframes.player
+            return Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() and (not p or p.enabled ~= false)
+        end,
+        minScale = 0.5,
+        maxScale = 2.0,
+        getScale = function()
+            local bp = Azaath.db.unitframes and Azaath.db.unitframes.blizzPlayer
+            return (bp and bp.scale) or 1
+        end,
+        setScale = function(s)
+            Azaath.db.unitframes.blizzPlayer = Azaath.db.unitframes.blizzPlayer or {}
+            Azaath.db.unitframes.blizzPlayer.scale = max(0.5, min(2.0, s))
+        end,
+        apply = ApplyBlizzPlayer,
+        reset = function()
+            ResetPath("unitframes.blizzPlayer")
+            ApplyBlizzPlayer()
+        end,
+    },
+    {
         key = "playerFrame",
         frameName = "AzaathUIPlayer",
         label = "Vida e Mana (Jogador)",
         isEnabled = function()
             local p = Azaath.db.unitframes and Azaath.db.unitframes.player
             return p and p.enabled and not Azaath.IsBlizzSkin()
-                and not (Azaath.IsAzaath and Azaath.IsAzaath())
                 and not (Azaath.IsBDO and Azaath.IsBDO())
         end,
         point = "BOTTOM",
@@ -353,6 +551,112 @@ local EDITOR_ELEMENTS = {
         end,
     },
     {
+        key = "petFrame",
+        frameName = "AzaathUIPet",
+        label = "Quadro do Pet",
+        isEnabled = function()
+            return Azaath.PetFrameOn and Azaath.PetFrameOn()
+        end,
+        scaleOnResize = function() return Azaath.IsBDO and Azaath.IsBDO() end,
+        getPoint = function() return (Azaath.IsBDO and Azaath.IsBDO()) and "TOPLEFT" or "BOTTOM" end,
+        getPos = function()
+            local p = Azaath.db.unitframes.pet or {}
+            if Azaath.IsBDO and Azaath.IsBDO() then
+                return (p.offsetX ~= nil) and p.offsetX or 122, (p.offsetY ~= nil) and p.offsetY or -100
+            end
+            return (p.offsetX ~= nil) and p.offsetX or 270, (p.offsetY ~= nil) and p.offsetY or 226
+        end,
+        setPos = function(x, y)
+            local p = Azaath.db.unitframes.pet
+            p.offsetX = x
+            p.offsetY = y
+        end,
+        getSize = function()
+            local p = Azaath.db.unitframes.pet or {}
+            if Azaath.IsBDO and Azaath.IsBDO() and Azaath.BDO then
+                local sc = (p.scale and p.scale > 0) and p.scale or 1
+                return Azaath.BDO.hud.w * 0.58 * sc, Azaath.BDO.hud.h * 0.58 * sc
+            end
+            local ph = p.powerHeight or 5
+            local barsH = (p.healthHeight or 14) + (ph > 0 and (ph + 1) or 0)
+            return (p.width or 180), 16 + barsH
+        end,
+        setSize = function(w, h)
+            local p = Azaath.db.unitframes.pet
+            if Azaath.IsBDO and Azaath.IsBDO() and Azaath.BDO then
+                local bw, bh = Azaath.BDO.hud.w * 0.58, Azaath.BDO.hud.h * 0.58
+                p.scale = max(0.5, min(2.5, floor(max(w / bw, h / bh) * 20 + 0.5) / 20))
+                return
+            end
+            local ph = p.powerHeight or 5
+            p.width = max(120, min(400, floor(w + 0.5)))
+            p.healthHeight = max(6, min(30, floor(h - 16 - (ph > 0 and (ph + 1) or 0) + 0.5)))
+        end,
+        wSpec = { label = "Largura", min = 120, max = 400, step = 5,
+                  isEnabled = function() return not (Azaath.IsBDO and Azaath.IsBDO()) end,
+                  get = function() return Azaath.db.unitframes.pet.width or 180 end,
+                  set = function(v) Azaath.db.unitframes.pet.width = v end },
+        hSpec = { label = "Altura da Vida", min = 6, max = 30, step = 1,
+                  isEnabled = function() return not (Azaath.IsBDO and Azaath.IsBDO()) end,
+                  get = function() return Azaath.db.unitframes.pet.healthHeight or 14 end,
+                  set = function(v) Azaath.db.unitframes.pet.healthHeight = v end },
+        extraSpec = { label = "Altura do Recurso (Pet)", min = 0, max = 16, step = 1,
+                      isEnabled = function() return not (Azaath.IsBDO and Azaath.IsBDO()) end,
+                      get = function() return Azaath.db.unitframes.pet.powerHeight or 5 end,
+                      set = function(v) Azaath.db.unitframes.pet.powerHeight = v end },
+        getScale = function() return Azaath.db.unitframes.pet.scale or 1 end,
+        setScale = function(s) Azaath.db.unitframes.pet.scale = s end,
+        apply = ApplyPetFrame,
+        reset = function()
+            ResetPath("unitframes.pet")
+            if Azaath.IsBDO and Azaath.IsBDO() then
+                Azaath.db.unitframes.pet.offsetX = 122
+                Azaath.db.unitframes.pet.offsetY = -100
+            end
+            ApplyPetFrame()
+        end,
+    },
+    {
+        key = "ammoFrame",
+        frameName = "AzaathUIAmmo",
+        label = "Contador de Munições",
+        isEnabled = function()
+            return Azaath.db.ammo and Azaath.db.ammo.enabled
+        end,
+        point = "BOTTOM",
+        getPos = function()
+            local am = Azaath.db.ammo or {}
+            return (am.offsetX ~= nil) and am.offsetX or 136, (am.offsetY ~= nil) and am.offsetY or 226
+        end,
+        setPos = function(x, y)
+            Azaath.db.ammo.offsetX = x
+            Azaath.db.ammo.offsetY = y
+        end,
+        getSize = function()
+            local sz = (Azaath.db.ammo and Azaath.db.ammo.size) or 44
+            local fontSize = max(9, floor(sz * 0.25 + 0.5))
+            local pillH = fontSize + 6
+            return sz, sz + pillH - floor(sz * 0.16 + 0.5)
+        end,
+        setSize = function(w, h)
+            local sz = max(28, min(72, floor(max(w, h * 0.85) + 0.5)))
+            Azaath.db.ammo.size = sz
+        end,
+        wSpec = { label = "Tamanho do Ícone", min = 28, max = 72, step = 1,
+                  get = function() return (Azaath.db.ammo and Azaath.db.ammo.size) or 44 end,
+                  set = function(v) Azaath.db.ammo.size = v end },
+        extraSpec = { label = "Alerta de Munição Baixa", min = 0, max = 200, step = 5,
+                      get = function() return (Azaath.db.ammo and Azaath.db.ammo.lowThreshold) or 50 end,
+                      set = function(v) Azaath.db.ammo.lowThreshold = v end },
+        getScale = function() return (Azaath.db.ammo and Azaath.db.ammo.scale) or 1 end,
+        setScale = function(s) Azaath.db.ammo.scale = s end,
+        apply = ApplyAmmoFrame,
+        reset = function()
+            ResetPath("ammo")
+            ApplyAmmoFrame()
+        end,
+    },
+    {
         key = "playerCastBar",
         frameName = "AzaathUICastBarPlayer",
         label = "Conjuração (Jogador)",
@@ -437,174 +741,90 @@ local EDITOR_ELEMENTS = {
         reset = function() ResetPath("castbar.target"); ApplyCastBar() end,
     },
     {
-        key = "actionBar1",
-        frameName = "AzaathUIBar1",
-        label = "Barra de Ação 1",
+        key = "blizzMainBar",
+        frameName = "AzaathUIBlizzMainBar",
+        label = "Barra Blizzard (Completa)",
+        getLabel = function()
+            if BlizzDetached() then return "Barra 1 + Arte (Blizzard)" end
+            return "Barra Blizzard (Completa)"
+        end,
         point = "BOTTOM",
         getPos = function()
-            local b1 = Azaath.db.actionbars.bar1 or {}
+            local b1 = Azaath.db.actionbars and Azaath.db.actionbars.bar1 or {}
             return b1.offsetX or 0, b1.offsetY or 0
         end,
         setPos = function(x, y)
-            local b1 = Azaath.db.actionbars.bar1
-            b1.customPos = false
-            b1.offsetX = x
-            b1.offsetY = y
+            Azaath.db.actionbars.bar1 = Azaath.db.actionbars.bar1 or {}
+            Azaath.db.actionbars.bar1.customPos = false
+            Azaath.db.actionbars.bar1.offsetX = x
+            Azaath.db.actionbars.bar1.offsetY = y
         end,
         getSize = function()
-            local ab = Azaath.db.actionbars
-            local b1 = ab.bar1 or {}
-            local sz = (b1.buttonSize and b1.buttonSize > 0) and b1.buttonSize or (ab.buttonSize or 42)
-            local sp = ab.spacing or 6
-            local cols = (b1.cols and b1.cols > 0) and b1.cols or ((Azaath.IsSixCols(ab.layout)) and 6 or 12)
-            local rows = math.ceil(12 / cols)
-            local keyH = (Azaath.IsSixCols(ab.layout)) and 21 or 0
-            return cols * sz + (cols - 1) * sp, rows * (sz + sp + keyH) - sp
+            if Azaath.BlizzBar and Azaath.BlizzBar.GetSize then
+                return Azaath.BlizzBar.GetSize(Azaath.db.actionbars)
+            end
+            return 1024, 53
         end,
-        setSize = function(w)
+        setSize = function(w, h)
             local ab = Azaath.db.actionbars
-            local b1 = ab.bar1
-            local cols = (b1.cols and b1.cols > 0) and b1.cols or ((Azaath.IsSixCols(ab.layout)) and 6 or 12)
-            local sp = ab.spacing or 6
-            local sz = max(20, min(64, floor((w - (cols - 1) * sp) / cols + 0.5)))
-            b1.buttonSize = sz
+            local BB = Azaath.BlizzBar
+            local L = BB and BB.ComputeLayout and BB.ComputeLayout(ab)
+            local rows = (L and L.rows) or 1
+            local gap = (L and L.btnGap) or 6
+            local padBody = (h <= 55 and rows == 1) and 8 or 10
+            local padV = 9 + padBody + (rows - 1) * gap
+            ab.blizzBtnSize = max(24, min(64, floor((h - padV) / rows + 0.5)))
+            local L2 = BB and BB.ComputeLayout and BB.ComputeLayout(ab)
+            local minW = (L2 and L2.minW) or 480
+            ab.blizzWidth = max(minW, min(1400, floor(w + 0.5)))
         end,
+        wSpec = { label = "Largura", min = 480, max = 1400, step = 10,
+                  get = function()
+                      local BB = Azaath.BlizzBar
+                      local L = BB and BB.ComputeLayout and BB.ComputeLayout(Azaath.db.actionbars)
+                      return (L and L.mainW) or 1024
+                  end,
+                  set = function(v) Azaath.db.actionbars.blizzWidth = v end },
+        hSpec = { label = "Tamanho dos Botões", min = 24, max = 64, step = 1,
+                  get = function()
+                      local s = Azaath.db.actionbars and Azaath.db.actionbars.blizzBtnSize
+                      return (s and s > 0) and s or 36
+                  end,
+                  set = function(v) Azaath.db.actionbars.blizzBtnSize = v end },
+        extraSpec = { label = "Colunas (Botões por linha)", min = 4, max = 12, step = 1,
+                      get = function()
+                          local c = Azaath.db.actionbars and Azaath.db.actionbars.blizzCols
+                          return (c and c > 0) and c or 12
+                      end,
+                      set = function(v) Azaath.db.actionbars.blizzCols = v end },
         isEnabled = function()
             local ab = Azaath.db.actionbars
-            return ab and ab.enabled and Azaath.HideBlizzOn("actionBars") and (ab.bars or 3) >= 1
+            return Azaath.IsBlizzBars and Azaath.IsBlizzBars() and ab and ab.enabled and Azaath.HideBlizzOn("actionBars")
         end,
-        wSpec = { label = "Tamanho dos Botões", min = 20, max = 64, step = 1,
-                  get = function()
-                      local ab = Azaath.db.actionbars
-                      return (ab.bar1.buttonSize and ab.bar1.buttonSize > 0) and ab.bar1.buttonSize or (ab.buttonSize or 42)
-                  end,
-                  set = function(v) Azaath.db.actionbars.bar1.buttonSize = v end },
-        extraSpec = { label = "Colunas (Botões por linha)", min = 1, max = 12, step = 1,
-                      get = function()
-                          local ab = Azaath.db.actionbars
-                          return (ab.bar1.cols and ab.bar1.cols > 0) and ab.bar1.cols or ((Azaath.IsSixCols(ab.layout)) and 6 or 12)
-                      end,
-                      set = function(v) Azaath.db.actionbars.bar1.cols = v end },
-        getScale = function() return Azaath.db.actionbars.bar1.scale or 1 end,
-        setScale = function(s) Azaath.db.actionbars.bar1.scale = s end,
+        minScale = 0.5,
+        maxScale = 2.0,
+        getScale = function() return (Azaath.db.actionbars and Azaath.db.actionbars.scale) or 1 end,
+        setScale = function(s)
+            Azaath.db.actionbars.scale = max(0.5, min(2.0, s))
+        end,
         apply = ApplyActionBars,
-        reset = function() ResetPath("actionbars.bar1"); ApplyActionBars() end,
+        reset = function()
+            local d = Azaath.defaults.actionbars or {}
+            local ab = Azaath.db.actionbars
+            ab.scale = d.scale or 1
+            ab.blizzWidth = d.blizzWidth or 0
+            ab.blizzBtnSize = d.blizzBtnSize or 0
+            ab.blizzCols = d.blizzCols or 0
+            ResetPath("actionbars.bar1")
+            ApplyActionBars()
+        end,
     },
-    {
-        key = "actionBar2",
-        frameName = "AzaathUIBar2",
-        label = "Barra de Ação 2",
-        point = "BOTTOM",
-        getPos = function()
-            local b2 = Azaath.db.actionbars.bar2 or {}
-            return b2.offsetX or 0, b2.offsetY or 0
-        end,
-        setPos = function(x, y)
-            local b2 = Azaath.db.actionbars.bar2
-            b2.customPos = false
-            b2.offsetX = x
-            b2.offsetY = y
-        end,
-        getSize = function()
-            local ab = Azaath.db.actionbars
-            local b2 = ab.bar2 or {}
-            local defSz = (Azaath.IsSixCols(ab.layout)) and (ab.smallSize or 32) or (ab.buttonSize or 42)
-            local sz = (b2.buttonSize and b2.buttonSize > 0) and b2.buttonSize or defSz
-            local sp = ab.spacing or 6
-            local defCols = (Azaath.IsSixCols(ab.layout)) and 6 or 12
-            local cols = (b2.cols and b2.cols > 0) and b2.cols or defCols
-            local rows = math.ceil(12 / cols)
-            local keyH = (Azaath.IsSixCols(ab.layout)) and 21 or 0
-            return cols * sz + (cols - 1) * sp, rows * (sz + sp + keyH) - sp
-        end,
-        setSize = function(w)
-            local ab = Azaath.db.actionbars
-            local b2 = ab.bar2
-            local defCols = (Azaath.IsSixCols(ab.layout)) and 6 or 12
-            local cols = (b2.cols and b2.cols > 0) and b2.cols or defCols
-            local sp = ab.spacing or 6
-            b2.buttonSize = max(18, min(60, floor((w - (cols - 1) * sp) / cols + 0.5)))
-        end,
-        isEnabled = function()
-            local ab = Azaath.db.actionbars
-            return ab and ab.enabled and Azaath.HideBlizzOn("actionBars") and (ab.bars or 3) >= 2
-        end,
-        wSpec = { label = "Tamanho dos Botões", min = 18, max = 60, step = 1,
-                  get = function()
-                      local ab = Azaath.db.actionbars
-                      local defSz = (Azaath.IsSixCols(ab.layout)) and (ab.smallSize or 32) or (ab.buttonSize or 42)
-                      return (ab.bar2.buttonSize and ab.bar2.buttonSize > 0) and ab.bar2.buttonSize or defSz
-                  end,
-                  set = function(v) Azaath.db.actionbars.bar2.buttonSize = v end },
-        extraSpec = { label = "Colunas (Botões por linha)", min = 1, max = 12, step = 1,
-                      get = function()
-                          local ab = Azaath.db.actionbars
-                          return (ab.bar2.cols and ab.bar2.cols > 0) and ab.bar2.cols or ((Azaath.IsSixCols(ab.layout)) and 6 or 12)
-                      end,
-                      set = function(v) Azaath.db.actionbars.bar2.cols = v end },
-        getScale = function() return Azaath.db.actionbars.bar2.scale or 1 end,
-        setScale = function(s) Azaath.db.actionbars.bar2.scale = s end,
-        apply = ApplyActionBars,
-        reset = function() ResetPath("actionbars.bar2"); ApplyActionBars() end,
-    },
-    {
-        key = "actionBar3",
-        frameName = "AzaathUIBar3",
-        label = "Barra de Ação 3",
-        point = "BOTTOM",
-        getPos = function()
-            local b3 = Azaath.db.actionbars.bar3 or {}
-            return b3.offsetX or 0, b3.offsetY or 0
-        end,
-        setPos = function(x, y)
-            local b3 = Azaath.db.actionbars.bar3
-            b3.customPos = false
-            b3.offsetX = x
-            b3.offsetY = y
-        end,
-        getSize = function()
-            local ab = Azaath.db.actionbars
-            local b3 = ab.bar3 or {}
-            local defSz = (Azaath.IsSixCols(ab.layout)) and (ab.smallSize or 32) or (ab.buttonSize or 42)
-            local sz = (b3.buttonSize and b3.buttonSize > 0) and b3.buttonSize or defSz
-            local sp = ab.spacing or 6
-            local defCols = (Azaath.IsSixCols(ab.layout)) and 6 or 12
-            local cols = (b3.cols and b3.cols > 0) and b3.cols or defCols
-            local rows = math.ceil(12 / cols)
-            local keyH = (Azaath.IsSixCols(ab.layout)) and 21 or 0
-            return cols * sz + (cols - 1) * sp, rows * (sz + sp + keyH) - sp
-        end,
-        setSize = function(w)
-            local ab = Azaath.db.actionbars
-            local b3 = ab.bar3
-            local defCols = (Azaath.IsSixCols(ab.layout)) and 6 or 12
-            local cols = (b3.cols and b3.cols > 0) and b3.cols or defCols
-            local sp = ab.spacing or 6
-            b3.buttonSize = max(18, min(60, floor((w - (cols - 1) * sp) / cols + 0.5)))
-        end,
-        isEnabled = function()
-            local ab = Azaath.db.actionbars
-            return ab and ab.enabled and Azaath.HideBlizzOn("actionBars") and (ab.bars or 3) >= 3
-                and not (Azaath.IsReforgedBars and Azaath.IsReforgedBars()) -- na Reforged ela é a fileira de cima das faixas
-        end,
-        wSpec = { label = "Tamanho dos Botões", min = 18, max = 60, step = 1,
-                  get = function()
-                      local ab = Azaath.db.actionbars
-                      local defSz = (Azaath.IsSixCols(ab.layout)) and (ab.smallSize or 32) or (ab.buttonSize or 42)
-                      return (ab.bar3.buttonSize and ab.bar3.buttonSize > 0) and ab.bar3.buttonSize or defSz
-                  end,
-                  set = function(v) Azaath.db.actionbars.bar3.buttonSize = v end },
-        extraSpec = { label = "Colunas (Botões por linha)", min = 1, max = 12, step = 1,
-                      get = function()
-                          local ab = Azaath.db.actionbars
-                          return (ab.bar3.cols and ab.bar3.cols > 0) and ab.bar3.cols or ((Azaath.IsSixCols(ab.layout)) and 6 or 12)
-                      end,
-                      set = function(v) Azaath.db.actionbars.bar3.cols = v end },
-        getScale = function() return Azaath.db.actionbars.bar3.scale or 1 end,
-        setScale = function(s) Azaath.db.actionbars.bar3.scale = s end,
-        apply = ApplyActionBars,
-        reset = function() ResetPath("actionbars.bar3"); ApplyActionBars() end,
-    },
+    BarElement(1),
+    BarElement(2),
+    BarElement(3),
+    BarElement(4),
+    BlizzUtilityElement("blizzMicro", "AzaathUIBlizzMicroMenu", "Micromenu", "micro"),
+    BlizzUtilityElement("blizzBags", "AzaathUIBlizzBags", "Bolsas & Chaveiro", "bags"),
     {
         key = "bagButton",
         frameName = "AzaathUIBagButton",
@@ -629,6 +849,7 @@ local EDITOR_ELEMENTS = {
         isEnabled = function()
             local ab = Azaath.db.actionbars
             return ab and ab.enabled and Azaath.HideBlizzOn("actionBars") and ab.bagButton
+                and not (Azaath.IsBlizzBars and Azaath.IsBlizzBars())
         end,
         wSpec = { label = "Tamanho do Botão", min = 24, max = 72, step = 1,
                   get = function() return Azaath.db.actionbars.bag.size or 42 end,
@@ -670,7 +891,7 @@ local EDITOR_ELEMENTS = {
         end,
         isEnabled = function()
             local ab = Azaath.db.actionbars
-            return ab and ab.stance and ab.stance.enabled and Azaath.HideBlizzOn("actionBars") and not (Azaath.IsReforgedBars and Azaath.IsReforgedBars())
+            return ab and ab.stance and ab.stance.enabled and Azaath.HideBlizzOn("actionBars")
         end,
         wSpec = { label = "Tamanho dos Botões", min = 18, max = 52, step = 1,
                   get = function() return Azaath.db.actionbars.stance.buttonSize or 28 end,
@@ -750,7 +971,7 @@ local EDITOR_ELEMENTS = {
         label = "Buffs do Jogador",
         isEnabled = function()
             local au = Azaath.db.auras
-            return au and au.playerBuffs and au.playerBuffs.enabled and Azaath.db.hideBlizzard.buffs and not (Azaath.IsAzaath and Azaath.IsAzaath())
+            return au and au.playerBuffs and au.playerBuffs.enabled and Azaath.db.hideBlizzard.buffs
         end,
         point = "TOPRIGHT",
         getPos = function()
@@ -790,7 +1011,7 @@ local EDITOR_ELEMENTS = {
         label = "Debuffs do Jogador",
         isEnabled = function()
             local au = Azaath.db.auras
-            return au and au.playerDebuffs and au.playerDebuffs.enabled and Azaath.db.hideBlizzard.buffs and not (Azaath.IsAzaath and Azaath.IsAzaath())
+            return au and au.playerDebuffs and au.playerDebuffs.enabled and Azaath.db.hideBlizzard.buffs
         end,
         point = "BOTTOM",
         getPos = function()
@@ -1202,10 +1423,11 @@ local function SyncHandle(h)
     h:SetFrameLevel(lvl)
     if h.pill then h.pill:SetFrameLevel(lvl + 6) end
     if h.grip then h.grip:SetFrameLevel(lvl + 7) end
+    local label = (elem.getLabel and elem.getLabel()) or elem.label
     if active then
-        h.pillTxt:SetText(format("%s  |cffe0b159%dx%d|r · |cff8ec4ff%.2fx|r", Tr(elem.label), floor(w + 0.5), floor(ht + 0.5), sc))
+        h.pillTxt:SetText(format("%s  |cffe0b159%dx%d|r · |cff8ec4ff%.2fx|r", Tr(label), floor(w + 0.5), floor(ht + 0.5), sc))
     else
-        h.pillTxt:SetText(Tr(elem.label))
+        h.pillTxt:SetText(Tr(label))
     end
     local pw = (h.pillTxt:GetStringWidth() or 80) + 14
     h.pill:SetWidth(max(44, pw))
@@ -1268,9 +1490,14 @@ end
 local function SnapshotOthers(moved)
     local snap = {}
     local isTarget = moved and moved.key == "targetFrame"
+    local isBlizzBar = moved and moved.key == "blizzMainBar"
     for _, e in ipairs(EDITOR_ELEMENTS) do
+        local blizzModule = (e.key == "blizzMicro" or e.key == "blizzBags")
+            or (e.key:sub(1, 9) == "actionBar" and e.key ~= "actionBar1")
         if e ~= moved and e.getPos and e.setPos and e.apply
-            and not (isTarget and (e.key == "targetAuras" or e.key == "targetCastBar")) then
+            and (not e.isEnabled or e.isEnabled())
+            and not (isTarget and (e.key == "targetAuras" or e.key == "targetCastBar"))
+            and not (isBlizzBar and (e.key == "stanceBar" or e.key == "petBar" or blizzModule)) then
             local x, y = ElemCenter(e)
             if x then snap[e] = { x = x, y = y } end
         end
@@ -1441,7 +1668,7 @@ local function BuildInspector()
             return
         end
         local elem = selectedElem
-        title:SetText(Tr(elem.label))
+        title:SetText(Tr((elem.getLabel and elem.getLabel()) or elem.label))
         centerBtn.text:SetText(Tr("Centralizar X"))
         resetBtn.text:SetText(Tr("Resetar Elemento"))
 
@@ -1470,6 +1697,192 @@ local function BuildInspector()
 
         inspectorFrame:Show()
     end
+end
+
+--------------------------------------------------------------------------------
+-- Painel de barras do Modo de Edição: quantidade (1 a 4) e orientação.
+-- Fica preso ao editor para você ver o efeito na hora — o menu /azaath cobre
+-- a tela e não deixa acompanhar a mudança. Os botões por linha de cada barra
+-- ficam no Inspetor, ao clicar na barra.
+--------------------------------------------------------------------------------
+local function BarPanelButton(parent, label, width, onClick)
+    local b = CreateStyledButton(parent, label, width, onClick)
+    b:SetHeight(21)
+    local basePaint = b.Paint
+    b.Paint = function(hover)
+        basePaint(hover)
+        if b.selected and not hover then
+            local c = Azaath.colors
+            b:SetBackdropColor(c.accent[1] * 0.28, c.accent[2] * 0.22, c.accent[3] * 0.12, 0.95)
+            b:SetBackdropBorderColor(c.accent[1], c.accent[2], c.accent[3], 1)
+            b.text:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
+        end
+    end
+    b:HookScript("OnLeave", function(self) self.Paint(false) end)
+    return b
+end
+
+local function SyncBarPanel()
+    if not barPanel then return end
+    if not editorFrame or not editorFrame:IsShown() then barPanel:Hide(); return end
+    local ab = Azaath.db and Azaath.db.actionbars
+    if not ab then barPanel:Hide(); return end
+    barPanel:Show()
+    -- repinta só quando a escolha muda (não atropela o realce do mouse)
+    for i = 1, 4 do
+        local b = barPanel.countBtns[i]
+        local sel = ((ab.bars or 3) == i)
+        if b.selected ~= sel then
+            b.selected = sel
+            b.Paint(false)
+        end
+    end
+
+    if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
+        -- A réplica Blizzard só tem uma direção; a opção útil aqui é acoplar
+        -- ou separar os módulos (barras 1-4, micromenu e bolsas).
+        barPanel.dirLabel:Hide()
+        barPanel.hBtn:Hide()
+        barPanel.vBtn:Hide()
+        barPanel.attachLabel:Show()
+        barPanel.attachOn:Show()
+        barPanel.attachOff:Show()
+        local attached = (ab.blizzAttached ~= false)
+        if barPanel.attachOn.selected ~= attached then
+            barPanel.attachOn.selected = attached
+            barPanel.attachOn.Paint(false)
+        end
+        if barPanel.attachOff.selected ~= (not attached) then
+            barPanel.attachOff.selected = not attached
+            barPanel.attachOff.Paint(false)
+        end
+        barPanel.hint:SetText(Tr(attached
+            and "Acoplado: a barra inteira se move junto."
+            or "Separado: arraste cada módulo no editor."))
+    else
+        barPanel.attachLabel:Hide()
+        barPanel.attachOn:Hide()
+        barPanel.attachOff:Hide()
+        barPanel.dirLabel:Show()
+        barPanel.hBtn:Show()
+        barPanel.vBtn:Show()
+        local vert = (ab.orientation == "vertical")
+        if barPanel.hBtn.selected ~= (not vert) then
+            barPanel.hBtn.selected = not vert
+            barPanel.hBtn.Paint(false)
+        end
+        if barPanel.vBtn.selected ~= vert then
+            barPanel.vBtn.selected = vert
+            barPanel.vBtn.Paint(false)
+        end
+        barPanel.hint:SetText(Tr("Botões por linha: use o Inspetor."))
+    end
+
+    -- barra selecionada que deixou de existir: fecha o Inspetor
+    if selectedElem and selectedElem.isEnabled and not selectedElem.isEnabled() then
+        selectedElem = nil
+        if inspectorFrame then inspectorFrame:Hide() end
+    end
+end
+
+local function BuildBarPanel()
+    if barPanel or not editorFrame then return end
+    local c = Azaath.colors
+
+    local p = CreateFrame("Frame", "AzaathUIBarEditor", editorFrame)
+    p:SetSize(278, 108)
+    p:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", 18, -18)
+    p:SetFrameStrata("FULLSCREEN_DIALOG")
+    p:SetClampedToScreen(true)
+    p:EnableMouse(true)
+    p:SetMovable(true)
+    p:RegisterForDrag("LeftButton")
+    p:SetScript("OnDragStart", p.StartMoving)
+    p:SetScript("OnDragStop", p.StopMovingOrSizing)
+    Panel(p, 0.96, 0.7)
+    barPanel = p
+
+    local title = CreateText(p, 13, c.gold)
+    title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -8)
+    p.title = title
+
+    local function Label(text, y)
+        local fs = CreateText(p, 11, c.cream)
+        fs:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
+        fs:SetText(text)
+        return fs
+    end
+
+    p.barsLabel = Label("Barras", -32)
+    p.countBtns = {}
+    for i = 1, 4 do
+        local b = BarPanelButton(p, tostring(i), 38, function()
+            local ab = Azaath.db.actionbars
+            if (ab.bars or 3) ~= i then
+                ab.bars = i
+                ApplyActionBars()
+                SyncBarPanel()
+            end
+        end)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 76 + (i - 1) * 42, -28)
+        p.countBtns[i] = b
+    end
+
+    p.dirLabel = Label("Direção", -62)
+    local hBtn = BarPanelButton(p, "Horizontal", 86, function()
+        local ab = Azaath.db.actionbars
+        if ab.orientation ~= "horizontal" then
+            ab.orientation = "horizontal"
+            ApplyActionBars()
+            SyncBarPanel()
+        end
+    end)
+    hBtn:SetPoint("TOPLEFT", p, "TOPLEFT", 76, -58)
+    local vBtn = BarPanelButton(p, "Vertical", 74, function()
+        local ab = Azaath.db.actionbars
+        if ab.orientation ~= "vertical" then
+            ab.orientation = "vertical"
+            ApplyActionBars()
+            SyncBarPanel()
+        end
+    end)
+    vBtn:SetPoint("TOPLEFT", p, "TOPLEFT", 166, -58)
+    p.hBtn, p.vBtn = hBtn, vBtn
+
+    -- Barra Blizzard: acoplar tudo (como sempre) ou soltar os módulos.
+    p.attachLabel = Label("Acoplar", -62)
+    local function SetAttached(value)
+        local ab = Azaath.db.actionbars
+        if (ab.blizzAttached ~= false) == value then return end
+        ab.blizzAttached = value
+        if Azaath.BlizzBar then
+            local fn = value and Azaath.BlizzBar.AttachModules or Azaath.BlizzBar.DetachModules
+            if fn then fn() end
+        end
+        ApplyActionBars()
+        SyncBarPanel()
+        RefreshAllHandles()
+    end
+    local attachOn = BarPanelButton(p, "Ativado", 86, function() SetAttached(true) end)
+    attachOn:SetPoint("TOPLEFT", p, "TOPLEFT", 76, -58)
+    local attachOff = BarPanelButton(p, "Desativado", 86, function() SetAttached(false) end)
+    attachOff:SetPoint("TOPLEFT", p, "TOPLEFT", 166, -58)
+    p.attachOn, p.attachOff = attachOn, attachOff
+
+    p.hint = CreateText(p, 9, c.dim)
+    p.hint:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -88)
+    p.Localize = function()
+        p.title:SetText(Tr("Barras de Ação"))
+        p.barsLabel:SetText(Tr("Barras"))
+        p.dirLabel:SetText(Tr("Direção"))
+        p.attachLabel:SetText(Tr("Acoplar"))
+        hBtn.text:SetText(Tr("Horizontal"))
+        vBtn.text:SetText(Tr("Vertical"))
+        attachOn.text:SetText(Tr("Ativado"))
+        attachOff.text:SetText(Tr("Desativado"))
+        p.hint:SetText(Tr("Botões por linha: use o Inspetor."))
+    end
+    p.Localize()
 end
 
 local function CreateElementHandle(elem)
@@ -1853,13 +2266,14 @@ local function BuildEditor()
     end
 
     BuildInspector()
+    BuildBarPanel()
 
     for i, elem in ipairs(EDITOR_ELEMENTS) do
         handles[i] = CreateElementHandle(elem)
     end
 
     local EDITABLE_MODULES = {
-        "Experience", "UnitFrames", "BDOHUD", "CastBar", "Auras", "StancePetBars", "PartyFrames", "MicroMenu", "Chat",
+        "Experience", "UnitFrames", "PetFrame", "AmmoFrame", "BDOHUD", "CastBar", "Auras", "StancePetBars", "PartyFrames", "MicroMenu", "Chat",
     }
 
     local syncAcc = 0
@@ -1872,6 +2286,7 @@ local function BuildEditor()
                     SyncHandle(h)
                 end
             end
+            SyncBarPanel()
         end
     end)
 
@@ -1882,12 +2297,14 @@ local function BuildEditor()
 
     editorFrame:SetScript("OnShow", function()
         LocalizeBanner()
+        if barPanel and barPanel.Localize then barPanel.Localize() end
         LayoutGrid()
         for _, mName in ipairs(EDITABLE_MODULES) do
             local mod = Azaath:GetModule(mName)
             if mod and mod.SetEditing then mod:SetEditing(true) end
         end
         RefreshAllHandles()
+        SyncBarPanel()
     end)
     editorFrame:SetScript("OnHide", function()
         for _, mName in ipairs(EDITABLE_MODULES) do
@@ -1895,6 +2312,7 @@ local function BuildEditor()
             if mod and mod.SetEditing then mod:SetEditing(false) end
         end
         if inspectorFrame then inspectorFrame:Hide() end
+        if barPanel then barPanel:Hide() end
         selectedElem = nil
         -- o que foi mexido vira o preset da skin atual
         if Azaath.SaveLayoutProfile then pcall(Azaath.SaveLayoutProfile) end
@@ -1945,23 +2363,11 @@ function M:OnEnable()
     U.Migrate()
     local ab = Azaath.db and Azaath.db.actionbars
     local cleaned = false
-    if ab then
-        for _, k in ipairs({ "bar1", "bar2", "bar3" }) do
-            local b = ab[k]
-            if b and (b.customPos or (Azaath.IsSixCols(ab.layout) and b.cols == 12)) then
-                b.customPos = false
-                b.offsetX = 0
-                b.offsetY = 0
-                if b.cols == 12 and Azaath.IsSixCols(ab.layout) then b.cols = 0 end
-                cleaned = true
-            end
-        end
-    end
     -- Limpeza única dos elementos que haviam ficado empilhados no centro na versão anterior do editor
     if Azaath.db and not Azaath.db.editorFixedV3 then
         Azaath.db.editorFixedV3 = true
         if ab then
-            for _, k in ipairs({ "bar1", "bar2", "bar3", "stance", "pet" }) do
+            for _, k in ipairs({ "bar1", "bar2", "bar3", "bar4", "stance", "pet" }) do
                 if ab[k] then
                     ab[k].customPos = false
                     ab[k].offsetX = 0
@@ -1979,6 +2385,18 @@ function M:OnEnable()
             Azaath.db.auras.playerDebuffs.offsetX = 0
             Azaath.db.auras.playerDebuffs.offsetY = 18
             ApplyAuras()
+        end
+    end
+    if Azaath.db and not Azaath.db.blizzBarFixedV1 then
+        Azaath.db.blizzBarFixedV1 = true
+        if Azaath.IsBlizzBars and Azaath.IsBlizzBars() and ab then
+            for _, k in ipairs({ "stance", "pet" }) do
+                if ab[k] and type(ab[k].offsetY) == "number" and ab[k].offsetY < -10 then
+                    ab[k].offsetX = 0
+                    ab[k].offsetY = 0
+                    cleaned = true
+                end
+            end
         end
     end
     if cleaned then

@@ -384,8 +384,8 @@ end
 function M:ApplyLayout()
     local db = self.db
     if not db then return end
-    if not db.enabled or (Azaath.IsAzaath and Azaath.IsAzaath()) or (Azaath.IsBDO and Azaath.IsBDO()) then
-        -- skin Azaath/BDO: a XP e o nível ficam na HUD própria
+    if not db.enabled or (Azaath.IsBDO and Azaath.IsBDO()) or (Azaath.IsBlizzBars and Azaath.IsBlizzBars()) then
+        -- skin Azaath/BDO ou barra Blizzard: a XP fica integrada na barra/HUD própria
         if badge then badge:Hide() end
         if bar then bar:Hide() end
         if hud then hud.badge:Hide(); hud.line:Hide(); hud.tab:Hide() end

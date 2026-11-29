@@ -92,8 +92,11 @@ local IMFELL = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\Fonts\\IMFell-Re
 local DIAG_BOX = { 755, 230, 226, 207 }   -- x0, y0, largura, altura
 local DIAG_ICON = { 112.5, 98 }           -- centro do ícone relativo à caixa
 local DIAG_INK_H = 197                    -- fundo do anel de tinta (relativo à caixa)
-local DIAG_MIN = 0.55                     -- menor escala do diagrama com texto longo
-local PAGE_BOTTOM = 543                   -- acima do floreio da arte
+-- O selo é desenhado em 4x (tools/grimoire-concept/gen-diagram.js): textura de
+-- 1024 px com 4 px de textura por px de arte. O recorte usa DIAG_PX / DIAG_TEX.
+local DIAG_TEX, DIAG_PX = 1024, 4
+local DIAG_MIN = 0.50                     -- menor escala do diagrama com texto longo
+local PAGE_BOTTOM = 548                   -- acima do floreio da arte
 -- Efeitos do selecionado (tools/grimoire-concept/gen-fx.js): selo rúnico = 1,62x o
 -- medalhão (justo no aro de bronze, sem cobrir os nomes); aro do ícone = 105 px
 local ICON_RING_K = 105
@@ -174,8 +177,18 @@ local function BackOut(u)
     return 1 + (c1 + 1) * (u - 1) ^ 3 + c1 * (u - 1) ^ 2
 end
 
-local function Tracked(s) return Azaath.Tracked and Azaath.Tracked(s) or s end
 local function Upper(s) s = s or ""; return Azaath.Upper and Azaath.Upper(s) or s:upper() end
+
+-- Texto em uma linha que caiba em maxW: começa em base e desce até floor
+local function FitText(fs, font, text, maxW, base, floor)
+    local size = base
+    fs:SetFont(font, size, "")
+    fs:SetText(text or "")
+    while size > floor and (fs:GetStringWidth() or 0) > maxW do
+        size = size - 0.5
+        fs:SetFont(font, size, "")
+    end
+end
 
 local function SpellNameByID(id)
     if not id or Azaath.IsSecret(id) then return nil end
@@ -421,16 +434,11 @@ local function LayoutTabs(instant)
         b:SetShown(show); b.text:SetShown(show); b.cut:SetShown(show)
         b.gem:SetShown(show); b.gemGlow:SetShown(show); b.gemCore:SetShown(show)
         if s then
-            -- o nome cabe entre o mini-sinete e a ponta do couro
+            -- o nome cabe entre o mini-sinete e a ponta do couro. Sem entrelace:
+            -- com o Tracked a letra era encolhida até 9 para caber no couro.
             local box, fx = b.box, b.fxd
-            local x0, x1 = fx[5] + 12, box[1] + box[3] - 5
-            local font, size = Azaath.media.fontCinzel or Azaath.media.fontTitleB, 13
-            b.text:SetFont(font, size, "")
-            b.text:SetText(Tracked(Upper(s.name)))
-            while size > 9 and (b.text:GetStringWidth() or 0) > (x1 - x0) do
-                size = size - 0.5
-                b.text:SetFont(font, size, "")
-            end
+            local x0, x1 = fx[5] + 10, box[1] + box[3] - 3
+            FitText(b.text, Azaath.media.fontCinzel or Azaath.media.fontTitleB, Upper(s.name), x1 - x0, 13.5, 10.5)
             b.tcx = (x0 + x1) / 2
             if instant then
                 b.fxAlpha = (i == selSchool) and 1 or 0
@@ -534,7 +542,7 @@ local function BuildLeft()
 
     left.title = Text(left.labels, media.fontTitleB, 18, INK)
     At(left.title, leftF, 507, 190)
-    left.sub = Text(left.labels, media.fontCard, 11, INK_SOFT)
+    left.sub = Text(left.labels, media.fontCard, 12.5, INK_SOFT)
     At(left.sub, leftF, 506, 210)
     if leftF.CreateLine then
         left.flL, left.flR = InkLine(leftF), InkLine(leftF)
@@ -554,22 +562,43 @@ local function BuildLeft()
 
     for i, s in ipairs(SLOTS) do
         local b = NewMedal(false, s[1], s[2])
-        b.label = Text(left.labels, media.fontCard, 13.5, INK)
+        b.label = Text(left.labels, media.fontCard, 15, INK)
         At(b.label, leftF, s[3], s[4])
-        b.rank = Text(left.labels, media.fontCard, 13, INK)
-        At(b.rank, leftF, s[3], s[4] + 14)
+        b.rank = Text(left.labels, media.fontCard, 13.5, INK)
+        At(b.rank, leftF, s[3], s[4] + 16)
         medals[i] = b
     end
     for i, s in ipairs(SEALS) do seals[i] = NewMedal(true, s[1], s[2]) end
 
-    left.pageText = Text(leftF, media.fontTitleB, 10, INK_SOFT)
+    -- Navegação da página: contador legível e setas desenhadas em tinta
+    -- (as linhas do CreateLine não dependem do glifo da fonte)
+    left.pageText = Text(leftF, media.fontTitleB, 15, INK)
     At(left.pageText, leftF, 492, 590)
+    local function Chevron(btn, dir)
+        if btn.CreateLine then
+            local ax = (dir < 0) and 14 or 20   -- ponta da seta
+            local tx = (dir < 0) and 21 or 13   -- abertura
+            local l1, l2 = btn:CreateLine(nil, "ARTWORK", nil, 1), btn:CreateLine(nil, "ARTWORK", nil, 1)
+            for _, ln in ipairs({ l1, l2 }) do
+                ln:SetTexture(media.blank)
+                ln:SetVertexColor(INK[1], INK[2], INK[3], 0.92)
+                ln:SetThickness(2.2)
+            end
+            l1:SetStartPoint("TOPLEFT", btn, tx, 6); l1:SetEndPoint("TOPLEFT", btn, ax, 13)
+            l2:SetStartPoint("TOPLEFT", btn, ax, 13); l2:SetEndPoint("TOPLEFT", btn, tx, 20)
+        else
+            btn.text:SetFont(media.fontTitleB, 24, "")
+            btn.text:SetText(dir < 0 and "‹" or "›")
+        end
+    end
     left.prev = CreateFrame("Button", nil, leftF)
-    left.prev:SetSize(26, 20); At(left.prev, leftF, 452, 590)
-    left.prev.text = Text(left.prev, media.fontTitleB, 16, INK); left.prev.text:SetPoint("CENTER"); left.prev.text:SetText("‹")
+    left.prev:SetSize(34, 26); At(left.prev, leftF, 450, 590)
+    left.prev.text = Text(left.prev, media.fontTitleB, 24, INK); left.prev.text:SetPoint("CENTER")
+    Chevron(left.prev, -1)
     left.next = CreateFrame("Button", nil, leftF)
-    left.next:SetSize(26, 20); At(left.next, leftF, 532, 590)
-    left.next.text = Text(left.next, media.fontTitleB, 16, INK); left.next.text:SetPoint("CENTER"); left.next.text:SetText("›")
+    left.next:SetSize(34, 26); At(left.next, leftF, 534, 590)
+    left.next.text = Text(left.next, media.fontTitleB, 24, INK); left.next.text:SetPoint("CENTER")
+    Chevron(left.next, 1)
 
     leftF:EnableMouseWheel(true)
 end
@@ -611,6 +640,7 @@ local function RenderLeft(reveal)
             b.icon:SetDesaturated(sp.passive)
             if sp.passive then b.icon:SetVertexColor(0.78, 0.74, 0.92) else b.icon:SetVertexColor(1, 1, 1) end
             b.label:SetText(sp.name)
+            FitText(b.label, Azaath.media.fontCard, sp.name, 150, 15, 11.5)
             b:Show()
         else
             b:Hide(); b.label:SetText(""); b.rank:SetText("")
@@ -688,22 +718,22 @@ local function BuildRight()
     local blocks = {}
     local function Block(fs) blocks[#blocks + 1] = fs; return fs end
 
-    right.kind = Block(Text(rightF, media.fontCinzel or media.fontTitleB, 12.5, INK_SOFT))
+    right.kind = Block(Text(rightF, media.fontCinzel or media.fontTitleB, 14, INK_SOFT))
     At(right.kind, rightF, 858, 184)
-    right.name = Block(Text(rightF, media.fontTitleB, 24, INK))
+    right.name = Block(Text(rightF, media.fontTitleB, 26, INK))
     At(right.name, rightF, 860, 207)
-    right.grau = Block(Text(rightF, media.fontCinzel or media.fontTitleB, 11, INK_SOFT))
+    right.grau = Block(Text(rightF, media.fontCinzel or media.fontTitleB, 13, INK_SOFT))
     At(right.grau, rightF, 868, 226)
     right.gem = Tex(rightF, "OVERLAY", MEDIA .. "Diamond")
     right.gem:SetSize(7, 7); right.gem:SetVertexColor(0.85, 0.66, 0.28, 1)
     blocks[#blocks + 1] = right.gem
 
-    -- diagrama alquímico (textura própria): encolhe e sobe quando o texto é longo
+    -- diagrama alquímico (textura própria em 4x): encolhe e sobe com texto longo
     right.diag = Tex(rightF, "BORDER", GRIM .. "GrimDiagram")
-    right.diag:SetTexCoord(0, DIAG_BOX[3] / 256, 0, DIAG_BOX[4] / 256)
+    right.diag:SetTexCoord(0, DIAG_BOX[3] * DIAG_PX / DIAG_TEX, 0, DIAG_BOX[4] * DIAG_PX / DIAG_TEX)
     -- o diagrama aceso em ciano no feitiço selecionado (GrimDiagramGlow, mesma caixa)
     right.diagGlow = Tex(rightF, "BORDER", GRIM .. "GrimDiagramGlow", "BLEND", 1)
-    right.diagGlow:SetTexCoord(0, DIAG_BOX[3] / 256, 0, DIAG_BOX[4] / 256)
+    right.diagGlow:SetTexCoord(0, DIAG_BOX[3] * DIAG_PX / DIAG_TEX, 0, DIAG_BOX[4] * DIAG_PX / DIAG_TEX)
     right.scale, right.target = 1, 1
 
     -- ícone no centro do diagrama, com brilho Azaath e aro de tinta
@@ -724,14 +754,14 @@ local function BuildRight()
     right.flash:SetVertexColor(0.70, 0.96, 1.0, 1); right.flash:SetAlpha(0)
 
     -- custo, alcance, tempo... à tinta (IM Fell direto pelo arquivo: não depende da opção de fonte)
-    right.stats = Block(Text(rightF, media.fontCard, 13, INK_SOFT))
-    if not right.stats:SetFont(IMFELL, 15, "") then right.stats:SetFont(media.fontCard, 13, "") end
+    right.stats = Block(Text(rightF, media.fontCard, 17.5, INK))
+    if not right.stats:SetFont(IMFELL, 17.5, "") then right.stats:SetFont(media.fontCard, 17.5, "") end
     right.stats:SetWidth(330); right.stats:SetWordWrap(true)
     -- requisitos em linha própria (vermelho-tinta quando não cumpridos)
-    right.req = Block(Text(rightF, media.fontCard, 12.5, INK_SOFT))
+    right.req = Block(Text(rightF, media.fontCard, 14.5, INK_SOFT))
     right.req:SetWidth(320); right.req:SetWordWrap(true)
-    right.desc = Block(Text(rightF, media.fontCard, 13, INK))
-    right.desc:SetWidth(310); right.desc:SetWordWrap(true)
+    right.desc = Block(Text(rightF, media.fontCard, 15.5, INK))
+    right.desc:SetWidth(330); right.desc:SetWordWrap(true)
     if right.desc.SetSpacing then right.desc:SetSpacing(0.5) end
 
     -- passar o mouse no texto mostra a dica completa do feitiço
@@ -757,17 +787,6 @@ local function BuildRight()
     right.blocks = blocks
 end
 
-local function FitName(fs, text, maxW)
-    local size = 24
-    fs:SetFont(Azaath.media.fontTitleB, size, "")
-    fs:SetText(text)
-    while size > 14 and (fs:GetStringWidth() or 0) > maxW do
-        size = size - 1
-        fs:SetFont(Azaath.media.fontTitleB, size, "")
-        fs:SetText(text)
-    end
-end
-
 -- Topo do texto logo abaixo do diagrama na escala s; espaço que sobra até o floreio
 local function TextTop(s) return DIAG_BOX[2] + 6 * (1 - s) + DIAG_INK_H * s + 8 end
 local function Room(s) return PAGE_BOTTOM - TextTop(s) end
@@ -788,12 +807,12 @@ local function FitRight(sp)
     end
     local stTxt, reqTxt, dTxt = table.concat(sp.stats or {}, "   ·   "), table.concat(reqParts, "  ·  "), sp.desc or ""
     local s, total
-    for _, size in ipairs({ 13, 12.5, 12, 11.5 }) do
+    for _, size in ipairs({ 15.5, 15, 14.5, 14 }) do
         right.desc:SetFont(Azaath.media.fontCard, size, "")
         total = 0
         for fs, txt in pairs({ [right.stats] = stTxt, [right.req] = reqTxt, [right.desc] = dTxt }) do
             local h = Measure(fs, txt)
-            if h > 0 then total = total + h + 6 end
+            if h > 0 then total = total + h + 5 end
         end
         s = Clamp((Room(0) - total) / (Room(0) - Room(1)), DIAG_MIN, 1)
         if Room(s) >= total then break end
@@ -801,7 +820,7 @@ local function FitRight(sp)
     local over = total - Room(s)
     if over > 0 and right.desc.SetMaxLines and right.desc.h > 0 then
         local _, size = right.desc:GetFont()
-        local lineH = (size or 13) + 1.5
+        local lineH = (size or 15.5) + 1.5
         right.desc:SetMaxLines(max(1, floor((right.desc.h - over) / lineH)))
         right.desc.h = right.desc:GetStringHeight() or right.desc.h
     end
@@ -827,7 +846,7 @@ local function LayoutRight()
     for _, fs in ipairs({ right.stats, right.req, right.desc }) do
         if (fs.h or 0) > 0 then
             At(fs, rightF, 884, y, "TOP")
-            y = y + fs.h + 6
+            y = y + fs.h + 5
         end
     end
     right.hover:SetSize(330, max(1, y - y0))
@@ -843,11 +862,13 @@ local function RenderRight(reveal)
     end
     ParseTooltip(sp)
     right.kind:SetText(format("%s · %s", Upper(s.name), sp.passive and "PASSIVA" or "TÉCNICA"))
-    FitName(right.name, Tracked(Upper(sp.name)), 268)
+    -- nome sem espaçamento entre letras: fica bem maior e mais legível (o
+    -- entrelace do Tracked obrigava a encolher a letra para caber na página)
+    FitText(right.name, Azaath.media.fontTitleB, Upper(sp.name), 310, 26, 15)
     local n = RankNumber(sp.rank)
     right.grau:SetText(n and format("GRAU %d", n) or (sp.passive and "SEMPRE ATIVA" or Upper((sp.rank ~= "" and sp.rank) or "SEM GRAUS")))
     local gw = right.grau:GetStringWidth() or 40
-    At(right.gem, rightF, 868 - gw / 2 - 9, 225.5)
+    At(right.gem, rightF, 868 - gw / 2 - 9, 225)
     right.icon:SetTexture(sp.icon)
     right.iconHolder:Show()
 
@@ -881,7 +902,7 @@ local function BuildMesa()
     At(mesa.panel, mesaF, MESA_BOX[1], MESA_BOX[2], "TOPLEFT")
 
     -- título em tinta com floreios, como os capítulos
-    mesa.title = Text(mesaF, media.fontTitleB, 11.5, INK)
+    mesa.title = Text(mesaF, media.fontTitleB, 12, INK)
     mesa.title:SetText("MESA DE RUNAS")
     At(mesa.title, mesaF, 1200, 594)
     if mesaF.CreateLine then
@@ -905,7 +926,7 @@ local function BuildMesa()
         t.leather = Tex(t, "ARTWORK", GRIM .. "GrimTab")
         t.leather:SetAllPoints(t)
         t.leather:SetTexCoord(0, 106 / 128, 0, 54 / 64)
-        t.text = Text(t, media.fontCinzel or media.fontTitleB, 9, CREAM)
+        t.text = Text(t, media.fontCinzel or media.fontTitleB, 10, CREAM)
         t.text:SetShadowOffset(1, -1); t.text:SetShadowColor(0, 0, 0, 0.85)
         t.text:SetPoint("CENTER", t, "CENTER", 6, 0)
         t.text:SetText(bar.label)
@@ -946,12 +967,12 @@ local function BuildMesa()
             s.ring:SetAllPoints(s)
             -- número da tecla num pequeno selo de pergaminho
             s.keyBg = Tex(s, "OVERLAY", MEDIA .. "Disc", nil, 2)
-            s.keyBg:SetSize(15, 15); s.keyBg:SetPoint("CENTER", s, "BOTTOMRIGHT", -6, 7)
+            s.keyBg:SetSize(16, 16); s.keyBg:SetPoint("CENTER", s, "BOTTOMRIGHT", -6, 7)
             s.keyBg:SetVertexColor(0.86, 0.77, 0.6, 1)
             s.keyRim = Tex(s, "OVERLAY", MEDIA .. "Ring", nil, 3)
-            s.keyRim:SetSize(16, 16); s.keyRim:SetPoint("CENTER", s.keyBg)
+            s.keyRim:SetSize(17, 17); s.keyRim:SetPoint("CENTER", s.keyBg)
             s.keyRim:SetVertexColor(0.45, 0.32, 0.16, 1)
-            s.key = Text(s, media.fontCard, 8.5, INK)
+            s.key = Text(s, media.fontCard, 10, INK)
             s.key:SetPoint("CENTER", s.keyBg, "CENTER", 0, 0)
             s:SetScript("OnEnter", function(self)
                 self.hover = true
@@ -975,7 +996,7 @@ local function BuildMesa()
         end
     end
     -- totais (pílula escura abaixo do livro)
-    mesa.totals = Text(mesaF, media.fontTitleB, 9, { 0.62, 0.63, 0.66 })
+    mesa.totals = Text(mesaF, media.fontTitleB, 10, { 0.68, 0.69, 0.72 })
     At(mesa.totals, mesaF, 617, 727)
 end
 
@@ -1000,7 +1021,11 @@ function M:UpdateMesa()
         else
             s.icon:Hide(); s.plus:Show()
         end
-        s.key:SetText(ShortKey(GetBindingKey(format(bar.bind, i))) or tostring(i))
+        local key = ShortKey(GetBindingKey(format(bar.bind, i))) or ""
+        if key == "" then key = tostring(i) end
+        -- tecla simples (1..9, 0, -) em letra grande; combinações longas menores
+        s.key:SetFont(Azaath.media.fontCard or Azaath.media.font, #key <= 2 and 10 or 8.5, "")
+        s.key:SetText(key)
         s.hit = has and selName and (ActionSpellName(slot) == selName) or false
         PlaceSlot(s)
     end
@@ -1446,6 +1471,21 @@ function M:BuildPage(pg, cw, ch)
     pg:SetScript("OnUpdate", OnUpdate)
 end
 
+function M:GetSchools()
+    BuildSchools()
+    return schools
+end
+M.ParseTooltip = ParseTooltip
+M.CONST = {
+    INK = INK, INK_SOFT = INK_SOFT, CREAM = CREAM, CYAN = CYAN,
+    TABS = TABS, TAB_CUT = TAB_CUT, TAB_FX = TAB_FX,
+    TAB_PULL_SEL = TAB_PULL_SEL, TAB_PULL_HOVER = TAB_PULL_HOVER,
+    SLOTS = SLOTS, SEALS = SEALS, EDGES = EDGES, ROMAN = ROMAN,
+    DIAG_BOX = DIAG_BOX, DIAG_ICON = DIAG_ICON, DIAG_INK_H = DIAG_INK_H,
+    ICON_RING_K = ICON_RING_K, HINT_BOX = HINT_BOX,
+    SPINE = SPINE, PTOP = PTOP, PW = PW, PH = PH, FLIP_TIME = FLIP_TIME,
+}
+
 function M:Refresh()
     if page and page:IsShown() then needBinds = true end
 end
@@ -1458,7 +1498,9 @@ end
 
 function M:IsOpen()
     local sheet = Azaath:GetModule("Sheet")
-    return (page and page:IsVisible() and sheet and sheet.IsOpen and sheet:IsOpen()) and true or false
+    local su = Azaath.SheetUI
+    local mob = su and su.mobileFrame and su.mobileFrame:IsShown() and su.current == "spellbook"
+    return (mob or (page and page:IsVisible() and sheet and sheet.IsOpen and sheet:IsOpen())) and true or false
 end
 
 function M:Toggle()

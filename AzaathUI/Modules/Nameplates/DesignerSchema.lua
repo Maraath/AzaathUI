@@ -343,6 +343,18 @@ S.PARTS = {
             T("Animar marcadores", "indicators.targetGlow.arrowMotion"),
             T("Overlay brilhante na barra", "indicators.targetOverlay.enabled"),
             R("Alpha do overlay", "indicators.targetOverlay.alpha", 0, 1, 0.05),
+            H("Centelhas no Alvo"),
+            T("Ativar centelhas no alvo", "indicators.targetEmbers.enabled"),
+            Sel("Estilo das centelhas", "indicators.targetEmbers.style", function()
+                local m = {}; for k, v in pairs(NP.EMBER_TEXTURES) do m[k] = v.label end; return m
+            end, NP.EMBER_ORDER),
+            K("Cor das centelhas", "indicators.targetEmbers.color"),
+            R("Opacidade das centelhas", "indicators.targetEmbers.alpha", 0.1, 1.0, 0.05),
+            R("Quantidade", "indicators.targetEmbers.count", 1, 24, 1),
+            R("Tamanho", "indicators.targetEmbers.size", 2, 16, 0.5),
+            R("Altura da subida", "indicators.targetEmbers.rise", 4, 50, 1),
+            R("Velocidade", "indicators.targetEmbers.speed", 0.3, 3.0, 0.1),
+            R("Posição vertical (Y)", "indicators.targetEmbers.offsetY", -20, 20, 1),
             H("Foco & Mouseover"),
             T("Borda no foco", "indicators.focusBorder.enabled"),
             K("Cor da borda do foco", "indicators.focusBorder.color"),
@@ -437,7 +449,9 @@ S.GLOBAL_TABS = {
             T("Mostrar apenas jogadores aliados do grupo", "general.friendlyOnlyGroup"),
             T("Mostrar aliados apenas se estiverem feridos", "general.friendlyOnlyHurt"),
             T("Ocultar NPCs aliados comuns (só importantes/quest)", "general.friendlyNpcImportant"),
-            T("Ocultar pets de aliados", "general.friendlyNpcHidePets"),
+            T("Ocultar meu próprio pet", "general.friendlyNpcHideMyPet", "Esconde a placa de nome do seu pet/ajudante de combate."),
+            T("Ocultar pets de aliados", "general.friendlyNpcHidePets", "Esconde as placas de nome dos pets/ajudantes dos aliados."),
+            T("Mostrar nomes de mascotes (e criaturas)", "general.showCompanionNames", "Ativa os nomes 3D do jogo para mascotes (suas e de aliados) e criaturas não combativas no mundo."),
         }
     end },
 

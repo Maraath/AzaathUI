@@ -32,11 +32,9 @@ fs.mkdirSync(TMP, { recursive: true });
 
 // [fonte, saída, opções]. cutAt (s no áudio original) corta a fala ali (sem uso no momento; ex.: a
 // gravação do Executar tem pausa em 1,05-1,13 s entre "Executar!" e "bastardo imundo").
-// Voz em uso (24/11): só a Luz de Elluna ("testemunhem o poder de Eluna"). As outras gravações ficam em
-// source/ sem uso (as do Executar saíram a pedido do usuário).
-const FILES = [
-  ["luz de elluna.ogg", "CastElune"],
-];
+// Nenhuma voz em uso no momento (as do Executar e da Luz de Elluna saíram a pedido do usuário;
+// as gravações originais ficam em source/ sem uso).
+const FILES = [];
 const PITCHES = [1, 0.965, 1.035];
 
 const CLEAN = [

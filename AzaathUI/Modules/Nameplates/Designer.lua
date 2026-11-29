@@ -118,6 +118,7 @@ local function SetVal(pathStr, value)
         end
     end
     NP.InvalidateUnitProfiles()
+    if NP.SyncLegacyFromProfile then NP.SyncLegacyFromProfile() end
     D:RefreshPreview()
     ScheduleRealRefresh()
 end
@@ -283,17 +284,21 @@ local function BuildProfilesView(parent)
         for k in pairs(AzaathUIDB.npProfiles or {}) do m[k] = k end
         return m
     end
+    local function ActivateProfile(name, tbl)
+        if tbl then AzaathUIDB.npProfiles[name] = tbl end
+        AzaathUIDB.npCharProfile[NP.charKey] = name
+        NP.activeProfileName = name
+        NP.db = AzaathUIDB.npProfiles[name]
+        NP.InvalidateUnitProfiles()
+        if NP.SyncLegacyFromProfile then NP.SyncLegacyFromProfile() end
+        NP.RefreshAll()
+        D:RefreshAll()
+    end
+
     local sel = UI.Select(card, "Perfil ativo", profNames, nil,
         function() return NP.activeProfileName end,
         function(name)
-            if AzaathUIDB.npProfiles[name] then
-                AzaathUIDB.npCharProfile[NP.charKey] = name
-                NP.activeProfileName = name
-                NP.db = AzaathUIDB.npProfiles[name]
-                NP.InvalidateUnitProfiles()
-                NP.RefreshAll()
-                D:RefreshAll()
-            end
+            if AzaathUIDB.npProfiles[name] then ActivateProfile(name) end
         end)
     sel:SetSize(340, 28); sel:SetPoint("TOPLEFT", 18, -78)
 
@@ -301,10 +306,7 @@ local function BuildProfilesView(parent)
         UI.ShowTextDialog("Nome do novo perfil", "", false, function(name)
             name = _G.strtrim(name)
             if name == "" or AzaathUIDB.npProfiles[name] then return end
-            AzaathUIDB.npProfiles[name] = NP.CopyTable(NP.DEFAULTS)
-            AzaathUIDB.npCharProfile[NP.charKey] = name
-            NP.activeProfileName = name; NP.db = AzaathUIDB.npProfiles[name]
-            NP.InvalidateUnitProfiles(); NP.RefreshAll(); D:RefreshAll()
+            ActivateProfile(name, NP.CopyTable(NP.DEFAULTS))
         end)
     end)
     newBtn:SetPoint("TOPLEFT", 18, -120)
@@ -313,18 +315,13 @@ local function BuildProfilesView(parent)
         UI.ShowTextDialog("Nome da cópia", NP.activeProfileName .. " Cópia", false, function(name)
             name = _G.strtrim(name)
             if name == "" or AzaathUIDB.npProfiles[name] then return end
-            AzaathUIDB.npProfiles[name] = NP.CopyTable(NP.db)
-            AzaathUIDB.npCharProfile[NP.charKey] = name
-            NP.activeProfileName = name; NP.db = AzaathUIDB.npProfiles[name]
-            NP.InvalidateUnitProfiles(); NP.RefreshAll(); D:RefreshAll()
+            ActivateProfile(name, NP.CopyTable(NP.db))
         end)
     end)
     copyBtn:SetPoint("LEFT", newBtn, "RIGHT", 10, 0)
 
     local resetBtn = UI.Button(card, "Restaurar Padrão", 140, 26, function()
-        AzaathUIDB.npProfiles[NP.activeProfileName] = NP.CopyTable(NP.DEFAULTS)
-        NP.db = AzaathUIDB.npProfiles[NP.activeProfileName]
-        NP.InvalidateUnitProfiles(); NP.RefreshAll(); D:RefreshAll()
+        ActivateProfile(NP.activeProfileName, NP.CopyTable(NP.DEFAULTS))
         Azaath:Print("Perfil '" .. NP.activeProfileName .. "' restaurado ao padrão.")
     end, C.danger)
     resetBtn:SetPoint("LEFT", copyBtn, "RIGHT", 10, 0)
@@ -348,10 +345,7 @@ local function BuildProfilesView(parent)
             if not tbl then Azaath:Print(nameOrErr or "String inválida."); return end
             local pName = nameOrErr or ("Importado " .. _G.date("%H:%M"))
             if AzaathUIDB.npProfiles[pName] then pName = pName .. " (" .. _G.date("%H:%M:%S") .. ")" end
-            AzaathUIDB.npProfiles[pName] = tbl
-            AzaathUIDB.npCharProfile[NP.charKey] = pName
-            NP.activeProfileName = pName; NP.db = tbl
-            NP.InvalidateUnitProfiles(); NP.RefreshAll(); D:RefreshAll()
+            ActivateProfile(pName, tbl)
             Azaath:Print("Perfil importado: " .. pName)
         end)
     end)

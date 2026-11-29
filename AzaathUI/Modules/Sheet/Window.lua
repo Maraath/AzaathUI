@@ -6,54 +6,21 @@
 
 local _, Azaath = ...
 local U = Azaath.SheetUI
-local _G, floor, format, ipairs = _G, math.floor, string.format, ipairs
+local _G, ipairs = _G, ipairs
 local max, min, pcall, tostring = math.max, math.min, pcall, tostring
 local unpack = unpack
-local ApplyCircleMask, BuildCharacterPage, BuildPvPPage, BuildReputationPage = U.ApplyCircleMask, U.BuildCharacterPage, U.BuildPvPPage, U.BuildReputationPage
-local Char, CollectCurrency, CollectReputation, CollectStatCategories = U.Char, U.CollectCurrency, U.CollectReputation, U.CollectStatCategories
+local BuildCharacterPage, BuildPvPPage, BuildReputationPage = U.BuildCharacterPage, U.BuildPvPPage, U.BuildReputationPage
+local CollectCurrency, CollectReputation, CollectStatCategories = U.CollectCurrency, U.CollectReputation, U.CollectStatCategories
 local CollectStats, CreateText, CurrencyDetail, FOOTER_H = U.CollectStats, U.CreateText, U.CurrencyDetail, U.FOOTER_H
 local HEADER_H, INV_MEDIA, ListPage, M = U.HEADER_H, U.INV_MEDIA, U.ListPage, U.M
 local MAP_MEDIA, MEDIA_ROOT, MakeButton, NAV_FONT = U.MAP_MEDIA, U.MEDIA_ROOT, U.MakeButton, U.NAV_FONT
-local NAV_GAP, NAV_LINE_Y, NAV_TEXT_Y, NAV_Y = U.NAV_GAP, U.NAV_LINE_Y, U.NAV_TEXT_Y, U.NAV_Y
 local NewList, PAD, ReputationDetail, SHEET_MEDIA = U.NewList, U.PAD, U.ReputationDetail, U.SHEET_MEDIA
 local SelectSub, Show, TABS, UF_MEDIA = U.SelectSub, U.Show, U.TABS, U.UF_MEDIA
 local UpdateCharacterPage, UpdatePvPPage, UpdateVitals, pages = U.UpdateCharacterPage, U.UpdatePvPPage, U.UpdateVitals, U.pages
 local selected = U.selected
-local ORB_RIGHT = 76   -- distância do orbe de Poder de Item à borda (abre espaço para janela/fechar)
-
-local function UpdateHeader()
-    local name = UnitName("player") or ""
-    U.nameText:SetText(Azaath.Upper(name))
-
-    local race, class = UnitRace("player") or "", UnitClass("player") or ""
-    local level = UnitLevel("player") or 0
-    U.infoText:SetText(Azaath.Upper(format("NÍVEL %d %s %s", level, race, class)))
-
-    if U.portraitTex and _G.SetPortraitTexture then
-        pcall(SetPortraitTexture, U.portraitTex, "player")
-    end
-
-    local cm = Char()
-    local gs = cm and cm.AverageItemLevel and cm.AverageItemLevel() or 0
-    U.ilvlText:SetText(tostring(gs))
-
-    -- Menu centrado no vão entre a identidade (retrato + nome) e o orbe de Poder de Item,
-    -- com margens iguais dos dois lados, como na arte de conceito
-    if U.navCluster and U.navHeader then
-        local hw = U.navHeader:GetWidth() or 0
-        local leftX = 6 + 64 + 16 + max(U.nameText:GetStringWidth() or 0, U.infoText:GetStringWidth() or 0)
-        local rightX = hw - ORB_RIGHT - 66
-        local az = U.navCluster:GetWidth() or 0
-        local x = (leftX + rightX - az) / 2
-        x = max(leftX + 16, min(x, rightX - 16 - az))
-        U.navCluster:ClearAllPoints()
-        U.navCluster:SetPoint("LEFT", U.navHeader, "LEFT", floor(x + 0.5), NAV_Y)
-    end
-end
 
 local function Refresh()
     U.dirty = false
-    UpdateHeader()
     local page = pages[U.current]
     if not page then return end
     if U.current == "character" then
@@ -237,14 +204,23 @@ local function ApplyWindowMode()
     if U.SanctuaryFit then U.SanctuaryFit() end
 end
 
--- trocar escala/posição com o quadro aberto deixa o recorte e a escala dos filhos
--- presos ao estado anterior: fecha e reabre para o jogo refazer o layout
+-- Alterna entre o Santuário em tela cheia e a janela dedicada (versão "mobile")
 local function ToggleSanctuaryWindow()
     M.db.windowMode = not M.db.windowMode
-    U.quietReopen = true
-    U.frame:Hide()
-    U.frame:Show()
-    U.quietReopen = nil
+    if M.db.windowMode and U.MobileOpen then
+        if U.frame and U.frame:IsShown() then
+            U.quietReopen = true
+            U.frame:Hide()
+            U.quietReopen = nil
+        end
+        U.MobileOpen(U.current or M.db.tab or "character")
+    else
+        if U.MobileClose then U.MobileClose(true) end
+        U.quietReopen = true
+        if U.frame:IsShown() then U.frame:Hide() end
+        U.frame:Show()
+        U.quietReopen = nil
+    end
 end
 U.ToggleSanctuaryWindow = ToggleSanctuaryWindow
 
@@ -256,17 +232,13 @@ local function SelectTab(key)
     if not pages[key] then key = "character" end
     U.current = key
     M.db.tab = key
+    local activeTab
     for _, t in ipairs(U.tabButtons) do
         local active = t.key == key
         if pages[t.key] then Show(pages[t.key], active) end
-        Show(t.activeFlare, active)
-        Show(t.activeChevron, active)
-        if active then
-            t.text:SetTextColor(0.86, 0.96, 1.0)
-        else
-            t.text:SetTextColor(0.60, 0.64, 0.68)
-        end
+        if active then activeTab = t end
     end
+    if U.SetNavActive then U.SetNavActive(activeTab) end
     -- Grimório, Talentos e Ofícios ocupam a tela inteira: sem o rodapé do Santuário por cima da arte
     if U.frame and U.frame.modernFooter and U.frame.modernFooter.frame then
         Show(U.frame.modernFooter.frame, key ~= "spellbook" and key ~= "talents" and key ~= "professions" and key ~= "drops" and key ~= "dungeons")
@@ -290,6 +262,185 @@ local function SelectTab(key)
         if U.model.ApplyPose then U.model:ApplyPose(U.model.poseIdx or 1) end
     end
     Refresh()
+end
+
+--------------------------------------------------------------------------------
+-- Menu superior: Fio (linha + abas soltas + emblema Azaath)
+-- O emblema e o A de pedra em chamas azuis (Media/Sheet/AzaathMarkAnim.tga).
+local NAV_GAP = 28
+local NAV_ICON = 52
+-- chama da aba ativa: quadros de 48x64 numa folha de 512x512, 8 colunas x 6 linhas
+local FLAME_W, FLAME_H = 21, 28
+local FLAME_COLS, FLAME_ROWS = 8, 6
+local FLAME_U, FLAME_V = 48 / 512, 64 / 512
+local FLAME_FPS = 24
+
+local function HeaderIcon(parent, tex, tip, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(28, 28)
+    b:SetFrameLevel(parent:GetFrameLevel() + 3)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture(INV_MEDIA .. "SlotRound")
+    bg:SetAllPoints(b)
+    bg:SetVertexColor(0.05, 0.08, 0.12, 0.92)
+    local rim = b:CreateTexture(nil, "BORDER")
+    rim:SetTexture(MEDIA_ROOT .. "MapUI\\Rim")
+    rim:SetAllPoints(b)
+    rim:SetVertexColor(0.80, 0.75, 0.62, 0.90)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetTexture(tex)
+    b.icon:SetSize(14, 14)
+    b.icon:SetPoint("CENTER")
+    b.icon:SetVertexColor(0.72, 0.80, 0.86)
+    b.tip = tip
+    b:SetScript("OnEnter", function(self)
+        self.icon:SetVertexColor(0.86, 0.96, 1.0)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(self.tip)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.icon:SetVertexColor(0.72, 0.80, 0.86)
+        GameTooltip:Hide()
+    end)
+    b:SetScript("OnClick", function()
+        Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+        onClick()
+    end)
+    return b
+end
+
+local function BuildNav(header, scrW)
+    local media = Azaath.media
+    local fontCinzel = media.fontCinzel or media.fontTitleB
+    local hw = scrW - 2 * PAD
+
+    -- emblema animado: 132 quadros do A em chamas azuis (12x11, 24 fps)
+    local mark = header:CreateTexture(nil, "ARTWORK")
+    mark:SetTexture(SHEET_MEDIA .. "AzaathMarkAnim")
+    mark:SetSize(NAV_ICON, NAV_ICON)
+    mark:SetPoint("TOPLEFT", header, "TOPLEFT", 0, -10)
+    mark:SetTexCoord(0, 1 / 12, 0, 1 / 11)
+    local markGlow = header:CreateTexture(nil, "BACKGROUND")
+    markGlow:SetTexture(MEDIA_ROOT .. "Glow")
+    markGlow:SetBlendMode("ADD")
+    markGlow:SetSize(78, 78)
+    markGlow:SetPoint("CENTER", mark, "CENTER", 0, 0)
+    markGlow:SetVertexColor(0.38, 0.82, 1.0, 0.16)
+
+    local anim = CreateFrame("Frame", nil, header)
+    anim:SetSize(1, 1)
+    anim.t = 0
+    anim:SetScript("OnUpdate", function(self, elapsed)
+        self.t = self.t + elapsed
+        local n = math.floor(self.t * 24) % 132
+        local col = n % 12
+        local row = math.floor(n / 12)
+        mark:SetTexCoord(col / 12, (col + 1) / 12, row / 11, (row + 1) / 11)
+        -- chama da aba ativa: 24 fps e tremulação no brilho
+        local btn = U.activeTab
+        if btn and btn.flame and btn.flame:IsShown() then
+            local k = math.floor(self.t * FLAME_FPS) % (FLAME_COLS * FLAME_ROWS)
+            local fc, fr = k % FLAME_COLS, math.floor(k / FLAME_COLS)
+            btn.flame:SetTexCoord(fc * FLAME_U, (fc + 1) * FLAME_U, fr * FLAME_V, (fr + 1) * FLAME_V)
+            btn.flame:SetVertexColor(1, 1, 1, 0.90 + 0.10 * (0.5 + 0.5 * math.sin(self.t * 9.7 + 1.3)))
+        end
+    end)
+
+    -- linha do horizonte: do emblema ate os controles
+    local line = header:CreateTexture(nil, "BORDER")
+    line:SetTexture(SHEET_MEDIA .. "FioLine")
+    line:SetBlendMode("ADD")
+    line:SetVertexColor(0.82, 0.70, 0.48, 0.55)
+    line:SetHeight(3.4)
+    line:SetPoint("LEFT", header, "LEFT", 64, -22)
+    line:SetPoint("RIGHT", header, "RIGHT", -16, -22)
+
+    -- se a fileira nao couber entre o emblema e os controles, reduz a fonte
+    local font = NAV_FONT
+    local probe = header:CreateFontString(nil, "OVERLAY")
+    probe:SetFont(fontCinzel, font, "")
+    probe:SetAlpha(0)
+    probe:Show()
+    local function rowWidth(fs)
+        probe:SetFont(fontCinzel, fs, "")
+        local total = 0
+        for _, def in ipairs(TABS) do
+            probe:SetText(Azaath.Upper(def.label))
+            total = total + (probe:GetStringWidth() or 0) + NAV_GAP
+        end
+        return total
+    end
+    local avail = hw - 200
+    local rowW = rowWidth(font)
+    while rowW > avail and font > 10 do
+        font = font - 0.5
+        rowW = rowWidth(font)
+    end
+    probe:Hide()
+
+    -- abas soltas sobre a linha
+    local tabs = U.tabButtons
+    local x = (hw - rowW) / 2
+    for i, def in ipairs(TABS) do
+        local t = CreateFrame("Button", nil, header)
+        t.key, t.label, t.action = def.key, def.label, def.action
+        t.text = CreateText(t, fontCinzel, font, { 0.60, 0.64, 0.69 }, "CENTER", "")
+        t.text:SetText(Azaath.Upper(def.label))
+        local w = (t.text:GetStringWidth() or 0) + NAV_GAP
+        t:SetSize(w, 48)
+        t:SetPoint("TOPLEFT", header, "TOPLEFT", x, -14)
+        x = x + w
+        t:SetFrameLevel(header:GetFrameLevel() + 3)
+        t.text:SetPoint("CENTER", t, "CENTER", 0, 0)
+
+        -- chama da aba ativa: sprite 8x6 de 48 quadros a 24 fps (Media/Sheet/NavFlame.tga,
+        -- gerada por tools/sheet-nav-concept/gen-nav-flame.js). O texto fica por cima
+        -- (OVERLAY), então a ponta da chama passa por trás das letras.
+        t.flame = t:CreateTexture(nil, "ARTWORK", nil, 1)
+        t.flame:SetTexture(SHEET_MEDIA .. "NavFlame")
+        t.flame:SetBlendMode("ADD")
+        t.flame:SetSize(FLAME_W, FLAME_H)
+        t.flame:SetPoint("BOTTOM", t, "BOTTOM", 0, -1)
+        t.flame:SetTexCoord(0, FLAME_U, 0, FLAME_V)
+        t.flame:Hide()
+
+        t:SetScript("OnClick", function(self)
+            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+            SelectTab(self.key)
+        end)
+        t:SetScript("OnEnter", function(self)
+            if U.current ~= self.key then self.text:SetTextColor(0.86, 0.90, 0.94) end
+        end)
+        t:SetScript("OnLeave", function(self)
+            if U.current ~= self.key then self.text:SetTextColor(0.60, 0.64, 0.69) end
+        end)
+        tabs[i] = t
+    end
+
+    -- controles no canto direito
+    local btnX = HeaderIcon(header, MEDIA_ROOT .. "MapUI\\Close", "Fechar", function() M:Close() end)
+    btnX:SetPoint("RIGHT", header, "RIGHT", -16, 0)
+    U.winToggle = HeaderIcon(header, MEDIA_ROOT .. "MapUI\\Restore", "Janela", function() U.ToggleSanctuaryWindow() end)
+    U.winToggle:SetPoint("RIGHT", btnX, "LEFT", -8, 0)
+    local sepW = header:CreateTexture(nil, "BORDER")
+    sepW:SetTexture(media.blank)
+    sepW:SetVertexColor(0.82, 0.70, 0.48, 0.28)
+    sepW:SetSize(1, 18)
+    sepW:SetPoint("RIGHT", U.winToggle, "LEFT", -9, 0)
+
+    function U.SetNavActive(tab)
+        U.activeTab = tab
+        for _, t in ipairs(U.tabButtons) do
+            local active = t == tab
+            Show(t.flame, active)
+            if active then
+                t.text:SetTextColor(0.96, 0.94, 0.88)
+            else
+                t.text:SetTextColor(0.60, 0.64, 0.69)
+            end
+        end
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -372,247 +523,20 @@ local function Build()
     end
 
     --==========================================================================
-    -- 2. CABEÇALHO E NAVEGAÇÃO FLUTUANTES (Zero Caixas!)
+    -- 2. MENU SUPERIOR: FIO (linha + abas soltas + emblema Azaath)
     --==========================================================================
     local header = CreateFrame("Frame", nil, U.frame)
-    header:SetPoint("TOPLEFT", U.frame, "TOPLEFT", PAD, -14)
-    header:SetPoint("TOPRIGHT", U.frame, "TOPRIGHT", -PAD, -14)
+    header:SetPoint("TOPLEFT", U.frame, "TOPLEFT", PAD, 0)
+    header:SetPoint("TOPRIGHT", U.frame, "TOPRIGHT", -PAD, 0)
     header:SetHeight(HEADER_H)
     header:SetFrameLevel(U.frame:GetFrameLevel() + 5)
-
-    local fontCinzel = media.fontCinzel or media.fontTitleB
-
-    -- 2A. Retrato Circular do Personagem + Brasão da Classe Inferior + Identidade (Esquerda)
-    local _, classToken = UnitClass("player")
-
-    local portraitFrame = CreateFrame("Frame", nil, header)
-    portraitFrame:SetSize(64, 64)
-    portraitFrame:SetPoint("LEFT", header, "LEFT", 6, 2)
-
-    local portraitHalo = portraitFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
-    portraitHalo:SetTexture(MEDIA_ROOT .. "CastRingHalo")
-    portraitHalo:SetBlendMode("ADD")
-    portraitHalo:SetSize(84, 84)
-    portraitHalo:SetPoint("CENTER")
-    portraitHalo:SetVertexColor(0.32, 0.78, 0.96, 0.38)
-
-    local portraitSphere = portraitFrame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    portraitSphere:SetSize(56, 56)
-    portraitSphere:SetPoint("CENTER")
-    portraitSphere:SetTexture(INV_MEDIA .. "SlotRound")
-    portraitSphere:SetVertexColor(0.06, 0.08, 0.12, 0.96)
-
-    U.portraitTex = portraitFrame:CreateTexture(nil, "ARTWORK", nil, 1)
-    U.portraitTex:SetSize(54, 54)
-    U.portraitTex:SetPoint("CENTER")
-    if _G.SetPortraitTexture then pcall(SetPortraitTexture, U.portraitTex, "player") end
-    ApplyCircleMask(portraitFrame, U.portraitTex)
-
-    local portraitRim = portraitFrame:CreateTexture(nil, "OVERLAY", nil, 1)
-    portraitRim:SetSize(58, 58)
-    portraitRim:SetPoint("CENTER")
-    portraitRim:SetTexture(MEDIA_ROOT .. "CastRingThin")
-    portraitRim:SetBlendMode("ADD")
-    portraitRim:SetVertexColor(0.35, 0.82, 0.96, 0.40)
-
-    local portraitRing = portraitFrame:CreateTexture(nil, "OVERLAY", nil, 2)
-    portraitRing:SetSize(66, 66)
-    portraitRing:SetPoint("CENTER")
-    portraitRing:SetTexture(SHEET_MEDIA .. "RoundSlotFrame")
-    portraitRing:SetVertexColor(0.80, 0.75, 0.62, 0.96)
-
-    local portraitTopGem = portraitFrame:CreateTexture(nil, "OVERLAY", nil, 3)
-    portraitTopGem:SetSize(8, 8)
-    portraitTopGem:SetPoint("TOP", portraitFrame, "TOP", 0, 3)
-    portraitTopGem:SetTexture(MEDIA_ROOT .. "Diamond")
-    portraitTopGem:SetVertexColor(0.86, 0.82, 0.68, 0.96)
-
-    -- Pequeno medalhão circular da classe sobreposto à base do retrato
-    local classBadge = CreateFrame("Frame", nil, portraitFrame)
-    classBadge:SetSize(22, 22)
-    classBadge:SetPoint("CENTER", portraitFrame, "BOTTOM", 0, 2)
-    classBadge:SetFrameLevel(portraitFrame:GetFrameLevel() + 3)
-
-    local badgeGlow = classBadge:CreateTexture(nil, "BACKGROUND", nil, 0)
-    badgeGlow:SetSize(30, 30)
-    badgeGlow:SetPoint("CENTER")
-    badgeGlow:SetTexture(MEDIA_ROOT .. "Glow")
-    badgeGlow:SetBlendMode("ADD")
-    badgeGlow:SetVertexColor(0.28, 0.84, 1.0, 0.65)
-
-    local badgeBg = classBadge:CreateTexture(nil, "BACKGROUND", nil, 1)
-    badgeBg:SetSize(20, 20)
-    badgeBg:SetPoint("CENTER")
-    badgeBg:SetTexture(INV_MEDIA .. "SlotRound")
-    badgeBg:SetVertexColor(0.05, 0.08, 0.14, 0.98)
-
-    local badgeIcon = classBadge:CreateTexture(nil, "ARTWORK", nil, 1)
-    badgeIcon:SetSize(14, 14)
-    badgeIcon:SetPoint("CENTER")
-    if classToken and _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[classToken] then
-        badgeIcon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-        badgeIcon:SetTexCoord(unpack(_G.CLASS_ICON_TCOORDS[classToken]))
-    else
-        badgeIcon:SetTexture("Interface\\Icons\\INV_Helmet_06")
-    end
-    badgeIcon:SetVertexColor(0.55, 0.92, 1.0)
-    ApplyCircleMask(classBadge, badgeIcon)
-
-    local badgeRing = classBadge:CreateTexture(nil, "OVERLAY", nil, 2)
-    badgeRing:SetSize(23, 23)
-    badgeRing:SetPoint("CENTER")
-    badgeRing:SetTexture(SHEET_MEDIA .. "RoundSlotFrame")
-    badgeRing:SetVertexColor(0.82, 0.76, 0.58, 0.96)
-
-    U.nameText = CreateText(header, fontCinzel, 22, { 0.95, 0.93, 0.88 }, "LEFT", "")
-    U.nameText:SetShadowOffset(1, -1)
-    U.nameText:SetShadowColor(0, 0, 0, 0.85)
-    U.nameText:SetPoint("BOTTOMLEFT", portraitFrame, "RIGHT", 16, 2)
-
-    U.infoText = CreateText(header, fontCinzel, 10.5, { 0.72, 0.76, 0.82 }, "LEFT", "")
-    U.infoText:SetShadowOffset(1, -1)
-    U.infoText:SetShadowColor(0, 0, 0, 0.85)
-    U.infoText:SetPoint("TOPLEFT", portraitFrame, "RIGHT", 16, -4)
-
-    -- 2B. Orbe de Poder de Item (Direita): moldura de 4 pontas, anel ciano/ouro e disco
-    --     recortados da arte de conceito (tools/sheet-nav-concept/gen-orb.js, 77 px -> 65.5 de UI).
-    --     Centro na altura do retrato; ponta direita na mesma margem da moldura do retrato.
-    U.gsOrb = CreateFrame("Frame", nil, header)
-    U.gsOrb:SetSize(66, 66)
-    U.gsOrb:SetPoint("CENTER", header, "RIGHT", -ORB_RIGHT - 33, 1)
-
-    -- Botões padrão no canto superior direito: janela/tela cheia e fechar
-    local function HeaderIcon(tex, tip, onClick)
-        local b = CreateFrame("Button", nil, header)
-        b:SetSize(26, 26)
-        b:SetFrameLevel(header:GetFrameLevel() + 3)
-        local bg = b:CreateTexture(nil, "BACKGROUND")
-        bg:SetTexture(INV_MEDIA .. "SlotRound")
-        bg:SetAllPoints(b)
-        bg:SetVertexColor(0.05, 0.08, 0.12, 0.92)
-        local rim = b:CreateTexture(nil, "BORDER")
-        rim:SetTexture(MEDIA_ROOT .. "MapUI\\Rim")
-        rim:SetAllPoints(b)
-        rim:SetVertexColor(0.80, 0.75, 0.62, 0.90)
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetTexture(tex)
-        b.icon:SetSize(14, 14)
-        b.icon:SetPoint("CENTER")
-        b.icon:SetVertexColor(0.72, 0.80, 0.86)
-        b.tip = tip
-        b:SetScript("OnEnter", function(self)
-            self.icon:SetVertexColor(0.86, 0.96, 1.0)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:SetText(self.tip)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function(self)
-            self.icon:SetVertexColor(0.72, 0.80, 0.86)
-            GameTooltip:Hide()
-        end)
-        b:SetScript("OnClick", function()
-            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
-            onClick()
-        end)
-        return b
-    end
-    local btnX = HeaderIcon(MEDIA_ROOT .. "MapUI\\Close", "Fechar", function() M:Close() end)
-    btnX:SetPoint("CENTER", header, "RIGHT", -4 - 13, 1)
-    U.winToggle = HeaderIcon(MEDIA_ROOT .. "MapUI\\Restore", "Janela", function() U.ToggleSanctuaryWindow() end)
-    U.winToggle:SetPoint("RIGHT", btnX, "LEFT", -6, 0)
-
-    local gsRingHolder = U.gsOrb
-    local gsArt = U.gsOrb:CreateTexture(nil, "ARTWORK", nil, 1)
-    gsArt:SetTexture(SHEET_MEDIA .. "ItemPowerOrb")
-    gsArt:SetSize(65.5, 65.5)
-    gsArt:SetPoint("CENTER")
-
-    U.ilvlText = CreateText(gsRingHolder, fontCinzel, 19, { 0.80, 0.94, 0.97 }, "CENTER", "")
-    U.ilvlText:SetShadowOffset(1, -1)
-    U.ilvlText:SetShadowColor(0, 0, 0, 0.9)
-    U.ilvlText:SetPoint("CENTER", gsRingHolder, "CENTER", 0, 0)
-    U.ilvlText:SetText("0")
-
-    local gsTitle = CreateText(U.gsOrb, fontCinzel, 9, { 0.70, 0.71, 0.72 }, "CENTER", "")
-    gsTitle:SetShadowOffset(1, -1)
-    gsTitle:SetShadowColor(0, 0, 0, 0.85)
-    gsTitle:SetPoint("CENTER", U.gsOrb, "CENTER", 0, -38)
-    gsTitle:SetText(Azaath.Upper("PODER DE ITEM"))
-
-    -- 2C. Menu Superior: abas em serifa, linha do horizonte fina sob todas elas,
-    --     clarão estelar (núcleo + risco + halo) e seta "^" sob a aba ativa (arte de conceito)
     U.navHeader = header
-    U.navCluster = CreateFrame("Frame", nil, header)
-    U.navCluster:SetSize(680, 44)
-    U.navCluster:SetPoint("CENTER", header, "CENTER", 36, NAV_Y)
-
-    local navHorizon = U.navCluster:CreateTexture(nil, "BORDER")
-    navHorizon:SetTexture(SHEET_MEDIA .. "NavLine")
-    navHorizon:SetBlendMode("ADD")
-    navHorizon:SetHeight(3.4)
-    navHorizon:SetPoint("LEFT", U.navCluster, "LEFT", 0, NAV_LINE_Y)
-    navHorizon:SetPoint("RIGHT", U.navCluster, "RIGHT", 0, NAV_LINE_Y)
-    navHorizon:SetVertexColor(1, 1, 1, 0.20)
-
-    local navX = 0
-    for i, def in ipairs(TABS) do
-        local t = CreateFrame("Button", nil, U.navCluster)
-        t.key = def.key
-        t.label = def.label
-        t.action = def.action
-
-        t.text = CreateText(t, fontCinzel, NAV_FONT, { 0.60, 0.64, 0.68 }, "CENTER", "")
-        t.text:SetShadowOffset(1, -1)
-        t.text:SetShadowColor(0, 0, 0, 0.85)
-        t.text:SetPoint("CENTER", t, "CENTER", 0, NAV_TEXT_Y)
-        t.text:SetText(Azaath.Upper(def.label))
-        local tabW = floor((t.text:GetStringWidth() or 70) + NAV_GAP + 0.5)
-        t:SetSize(tabW, 44)
-        t:SetPoint("LEFT", U.navCluster, "LEFT", navX, 0)
-        navX = navX + tabW
-
-        -- Clarão: 384x48 px da arte -> 326x41 de UI, centrado na linha do horizonte
-        t.activeFlare = t:CreateTexture(nil, "ARTWORK", nil, 1)
-        t.activeFlare:SetTexture(SHEET_MEDIA .. "NavFlare")
-        t.activeFlare:SetBlendMode("ADD")
-        t.activeFlare:SetSize(326, 41)
-        t.activeFlare:SetPoint("CENTER", t, "CENTER", 0, NAV_LINE_Y)
-        t.activeFlare:Hide()
-
-        -- Seta "^": 16x16 px da arte -> 13.6 de UI, centro 11.8 px abaixo da linha
-        t.activeChevron = t:CreateTexture(nil, "ARTWORK", nil, 2)
-        t.activeChevron:SetTexture(SHEET_MEDIA .. "NavChevron")
-        t.activeChevron:SetBlendMode("ADD")
-        t.activeChevron:SetSize(13.6, 13.6)
-        t.activeChevron:SetPoint("CENTER", t, "CENTER", 0, NAV_LINE_Y - 10)
-        t.activeChevron:Hide()
-
-        t:SetScript("OnClick", function()
-            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
-            SelectTab(def.key)
-        end)
-        t:SetScript("OnEnter", function(self)
-            if U.current ~= self.key then
-                self.text:SetTextColor(0.86, 0.90, 0.94)
-            end
-        end)
-        t:SetScript("OnLeave", function(self)
-            if U.current ~= self.key then
-                self.text:SetTextColor(0.60, 0.64, 0.68)
-            end
-        end)
-        U.tabButtons[#U.tabButtons + 1] = t
-    end
-    U.navCluster:SetWidth(max(1, navX))
-    -- a linha começa/termina nas bordas dos nomes (as pontas da textura já esmaecem)
-    navHorizon:ClearAllPoints()
-    navHorizon:SetPoint("LEFT", U.navCluster, "LEFT", NAV_GAP / 2, NAV_LINE_Y)
-    navHorizon:SetPoint("RIGHT", U.navCluster, "RIGHT", -NAV_GAP / 2, NAV_LINE_Y)
+    BuildNav(header, scrW)
 
     --==========================================================================
     -- 3. ÁREA DE CONTEÚDO PRINCIPAL
     --==========================================================================
-    local topOffset = 14 + HEADER_H + 10
+    local topOffset = HEADER_H + 10
     local bottomOffset = FOOTER_H + 12
     local cw, ch = scrW - PAD * 2, scrH - topOffset - bottomOffset
 
@@ -752,7 +676,9 @@ end
 --------------------------------------------------------------------------------
 -- Métodos Públicos e Atalhos (Tecla C)
 --------------------------------------------------------------------------------
-function M:IsOpen() return U.frame and U.frame:IsShown() end
+function M:IsOpen()
+    return ((U.frame and U.frame:IsShown()) or (U.mobileFrame and U.mobileFrame:IsShown())) and true or false
+end
 
 function M:Open(tab)
     if not U.frame then return end
@@ -760,15 +686,27 @@ function M:Open(tab)
     if tab == "spellbook" and not (pages.spellbook and pages.spellbook.grimoire) then OpenSpellbook() return end
     if tab == "talents" and not (pages.talents and pages.talents.talents) then OpenTalents() return end
     if tab then M.db.tab = tab end
+    if M.db.windowMode and U.MobileOpen then
+        if U.frame:IsShown() then
+            U.quietReopen = true
+            U.frame:Hide()
+            U.quietReopen = nil
+        end
+        U.MobileOpen(M.db.tab or "character")
+        return
+    end
     if U.frame:IsShown() then SelectTab(M.db.tab) else U.frame:Show() end
 end
 
 function M:Close()
     if U.frame and U.frame:IsShown() then U.frame:Hide() end
+    if U.MobileClose then U.MobileClose() end
 end
 
 function M:Toggle(tab)
-    if U.frame and U.frame:IsShown() and (not tab or tab == U.current) then
+    local isMob = U.mobileFrame and U.mobileFrame:IsShown()
+    local isFull = U.frame and U.frame:IsShown()
+    if (isMob or isFull) and (not tab or tab == U.current) then
         self:Close()
     else
         self:Open(tab)
@@ -809,6 +747,7 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
     if event:sub(1, 5) == "UNIT_" and unit ~= "player" then return end
     U.dirty = true
+    U.mobileDirty = true
 end)
 
 --------------------------------------------------------------------------------

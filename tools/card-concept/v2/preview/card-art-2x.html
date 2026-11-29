@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:300px;height:577px;overflow:hidden;background:transparent}
+
+.body{position:absolute;left:0;top:81px;width:300px;height:496px;border-radius:9px;
+  background:
+    radial-gradient(120% 55% at 50% -6%,rgba(96,168,214,.20),transparent 62%),
+    radial-gradient(95% 40% at 50% 104%,rgba(52,128,180,.14),transparent 72%),
+    linear-gradient(180deg,#0d1b29 0%,#0a1622 42%,#060d16 100%);
+  box-shadow:
+    inset 0 0 26px rgba(0,0,0,.72),
+    inset 0 1px 0 rgba(190,225,255,.10),
+    0 6px 26px rgba(0,0,0,.55),
+    0 0 34px rgba(64,150,210,.16);}
+.body:before{content:"";position:absolute;inset:0;border-radius:9px;
+  background:radial-gradient(140% 90% at 50% 0%,rgba(255,255,255,.06),transparent 55%)}
+.sheen{position:absolute;inset:0;border-radius:9px;overflow:hidden}
+.sheen:before{content:"";position:absolute;left:-60%;top:-40%;width:150%;height:190%;
+  background:linear-gradient(105deg,transparent 38%,rgba(196,236,255,.10) 47%,rgba(255,255,255,.14) 50%,rgba(196,236,255,.08) 53%,transparent 62%)}
+.rim{position:absolute;inset:0;border-radius:9px;border:1px solid rgba(216,184,118,.62);
+  box-shadow:inset 0 0 0 1px rgba(120,215,255,.14),0 0 12px rgba(150,205,255,.10)}
+.rimIn{position:absolute;inset:4px;border-radius:6px;border:1px solid rgba(126,220,255,.20)}
+.cb{position:absolute;width:13px;height:13px;border:1px solid rgba(240,214,158,.85);filter:drop-shadow(0 0 3px rgba(255,214,140,.5))}
+.cb.tl{left:-1px;top:-1px;border-right:0;border-bottom:0;border-top-left-radius:7px}
+.cb.tr{right:-1px;top:-1px;border-left:0;border-bottom:0;border-top-right-radius:7px}
+.cb.bl{left:-1px;bottom:-1px;border-right:0;border-top:0;border-bottom-left-radius:7px}
+.cb.br{right:-1px;bottom:-1px;border-left:0;border-top:0;border-bottom-right-radius:7px}
+.ghostLine{position:absolute;left:16px;right:16px;top:524px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(150,200,230,.22) 20%,rgba(150,200,230,.22) 80%,transparent)}
+.crown{position:absolute;left:0;top:0;width:300px;height:auto;z-index:3;filter:drop-shadow(0 0 7px rgba(120,210,255,.20))}
+.crownGlow{position:absolute;left:50%;top:44px;width:250px;height:150px;margin-left:-125px;z-index:2;
+  border-radius:50%;background:radial-gradient(closest-side,rgba(120,220,255,.16),rgba(90,180,240,.05) 55%,transparent 72%);
+  mix-blend-mode:screen;filter:blur(4px)}
+</style></head><body><div style="position:relative;width:300px;height:577px">
+  <div class="body"><div class="sheen"></div><div class="rim"></div><div class="rimIn"></div>
+    <i class="cb tl"></i><i class="cb tr"></i><i class="cb bl"></i><i class="cb br"></i></div>
+  <div class="ghostLine"></div>
+  <img class="crown" src="file:///D:/ProjectAzaath/tools/card-concept/v2/crown-src.png">
+  <div class="crownGlow"></div>
+</div></body></html>

@@ -94,7 +94,7 @@ local RETICLE_CVARS = {
     deselectOnClick                 = 1,
     enableMouseoverCast             = 0,
     SoftTargetForce                 = 0,
-    SoftTargetMatchLocked           = 1,
+    SoftTargetMatchLocked           = 0,  -- 1 prendia a mira no alvo atual (não trocava sem ESC)
     SoftTargetWithLocked            = 2,
     SoftTargetEnemy                 = 3,
     SoftTargetEnemyArc              = 0,
@@ -102,9 +102,9 @@ local RETICLE_CVARS = {
     SoftTargetInteract              = 2,
     SoftTargetInteractArc           = 0,
     SoftTargetInteractRange         = 40,
-    SoftTargetFriend                = 0,
+    SoftTargetFriend                = 3,
     SoftTargetFriendArc             = 0,
-    SoftTargetFriendRange           = 60,
+    SoftTargetFriendRange           = 40,
     SoftTargetNameplateEnemy        = 0,
     SoftTargetIconEnemy             = 0,
     SoftTargetIconFriend            = 0,
@@ -166,6 +166,7 @@ local BLIZZARD_DEFAULTS = {
     test_cameraHeadMovementStandingDampRate = 10,
     cameraSmoothStyle                       = 4,
     cameraZoomSpeed                         = 20,
+    cameraFov                               = 90,
 }
 
 local MANAGED_CVARS = {}
@@ -251,7 +252,7 @@ function AC.BeginCameraSpeedDip(dipSpeed)
     SetCVar("cameraYawMoveSpeed", dipSpeed)
     SetCVar("cameraPitchMoveSpeed", dipSpeed)
     local actual = tonumber(GetCVar("cameraYawMoveSpeed"))
-    if not actual or abs(actual - dipSpeed) > 0.05 then
+    if not actual or actual > max(5, dipSpeed * 2) then
         if curYaw then SetCVar("cameraYawMoveSpeed", curYaw) end
         if curPitch then SetCVar("cameraPitchMoveSpeed", curPitch) end
         return false
@@ -270,6 +271,10 @@ function AC.EndCameraSpeedDip()
         SetCVar("cameraPitchMoveSpeed", cameraSpeedDipRestore.cameraPitchMoveSpeed)
     end
     cameraSpeedDipRestore = {}
+end
+
+function AC.IsSpeedDipPending()
+    return cameraSpeedDipPending
 end
 
 function AC.ApplyMouseLookSpeed()
@@ -325,25 +330,14 @@ function AC.SetShoulderOffset(targetOffset, instant)
     if AC.Cam then AC.Cam.SetBaseShoulder(targetOffset, instant) end
 end
 
-function AC.ApplyBDOCameraInertia()
+function AC.ApplyBaseCameraCVars()
     local db = AC.DB()
     if not db or not db.enabled then return end
-    -- Câmera livre estilo BDO: não força auto-rotação atrás do personagem ao andar de lado/costas
+    -- Câmera livre: não força auto-rotação atrás do personagem ao andar de lado/costas
     SetCVar("cameraSmoothStyle", 0)
     -- Zoom suave para não tremer ao girar o scroll do mouse
     SetCVar("cameraZoomSpeed", 18)
-    if db.bdoEnabled ~= false and db.bdoCameraInertia ~= false and not db.respectMotionSickness then
-        local intensity = max(0.25, min(1.0, tonumber(db.bdoIntensity) or 0.70))
-        AC.ApplyMotionSicknessGate(true)
-        SetCVar("test_cameraHeadMovementStrength", string.format("%.2f", 0.90 * intensity))
-        SetCVar("test_cameraHeadMovementMovingStrength", "0.85")
-        SetCVar("test_cameraHeadMovementStandingStrength", "0.00")
-        SetCVar("test_cameraHeadMovementRangeScale", "5.00")
-        SetCVar("test_cameraHeadMovementMovingDampRate", "5.5")
-        SetCVar("test_cameraHeadMovementStandingDampRate", "10.0")
-    else
-        SetCVar("test_cameraHeadMovementStrength", 0)
-    end
+    SetCVar("test_cameraHeadMovementStrength", 0)
 end
 
 function AC.ApplyMotionSicknessGate(needActionCam)
@@ -422,6 +416,19 @@ function AC.ApplyReticleCVars()
         for k, v in pairs(RETICLE_CVARS) do
             SetCVar(k, v)
         end
+        local enemyRange = tonumber(db.softTargetEnemyRange) or 35
+        local interactRange = tonumber(db.softTargetInteractRange) or 15
+        SetCVar("SoftTargetEnemy", 3)
+        SetCVar("SoftTargetEnemyArc", 0)
+        SetCVar("SoftTargetEnemyRange", enemyRange)
+        SetCVar("SoftTargetFriend", 3)
+        SetCVar("SoftTargetFriendArc", 0)
+        SetCVar("SoftTargetFriendRange", enemyRange)
+        SetCVar("SoftTargetInteract", 3)
+        SetCVar("SoftTargetInteractArc", 0)
+        SetCVar("SoftTargetInteractRange", interactRange)
+        SetCVar("SoftTargetWithLocked", 2)
+        SetCVar("SoftTargetMatchLocked", 0)
         -- Outline
         if db.reticleOutline then
             SetCVar("Outline", 3)
@@ -434,14 +441,16 @@ function AC.ApplyReticleCVars()
         end
         -- Selection Circle
         local sc = db.selectionCircleMode or "target"
+        -- SoftTargetMatchLocked sempre 0: com 1 a seleção suave fica presa no alvo
+        -- atual e a mira não troca de alvo sem limpar com ESC.
         if sc == "target" then
             SetCVar("ObjectSelectionCircle", 1)
             SetCVar("UnitNameFocused", 0)
-            SetCVar("SoftTargetMatchLocked", 1)
+            SetCVar("SoftTargetMatchLocked", 0)
         elseif sc == "locked" then
             SetCVar("ObjectSelectionCircle", 1)
             SetCVar("UnitNameFocused", 0)
-            SetCVar("SoftTargetMatchLocked", 1)
+            SetCVar("SoftTargetMatchLocked", 0)
         elseif sc == "soft" then
             SetCVar("ObjectSelectionCircle", 1)
             SetCVar("UnitNameFocused", 1)
@@ -472,6 +481,30 @@ function AC.ApplyReticleCVars()
     end
 
     AC.SyncCursorCenteredYPos()
+end
+
+function AC.IsReticleControllingInteract()
+    local db = AC.DB()
+    return (db and db.enabled and db.reticleTargeting and AC.IsMouselooking and AC.IsMouselooking()) and true or false
+end
+
+function AC.SyncInteractCVarsForMouseLook(inMouseLook)
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
+    local db = AC.DB()
+    if not db or not db.enabled or not db.reticleTargeting then return end
+    if inMouseLook then
+        local interactRange = tonumber(db.softTargetInteractRange) or 15
+        SetCVar("SoftTargetInteract", 3)
+        SetCVar("SoftTargetInteractArc", 0)
+        SetCVar("SoftTargetInteractRange", interactRange)
+    else
+        if Azaath.OlhoNS and Azaath.OlhoNS.Native and Azaath.OlhoNS.Native.Apply
+            and Azaath.db and Azaath.db.olho and Azaath.db.olho.enabled then
+            Azaath.OlhoNS.Native.Apply()
+        elseif Azaath.LootBeamApplyCVars then
+            Azaath.LootBeamApplyCVars()
+        end
+    end
 end
 
 --------------------------------------------------------------------------------

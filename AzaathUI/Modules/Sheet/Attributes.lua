@@ -805,4 +805,6 @@ U.BuildAttributes, U.CARD_COL, U.CARD_H, U.CARD_TEX_H = BuildAttributes, CARD_CO
 U.CARD_TEX_W, U.CARD_W, U.CONSTELLATION, U.CX = CARD_TEX_W, CARD_W, CONSTELLATION, CX
 U.CY, U.CardText, U.FS, U.PlaceTabHighlight = CY, CardText, FS, PlaceTabHighlight
 U.TAB_CX, U.TAB_HIT, U.UpdateAttributes, U.UpdateVitals = TAB_CX, TAB_HIT, UpdateAttributes, UpdateVitals
+U.ATTR_CARDS_DEF, U.TELEMETRY_TABS, U.TELE_HEADERS = ATTR_CARDS_DEF, TELEMETRY_TABS, TELE_HEADERS
+U.RESIST_ORBS, U.WARM_POWER, U.SetVital = RESIST_ORBS, WARM_POWER, SetVital
 U.card = card

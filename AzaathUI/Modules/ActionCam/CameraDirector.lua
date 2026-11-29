@@ -26,7 +26,7 @@ local GetTime       = _G.GetTime
 local GetCameraZoom = _G.GetCameraZoom
 
 local pairs, tonumber, format = pairs, tonumber, string.format
-local abs, max, min = math.abs, math.max, math.min
+local abs, exp, floor, max, min = math.abs, math.exp, math.floor, math.max, math.min
 
 local SHOULDER_FADE  = 0.35   -- transição da base do ombro (mesmo tempo do tween antigo)
 local RESUME_FADE    = 0.35   -- volta suave depois de uma cena
@@ -40,7 +40,7 @@ local WRITE_EPS      = 0.001
 -- Estado
 --------------------------------------------------------------------------------
 local baseFrom, baseTo, baseStart = 0, 0, 0
-local offsets = { shoulder = {}, pitch = {} }
+local offsets = { shoulder = {}, pitch = {}, head = {} }
 local zoomLayers = {}
 local zoomApplied = 0
 
@@ -49,19 +49,50 @@ local FOCUS_FADE = 0.6
 local focus = { active = false, yawFrom = 0, yawTo = 0, pitchFrom = 0, pitchTo = 0, start = 0 }
 local pulseToken = {}
 
--- Situação atual (Situations.lua): multiplica a base do ombro e soma na inclinação
-local sit = { name = "-", mulFrom = 1, mulTo = 1, pitchFrom = 0, pitchTo = 0, start = 0, dur = 0.6 }
+-- Situação atual (Situations.lua): mola criticamente amortecida para ombro, inclinação e cabeça
+local sit = {
+    name = "-",
+    mulPos = 1, mulVel = 0, mulTo = 1,
+    pitchPos = 0, pitchVel = 0, pitchTo = 0,
+    headPos = 0.16, headVel = 0, headTo = 0.16,
+    omega = 7.5,
+}
+
+local rig = {
+    turnRate = 0,
+    turnNorm = 0,
+    clutch = 1,
+    wallCrush = 0,
+    collisionCrush = 0,
+    lastZoom = nil,
+    zoomSpeedOverride = nil,
+    headMovingDamp = nil,
+    headStanding = nil,
+    autoFocusActive = false,
+    mouseScaled = false,
+    lastZoomCmdAt = 0,
+    lastZoomTarget = 0,
+}
 
 local lastWritten = {}
 local wasSuspended = false
 local resumeStart, resumeShoulder, resumePitch = nil, nil, nil
 
-local out = { shoulder = 0, pitch = 0, zoomK = 1, zoom = 0 }
+local out = { shoulder = 0, pitch = 0, zoomK = 1, zoom = 0, head = 0 }
 
 local function SmoothStep(t)
     if t <= 0 then return 0 end
     if t >= 1 then return 1 end
     return t * t * (3 - 2 * t)
+end
+
+local function StepSpring(pos, vel, goal, w, damp, dt, eps)
+    vel = (vel + (goal - pos) * (w * w) * dt) * damp
+    pos = pos + vel * dt
+    if abs(goal - pos) < eps and abs(vel) < eps * 2 then
+        return goal, 0
+    end
+    return pos, vel
 end
 
 local function ReadCVarNumber(name)
@@ -71,11 +102,15 @@ local function ReadCVarNumber(name)
     return ok and tonumber(v) or nil
 end
 
-local function Write(name, value)
+local function WriteEps(name, value, eps, fmt)
     local last = lastWritten[name]
-    if last and abs(last - value) < WRITE_EPS then return end
+    if last and abs(last - value) < eps then return end
     lastWritten[name] = value
-    AC.SetCVar(name, format("%.3f", value))
+    AC.SetCVar(name, format(fmt, value))
+end
+
+local function Write(name, value)
+    WriteEps(name, value, WRITE_EPS, "%.3f")
 end
 
 local function Sum(t)
@@ -127,23 +162,18 @@ local function MoveZoom(diff, cur, db)
     end
 end
 
-local function ReconcileZoom(db)
-    local cur = CurrentZoom()
-    local total = 0
-    for name, L in pairs(zoomLayers) do
-        local diff = L.want - L.done
-        if abs(diff) >= ZOOM_STEP_MIN then
-            local moved = MoveZoom(diff, cur, db)
-            L.done = L.done + moved
-            if cur then cur = cur + moved end
-        end
-        if L.want == 0 then
-            zoomLayers[name] = nil
-        else
-            total = total + L.done
-        end
+local function ReconcileZoom(db, now)
+    local wantTotal = Sum(zoomLayers)
+    local diff = wantTotal - zoomApplied
+    if abs(diff) >= ZOOM_STEP_MIN
+        and ((now - rig.lastZoomCmdAt) >= 0.10 or abs(wantTotal - rig.lastZoomTarget) >= 0.40)
+    then
+        local cur = CurrentZoom()
+        local moved = MoveZoom(diff, cur, db)
+        zoomApplied = zoomApplied + moved
+        rig.lastZoomCmdAt = now
+        rig.lastZoomTarget = wantTotal
     end
-    zoomApplied = total
 end
 
 --------------------------------------------------------------------------------
@@ -157,7 +187,7 @@ local function Stop()
     driver:SetScript("OnUpdate", nil)
 end
 
-local function Tick()
+local function Tick(_, elapsed)
     local db = AC.DB and AC.DB()
     if not db or not db.enabled then
         Stop()
@@ -170,6 +200,7 @@ local function Tick()
     end
 
     local now = GetTime()
+    local dt = min(elapsed or 0.016, 0.05)
     if wasSuspended then
         -- A cena mexeu nas CVars por fora: parte de onde ela deixou
         wasSuspended = false
@@ -179,18 +210,33 @@ local function Tick()
         resumePitch = ReadCVarNumber("test_cameraDynamicPitchBaseFovPad")
     end
 
-    out.zoomK = ShoulderZoomFactor(db)
-    local sk = SmoothStep((now - sit.start) / sit.dur)
-    local sitMul = sit.mulFrom + (sit.mulTo - sit.mulFrom) * sk
-    local sitPitch = sit.pitchFrom + (sit.pitchTo - sit.pitchFrom) * sk
+    -- Mola criticamente amortecida da situação (ζ = 1 -> damping = 2 * ω)
+    local w = sit.omega
+    local damp = exp(-2 * w * dt)
+    sit.mulPos, sit.mulVel = StepSpring(sit.mulPos, sit.mulVel, sit.mulTo, w, damp, dt, 0.0005)
+    sit.pitchPos, sit.pitchVel = StepSpring(sit.pitchPos, sit.pitchVel, sit.pitchTo, w, damp, dt, 0.0005)
+    sit.headPos, sit.headVel = StepSpring(sit.headPos, sit.headVel, sit.headTo, w, damp, dt, 0.001)
 
-    local base = (db.shoulderEnabled == false) and 0 or BaseShoulderNow(now) * sitMul
-    local shoulder = (base + Sum(offsets.shoulder)) * out.zoomK
+    local z = CurrentZoom()
+    out.zoomK = (db.shoulderZoomScale == false or not z) and 1
+        or max(SHOULDER_MIN_K, min(SHOULDER_MAX_K, z / SHOULDER_REF))
 
-    local pitch = Sum(offsets.pitch) + sitPitch
-    if db.dynamicPitch then
-        pitch = pitch + (tonumber(db.dynamicPitchStrength) or 0.4)
-    end
+    local onTaxi = _G.UnitOnTaxi and _G.UnitOnTaxi("player")
+    if onTaxi and Azaath.IsSecret and Azaath.IsSecret(onTaxi) then onTaxi = false end
+
+    -- Atenuação dinâmica pela distância: 100% perto (<=7m), cai suavemente até 0.05 longe (>=20m); no táxi fica 1.25x
+    local zoomDamp = z and max(0.05, min(1.0, (20 - z) / 13)) or 1
+    local dynScale = onTaxi and 1.25 or zoomDamp
+    local effMul = onTaxi and sit.mulPos or (1 + (sit.mulPos - 1) * zoomDamp)
+
+    local base = (db.shoulderEnabled == false) and 0
+        or BaseShoulderNow(now) * effMul * out.zoomK
+    local shoulder = base + Sum(offsets.shoulder) * dynScale
+
+    local pitchOffset = (Sum(offsets.pitch) + sit.pitchPos) * dynScale
+    local pitchBase = db.dynamicPitch and (tonumber(db.dynamicPitchStrength) or 0.4)
+        or (abs(pitchOffset) > 0.005 and 0.25 or 0)
+    local pitch = pitchBase + pitchOffset
     pitch = max(0, min(1, pitch))
 
     if resumeStart then
@@ -208,12 +254,26 @@ local function Tick()
     Write("test_cameraDynamicPitchBaseFovPad", pitch)
 
     if focus.active then
+        if not rig.autoFocusActive then
+            rig.autoFocusActive = true
+            AC.SetCVar("test_cameraTargetFocusEnemyEnable", 1)
+            lastWritten.test_cameraTargetFocusEnemyStrengthYaw = nil
+            lastWritten.test_cameraTargetFocusEnemyStrengthPitch = nil
+        end
         local fk = SmoothStep((now - focus.start) / FOCUS_FADE)
-        Write("test_cameraTargetFocusEnemyStrengthYaw", focus.yawFrom + (focus.yawTo - focus.yawFrom) * fk)
-        Write("test_cameraTargetFocusEnemyStrengthPitch", focus.pitchFrom + (focus.pitchTo - focus.pitchFrom) * fk)
+        local yawVal = focus.yawFrom + (focus.yawTo - focus.yawFrom) * fk
+        local pitchVal = focus.pitchFrom + (focus.pitchTo - focus.pitchFrom) * fk
+        WriteEps("test_cameraTargetFocusEnemyStrengthYaw", yawVal, 0.02, "%.2f")
+        WriteEps("test_cameraTargetFocusEnemyStrengthPitch", pitchVal, 0.02, "%.2f")
+    elseif rig.autoFocusActive then
+        rig.autoFocusActive = false
+        AC.SetCVar("test_cameraTargetFocusEnemyEnable", 0)
     end
 
-    ReconcileZoom(db)
+    -- Velocidade de zoom assimétrica (Hit-Stop)
+    WriteEps("cameraZoomSpeed", rig.zoomSpeedOverride or 18, 0.5, "%.1f")
+
+    ReconcileZoom(db, now)
     out.zoom = zoomApplied
 end
 
@@ -221,6 +281,7 @@ function Cam.Wake()
     if running then return end
     running = true
     lastWritten = {}
+    AC.SetCVar("cameraFov", 90)
     driver:SetScript("OnUpdate", Tick)
 end
 
@@ -261,31 +322,40 @@ function Cam.SetOffset(layer, channel, value)
     end
 end
 
--- delta > 0 afasta, < 0 aproxima; nil ou 0 devolve
+-- delta > 0 afasta, < 0 aproxima; nil ou 0 remove a camada
 function Cam.SetZoom(layer, delta)
-    local L = zoomLayers[layer]
     if delta == nil or delta == 0 then
-        if L then L.want = 0 end
-    elseif L then
-        L.want = delta
+        zoomLayers[layer] = nil
     else
-        zoomLayers[layer] = { want = delta, done = 0 }
+        zoomLayers[layer] = delta
     end
     Cam.Wake()
 end
 
--- Troca de situação: parte do valor atual (mesmo no meio de outra transição)
-function Cam.SetSituation(name, shoulderMul, pitchAdd, duration)
-    local now = GetTime()
-    local sk = SmoothStep((now - sit.start) / sit.dur)
-    sit.mulFrom = sit.mulFrom + (sit.mulTo - sit.mulFrom) * sk
-    sit.pitchFrom = sit.pitchFrom + (sit.pitchTo - sit.pitchFrom) * sk
+-- Troca de situação: muda o alvo da mola mantendo posição e velocidade atuais
+function Cam.SetSituation(name, shoulderMul, pitchAdd, duration, headStrength)
     sit.mulTo = tonumber(shoulderMul) or 1
     sit.pitchTo = tonumber(pitchAdd) or 0
-    sit.dur = max(0.05, tonumber(duration) or 0.6)
-    sit.start = now
+    sit.headTo = tonumber(headStrength) or 0.16
+    local dur = max(0.08, tonumber(duration) or 0.6)
+    sit.omega = 4.6 / dur
     sit.name = name or "-"
     Cam.Wake()
+end
+
+function Cam.SetTurnRate(rate)
+    rig.turnRate = tonumber(rate) or 0
+    rig.turnNorm = min(1, abs(rig.turnRate) / 2.5)
+end
+
+function Cam.SetZoomSpeed(speed)
+    rig.zoomSpeedOverride = speed and tonumber(speed) or nil
+    Cam.Wake()
+end
+
+function Cam.SetHeadDamp(dampRate, standingStrength)
+    rig.headMovingDamp = dampRate and tonumber(dampRate) or nil
+    rig.headStanding = standingStrength and tonumber(standingStrength) or nil
 end
 
 -- Distância "do jogador" = zoom atual sem o extra das camadas
@@ -324,6 +394,7 @@ function Cam.SetEnemyFocus(on, yaw, pitch)
             focus.pitchFrom = focus.pitchFrom + (focus.pitchTo - focus.pitchFrom) * fk
         end
         focus.active = true
+        rig.autoFocusActive = true
         focus.yawTo, focus.pitchTo = yaw or 0.7, pitch or 0.2
         focus.start = GetTime()
         lastWritten.test_cameraTargetFocusEnemyStrengthYaw = nil
@@ -331,11 +402,13 @@ function Cam.SetEnemyFocus(on, yaw, pitch)
         Cam.Wake()
     else
         focus.active = false
+        rig.autoFocusActive = false
         AC.SetCVar("test_cameraTargetFocusEnemyEnable", 0)
+        Cam.Wake()
     end
 end
 
--- Teste fora de combate: até onde o cliente aceita o cameraFov (fase 3)
+-- Teste fora de combate: até onde o cliente aceita o cameraFov (faixa 50..90)
 function Cam.ProbeFov()
     if _G.InCombatLockdown and _G.InCombatLockdown() then return "saia do combate para testar" end
     local orig = ReadCVarNumber("cameraFov")
@@ -343,14 +416,13 @@ function Cam.ProbeFov()
         AC.SetCVar("cameraFov", v)
         return ReadCVarNumber("cameraFov")
     end
-    local hi, lo = try(120), try(30)
+    local hi, lo = try(90), try(50)
     if orig then AC.SetCVar("cameraFov", orig) end
     return format("cameraFov atual=%s aceita de %s a %s", tostring(orig), tostring(lo), tostring(hi))
 end
 
 function Cam.GetZoom(layer)
-    local L = zoomLayers[layer]
-    return L and L.want or 0
+    return zoomLayers[layer] or 0
 end
 
 -- Desligar a Câmera Action: zera as camadas e devolve o zoom extra na hora
@@ -359,19 +431,47 @@ function Cam.ClearAll()
     for _, t in pairs(offsets) do
         for k in pairs(t) do t[k] = nil end
     end
-    for _, L in pairs(zoomLayers) do L.want = 0 end
-    ReconcileZoom(AC.DB and AC.DB())
+    for k in pairs(zoomLayers) do zoomLayers[k] = nil end
+    rig.zoomSpeedOverride = nil
+    rig.headMovingDamp = nil
+    rig.headStanding = nil
+    rig.wallCrush = 0
+    rig.collisionCrush = 0
+    rig.lastZoom = nil
+    if rig.autoFocusActive and not focus.active then
+        rig.autoFocusActive = false
+        AC.SetCVar("test_cameraTargetFocusEnemyEnable", 0)
+    end
+    if rig.mouseScaled then
+        rig.mouseScaled = false
+        if AC.ApplyMouseLookSpeed then AC.ApplyMouseLookSpeed() end
+    end
+    AC.SetCVar("cameraFov", 90)
+    AC.SetCVar("cameraZoomSpeed", 18)
+    AC.SetCVar("test_cameraHeadMovementMovingDampRate", "3.5")
+    AC.SetCVar("test_cameraHeadMovementStandingStrength", "0.25")
+    ReconcileZoom(AC.DB and AC.DB(), GetTime())
     resumeStart = nil
     lastWritten = {}
 end
 
 function Cam.Diag()
-    local parts = { format("situação=%s ombro=%.3f (x%.2f, sit x%.2f) incl=%.3f zoomExtra=%.2f",
-        sit.name, out.shoulder, out.zoomK, sit.mulTo, out.pitch, zoomApplied) }
+    local parts = { format("sit=%s ombro=%.3f(x%.2f,sit%.2f) incl=%.3f head=%.2f par=%.2f clutch=%.2f giro=%.2f z=%.1f(ex%.1f)",
+        sit.name, out.shoulder, out.zoomK, sit.mulTo, out.pitch, out.head, rig.wallCrush, rig.clutch, rig.turnRate,
+        CurrentZoom() or -1, zoomApplied) }
+    local cvarSh = ReadCVarNumber("test_cameraOverShoulder")
+    local cvarDyn = ReadCVarNumber("test_cameraDynamicPitch")
+    local cvarPit = ReadCVarNumber("test_cameraDynamicPitchBaseFovPad")
+    local cvarHead = ReadCVarNumber("test_cameraHeadMovementStrength")
+    local cvarKeep = ReadCVarNumber("CameraKeepCharacterCentered")
+    local cvarZSpd = ReadCVarNumber("cameraZoomSpeed")
+    local cvarSmooth = ReadCVarNumber("cameraSmoothStyle")
+    parts[#parts + 1] = format("CVar[sh=%s dyn=%s pit=%s head=%s keep=%s smooth=%s zspd=%s]",
+        tostring(cvarSh), tostring(cvarDyn), tostring(cvarPit), tostring(cvarHead), tostring(cvarKeep), tostring(cvarSmooth), tostring(cvarZSpd))
     for ch, t in pairs(offsets) do
         for k, v in pairs(t) do parts[#parts + 1] = format("%s.%s=%.3f", ch, k, v) end
     end
-    for k, L in pairs(zoomLayers) do parts[#parts + 1] = format("zoom.%s=%.2f/%.2f", k, L.done, L.want) end
+    for k, v in pairs(zoomLayers) do parts[#parts + 1] = format("zoom.%s=%.2f", k, v) end
     return table.concat(parts, " ")
 end
 
@@ -379,6 +479,25 @@ if Azaath.commands then
     Azaath.commands.camera = function(arg)
         if arg == "fov" then
             Azaath:Print("câmera: " .. Cam.ProbeFov())
+            return
+        end
+        if arg == "test" then
+            Azaath:Print("câmera test: 1) ombro +1.5 (1s), 2) pitch 1.0 (1s), 3) zoom -2.5 (1s)")
+            Cam.SetOffset("diag", "shoulder", 1.5)
+            _G.C_Timer.After(1.0, function()
+                Cam.SetOffset("diag", "shoulder", nil)
+                Cam.SetOffset("diag", "pitch", 0.6)
+                _G.C_Timer.After(1.0, function()
+                    Cam.SetOffset("diag", "pitch", nil)
+                    Cam.SetZoomSpeed(45)
+                    Cam.SetZoom("diag", -2.5)
+                    _G.C_Timer.After(0.6, function()
+                        Cam.SetZoom("diag", nil)
+                        Cam.SetZoomSpeed(nil)
+                        Azaath:Print("câmera test: concluído")
+                    end)
+                end)
+            end)
             return
         end
         Azaath:Print("câmera: " .. Cam.Diag())

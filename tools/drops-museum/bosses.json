@@ -1,0 +1,848 @@
+{
+ "Ragnaros": [
+  {
+   "id": 19017,
+   "q": 5,
+   "ilvl": 1,
+   "name": "Essência do Senhor do Fogo",
+   "boss": "Ragnaros",
+   "chance": 100.0,
+   "map": "0"
+  },
+  {
+   "id": 21110,
+   "q": 4,
+   "ilvl": 1,
+   "name": "Dracônico para Leigos",
+   "boss": "Ragnaros",
+   "chance": 100.0,
+   "map": "0"
+  },
+  {
+   "id": 17063,
+   "q": 4,
+   "ilvl": 78,
+   "name": "Anel de Accuria",
+   "boss": "Ragnaros",
+   "chance": 20.0,
+   "map": "0"
+  },
+  {
+   "id": 17102,
+   "q": 4,
+   "ilvl": 74,
+   "name": "Manto Envolto em Brumas",
+   "boss": "Ragnaros",
+   "chance": 20.0,
+   "map": "0"
+  },
+  {
+   "id": 17106,
+   "q": 4,
+   "ilvl": 75,
+   "name": "Defensor de Malistar",
+   "boss": "Ragnaros",
+   "chance": 20.0,
+   "map": "0"
+  },
+  {
+   "id": 17107,
+   "q": 4,
+   "ilvl": 73,
+   "name": "Capa de Sangue de Dragão",
+   "boss": "Ragnaros",
+   "chance": 20.0,
+   "map": "0"
+  }
+ ],
+ "Nefarian": [
+  {
+   "id": 19002,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cabeça de Nefarian",
+   "boss": "Nefarian",
+   "chance": 100.0,
+   "map": "0"
+  },
+  {
+   "id": 19003,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cabeça de Nefarian",
+   "boss": "Nefarian",
+   "chance": 100.0,
+   "map": "0"
+  },
+  {
+   "id": 19375,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Mish'undare%2C Diadema do Esfolador Mental",
+   "boss": "Nefarian",
+   "chance": 20.0,
+   "map": "0"
+  },
+  {
+   "id": 19376,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Anel do Discernimento de Archimtiros",
+   "boss": "Nefarian",
+   "chance": 20.0,
+   "map": "0"
+  },
+  {
+   "id": 19377,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Talismã da Conspiração do Prestor",
+   "boss": "Nefarian",
+   "chance": 20.0,
+   "map": "0"
+  },
+  {
+   "id": 19378,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Manto do Senhor da Prole",
+   "boss": "Nefarian",
+   "chance": 20.0,
+   "map": "0"
+  }
+ ],
+ "Onyxia": [
+  {
+   "id": 18422,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cabeça da Onyxia",
+   "boss": "Onyxia",
+   "chance": 100.0,
+   "map": "2159"
+  },
+  {
+   "id": 18423,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cabeça da Onyxia",
+   "boss": "Onyxia",
+   "chance": 100.0,
+   "map": "2159"
+  },
+  {
+   "id": 21108,
+   "q": 4,
+   "ilvl": 1,
+   "name": "Dracônico para Leigos",
+   "boss": "Onyxia",
+   "chance": 100.0,
+   "map": "2159"
+  },
+  {
+   "id": 17067,
+   "q": 4,
+   "ilvl": 76,
+   "name": "Grimório Antigo da Pedra Angular",
+   "boss": "Onyxia",
+   "chance": 0.0,
+   "map": "2159"
+  },
+  {
+   "id": 17078,
+   "q": 4,
+   "ilvl": 72,
+   "name": "Clâmide de Sapphiron",
+   "boss": "Onyxia",
+   "chance": 0.0,
+   "map": "2159"
+  },
+  {
+   "id": 18205,
+   "q": 4,
+   "ilvl": 71,
+   "name": "Coleira de Eskhandar",
+   "boss": "Onyxia",
+   "chance": 0.0,
+   "map": "2159"
+  }
+ ],
+ "Hakkar": [
+  {
+   "id": 19802,
+   "q": 4,
+   "ilvl": 58,
+   "name": "Coração de Hakkar",
+   "boss": "Hakkar",
+   "chance": 100.0,
+   "map": "1977"
+  },
+  {
+   "id": 19852,
+   "q": 4,
+   "ilvl": 68,
+   "name": "Antigo Matador de Homens Hakkari",
+   "boss": "Hakkar",
+   "chance": 14.29,
+   "map": "1977"
+  },
+  {
+   "id": 19853,
+   "q": 4,
+   "ilvl": 68,
+   "name": "Destruidor Gurubashi de Anões",
+   "boss": "Hakkar",
+   "chance": 14.29,
+   "map": "1977"
+  },
+  {
+   "id": 19854,
+   "q": 4,
+   "ilvl": 68,
+   "name": "Zin'rokh%2C a Destruidora de Mundos",
+   "boss": "Hakkar",
+   "chance": 14.29,
+   "map": "1977"
+  },
+  {
+   "id": 19855,
+   "q": 4,
+   "ilvl": 68,
+   "name": "Coxotes Banhados em Sangue",
+   "boss": "Hakkar",
+   "chance": 14.29,
+   "map": "1977"
+  },
+  {
+   "id": 19856,
+   "q": 4,
+   "ilvl": 68,
+   "name": "Olho de Hakkar",
+   "boss": "Hakkar",
+   "chance": 14.29,
+   "map": "1977"
+  }
+ ],
+ "C'Thun": [
+  {
+   "id": 21221,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Olho de C'Thun",
+   "boss": "C'Thun",
+   "chance": 100.0,
+   "map": "3428"
+  },
+  {
+   "id": 22734,
+   "q": 5,
+   "ilvl": 1,
+   "name": "Base de Atiesh",
+   "boss": "C'Thun",
+   "chance": 100.0,
+   "map": "3428"
+  },
+  {
+   "id": 20933,
+   "q": 4,
+   "ilvl": 1,
+   "name": "Carapaça do Deus Antigo",
+   "boss": "C'Thun",
+   "chance": 93.3,
+   "map": "3428"
+  },
+  {
+   "id": 20929,
+   "q": 4,
+   "ilvl": 1,
+   "name": "Carapaça do Deus Antigo",
+   "boss": "C'Thun",
+   "chance": 91.4,
+   "map": "3428"
+  },
+  {
+   "id": 21581,
+   "q": 4,
+   "ilvl": 88,
+   "name": "Manoplas da Aniquilação",
+   "boss": "C'Thun",
+   "chance": 21.0,
+   "map": "3428"
+  },
+  {
+   "id": 21582,
+   "q": 4,
+   "ilvl": 88,
+   "name": "Cinturão do Deus Antigo",
+   "boss": "C'Thun",
+   "chance": 21.0,
+   "map": "3428"
+  }
+ ],
+ "Loatheb": [
+  {
+   "id": 22352,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Coxotes Profanados",
+   "boss": "Loatheb",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22359,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Guarda-pernas Profanado",
+   "boss": "Loatheb",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22366,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Perneiras Profanadas",
+   "boss": "Loatheb",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 23037,
+   "q": 4,
+   "ilvl": 85,
+   "name": "Anel do Fervor Espiritual",
+   "boss": "Loatheb",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23038,
+   "q": 4,
+   "ilvl": 85,
+   "name": "Elo das Forças Sobrenaturais",
+   "boss": "Loatheb",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23042,
+   "q": 4,
+   "ilvl": 85,
+   "name": "Reflexão de Repugnaz",
+   "boss": "Loatheb",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Kel'Thuzad": [
+  {
+   "id": 22520,
+   "q": 4,
+   "ilvl": 60,
+   "name": "O Filactério de Kel'Thuzad",
+   "boss": "Kel'Thuzad",
+   "chance": 100.0,
+   "map": "3456"
+  },
+  {
+   "id": 22733,
+   "q": 5,
+   "ilvl": 1,
+   "name": "Ponta do Cajado de Atiesh",
+   "boss": "Kel'Thuzad",
+   "chance": 100.0,
+   "map": "3456"
+  },
+  {
+   "id": 23053,
+   "q": 4,
+   "ilvl": 92,
+   "name": "Talismã da Ebulição de Tempesfúria",
+   "boss": "Kel'Thuzad",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23057,
+   "q": 4,
+   "ilvl": 92,
+   "name": "Gema dos Inocentes Encurralados",
+   "boss": "Kel'Thuzad",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23059,
+   "q": 4,
+   "ilvl": 92,
+   "name": "Anel Couraçado",
+   "boss": "Kel'Thuzad",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23060,
+   "q": 4,
+   "ilvl": 92,
+   "name": "Anel Ceifa-ossos",
+   "boss": "Kel'Thuzad",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Sapphiron": [
+  {
+   "id": 23545,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Poder do Flagelo",
+   "boss": "Sapphiron",
+   "chance": 50.0,
+   "map": "0"
+  },
+  {
+   "id": 23547,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Resiliência do Flagelo",
+   "boss": "Sapphiron",
+   "chance": 50.0,
+   "map": "0"
+  },
+  {
+   "id": 23548,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Poder do Flagelo",
+   "boss": "Sapphiron",
+   "chance": 50.0,
+   "map": "0"
+  },
+  {
+   "id": 23549,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Fortitude do Flagelo",
+   "boss": "Sapphiron",
+   "chance": 50.0,
+   "map": "0"
+  },
+  {
+   "id": 23040,
+   "q": 4,
+   "ilvl": 90,
+   "name": "Glifo de Deflexão",
+   "boss": "Sapphiron",
+   "chance": 0.0,
+   "map": "0"
+  },
+  {
+   "id": 23041,
+   "q": 4,
+   "ilvl": 90,
+   "name": "Escudo do Matador",
+   "boss": "Sapphiron",
+   "chance": 0.0,
+   "map": "0"
+  }
+ ],
+ "Thaddius": [
+  {
+   "id": 22353,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Capacete Profanado",
+   "boss": "Thaddius",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22360,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Bacinete Profanado",
+   "boss": "Thaddius",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22367,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Diadema Profanado",
+   "boss": "Thaddius",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22726,
+   "q": 5,
+   "ilvl": 60,
+   "name": "Lasca de Atiesh",
+   "boss": "Thaddius",
+   "chance": 30.0,
+   "map": "3456"
+  },
+  {
+   "id": 23001,
+   "q": 4,
+   "ilvl": 85,
+   "name": "Olho da Diminuição",
+   "boss": "Thaddius",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Heigan the Unclean": [
+  {
+   "id": 22356,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cinta Profanada",
+   "boss": "Heigan the Unclean",
+   "chance": 33.0,
+   "map": "3456"
+  },
+  {
+   "id": 22370,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cinto Profanado",
+   "boss": "Heigan the Unclean",
+   "chance": 31.7,
+   "map": "3456"
+  },
+  {
+   "id": 23019,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Capacete da Perdição Gélida",
+   "boss": "Heigan the Unclean",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23033,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Coifa de Escama Gelada",
+   "boss": "Heigan the Unclean",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23036,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Colar da Necropsia",
+   "boss": "Heigan the Unclean",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Maexxna": [
+  {
+   "id": 22357,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Manoplas Profanadas",
+   "boss": "Maexxna",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22364,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Protetores de Mão Profanados",
+   "boss": "Maexxna",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22371,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Luvas Profanadas",
+   "boss": "Maexxna",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22947,
+   "q": 4,
+   "ilvl": 85,
+   "name": "Pingente dos Nomes Esquecidos",
+   "boss": "Maexxna",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 22954,
+   "q": 4,
+   "ilvl": 85,
+   "name": "Beijo da Aranha",
+   "boss": "Maexxna",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Noth the Plaguebringer": [
+  {
+   "id": 22363,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Cinturão Profanado",
+   "boss": "Noth the Plaguebringer",
+   "chance": 32.9,
+   "map": "3456"
+  },
+  {
+   "id": 23005,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Totem da Água Corrente",
+   "boss": "Noth the Plaguebringer",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23006,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Incunábulo da Luz",
+   "boss": "Noth the Plaguebringer",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23028,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Elo de Granizo",
+   "boss": "Noth the Plaguebringer",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23031,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Anel do Inevitável",
+   "boss": "Noth the Plaguebringer",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Grand Widow Faerlina": [
+  {
+   "id": 22355,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Braçadeiras Profanadas",
+   "boss": "Grand Widow Faerlina",
+   "chance": 33.3,
+   "map": "3456"
+  },
+  {
+   "id": 22940,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Brafoneiras da Perdição Gélida",
+   "boss": "Grand Widow Faerlina",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 22941,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Espaldares Polares",
+   "boss": "Grand Widow Faerlina",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 22943,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Pingente de Pedra da Malícia",
+   "boss": "Grand Widow Faerlina",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Instructor Razuvious": [
+  {
+   "id": 22372,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Sandálias Profanadas",
+   "boss": "Instructor Razuvious",
+   "chance": 32.7,
+   "map": "3456"
+  },
+  {
+   "id": 22358,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Escarpes Profanados",
+   "boss": "Instructor Razuvious",
+   "chance": 31.3,
+   "map": "3456"
+  },
+  {
+   "id": 23004,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Ídolo da Longevidade",
+   "boss": "Instructor Razuvious",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23018,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Sinete do Defensor Caído",
+   "boss": "Instructor Razuvious",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Anub'Rekhan": [
+  {
+   "id": 22362,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Munhequeiras Profanadas",
+   "boss": "Anub'Rekhan",
+   "chance": 32.5,
+   "map": "3456"
+  },
+  {
+   "id": 22369,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Braceletes Profanados",
+   "boss": "Anub'Rekhan",
+   "chance": 31.8,
+   "map": "3456"
+  },
+  {
+   "id": 22935,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Toque de Gelo",
+   "boss": "Anub'Rekhan",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 22939,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Elo das Preces Não Atendidas",
+   "boss": "Anub'Rekhan",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Gothik the Harvester": [
+  {
+   "id": 22365,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Botas Profanadas",
+   "boss": "Gothik the Harvester",
+   "chance": 33.4,
+   "map": "3456"
+  },
+  {
+   "id": 23020,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Capacete Polar",
+   "boss": "Gothik the Harvester",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23023,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Coleira do Sádico",
+   "boss": "Gothik the Harvester",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 23032,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Diadema Glacial",
+   "boss": "Gothik the Harvester",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Patchwerk": [
+  {
+   "id": 22361,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Espaldares Profanados",
+   "boss": "Patchwerk",
+   "chance": 32.6,
+   "map": "3456"
+  },
+  {
+   "id": 22354,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Brafoneiras Profanadas",
+   "boss": "Patchwerk",
+   "chance": 32.5,
+   "map": "3456"
+  },
+  {
+   "id": 22961,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Elo de Reanimação",
+   "boss": "Patchwerk",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ],
+ "Grobbulus": [
+  {
+   "id": 22368,
+   "q": 4,
+   "ilvl": 60,
+   "name": "Ombreiras Profanadas",
+   "boss": "Grobbulus",
+   "chance": 33.9,
+   "map": "3456"
+  },
+  {
+   "id": 22967,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Espaldares de Escama Gelada",
+   "boss": "Grobbulus",
+   "chance": 0.0,
+   "map": "3456"
+  },
+  {
+   "id": 22968,
+   "q": 4,
+   "ilvl": 83,
+   "name": "Dragonas Glaciais",
+   "boss": "Grobbulus",
+   "chance": 0.0,
+   "map": "3456"
+  }
+ ]
+}

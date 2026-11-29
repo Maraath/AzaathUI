@@ -16,8 +16,6 @@
         (colar, anéis, camisa, tabardo e munição) em grade 2x3 embaixo.
       * Painel à esquerda: nível médio de item ("Gear Score"), atributos
         "36 (5 + 31)" e status de ataque, magia e defesa.
-      * Base da tela: barras de recurso, experiência e vida, e os botões
-        [Reparar tudo] e [Ficha completa] (abre a ficha Azaath).
       * Escurecimento (vinheta) nas laterais e o HUD da Azaath some enquanto
         a tela está aberta. Andar ou entrar em combate fecha tudo.
       * Seguro: em combate apenas consulta; fora de combate equipa e arrasta.
@@ -53,8 +51,6 @@ local BAGS_Y  = ARMOR_H + 18                          -- 480
 local LOWER_END = BAGS_Y + 2 * STEP - GAP             -- 578
 local TRINKET_Y = 3 * STEP + 34
 local ACC_Y   = LOWER_END - (3 * STEP - GAP)          -- 428
-local VITALS_W = 300
-local VITALS_H = 82            -- barras + botões, fixos na base da tela
 local DOLL_H  = LOWER_END
 
 -- Espaços que contam para o nível médio de item (sem camisa e tabardo)
@@ -68,11 +64,10 @@ local POWER_COLORS = {
     [6] = { 0.10, 0.72, 0.88 }, -- poder rúnico
 }
 
-local frame, shade, doll, vitals
+local frame, shade, doll
 local slots = {}
 local attrRows = {}
 local ilvlText, duraText, duraBar
-local healthBar, powerBar, xpBar, repairButton
 local dirty = true
 
 --------------------------------------------------------------------------------
@@ -124,11 +119,6 @@ local function MaxSpellPower()
         if sp > best then best = sp end
     end
     return best
-end
-
-local function ShortNumber(v)
-    if Azaath.IsSecret(v) then return v end
-    return Azaath.Thousands(v or 0)
 end
 
 --------------------------------------------------------------------------------
@@ -484,9 +474,9 @@ local function Slot_OnClick(self, button)
             PickupBagFromSlot(self.slotID)
         end
     elseif SpellIsTargeting and SpellIsTargeting() then
-        if UseInventoryItem then UseInventoryItem(self.slotID) end
+        if not USE_SECURE and UseInventoryItem then UseInventoryItem(self.slotID) end
     elseif button == "RightButton" then
-        if UseInventoryItem then UseInventoryItem(self.slotID) end
+        if not USE_SECURE and UseInventoryItem then UseInventoryItem(self.slotID) end
     else
         PickupInventoryItem(self.slotID)
     end
@@ -521,8 +511,11 @@ local function DetachSecure()
     secureUse:SetAttribute("macrotext2", nil)
     if owner then
         if owner.UnlockHighlight then owner:UnlockHighlight() end
-        if owner.hoverRing then owner.hoverRing:Hide() end
-        if owner.hoverVeil then owner.hoverVeil:Hide() end
+        if owner.SetOrbHover then owner:SetOrbHover(false)
+        else
+            if owner.hoverRing then owner.hoverRing:Hide() end
+            if owner.hoverVeil then owner.hoverVeil:Hide() end
+        end
     end
 end
 
@@ -539,8 +532,11 @@ local function CreateSecureUse()
         local owner = self.owner
         if not owner then return end
         if owner.LockHighlight then owner:LockHighlight() end
-        if owner.hoverRing then owner.hoverRing:Show() end
-        if owner.hoverVeil then owner.hoverVeil:Show() end
+        if owner.SetOrbHover then owner:SetOrbHover(true)
+        else
+            if owner.hoverRing then owner.hoverRing:Show() end
+            if owner.hoverVeil then owner.hoverVeil:Show() end
+        end
         Slot_OnEnter(owner)
     end)
     o:SetScript("OnLeave", function()
@@ -560,7 +556,7 @@ local function CreateSecureUse()
         if not owner then return end
         if button == "LeftButton" and not hadType1 then
             Slot_OnClick(owner, "LeftButton")
-        elseif button == "RightButton" and not hadType2 and SpellIsTargeting and SpellIsTargeting() then
+        elseif not USE_SECURE and button == "RightButton" and not hadType2 and SpellIsTargeting and SpellIsTargeting() then
             if SpellStopTargeting then pcall(SpellStopTargeting) end
         end
         if self:IsShown() and self.owner and not InCombatLockdown() then
@@ -575,6 +571,8 @@ local function CreateSecureUse()
     end)
 
     pcall(o.RegisterEvent, o, "CURRENT_SPELL_CAST_CHANGED")
+    pcall(o.RegisterEvent, o, "CURSOR_CHANGED")
+    pcall(o.RegisterEvent, o, "SPELL_UPDATE_USABLE")
     o:SetScript("OnEvent", function(self)
         if self:IsShown() and self.owner and not InCombatLockdown() then
             AttachSecure(self.owner)
@@ -601,8 +599,8 @@ AttachSecure = function(owner)
         -- o clique esquerdo aplica no equipamento e o direito cancela a mira.
         secureUse:SetAttribute("type1", "macro")
         secureUse:SetAttribute("macrotext1", macro)
-        secureUse:SetAttribute("type2", nil)
-        secureUse:SetAttribute("macrotext2", nil)
+        secureUse:SetAttribute("type2", "macro")
+        secureUse:SetAttribute("macrotext2", "/stopspelltarget")
     else
         secureUse:SetAttribute("type1", nil)
         secureUse:SetAttribute("type2", "macro")
@@ -983,119 +981,15 @@ local function UpdateStats()
     end
 end
 
-local function UpdateVitals()
-    -- vida (valores secretos podem ir direto para o widget)
-    local cur, mx = UnitHealth("player"), UnitHealthMax("player")
-    healthBar:SetMinMaxValues(0, Azaath.IsSecret(mx) and mx or max(1, mx or 1))
-    healthBar:SetValue(cur)
-    healthBar.text:SetText(ShortNumber(cur))
-
-    local ptype = UnitPowerType("player")
-    local pmax, pcur = UnitPowerMax("player"), UnitPower("player")
-    if not Azaath.IsSecret(pmax) and (pmax or 0) <= 0 then
-        powerBar:Hide()
-    else
-        powerBar:Show()
-        local col = (not Azaath.IsSecret(ptype) and POWER_COLORS[ptype]) or { 0.6, 0.6, 0.6 }
-        powerBar:SetStatusBarColor(col[1], col[2], col[3])
-        powerBar:SetMinMaxValues(0, pmax)
-        powerBar:SetValue(pcur)
-        powerBar.text:SetText(ShortNumber(pcur))
-    end
-
-    local level = UnitLevel("player")
-    local xmax = UnitXPMax("player")
-    if Azaath.API.MaxLevel() <= (level or 0) or not xmax or Azaath.IsSecret(xmax) or xmax <= 0 then
-        xpBar:SetMinMaxValues(0, 1)
-        xpBar:SetValue(1)
-        xpBar.text:SetText(format("Nível %d", level or 0))
-    else
-        local xp = UnitXP("player") or 0
-        xpBar:SetMinMaxValues(0, xmax)
-        xpBar:SetValue(xp)
-        xpBar.text:SetText(format("Nível %d  ·  %d%%", level, floor(xp / xmax * 100)))
-    end
-end
-
-local function UpdateRepair()
-    if not repairButton then return end
-    local canRepair = _G.CanMerchantRepair and CanMerchantRepair()
-        and _G.MerchantFrame and MerchantFrame:IsShown()
-    local cost = canRepair and _G.GetRepairAllCost and GetRepairAllCost() or 0
-    repairButton.active = canRepair and cost and cost > 0
-    local c = Azaath.colors
-    local col = repairButton.active and c.cream or c.dim
-    repairButton.text:SetTextColor(col[1], col[2], col[3])
-    repairButton.cost = cost
-end
-
 local function UpdateAll()
     dirty = false
     for _, b in ipairs(slots) do UpdateSlot(b) end
     UpdateStats()
-    UpdateVitals()
-    UpdateRepair()
 end
 
 --------------------------------------------------------------------------------
 -- Construção
 --------------------------------------------------------------------------------
-local function MakeBar(y, height, r, g, b, fontSize)
-    local media = Azaath.media
-    local bar = CreateFrame("StatusBar", nil, vitals)
-    bar:SetWidth(VITALS_W)
-    bar:SetHeight(height)
-    bar:SetPoint("TOPLEFT", vitals, "TOPLEFT", 0, -y)
-    bar:SetStatusBarTexture(media.blank)
-    bar:SetStatusBarColor(r, g, b)
-    bar:SetMinMaxValues(0, 1)
-    bar:SetValue(1)
-    Azaath.SetBackdrop(bar, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 } })
-    bar:SetBackdropColor(0, 0, 0, 0.55)
-    bar:SetBackdropBorderColor(0, 0, 0, 0.8)
-    bar.text = CreateText(bar, media.font, fontSize or 10, { 1, 1, 1 }, "CENTER", "OUTLINE")
-    bar.text:SetPoint("CENTER", bar, "CENTER", 0, 0)
-    return bar
-end
-
-local function MakeButton(label, x, y, width, onClick)
-    local c, media = Azaath.colors, Azaath.media
-    local b = CreateFrame("Button", nil, vitals)
-    b:SetWidth(width)
-    b:SetHeight(22)
-    b:SetPoint("TOPLEFT", vitals, "TOPLEFT", x, -y)
-    Azaath.SetBackdrop(b, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-    b:SetBackdropColor(0.05, 0.065, 0.08, 0.85)
-    b:SetBackdropBorderColor(c.slate[1], c.slate[2], c.slate[3], 0.7)
-    b.text = CreateText(b, media.font, 12, c.cream, "CENTER")
-    b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
-    b.text:SetText(label)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.9) end)
-    b:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(c.slate[1], c.slate[2], c.slate[3], 0.7)
-        GameTooltip:Hide()
-    end)
-    b:SetScript("OnClick", function(self, button)
-        Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
-        onClick(self, button)
-    end)
-    return b
-end
-
--- Fecha a mochila e abre a ficha Azaath (Modules/Sheet/) na aba pedida
-local function OpenSheet(tab)
-    M:Close()
-    local sheet = Azaath:GetModule("Sheet")
-    if sheet and sheet.Open and Azaath.db.sheet and Azaath.db.sheet.enabled then
-        sheet:Open(tab)
-    elseif _G.ToggleCharacter then
-        pcall(ToggleCharacter, "PaperDollFrame")
-    end
-end
-
 local function BuildShade()
     local media = Azaath.media
     shade = CreateFrame("Frame", nil, frame)
@@ -1149,13 +1043,6 @@ local function Build()
     doll:SetWidth(DOLL_W)
     doll:SetHeight(DOLL_H)
     doll:EnableMouse(false)
-
-    -- barras e botões ficam na base da tela, abaixo dos pés do personagem
-    vitals = CreateFrame("Frame", "AzaathUIPaperDollVitals", frame)
-    vitals:SetFrameStrata("HIGH")
-    vitals:SetWidth(VITALS_W)
-    vitals:SetHeight(VITALS_H)
-    vitals:EnableMouse(false)
 
     ----------------------------------------------------------------------------
     -- Coluna esquerda: armaduras + durabilidade + bolsas
@@ -1283,56 +1170,6 @@ local function Build()
     info:SetHeight(y + 16)
 
     ----------------------------------------------------------------------------
-    -- Centro inferior: barras e botões
-    ----------------------------------------------------------------------------
-    local p = c.parchment
-    powerBar  = MakeBar(0, 12, 0.24, 0.47, 0.85, 9)
-    xpBar     = MakeBar(16, 12, c.gold[1], c.gold[2] * 0.95, c.gold[3] * 0.6, 9)
-    healthBar = MakeBar(32, 18, p[1], p[2], p[3], 11)
-    healthBar.text:SetTextColor(0.1, 0.1, 0.1)
-    healthBar.text:SetShadowOffset(0, 0)
-    healthBar.text:SetFont(media.font, 11, "")
-
-    local btnY = 58
-    local btnW = floor((VITALS_W - 8) / 2)
-    repairButton = MakeButton("Reparar tudo", 0, btnY, btnW, function(self)
-        if self.active and _G.RepairAllItems then
-            RepairAllItems()
-            UpdateAll()
-        end
-    end)
-    repairButton:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        if self.active then
-            GameTooltip:SetText("Reparar todo o equipamento")
-            GameTooltip:AddLine(Azaath.FormatMoney(self.cost or 0), 1, 1, 1)
-        else
-            GameTooltip:SetText("Reparar tudo")
-            GameTooltip:AddLine("Disponível com um ferreiro/vendedor que conserta.", 0.7, 0.7, 0.7, true)
-        end
-        GameTooltip:Show()
-    end)
-
-    local sheet = MakeButton("Ficha completa", btnW + 8, btnY, btnW, function(self, button)
-        if button == "RightButton" then
-            Azaath:ShowMenu({
-                title = "Ficha",
-                { text = "Reputação", func = function() OpenSheet("reputation") end },
-                { text = "Habilidades", func = function() OpenSheet("skills") end },
-                { text = "Moedas", func = function() OpenSheet("currency") end },
-            })
-        else
-            OpenSheet("character")
-        end
-    end)
-    sheet:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Ficha completa")
-        GameTooltip:AddLine("Clique direito: reputação, moedas e habilidades.", 0.7, 0.7, 0.7, true)
-        GameTooltip:Show()
-    end)
-
-    ----------------------------------------------------------------------------
     -- Scripts
     ----------------------------------------------------------------------------
     frame:SetScript("OnShow", function()
@@ -1372,14 +1209,14 @@ local function Build()
         elapsed = elapsed + e
         if elapsed < 0.2 then return end
         elapsed = 0
-        if dirty then UpdateAll() else UpdateVitals() end
+        if dirty then UpdateAll() end
     end)
 end
 
 -- Escala e posição do "boneco". A câmera do WoW mira na cabeça (centro da
 -- tela), então o corpo fica na metade de baixo: o conjunto ocupa ~68% da
 -- altura e começa um pouco acima da cabeça, como no Azaath.
-local HEIGHT_PCT, TOP_PCT, BOTTOM_GAP = 0.60, 0.19, 26
+local HEIGHT_PCT, TOP_PCT = 0.60, 0.19
 
 function M:Layout()
     if not doll then return end
@@ -1389,9 +1226,6 @@ function M:Layout()
     doll:SetScale(scale)
     doll:ClearAllPoints()
     doll:SetPoint("TOP", UIParent, "TOP", ox, (-h * TOP_PCT + (self.db.offsetY or 0)) / scale)
-    vitals:SetScale(scale)
-    vitals:ClearAllPoints()
-    vitals:SetPoint("BOTTOM", UIParent, "BOTTOM", ox, BOTTOM_GAP / scale)
 end
 
 --------------------------------------------------------------------------------
@@ -1460,10 +1294,6 @@ events:SetScript("OnEvent", function(_, event, unit)
         M.keepInventory = false
         return
     end
-    if event == "MERCHANT_SHOW" or event == "MERCHANT_CLOSED" then
-        UpdateRepair()
-        return
-    end
     if event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
         M:Layout()
         return
@@ -1487,7 +1317,7 @@ function M:OnEnable()
     for _, e in ipairs({ "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_INVENTORY_DURABILITY",
                          "UNIT_STATS", "UNIT_RESISTANCES", "UNIT_ATTACK_POWER", "UNIT_RANGED_ATTACK_POWER",
                          "COMBAT_RATING_UPDATE", "PLAYER_DAMAGE_DONE_MODS", "PLAYER_LEVEL_UP",
-                         "BAG_UPDATE", "BAG_UPDATE_COOLDOWN", "MERCHANT_SHOW", "MERCHANT_CLOSED",
+                         "BAG_UPDATE", "BAG_UPDATE_COOLDOWN",
                          "PLAYER_STARTED_MOVING", "PLAYER_REGEN_DISABLED",
                          "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do
         Azaath.SafeRegister(events, e)

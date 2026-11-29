@@ -20,6 +20,7 @@ local SHEET_MEDIA, SLOT_NAMES, SUBTABS, Show = U.SHEET_MEDIA, U.SLOT_NAMES, U.SU
 local TAB_CX, TAB_HIT, UF_MEDIA, UpdateAttributes = U.TAB_CX, U.TAB_HIT, U.UF_MEDIA, U.UpdateAttributes
 local UpdateVitals, WEAPON_SLOTS, card, selected = U.UpdateVitals, U.WEAPON_SLOTS, U.card, U.selected
 local subPages = U.subPages
+local SANCT
 
 --------------------------------------------------------------------------------
 -- Conjuntos de Equipamento & Títulos
@@ -172,6 +173,7 @@ local function SelectSub(key)
         end
     end
     U.dirty = true
+    U.mobileDirty = true
 end
 
 local function BuildCircularOrbSlot(page, b, slotName, side, textMaxW, fontK)
@@ -268,13 +270,31 @@ local function BuildCircularOrbSlot(page, b, slotName, side, textMaxW, fontK)
     b.outerRing = outerRing
     b.rarityPhase = (#U.slots + 1) * 0.65
 
-    -- 6. Halo de Foco no Hover (CastRingThin.tga)
+    -- 6. Halo de Foco no Hover (CastRingEdge + AstrolabeRing giratório + Bloom)
+    local hoverGlow = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+    hoverGlow:SetTexture(SHEET_MEDIA .. "SlotAura")
+    hoverGlow:SetBlendMode("ADD")
+    hoverGlow:SetSize(sz * 2.35, sz * 2.35)
+    hoverGlow:SetPoint("CENTER", b, "CENTER", 0, 0)
+    hoverGlow:SetVertexColor(0.45, 0.92, 1.0, 0.72)
+    hoverGlow:Hide()
+    b.hoverGlow = hoverGlow
+
+    local hoverAstro = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    hoverAstro:SetTexture(SHEET_MEDIA .. "AstrolabeRing")
+    hoverAstro:SetBlendMode("ADD")
+    hoverAstro:SetSize(sz * 1.85, sz * 1.85)
+    hoverAstro:SetPoint("CENTER", b, "CENTER", 0, 0)
+    hoverAstro:SetVertexColor(0.55, 0.95, 1.0, 0.85)
+    hoverAstro:Hide()
+    b.hoverAstro = hoverAstro
+
     local hoverRing = b:CreateTexture(nil, "OVERLAY", nil, 4)
-    hoverRing:SetPoint("TOPLEFT", b, "TOPLEFT", -8, 8)
-    hoverRing:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 8, -8)
+    hoverRing:SetPoint("TOPLEFT", b, "TOPLEFT", -9, 9)
+    hoverRing:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 9, -9)
     hoverRing:SetTexture(MEDIA_ROOT .. "CastRingEdge")
     hoverRing:SetBlendMode("ADD")
-    hoverRing:SetVertexColor(0.55, 0.95, 1.0, 0.90)
+    hoverRing:SetVertexColor(0.65, 0.96, 1.0, 0.95)
     hoverRing:Hide()
     b.hoverRing = hoverRing
 
@@ -282,7 +302,7 @@ local function BuildCircularOrbSlot(page, b, slotName, side, textMaxW, fontK)
     local hl = b:GetHighlightTexture()
     if hl then
         hl:SetBlendMode("ADD")
-        hl:SetVertexColor(0.55, 0.92, 1.0, 0.25)
+        hl:SetVertexColor(0.55, 0.92, 1.0, 0.35)
     end
 
     -- 7. Estrela de Encantamento na Borda do Orbe
@@ -296,25 +316,36 @@ local function BuildCircularOrbSlot(page, b, slotName, side, textMaxW, fontK)
     b.enchStar = enchStar
 
     -- 8. Tipografia Flutuante no Espaço Aberto (Sem Caixa Quadrada!)
+    local textHolder
     if (side == "LEFT" or side == "RIGHT") and textMaxW and textMaxW > 40 then
-        local textHolder = CreateFrame("Frame", nil, page)
+        textHolder = CreateFrame("Frame", nil, page)
         textHolder:SetFrameLevel(b:GetFrameLevel())   -- nome acima dos grilhões do Santuário
         textHolder:SetSize(textMaxW, sz)
         if side == "LEFT" then
-            textHolder:SetPoint("LEFT", b, "RIGHT", 12, 0)
+            textHolder:SetPoint("LEFT", b, "RIGHT", 10, 0)
         else
-            textHolder:SetPoint("RIGHT", b, "LEFT", -12, 0)
+            textHolder:SetPoint("RIGHT", b, "LEFT", -10, 0)
         end
 
-        -- Véu luminoso suave apenas ao passar o mouse (sem borda)
+        -- Véu luminoso suave + filete inferior ao passar o mouse
         local hoverVeil = textHolder:CreateTexture(nil, "BACKGROUND")
-        hoverVeil:SetPoint("TOPLEFT", textHolder, "TOPLEFT", -8, -4)
-        hoverVeil:SetPoint("BOTTOMRIGHT", textHolder, "BOTTOMRIGHT", 8, 4)
+        hoverVeil:SetPoint("TOPLEFT", textHolder, "TOPLEFT", -6, -2)
+        hoverVeil:SetPoint("BOTTOMRIGHT", textHolder, "BOTTOMRIGHT", 6, 2)
         hoverVeil:SetTexture(UF_MEDIA .. "ClassicGlassH")
         hoverVeil:SetBlendMode("ADD")
-        hoverVeil:SetVertexColor(0.38, 0.88, 1.0, 0.28)
+        hoverVeil:SetVertexColor(0.38, 0.88, 1.0, 0.40)
         hoverVeil:Hide()
         b.hoverVeil = hoverVeil
+
+        local hoverLine = textHolder:CreateTexture(nil, "ARTWORK")
+        hoverLine:SetPoint("BOTTOMLEFT", textHolder, "BOTTOMLEFT", -2, 1)
+        hoverLine:SetPoint("BOTTOMRIGHT", textHolder, "BOTTOMRIGHT", 2, 1)
+        hoverLine:SetHeight(1.5)
+        hoverLine:SetTexture(SHEET_MEDIA .. "NavLine")
+        hoverLine:SetBlendMode("ADD")
+        hoverLine:SetVertexColor(0.55, 0.95, 1.0, 0.90)
+        hoverLine:Hide()
+        b.hoverLine = hoverLine
 
         local align = side == "LEFT" and "LEFT" or "RIGHT"
         local itemText = CreateText(textHolder, media.fontBold, 12 * fontK, c.cream, align)
@@ -329,10 +360,10 @@ local function BuildCircularOrbSlot(page, b, slotName, side, textMaxW, fontK)
         subText:SetWordWrap(false)
 
         if side == "LEFT" then
-            itemText:SetPoint("TOPLEFT", textHolder, "TOPLEFT", 0, -6)
+            itemText:SetPoint("TOPLEFT", textHolder, "TOPLEFT", 0, -5)
             subText:SetPoint("TOPLEFT", itemText, "BOTTOMLEFT", 0, -2)
         else
-            itemText:SetPoint("TOPRIGHT", textHolder, "TOPRIGHT", 0, -6)
+            itemText:SetPoint("TOPRIGHT", textHolder, "TOPRIGHT", 0, -5)
             subText:SetPoint("TOPRIGHT", itemText, "BOTTOMRIGHT", 0, -2)
         end
         b.plaqueItemName = itemText
@@ -345,23 +376,93 @@ local function BuildCircularOrbSlot(page, b, slotName, side, textMaxW, fontK)
             gemTex:SetSize(8, 8)
             gemTex:SetTexture(MEDIA_ROOT .. "Diamond")
             if side == "LEFT" then
-                gemTex:SetPoint("BOTTOMLEFT", textHolder, "BOTTOMLEFT", (g - 1) * 11, 3)
+                gemTex:SetPoint("BOTTOMLEFT", textHolder, "BOTTOMLEFT", (g - 1) * 11, 2)
             else
-                gemTex:SetPoint("BOTTOMRIGHT", textHolder, "BOTTOMRIGHT", -(g - 1) * 11, 3)
+                gemTex:SetPoint("BOTTOMRIGHT", textHolder, "BOTTOMRIGHT", -(g - 1) * 11, 2)
             end
             gemTex:Hide()
             b.SocketGems[g] = gemTex
         end
     end
 
-    b:HookScript("OnEnter", function(self)
-        self.hoverRing:Show()
-        if self.hoverVeil then self.hoverVeil:Show() end
-    end)
-    b:HookScript("OnLeave", function(self)
-        self.hoverRing:Hide()
-        if self.hoverVeil then self.hoverVeil:Hide() end
-    end)
+    function b:SetOrbHover(on)
+        self.isHovered = on and true or false
+        local hr, hg, hb = 0.45, 0.92, 1.0
+        if self.hasRarity and self.auraR then
+            hr, hg, hb = self.auraR, self.auraG, self.auraB
+        end
+        if on then
+            self.hoverGlow:SetVertexColor(hr, hg, hb, 0.75)
+            self.hoverAstro:SetVertexColor(min(1, hr * 0.65 + 0.35), min(1, hg * 0.65 + 0.35), min(1, hb * 0.65 + 0.35), 0.90)
+            self.hoverRing:SetVertexColor(min(1, hr * 0.5 + 0.5), min(1, hg * 0.5 + 0.5), min(1, hb * 0.5 + 0.5), 1.0)
+            self.hoverGlow:Show(); self.hoverAstro:Show(); self.hoverRing:Show()
+            if self.hoverVeil then
+                self.hoverVeil:SetVertexColor(hr, hg, hb, 0.42); self.hoverVeil:Show()
+            end
+            if self.hoverLine then
+                self.hoverLine:SetVertexColor(hr, hg, hb, 0.92); self.hoverLine:Show()
+            end
+            if self.icon then
+                self.icon:ClearAllPoints()
+                self.icon:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+                self.icon:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
+            end
+            if self.outerRing then self.outerRing:SetVertexColor(1, 0.94, 0.72, 1) end
+            if self.innerRing then self.innerRing:SetVertexColor(min(1, hr + 0.25), min(1, hg + 0.25), min(1, hb + 0.25), 1) end
+            if self.plaqueItemName then
+                local cr, cg, cb = self.baseNameR or 0.96, self.baseNameG or 0.94, self.baseNameB or 0.88
+                self.plaqueItemName:SetTextColor(min(1, cr + 0.22), min(1, cg + 0.22), min(1, cb + 0.22))
+            end
+            if self.plaqueSubText then self.plaqueSubText:SetTextColor(0.90, 0.98, 1.0) end
+            if self.weaponLabel then self.weaponLabel:SetTextColor(1, 0.96, 0.85) end
+        else
+            self.hoverGlow:Hide(); self.hoverAstro:Hide(); self.hoverRing:Hide()
+            if self.hoverVeil then self.hoverVeil:Hide() end
+            if self.hoverLine then self.hoverLine:Hide() end
+            if self.icon then
+                self.icon:ClearAllPoints()
+                self.icon:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -2)
+                self.icon:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -2, 2)
+            end
+            if self.outerRing then
+                if self.hasRarity or GetInventoryItemLink("player", self.slotID) then self.outerRing:SetVertexColor(1, 1, 1, 1)
+                else self.outerRing:SetVertexColor(0.75, 0.78, 0.85, 0.80) end
+            end
+            if self.innerRing then
+                if self.hasRarity then self.innerRing:SetVertexColor(hr, hg, hb, 1)
+                elseif GetInventoryItemLink("player", self.slotID) then self.innerRing:SetVertexColor(0.62, 0.66, 0.72, 0.55)
+                else self.innerRing:SetVertexColor(0.38, 0.48, 0.62, 0.30) end
+            end
+            if self.plaqueItemName then
+                self.plaqueItemName:SetTextColor(self.baseNameR or 0.42, self.baseNameG or 0.50, self.baseNameB or 0.60)
+            end
+            if self.plaqueSubText then self.plaqueSubText:SetTextColor(0.62, 0.76, 0.90) end
+            if self.weaponLabel then
+                self.weaponLabel:SetTextColor(self.baseNameR or 0.66, self.baseNameG or 0.72, self.baseNameB or 0.78)
+            end
+        end
+    end
+
+    if textHolder then
+        textHolder:EnableMouse(true)
+        textHolder:SetScript("OnEnter", function()
+            b:SetOrbHover(true)
+            local oe = b:GetScript("OnEnter")
+            if oe then oe(b) end
+        end)
+        textHolder:SetScript("OnLeave", function()
+            b:SetOrbHover(false)
+            local ol = b:GetScript("OnLeave")
+            if ol then ol(b) end
+        end)
+        textHolder:SetScript("OnMouseUp", function(_, btn)
+            local oc = b:GetScript("OnClick")
+            if oc then oc(b, btn) end
+        end)
+    end
+
+    b:HookScript("OnEnter", function(self) self:SetOrbHover(true) end)
+    b:HookScript("OnLeave", function(self) self:SetOrbHover(false) end)
 end
 
 --------------------------------------------------------------------------------
@@ -372,7 +473,7 @@ end
 --   cobrir a tela, como o Grimório. Geometria = tools/sanctuary-concept/layout.js
 --   (preview.js desenha os caminhos sobre a arte para conferir).
 --------------------------------------------------------------------------------
-local SANCT = {
+SANCT = {
     W = 2000, H = 1125,
     leftSpine  = { { 77, 249 }, { 67, 367 }, { 62, 480 }, { 66, 593 }, { 67, 712 }, { 78, 827 }, { 90, 940 } },
     rightSpine = { { 1410, 247 }, { 1417, 362 }, { 1422, 477 }, { 1422, 592 }, { 1417, 710 }, { 1409, 822 }, { 1398, 940 } },
@@ -596,6 +697,7 @@ local function BuildCharacterPage(page, cw, ch)
         { id = 66,  label = "SAUDAÇÃO" },
         { id = 69,  label = "VITÓRIA" },
     }
+    U.HERO_POSES = HERO_POSES
 
     U.model = CreateFrame("PlayerModel", nil, art)
     U.model:SetSize(modelW, modelH)
@@ -851,6 +953,45 @@ local function BuildCharacterPage(page, cw, ch)
         end
     end
 
+    local function AnimateOrbSlots(slotsList, t)
+        for idx, sb in ipairs(slotsList or {}) do
+            if sb.isHovered then
+                if sb.hoverAstro and sb.hoverAstro.SetRotation then
+                    pcall(sb.hoverAstro.SetRotation, sb.hoverAstro, t * 0.95)
+                end
+                if sb.hoverRing and sb.hoverRing.SetRotation then
+                    pcall(sb.hoverRing.SetRotation, sb.hoverRing, -t * 0.65)
+                end
+                if sb.hoverGlow then
+                    sb.hoverGlow:SetAlpha(0.52 + 0.25 * ((sin(t * 5.2) + 1) * 0.5))
+                end
+            end
+            if sb.hasRarity and sb.auraWisps then
+                local ph = (sb.rarityPhase or idx * 0.5) + t * (sb.isHovered and 2.4 or 1.6)
+                local sw = (sin(ph) + 1) * 0.5
+                local pw = (sb.auraPower or 1) + (sb.isHovered and 1 or 0)
+                sb.rarityGlow:SetAlpha(min(1, (0.55 + sw * 0.30) * min(1, 0.7 + pw * 0.15)))
+                sb.auraWisps:SetAlpha(0.55 + 0.35 * sin(ph * 1.3 + 1.1))
+                sb.auraWisps2:SetAlpha(0.40 + 0.30 * sin(ph * 0.9 + 2.4))
+                if sb.auraWisps.SetRotation then
+                    pcall(sb.auraWisps.SetRotation, sb.auraWisps, t * (sb.isHovered and 0.9 or 0.55) + (sb.rarityPhase or 0))
+                    pcall(sb.auraWisps2.SetRotation, sb.auraWisps2, -t * (sb.isHovered and 0.6 or 0.38) - (sb.rarityPhase or 0))
+                end
+                local orbit = sb:GetWidth() * 0.60
+                for k, sp in ipairs(sb.auraSparks) do
+                    if k <= (sb.auraSparkCount or 0) then
+                        local ang = t * (1.1 + k * 0.17) * (k % 2 == 0 and -1 or 1) + k * 2.1 + (sb.rarityPhase or 0)
+                        sp:ClearAllPoints()
+                        sp:SetPoint("CENTER", sb, "CENTER", cos(ang) * orbit, sin(ang) * orbit)
+                        sp:SetAlpha(0.45 + 0.55 * ((sin(t * 3.1 + k * 1.7) + 1) * 0.5))
+                    end
+                end
+            end
+        end
+    end
+    U.AnimateOrbSlots = AnimateOrbSlots
+    U.StepConstellation = SanctFX.Step
+
     --==========================================================================
     -- 4. LOOP DE ANIMAÇÃO
     --==========================================================================
@@ -922,29 +1063,7 @@ local function BuildCharacterPage(page, cw, ch)
         end
 
         -- aura de raridade dos medalhões: respira, línguas giram, faíscas orbitam
-        for idx, sb in ipairs(U.slots) do
-            if sb.hasRarity and sb.auraWisps then
-                local ph = (sb.rarityPhase or idx * 0.5) + t * 1.6
-                local sw = (sin(ph) + 1) * 0.5
-                local pw = sb.auraPower or 1
-                sb.rarityGlow:SetAlpha(min(1, (0.55 + sw * 0.30) * min(1, 0.7 + pw * 0.15)))
-                sb.auraWisps:SetAlpha(0.55 + 0.35 * sin(ph * 1.3 + 1.1))
-                sb.auraWisps2:SetAlpha(0.40 + 0.30 * sin(ph * 0.9 + 2.4))
-                if sb.auraWisps.SetRotation then
-                    pcall(sb.auraWisps.SetRotation, sb.auraWisps, t * 0.55 + (sb.rarityPhase or 0))
-                    pcall(sb.auraWisps2.SetRotation, sb.auraWisps2, -t * 0.38 - (sb.rarityPhase or 0))
-                end
-                local orbit = sb:GetWidth() * 0.60
-                for k, sp in ipairs(sb.auraSparks) do
-                    if k <= (sb.auraSparkCount or 0) then
-                        local ang = t * (1.1 + k * 0.17) * (k % 2 == 0 and -1 or 1) + k * 2.1 + (sb.rarityPhase or 0)
-                        sp:ClearAllPoints()
-                        sp:SetPoint("CENTER", sb, "CENTER", cos(ang) * orbit, sin(ang) * orbit)
-                        sp:SetAlpha(0.45 + 0.55 * ((sin(t * 3.1 + k * 1.7) + 1) * 0.5))
-                    end
-                end
-            end
-        end
+        AnimateOrbSlots(U.slots, t)
 
         for _, fn in ipairs(U.vfxNodes) do
             fn(elapsed, t)
@@ -967,6 +1086,8 @@ local function BuildCharacterPage(page, cw, ch)
     cardFrame:SetScale(cardScale)
     cardFrame:SetPoint("TOPLEFT", codexPanel, "TOPLEFT", 0, 0)
     card.frame = cardFrame
+    S.page, S.codexPanel, S.cardFrame = page, codexPanel, cardFrame
+    S.cardScale, S.codexW, S.codexH = cardScale, codexW, codexH
 
     card.bg = cardFrame:CreateTexture(nil, "BACKGROUND")
     card.bg:SetAllPoints(cardFrame)
@@ -1005,6 +1126,7 @@ local function BuildCharacterPage(page, cw, ch)
     subHolder:SetPoint("BOTTOMRIGHT", codexPanel, "BOTTOMRIGHT", 0, 0)
     subHolder:SetFrameLevel(codexPanel:GetFrameLevel() + 4)
     local scrW = codexW * k
+    S.subHolder, S.scrW, S.scrH = subHolder, scrW, codexH * k
     local subTop = floor(140 * cardScale * k)
     local innerX = floor(44 * cardScale * k)
     local innerW = scrW - innerX * 2
@@ -1058,143 +1180,143 @@ end
 --------------------------------------------------------------------------------
 -- Atualização Dinâmica dos Medalhões Circulares de Equipamento
 --------------------------------------------------------------------------------
-local function UpdateCharacterPage()
-    local charMod = Char()
-    local equippedCount = 0
+local function PaintOrbSlot(b, charMod)
+    if not (b and charMod and charMod.UpdateSlot) then return false end
+    charMod.UpdateSlot(b)
+    if b.level then b.level:SetText("") end
+    if b.duraBar then b.duraBar:Hide() end
+    if b.broken then b.broken:Hide() end
+    if b.gemPips then for i = 1, 4 do b.gemPips[i]:Hide() end end
+    if b.enchantPip then b.enchantPip:Hide() end
 
-    if charMod and charMod.UpdateSlot then
-        for _, b in ipairs(U.slots) do
-            charMod.UpdateSlot(b)
-            if b.level then b.level:SetText("") end
-            if b.duraBar then b.duraBar:Hide() end
-            if b.broken then b.broken:Hide() end
-            if b.gemPips then for i = 1, 4 do b.gemPips[i]:Hide() end end
-            if b.enchantPip then b.enchantPip:Hide() end
+    local link = GetInventoryItemLink("player", b.slotID)
+    if link then
+        local itemName, _, quality, itemLevel = Azaath.API.GetItemInfo(link)
+        quality = quality or 1
+        local r, g, bl = Azaath.API.GetItemQualityColor(quality)
+        r, g, bl = r or 1, g or 1, bl or 1
 
-            local link = GetInventoryItemLink("player", b.slotID)
-            if link then
-                equippedCount = equippedCount + 1
-                local itemName, _, quality, itemLevel = Azaath.API.GetItemInfo(link)
-                quality = quality or 1
-                local r, g, bl = Azaath.API.GetItemQualityColor(quality)
-                r, g, bl = r or 1, g or 1, bl or 1
-
-                b.hasRarity = (quality >= 2)
-                b.auraPower = quality
-                b.auraR, b.auraG, b.auraB = r, g, bl
-                b.auraSparkCount = quality >= 4 and 3 or (quality >= 3 and 2 or (quality >= 2 and 1 or 0))
-                if b.rarityGlow then
-                    b.rarityGlow:SetVertexColor(r, g, bl)
-                    b.auraWisps:SetVertexColor(r, g, bl)
-                    b.auraWisps2:SetVertexColor(min(1, r * 0.8 + 0.2), min(1, g * 0.8 + 0.2), min(1, bl * 0.8 + 0.2))
-                    Show(b.rarityGlow, b.hasRarity)
-                    Show(b.auraWisps, b.hasRarity)
-                    Show(b.auraWisps2, b.hasRarity)
-                    for k, sp in ipairs(b.auraSparks) do
-                        sp:SetVertexColor(min(1, r * 0.6 + 0.45), min(1, g * 0.6 + 0.45), min(1, bl * 0.6 + 0.45))
-                        Show(sp, k <= b.auraSparkCount)
-                    end
-                end
-                if b.innerRing then
-                    if b.hasRarity then
-                        b.innerRing:SetVertexColor(r, g, bl, 1)
-                    else
-                        b.innerRing:SetVertexColor(0.62, 0.66, 0.72, 0.55)
-                    end
-                end
-                if b.outerRing then b.outerRing:SetVertexColor(1, 1, 1, 1) end
-                if b.plaqueItemName then
-                    b.plaqueItemName:SetText(itemName or (SLOT_NAMES[b.slotName] or b.slotName))
-                    b.plaqueItemName:SetTextColor(r, g, bl)
-                end
-                if b.plaqueSubText then
-                    local slotLabel = SLOT_NAMES[b.slotName] or b.slotName
-                    if itemLevel and itemLevel > 1 then
-                        b.plaqueSubText:SetText(format("|cff38bdf8%d|r  ·  %s", itemLevel, slotLabel))
-                    else
-                        b.plaqueSubText:SetText(slotLabel)
-                    end
-                    b.plaqueSubText:SetTextColor(0.62, 0.76, 0.90)
-                end
-
-                if b.SocketGems then
-                    local _, enchantID, gem1, gem2, gem3, gem4 = link:match("item:(%d+):(%d+):(%d+):(%d+):(%d+):(%d+)")
-                    local gems = { gem1, gem2, gem3, gem4 }
-                    local socketTypes = {}
-                    local okStats, stats = pcall(GetItemStats, link)
-                    if okStats and type(stats) == "table" then
-                        for k, v in pairs(stats) do
-                            if type(k) == "string" and k:find("EMPTY_SOCKET") then
-                                local count = type(v) == "number" and v or 1
-                                local sType = k:match("EMPTY_SOCKET_(%w+)") or "PRISMATIC"
-                                for _ = 1, count do socketTypes[#socketTypes + 1] = sType end
-                            end
-                        end
-                    end
-                    local filledCount = 0
-                    for i = 1, 4 do
-                        local gid = tonumber(gems[i])
-                        if gid and gid > 0 then filledCount = filledCount + 1 end
-                    end
-                    local totalSockets = min(4, max(#socketTypes, filledCount))
-                    for i = 1, 4 do
-                        local gTex = b.SocketGems[i]
-                        if i <= totalSockets then
-                            local gid = tonumber(gems[i])
-                            local isFilled = gid and gid > 0
-                            local sType = socketTypes[i] or "PRISMATIC"
-                            local cr, cg, cb = 0.85, 0.85, 0.90
-                            if sType == "RED" then cr, cg, cb = 1.0, 0.32, 0.32
-                            elseif sType == "BLUE" then cr, cg, cb = 0.32, 0.78, 1.0
-                            elseif sType == "YELLOW" then cr, cg, cb = 1.0, 0.88, 0.28
-                            elseif sType == "META" then cr, cg, cb = 0.90, 0.95, 1.0
-                            elseif sType == "PRISMATIC" then cr, cg, cb = 0.85, 0.48, 1.0
-                            end
-                            gTex:SetVertexColor(cr, cg, cb, isFilled and 1.0 or 0.28)
-                            gTex:Show()
-                        else
-                            gTex:Hide()
-                        end
-                    end
-                    if b.enchStar then
-                        local eid = enchantID and tonumber(enchantID)
-                        Show(b.enchStar, eid and eid > 0)
-                    end
-                end
-
-                if b.weaponLabel then
-                    b.weaponLabel:SetText(itemName or (SLOT_NAMES[b.slotName] or b.slotName))
-                    b.weaponLabel:SetTextColor(r, g, bl)
-                end
-                if b.icon then b.icon:SetVertexColor(1, 1, 1, 1) end
-            else
-                b.hasRarity = false
-                b.auraSparkCount = 0
-                if b.rarityGlow then
-                    b.rarityGlow:Hide(); b.auraWisps:Hide(); b.auraWisps2:Hide()
-                    for _, sp in ipairs(b.auraSparks) do sp:Hide() end
-                end
-                if b.innerRing then b.innerRing:SetVertexColor(0.38, 0.48, 0.62, 0.30) end
-                if b.outerRing then b.outerRing:SetVertexColor(0.75, 0.78, 0.85, 0.80) end
-                if b.plaqueItemName then
-                    b.plaqueItemName:SetText(SLOT_NAMES[b.slotName] or b.slotName)
-                    b.plaqueItemName:SetTextColor(0.42, 0.50, 0.60)
-                end
-                if b.plaqueSubText then
-                    b.plaqueSubText:SetText("")
-                end
-                if b.SocketGems then for i = 1, 4 do b.SocketGems[i]:Hide() end end
-                if b.enchStar then b.enchStar:Hide() end
-                if b.weaponLabel then
-                    b.weaponLabel:SetText(SLOT_NAMES[b.slotName] or b.slotName)
-                    b.weaponLabel:SetTextColor(0.66, 0.72, 0.78)
-                end
-                if b.icon and b.emptyTexture then
-                    b.icon:SetTexture(b.emptyTexture)
-                    b.icon:SetVertexColor(0.32, 0.52, 0.75, 0.32)
-                end
+        b.hasRarity = (quality >= 2)
+        b.auraPower = quality
+        b.auraR, b.auraG, b.auraB = r, g, bl
+        b.auraSparkCount = quality >= 4 and 3 or (quality >= 3 and 2 or (quality >= 2 and 1 or 0))
+        if b.rarityGlow then
+            b.rarityGlow:SetVertexColor(r, g, bl)
+            b.auraWisps:SetVertexColor(r, g, bl)
+            b.auraWisps2:SetVertexColor(min(1, r * 0.8 + 0.2), min(1, g * 0.8 + 0.2), min(1, bl * 0.8 + 0.2))
+            Show(b.rarityGlow, b.hasRarity)
+            Show(b.auraWisps, b.hasRarity)
+            Show(b.auraWisps2, b.hasRarity)
+            for k, sp in ipairs(b.auraSparks) do
+                sp:SetVertexColor(min(1, r * 0.6 + 0.45), min(1, g * 0.6 + 0.45), min(1, bl * 0.6 + 0.45))
+                Show(sp, k <= b.auraSparkCount)
             end
         end
+        if b.innerRing then
+            if b.hasRarity then b.innerRing:SetVertexColor(r, g, bl, 1)
+            else b.innerRing:SetVertexColor(0.62, 0.66, 0.72, 0.55) end
+        end
+        if b.outerRing then b.outerRing:SetVertexColor(1, 1, 1, 1) end
+        b.baseNameR, b.baseNameG, b.baseNameB = r, g, bl
+        if b.plaqueItemName then
+            b.plaqueItemName:SetText(itemName or (SLOT_NAMES[b.slotName] or b.slotName))
+            b.plaqueItemName:SetTextColor(r, g, bl)
+        end
+        if b.plaqueSubText then
+            local slotLabel = SLOT_NAMES[b.slotName] or b.slotName
+            if itemLevel and itemLevel > 1 then
+                b.plaqueSubText:SetText(format("|cff38bdf8%d|r  ·  %s", itemLevel, slotLabel))
+            else
+                b.plaqueSubText:SetText(slotLabel)
+            end
+            b.plaqueSubText:SetTextColor(0.62, 0.76, 0.90)
+        end
+        if b.SocketGems then
+            local _, enchantID, gem1, gem2, gem3, gem4 = link:match("item:(%d+):(%d+):(%d+):(%d+):(%d+):(%d+)")
+            local gems = { gem1, gem2, gem3, gem4 }
+            local socketTypes = {}
+            local okStats, stats = pcall(GetItemStats, link)
+            if okStats and type(stats) == "table" then
+                for k, v in pairs(stats) do
+                    if type(k) == "string" and k:find("EMPTY_SOCKET") then
+                        local count = type(v) == "number" and v or 1
+                        local sType = k:match("EMPTY_SOCKET_(%w+)") or "PRISMATIC"
+                        for _ = 1, count do socketTypes[#socketTypes + 1] = sType end
+                    end
+                end
+            end
+            local filledCount = 0
+            for i = 1, 4 do
+                local gid = tonumber(gems[i])
+                if gid and gid > 0 then filledCount = filledCount + 1 end
+            end
+            local totalSockets = min(4, max(#socketTypes, filledCount))
+            for i = 1, 4 do
+                local gTex = b.SocketGems[i]
+                if i <= totalSockets then
+                    local gid = tonumber(gems[i])
+                    local isFilled = gid and gid > 0
+                    local sType = socketTypes[i] or "PRISMATIC"
+                    local cr, cg, cb = 0.85, 0.85, 0.90
+                    if sType == "RED" then cr, cg, cb = 1.0, 0.32, 0.32
+                    elseif sType == "BLUE" then cr, cg, cb = 0.32, 0.78, 1.0
+                    elseif sType == "YELLOW" then cr, cg, cb = 1.0, 0.88, 0.28
+                    elseif sType == "META" then cr, cg, cb = 0.90, 0.95, 1.0
+                    elseif sType == "PRISMATIC" then cr, cg, cb = 0.85, 0.48, 1.0
+                    end
+                    gTex:SetVertexColor(cr, cg, cb, isFilled and 1.0 or 0.28)
+                    gTex:Show()
+                else
+                    gTex:Hide()
+                end
+            end
+            if b.enchStar then
+                local eid = enchantID and tonumber(enchantID)
+                Show(b.enchStar, eid and eid > 0)
+            end
+        end
+        if b.weaponLabel then
+            b.weaponLabel:SetText(itemName or (SLOT_NAMES[b.slotName] or b.slotName))
+            b.weaponLabel:SetTextColor(r, g, bl)
+        end
+        if b.icon then b.icon:SetVertexColor(1, 1, 1, 1) end
+        if b.isHovered and b.SetOrbHover then b:SetOrbHover(true) end
+        return true
+    end
+
+    b.hasRarity = false
+    b.auraSparkCount = 0
+    b.baseNameR, b.baseNameG, b.baseNameB = 0.42, 0.50, 0.60
+    if b.rarityGlow then
+        b.rarityGlow:Hide(); b.auraWisps:Hide(); b.auraWisps2:Hide()
+        for _, sp in ipairs(b.auraSparks) do sp:Hide() end
+    end
+    if b.innerRing then b.innerRing:SetVertexColor(0.38, 0.48, 0.62, 0.30) end
+    if b.outerRing then b.outerRing:SetVertexColor(0.75, 0.78, 0.85, 0.80) end
+    if b.plaqueItemName then
+        b.plaqueItemName:SetText(SLOT_NAMES[b.slotName] or b.slotName)
+        b.plaqueItemName:SetTextColor(0.42, 0.50, 0.60)
+    end
+    if b.plaqueSubText then b.plaqueSubText:SetText("") end
+    if b.SocketGems then for i = 1, 4 do b.SocketGems[i]:Hide() end end
+    if b.enchStar then b.enchStar:Hide() end
+    if b.weaponLabel then
+        b.baseNameR, b.baseNameG, b.baseNameB = 0.66, 0.72, 0.78
+        b.weaponLabel:SetText(SLOT_NAMES[b.slotName] or b.slotName)
+        b.weaponLabel:SetTextColor(0.66, 0.72, 0.78)
+    end
+    if b.icon and b.emptyTexture then
+        b.icon:SetTexture(b.emptyTexture)
+        b.icon:SetVertexColor(0.32, 0.52, 0.75, 0.32)
+    end
+    if b.isHovered and b.SetOrbHover then b:SetOrbHover(true) end
+    return false
+end
+
+local function UpdateCharacterPage()
+    local charMod = Char()
+    if charMod and charMod.UpdateSlot then
+        for _, b in ipairs(U.slots) do PaintOrbSlot(b, charMod) end
     end
 
     local d = charMod and charMod.Durability and charMod.Durability() or 1
@@ -1236,3 +1358,5 @@ end
 
 -- compartilhado com os outros arquivos da ficha
 U.BuildCharacterPage, U.SelectSub, U.UpdateCharacterPage = BuildCharacterPage, SelectSub, UpdateCharacterPage
+U.BuildCircularOrbSlot, U.PaintOrbSlot = BuildCircularOrbSlot, PaintOrbSlot
+U.SANCT, U.SanctFX, U.CollectSets, U.CollectTitles = SANCT, SanctFX, CollectSets, CollectTitles

@@ -43,12 +43,14 @@ function U.InitColors()
     C.dim     = c.dim
     C.dark    = c.dark
     C.slate   = c.slate
-    C.bg      = { 0.035, 0.040, 0.050 }
-    C.panel   = { 0.060, 0.068, 0.082 }
-    C.card    = { 0.078, 0.088, 0.104 }
+    C.cyan    = { 0.28, 0.89, 0.94 }
+    C.bronze  = { 0.72, 0.58, 0.36 }
+    C.bg      = { 0.028, 0.042, 0.064 }
+    C.panel   = { 0.045, 0.070, 0.102 }
+    C.card    = { 0.058, 0.086, 0.124 }
     C.reload  = { 0.98, 0.58, 0.22 }
     C.danger  = { 0.88, 0.36, 0.28 }
-    C.off     = { 0.42, 0.44, 0.46 }
+    C.off     = { 0.42, 0.46, 0.52 }
 end
 U.InitColors() -- Azaath.colors já existe (Core.lua carrega antes)
 
@@ -128,7 +130,7 @@ function U.Chrome(win, cornerSize)
     end
     local crest = deco:CreateTexture(nil, "OVERLAY")
     crest:SetTexture(ART .. "Crest")
-    crest:SetSize(340, 60)
+    crest:SetSize(380, 64)
     crest:SetPoint("CENTER", win, "TOP", 0, 0)
     win.chromeDeco = deco
     return deco
@@ -346,7 +348,45 @@ function U.IsActive(def, sec)
     return true
 end
 
+local function FormatKeyName(k)
+    if not k or k == "" then return nil end
+    if _G.GetBindingText then
+        local ok, txt = pcall(_G.GetBindingText, k, "KEY_")
+        if ok and type(txt) == "string" and txt ~= "" and not txt:match("^KEY_") then
+            return txt
+        end
+        local ok2, txt2 = pcall(_G.GetBindingText, k)
+        if ok2 and type(txt2) == "string" and txt2 ~= "" then
+            return txt2
+        end
+    end
+    return k
+end
+
+function U.SetBindingKey(bindingCmd, newKey, applyFn)
+    if InCombatLockdown and InCombatLockdown() then return end
+    if _G.GetBindingKey and _G.SetBinding then
+        while true do
+            local old = _G.GetBindingKey(bindingCmd)
+            if not old then break end
+            _G.SetBinding(old, nil)
+        end
+        if newKey and newKey ~= "" then
+            _G.SetBinding(newKey, bindingCmd)
+        end
+        if _G.SaveBindings then
+            local set = _G.GetCurrentBindingSet and _G.GetCurrentBindingSet() or 2
+            pcall(_G.SaveBindings, set)
+        end
+    end
+    if applyFn then pcall(applyFn, newKey) end
+    if U.RefreshVisible then U.RefreshVisible() end
+end
+
 local function FormatDefault(def)
+    if def.t == "keybind" and def.defaultKey then
+        return FormatKeyName(def.defaultKey)
+    end
     if not def.path and not def.resetPaths then return nil end
     local d
     if def.get then
@@ -367,6 +407,8 @@ local function FormatDefault(def)
         return format(def.fmt or "%d", d)
     elseif def.t == "choice" then
         return U.L("o." .. def.path .. "=" .. tostring(d))
+    elseif def.t == "keybind" then
+        return d == "" and U.L("ui.keyNone") or FormatKeyName(d)
     end
     return tostring(d)
 end
@@ -477,9 +519,11 @@ end
 
 local function BuildToggle(parent, def, sec)
     local row = NewRow(parent, def, sec, "Button")
+    row.isHalf = def.half and true or false
 
+    local ctrlW = row.isHalf and 62 or S.ctrlW
     local ctrl = CreateFrame("Frame", nil, row)
-    ctrl:SetSize(S.ctrlW, 24)
+    ctrl:SetSize(ctrlW, 24)
     ctrl:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -S.rowPadY + 2)
     row.ctrl = ctrl
 
@@ -495,6 +539,14 @@ local function BuildToggle(parent, def, sec)
     local state = U.Text(ctrl, 11, C.dim, Azaath.media.fontBold)
     state:SetPoint("RIGHT", sw, "LEFT", -10, 0)
     state:SetWordWrap(false)
+    if row.isHalf then state:Hide() end
+
+    if row.isHalf then
+        function row:Measure(w)
+            local th = self:MeasureText(w - 66 - 16)
+            return max(44, th + S.rowPadY * 2)
+        end
+    end
 
     local function Paint(on, animate, hover)
         sw.target = on and 1 or 0
@@ -629,6 +681,10 @@ local function BuildSlider(parent, def, sec)
     end
     plus:SetScript("OnClick", function() Nudge(1) end)
     minus:SetScript("OnClick", function() Nudge(-1) end)
+    plus:HookScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+    plus:HookScript("OnLeave", function() row:GetScript("OnLeave")(row) end)
+    minus:HookScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+    minus:HookScript("OnLeave", function() row:GetScript("OnLeave")(row) end)
 
     box:SetScript("OnEditFocusGained", function(self)
         if not row.active then self:ClearFocus(); return end
@@ -846,10 +902,469 @@ local function BuildNote(parent, def, sec)
     return row
 end
 
+--------------------------------------------------------------------------------
+-- Captura de tecla de atalho
+--------------------------------------------------------------------------------
+local IGNORED_BIND_KEYS = {
+    LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, UNKNOWN = true,
+}
+local MOUSE_BIND_MAP = {
+    RightButton  = "BUTTON2",
+    MiddleButton = "BUTTON3",
+    Button4      = "BUTTON4",
+    Button5      = "BUTTON5",
+}
+
+local function BuildKeybind(parent, def, sec)
+    local row = NewRow(parent, def, sec)
+    local ctrl = CreateFrame("Frame", nil, row)
+    ctrl:SetSize(S.ctrlW, 28)
+    ctrl:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -S.rowPadY)
+    row.ctrl = ctrl
+
+    local clear = U.IconButton(ctrl, 24, MEDIA .. "MapUI\\Close", nil, U.L("ui.keyClearTip"))
+    clear:SetPoint("RIGHT", ctrl, "RIGHT", 0, 0)
+
+    local btn = CreateFrame("Button", nil, ctrl)
+    btn:SetHeight(28)
+    btn:SetPoint("LEFT", ctrl, "LEFT", 0, 0)
+    btn:SetPoint("RIGHT", clear, "LEFT", -6, 0)
+    Azaath.SetBackdrop(btn, U.Backdrop())
+    btn.text = U.Text(btn, 12, C.cream, Azaath.media.fontBold)
+    btn.text:SetWordWrap(false)
+    btn.text:SetJustifyH("CENTER")
+    btn.text:SetPoint("LEFT", 8, 0)
+    btn.text:SetPoint("RIGHT", -8, 0)
+
+    local listening = false
+    local suppressClick = false
+
+    local function GetKey()
+        if def.binding then
+            return _G.GetBindingKey and _G.GetBindingKey(def.binding) or nil
+        end
+        local v = U.GetValue(def)
+        return (type(v) == "string" and v ~= "") and v or nil
+    end
+
+    local function SaveKey(newKey)
+        if def.binding then
+            U.SetBindingKey(def.binding, newKey, def.apply)
+        else
+            U.SetValue(def, newKey or "")
+        end
+    end
+
+    local function PaintKey(hover)
+        if listening then
+            btn:SetBackdropColor(C.accent[1] * 0.30, C.accent[2] * 0.22, C.accent[3] * 0.08, 1)
+            btn:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 1)
+            btn.text:SetTextColor(1, 0.94, 0.76)
+            btn.text:SetText(U.L("ui.keyPress"))
+            return
+        end
+        local k = GetKey()
+        local label = FormatKeyName(k)
+        btn:SetBackdropColor(C.bg[1], C.bg[2], C.bg[3], 0.95)
+        local bc = hover and C.accent or C.gold
+        btn:SetBackdropBorderColor(bc[1], bc[2], bc[3], hover and 0.9 or 0.35)
+        if label then
+            btn.text:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
+            btn.text:SetText(label)
+        else
+            btn.text:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+            btn.text:SetText(U.L("ui.keyNone"))
+        end
+        clear:SetAlpha(k and 1 or 0.25)
+    end
+
+    local function StopListening()
+        if not listening then return end
+        listening = false
+        btn:EnableKeyboard(false)
+        if btn.SetPropagateKeyboardInput and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(btn.SetPropagateKeyboardInput, btn, true)
+        end
+        btn:EnableMouseWheel(false)
+        PaintKey(btn:IsMouseOver())
+    end
+
+    local function StartListening()
+        if not row.active then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        listening = true
+        btn:EnableKeyboard(true)
+        if btn.SetPropagateKeyboardInput then pcall(btn.SetPropagateKeyboardInput, btn, false) end
+        btn:EnableMouseWheel(true)
+        PaintKey(true)
+    end
+
+    local function WithMods(baseKey)
+        local p = ""
+        if IsAltKeyDown and IsAltKeyDown() then p = p .. "ALT-" end
+        if IsControlKeyDown and IsControlKeyDown() then p = p .. "CTRL-" end
+        if IsShiftKeyDown and IsShiftKeyDown() then p = p .. "SHIFT-" end
+        return p .. baseKey
+    end
+
+    btn:SetScript("OnMouseDown", function(_, mouseBtn)
+        if not listening then return end
+        if mouseBtn == "LeftButton" then
+            suppressClick = true
+            StopListening()
+            return
+        end
+        local mapped = MOUSE_BIND_MAP[mouseBtn]
+        if mapped then
+            SaveKey(WithMods(mapped))
+            StopListening()
+            row:Refresh()
+        end
+    end)
+
+    btn:SetScript("OnClick", function()
+        if suppressClick then
+            suppressClick = false
+            return
+        end
+        if not listening then StartListening() end
+    end)
+
+    btn:SetScript("OnKeyDown", function(self, key)
+        if not listening then
+            if self.SetPropagateKeyboardInput and not (InCombatLockdown and InCombatLockdown()) then
+                pcall(self.SetPropagateKeyboardInput, self, true)
+            end
+            self:EnableKeyboard(false)
+            return
+        end
+        if self.SetPropagateKeyboardInput then pcall(self.SetPropagateKeyboardInput, self, false) end
+        if IGNORED_BIND_KEYS[key] then return end
+        if key == "ESCAPE" then
+            StopListening()
+            return
+        end
+        if key == "BACKSPACE" or key == "DELETE" then
+            SaveKey(nil)
+        else
+            SaveKey(WithMods(key))
+        end
+        Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+        StopListening()
+        row:Refresh()
+    end)
+    -- SetScript("OnKeyDown") ativa o teclado implicitamente no WoW; desliga até clicar para capturar.
+    btn:EnableKeyboard(false)
+    if btn.SetPropagateKeyboardInput and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(btn.SetPropagateKeyboardInput, btn, true)
+    end
+
+    btn:SetScript("OnMouseWheel", function(_, delta)
+        if not listening then return end
+        local key = delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"
+        SaveKey(WithMods(key))
+        Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+        StopListening()
+        row:Refresh()
+    end)
+
+    btn:SetScript("OnHide", StopListening)
+    btn:SetScript("OnEnter", function() row:GetScript("OnEnter")(row); PaintKey(true) end)
+    btn:SetScript("OnLeave", function() row:GetScript("OnLeave")(row); PaintKey(false) end)
+    clear:HookScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+    clear:HookScript("OnLeave", function() row:GetScript("OnLeave")(row) end)
+
+    clear:SetScript("OnClick", function()
+        if not row.active then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        StopListening()
+        SaveKey(nil)
+        Azaath.PlaySound("igMainMenuOptionCheckBoxOff")
+        row:Refresh()
+    end)
+
+    function row:LocalizeExtra()
+        clear.tipTitle = U.L("ui.keyClearTip")
+    end
+
+    function row:Refresh()
+        local on = self:RefreshActive()
+        btn:EnableMouse(on)
+        clear:EnableMouse(on)
+        PaintKey(btn:IsMouseOver())
+    end
+    return row
+end
+
+--------------------------------------------------------------------------------
+-- Banner destaque (cards principais como Designer de Placas, Estúdio, Presets)
+--------------------------------------------------------------------------------
+local function BuildHero(parent, def, sec)
+    local row = CreateFrame("Frame", nil, parent)
+    row.def, row.sec, row.active = def, sec, true
+
+    local bg = row:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture(ART .. "HeroBanner")
+    bg:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -2)
+    bg:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -2, 2)
+
+    local halo = U.Tex(row, "BACKGROUND", MEDIA .. "Glow", C.accent[1], C.accent[2], C.accent[3], 0.28)
+    halo:SetSize(84, 84)
+    halo:SetBlendMode("ADD")
+    halo:SetPoint("LEFT", row, "LEFT", -2, 0)
+
+    local iconBox = CreateFrame("Frame", nil, row)
+    iconBox:SetSize(46, 46)
+    iconBox:SetPoint("TOPLEFT", row, "TOPLEFT", 18, -18)
+    U.Box(iconBox, C.bg, 1, C.accent, 0.75)
+    local icon = U.Tex(iconBox, "ARTWORK", def.icon or "Interface\\Icons\\INV_Misc_Gear_01")
+    icon:SetPoint("TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local title = U.Text(row, 15, C.accent, Azaath.media.fontTitleB)
+    title:SetPoint("TOPLEFT", iconBox, "TOPRIGHT", 14, 1)
+
+    local cmdPill = CreateFrame("Frame", nil, row)
+    cmdPill:SetHeight(20)
+    cmdPill:SetPoint("TOPRIGHT", row, "TOPRIGHT", -16, -16)
+    U.Box(cmdPill, C.bg, 0.85, C.gold, 0.35)
+    local cmd = U.Text(cmdPill, 10, C.gold, Azaath.media.fontBold)
+    cmd:SetWordWrap(false)
+    cmd:SetPoint("CENTER", cmdPill, "CENTER", 0, 0)
+
+    local desc = U.Text(row, 12, C.cream)
+    desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -5)
+    desc:SetAlpha(0.86)
+    desc:SetSpacing(2)
+
+    local btns = {}
+    local btnDefs = def.buttons or (def.run and { { key = def.btnKey or def.key, primary = true, run = def.run, needs = def.needs } }) or {}
+    for i, bd in ipairs(btnDefs) do
+        local kind = bd.danger and "danger" or (bd.primary and "primary") or nil
+        local b = U.Button(row, "", 160, function(self)
+            if bd.run and not self.disabled then bd.run() end
+        end, kind, bd.icon)
+        b:SetHeight(30)
+        b.bdef = bd
+        btns[i] = b
+    end
+
+    function row:Localize()
+        local t = U.L(def.key) or ""
+        local d = U.L(def.key, 2) or ""
+        title:SetText(Azaath.Upper and Azaath.Upper(t) or t)
+        desc:SetText(d)
+        if def.cmd and def.cmd ~= "" then
+            cmd:SetText(def.cmd)
+            cmdPill:SetWidth(max(56, cmd:GetStringWidth() + 18))
+            cmdPill:Show()
+        else
+            cmdPill:Hide()
+        end
+        local words = { t, d, def.cmd or "" }
+        for _, b in ipairs(btns) do
+            local bk = b.bdef.key
+            local bt = U.L(bk, 3) or U.L(bk) or ""
+            b.text:SetText(bt)
+            b:SetWidth(max(132, b.text:GetStringWidth() + (b.icon and 48 or 30)))
+            local tipBody = U.L(bk, 2)
+            if tipBody and tipBody ~= "" then
+                b.tipTitle, b.tipBody = U.L(bk), tipBody
+            end
+            words[#words + 1] = bt
+            words[#words + 1] = tipBody or ""
+        end
+        self.search = table.concat(words, " "):lower()
+    end
+
+    function row:Measure(w)
+        local cmdReserve = (def.cmd and def.cmd ~= "" and cmdPill:IsShown()) and (cmdPill:GetWidth() + 14) or 0
+        local textW = max(240, w - 18 - 46 - 14 - 18)
+        title:SetWidth(max(180, textW - cmdReserve))
+        desc:SetWidth(textW)
+        local th = title:GetStringHeight() + 5 + desc:GetStringHeight()
+        local topH = max(46, floor(th + 0.5))
+        local curY = -18 - topH - 12
+        local cx = 18 + 46 + 14
+        local maxX = w - 16
+        local rowTop = curY
+        for _, b in ipairs(btns) do
+            local bw = b:GetWidth()
+            if cx + bw > maxX and cx > (18 + 46 + 14) then
+                cx = 18 + 46 + 14
+                rowTop = rowTop - 36
+            end
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", self, "TOPLEFT", cx, rowTop)
+            cx = cx + bw + 8
+        end
+        if #btns == 0 then
+            return max(84, 18 + topH + 18)
+        end
+        return max(108, (-rowTop) + 30 + 16)
+    end
+
+    function row:Refresh()
+        local on = U.IsActive(def, sec)
+        self.active = on
+        for _, b in ipairs(btns) do
+            local bon = on
+            if bon and b.bdef.needs then bon = PathOn(b.bdef.needs) end
+            b.disabled = not bon
+            b:SetAlpha(bon and 1 or 0.4)
+        end
+    end
+    function row:RefreshActive() return self.active end
+    return row
+end
+
+--------------------------------------------------------------------------------
+-- Grade de Módulos (AzaathUI vs Blizzard em 1 clique)
+--------------------------------------------------------------------------------
+local function BuildModuleGrid(parent, def, sec)
+    local row = CreateFrame("Frame", nil, parent)
+    row.def, row.sec, row.active = def, sec, true
+    local cells = {}
+    local CELL_H, GAP = 52, 8
+
+    local function IsModOn(m)
+        if m.get then return m.get() and true or false end
+        local p = m.paths and m.paths[1]
+        return p and PathOn(p) or false
+    end
+
+    local function ToggleMod(m)
+        local v = not IsModOn(m)
+        if m.set then
+            m.set(v)
+        else
+            for _, p in ipairs(m.paths or {}) do
+                local t, k = U.Resolve(p)
+                if t then t[k] = v end
+            end
+            if m.hb and Azaath.db and Azaath.db.hideBlizzard then
+                Azaath.db.hideBlizzard[m.hb] = v
+            end
+        end
+        if m.onToggle then pcall(m.onToggle, v) end
+        U.MarkReload()
+        Azaath.PlaySound(v and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
+        row:Refresh()
+    end
+
+    local function PaintCell(c, hover)
+        local on = IsModOn(c.mod)
+        if on then
+            c:SetBackdropColor(0.06, 0.13, 0.19, hover and 0.98 or 0.90)
+            c:SetBackdropBorderColor(hover and C.cyan[1] or C.gold[1], hover and C.cyan[2] or C.gold[2], hover and C.cyan[3] or C.gold[3], hover and 0.9 or 0.45)
+            c.pill:SetBackdropColor(C.cyan[1] * 0.22, C.cyan[2] * 0.22, C.cyan[3] * 0.25, 0.95)
+            c.pill:SetBackdropBorderColor(C.cyan[1], C.cyan[2], C.cyan[3], 0.75)
+            c.pillText:SetTextColor(C.cyan[1], C.cyan[2], C.cyan[3])
+            c.pillText:SetText("AZAATH")
+            c.title:SetTextColor(C.cream[1], C.cream[2], C.cream[3])
+            c.icon:SetDesaturated(false)
+            c.icon:SetAlpha(1)
+        else
+            c:SetBackdropColor(C.bg[1], C.bg[2], C.bg[3], hover and 0.95 or 0.78)
+            c:SetBackdropBorderColor(C.slate[1], C.slate[2], C.slate[3], hover and 0.75 or 0.35)
+            c.pill:SetBackdropColor(0.10, 0.12, 0.16, 0.9)
+            c.pill:SetBackdropBorderColor(C.slate[1], C.slate[2], C.slate[3], 0.5)
+            c.pillText:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+            c.pillText:SetText("BLIZZARD")
+            c.title:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+            c.icon:SetDesaturated(true)
+            c.icon:SetAlpha(0.55)
+        end
+    end
+
+    for i, m in ipairs(def.modules or {}) do
+        local c = CreateFrame("Button", nil, row)
+        c:SetHeight(CELL_H)
+        c.mod = m
+        Azaath.SetBackdrop(c, U.Backdrop())
+
+        local ib = CreateFrame("Frame", nil, c)
+        ib:SetSize(30, 30)
+        ib:SetPoint("LEFT", c, "LEFT", 10, 0)
+        U.Box(ib, C.bg, 1, C.gold, 0.45)
+        c.icon = U.Tex(ib, "ARTWORK", m.icon)
+        c.icon:SetPoint("TOPLEFT", 1, -1)
+        c.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+        c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        c.pill = CreateFrame("Frame", nil, c)
+        c.pill:SetSize(64, 18)
+        c.pill:SetPoint("RIGHT", c, "RIGHT", -8, 0)
+        Azaath.SetBackdrop(c.pill, U.Backdrop())
+        c.pillText = U.Text(c.pill, 9, C.cyan, Azaath.media.fontBold)
+        c.pillText:SetWordWrap(false)
+        c.pillText:SetPoint("CENTER", c.pill, "CENTER", 0, 0)
+
+        c.title = U.Text(c, 12, C.cream, Azaath.media.fontBold)
+        c.title:SetWordWrap(false)
+        c.title:SetPoint("LEFT", ib, "RIGHT", 10, 0)
+        c.title:SetPoint("RIGHT", c.pill, "LEFT", -6, 0)
+
+        c:SetScript("OnClick", function() ToggleMod(m) end)
+        c:SetScript("OnEnter", function(self)
+            PaintCell(self, true)
+            local on = IsModOn(m)
+            local stateStr = on and U.L("mod.state.azaath") or U.L("mod.state.blizz")
+            U.Tooltip(self, U.L("mod." .. m.key), U.L("mod." .. m.key, 2), {
+                { stateStr, on and C.cyan[1] or C.dim[1], on and C.cyan[2] or C.dim[2], on and C.cyan[3] or C.dim[3] },
+                { U.L("ui.reloadTip"), C.reload[1], C.reload[2], C.reload[3] },
+            })
+        end)
+        c:SetScript("OnLeave", function(self)
+            PaintCell(self, false)
+            HideTip()
+        end)
+        cells[i] = c
+    end
+
+    function row:Localize()
+        local words = {}
+        for _, c in ipairs(cells) do
+            local t = U.L("mod." .. c.mod.key) or ""
+            local d = U.L("mod." .. c.mod.key, 2) or ""
+            c.title:SetText(t)
+            words[#words + 1] = t
+            words[#words + 1] = d
+            PaintCell(c, c:IsMouseOver())
+        end
+        self.search = table.concat(words, " "):lower()
+    end
+
+    function row:Measure(w)
+        local cols = w >= 660 and 3 or 2
+        local inner = w - 16
+        local cw = floor((inner - (cols - 1) * GAP) / cols)
+        for i, c in ipairs(cells) do
+            local ci = (i - 1) % cols
+            local ri = floor((i - 1) / cols)
+            c:SetWidth(cw)
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", self, "TOPLEFT", 8 + ci * (cw + GAP), -8 - ri * (CELL_H + GAP))
+        end
+        local rowsN = math.ceil(#cells / cols)
+        return 16 + rowsN * CELL_H + max(0, rowsN - 1) * GAP
+    end
+
+    function row:Refresh()
+        for _, c in ipairs(cells) do PaintCell(c, c:IsMouseOver()) end
+    end
+    function row:RefreshActive() return true end
+    return row
+end
+
 U.BUILDERS = {
-    toggle = BuildToggle,
-    slider = BuildSlider,
-    choice = BuildChoice,
-    button = BuildAction,
-    note   = BuildNote,
+    toggle     = BuildToggle,
+    slider     = BuildSlider,
+    choice     = BuildChoice,
+    keybind    = BuildKeybind,
+    button     = BuildAction,
+    note       = BuildNote,
+    hero       = BuildHero,
+    modulegrid = BuildModuleGrid,
 }

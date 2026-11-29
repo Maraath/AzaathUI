@@ -294,10 +294,10 @@ local function GetTooltipLink(tt, name)
     return nil
 end
 
-local function ReadTooltip(tt)
+local function ReadTooltip(tt, forceLink)
     local name = tt:GetName()
     if not name then return nil end
-    local link = GetTooltipLink(tt, name)
+    local link = forceLink or GetTooltipLink(tt, name)
     if not link then return nil end
 
     local d = {
@@ -1571,4 +1571,68 @@ function M:OnEnable()
             end
         end)
     end
+end
+
+--------------------------------------------------------------------------------
+-- Card fixado (aba Drops / Espólio)
+-- É o MESMO card do addon (NewCard/Layout), com as mesmas animações do hover:
+-- brilho do cabeçalho, fumaça rolando e fagulhas. A aba só aponta o item.
+--------------------------------------------------------------------------------
+local panelTip
+local function PanelScanTip()
+    if not panelTip then
+        panelTip = CreateFrame("GameTooltip", "AzaathUIPanelCardTip", WorldFrame, "GameTooltipTemplate")
+        panelTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    end
+    return panelTip
+end
+
+function M:NewPanelCard(parent)
+    if not PAT.base then BuildPatterns() end
+    local c = NewCard()
+    c:SetParent(parent)
+    c:SetFrameStrata(parent:GetFrameStrata())
+    c:SetFrameLevel(parent:GetFrameLevel() + 6)
+    c:SetClampedToScreen(false)
+    c:SetScale(1)
+    c.eqTab:Hide()
+    c.closeBtn:Hide()
+    c.panel = true
+    c.t, c.acc = 0, 0
+    c:SetScript("OnUpdate", function(self, dt)
+        if not M.db then M.db = Azaath.db and Azaath.db.skins end
+        if not M.db then return end
+        UpdateFX(self, dt)
+    end)
+    c:Hide()
+    return c
+end
+
+-- link: "item:123" ou link completo. Devolve altura sem escala e os dados.
+function M:FillPanelCard(c, link)
+    if not (c and link) then return nil end
+    if not PAT.base then BuildPatterns() end
+    if not M.db and Azaath.db then M.db = Azaath.db.skins end
+    local tip = PanelScanTip()
+    tip:ClearLines()
+    if tip.SetHyperlink then
+        pcall(tip.SetHyperlink, tip, link)
+    elseif tip.SetItemByID then
+        local id = tonumber(link:match("item:(%d+)"))
+        pcall(tip.SetItemByID, tip, id)
+    end
+    local d = ReadTooltip(tip, link)
+    if not d then return nil end
+    if c.link ~= d.link then
+        for _, p2 in ipairs(c.parts) do p2.alive = false; p2.tex:Hide() end
+        c.acc, c.t = 0, 0
+    end
+    c.link = d.link or link
+    c.q = RARITY[d.quality] or RARITY[1]
+    c.panel = true
+    c.rebuild = nil
+    if c.closeBtn then c.closeBtn:Hide() end
+    Layout(c, d)
+    c:Show()
+    return c:GetHeight(), d
 end

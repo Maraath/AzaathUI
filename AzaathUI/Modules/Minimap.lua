@@ -1,28 +1,16 @@
 --[[----------------------------------------------------------------------------
     AzaathUI - Modules/Minimap.lua
-    Minimapa limpo no canto superior direito (3.3.5a).
+    Minimapa no estilo exato da Blizzard (barra superior + anel com ponteiro
+    norte + botão de hora do dia + coordenadas embaixo), com opção de formato
+    quadrado configurável pelo usuário em /azaath.
 
-      * Redondo (padrão) com anel dourado duplo e halo escuro, ou quadrado com
-        borda fina. Texturas próprias em Media/ (geradas por tools/media/generate-media.js).
-      * Skin Azaath Classic (redondo): "Portulano" — cartão de pergaminho
-        com rumos, anel graduado, lírio no norte e rosa dos ventos (ver PORTOLAN).
-      * Abaixo: nome da zona (cor pelo tipo de PvP), coordenadas e relógio.
-      * Canto superior esquerdo: dificuldade da instância (5N, 5H, 10N, 25H...).
-      * Marcador "N" no anel; com o minimapa giratório ligado (rotateMinimap),
-        ele acompanha a câmera.
-      * Roda do mouse = zoom · clique direito = menu de rastreamento (próprio,
-        sem UIDropDownMenu — ver nota de taint abaixo) · clique do meio =
-        calendário · clique esquerdo = ping (padrão).
-
-    Integração:
-      * O HideBlizz já ocultou o MinimapCluster (zoom, rastreamento, relógio,
-        mapa-múndi...). Aqui só o frame Minimap é reparentado para o nosso
-        contêiner — Minimap e MinimapCluster não são protegidos.
-      * O MinimapCluster oculto é deslocado para baixo do nosso bloco: o
-        rastreador de missões (WatchFrame), o indicador de assentos de veículo
-        e o de durabilidade se ancoram nele e assim não ficam por cima.
-      * Indicadores resgatados (fila BG/LFG, correio) vão para o canto inferior
-        esquerdo do mapa; os buffs do jogador se ancoram à esquerda dele.
+      * Modo redondo: replica a barra superior (lupa de rastreamento, nome da
+        zona, relógio, calendário), o anel metálico com seta norte giratória,
+        o botão de sol/lua, o ícone de correio sob a lupa e as coordenadas.
+      * Modo quadrado: mantém a barra superior e os controles no mesmo estilo,
+        com moldura quadrada de bronze/ouro e botões de zoom (+ / −).
+      * Botões de addons (LibDBIcon, Olho de Azaath etc.) mantidos fora da
+        borda e sempre acima da moldura, inclusive após arrastar ou Refresh.
 ------------------------------------------------------------------------------]]
 
 local ADDON_NAME, Azaath = ...
@@ -30,21 +18,20 @@ local M = Azaath:NewModule("Minimap")
 
 local _G = _G
 local sin, cos, max, abs, sqrt, format, date = math.sin, math.cos, math.max, math.abs, math.sqrt, string.format, date
+local rad = math.rad
 local GetPlayerFacing = GetPlayerFacing
 local API = Azaath.API
 
 local MEDIA       = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Media\\"
--- Máscara redonda: no cliente moderno o caminho "Textures\\MinimapMask" não é
--- garantido; a máscara circular de retrato é a usada pelos addons atuais.
 local ROUND_MASK  = Azaath.IS_MODERN and "Interface\\CharacterFrame\\TempPortraitAlphaMask"
                     or "Textures\\MinimapMask"
 local SQUARE_MASK = "Interface\\Buttons\\WHITE8X8"
-local RING_SCALE  = 1.06 -- a textura do anel é desenhada 6% maior que o mapa
-local GLOW_SCALE  = 1.25
-local TEXT_BLOCK  = 40   -- altura aproximada de zona + coordenadas/relógio
+local RING_SCALE  = Azaath.IS_MODERN and 1.12 or 1.06
+local HEADER_H    = 24
+local HEADER_GAP  = 4
 
-local INFO_INTERVAL  = 0.2  -- coordenadas, relógio, estado do rotateMinimap
-local NORTH_INTERVAL = 0.05 -- marcador "N" (só quando o minimapa gira)
+local INFO_INTERVAL  = 0.2
+local NORTH_INTERVAL = 0.05
 
 local PVP_COLORS = {
     sanctuary = { 0.41, 0.80, 0.94 },
@@ -55,42 +42,15 @@ local PVP_COLORS = {
     combat    = { 1.00, 0.25, 0.25 },
 }
 
--- Skin Azaath Classic: minimapa "Portulano" (carta náutica). Cartão de
--- pergaminho com rede de rumos atrás do mapa, anel com escala de graus, lírio
--- no norte e rosa dos ventos no canto inferior direito. Texturas coloridas em
--- Media/Minimap (tools/media/generate-minimap-classic-media.js); as medidas abaixo,
--- em "tamanhos de mapa", precisam bater com as do gerador.
-local PORTOLAN = {
-    cardW = 1.36, cardH = 1.66,   -- cartão
-    mapX  = 0.68, mapY  = 0.68,   -- centro do mapa dentro do cartão
-    ring  = 1.22,                 -- diâmetro exibido da textura do anel
-    roseX = 1.14, roseY = 1.42, rose = 0.405,
-    fleur = 0.12, northR = 0.57,  -- lírio e raio em que ele corre
-    textX = 0.09,                 -- margem esquerda do texto
-    zoneY = 1.285,                -- topo do nome da zona (a régua fica em 1.395)
-    infoY = 1.415,                -- topo da linha de coordenadas/relógio
-    clockX = 0.90,                -- borda direita do relógio
-}
--- Tinta das cores de PvP (as originais somem no pergaminho)
-local INK_PVP = {
-    sanctuary = { 0.10, 0.30, 0.44 },
-    arena     = { 0.55, 0.12, 0.08 },
-    friendly  = { 0.17, 0.35, 0.11 },
-    hostile   = { 0.55, 0.12, 0.08 },
-    contested = { 0.55, 0.32, 0.04 },
-    combat    = { 0.55, 0.12, 0.08 },
-}
-local INK       = { 0.18, 0.14, 0.08 }
-local INK_SOFT  = { 0.33, 0.27, 0.17 }
-local INK_RED   = { 0.54, 0.20, 0.14 }
-
 local holder, zoneText, coordText, clockText, diffText, north, northBacking
-local round, northRadius, portolan
+local round, northRadius
 local rotating, lastAngle = false, nil
 local lastClock
+local origMapWidth = 170
+local blizzAssets = {}
 
 --------------------------------------------------------------------------------
--- Utilitários
+-- Utilitários e captura de texturas da Blizzard
 --------------------------------------------------------------------------------
 local function CreateText(parent, size, layer)
     local c = Azaath.colors.cream
@@ -107,91 +67,237 @@ local function CreateText(parent, size, layer)
     return fs
 end
 
--- Alterna a tipografia de um texto entre a HUD (contorno, fonte limpa) e a
--- tinta do portulano (serifa, sem contorno)
-local function StyleText(fs, ink, italic, inkSize)
-    if not fs then return end
-    local m = Azaath.media or {}
-    local font, size, flags
-    if ink then
-        font = (italic and m.fontItalic) or m.fontTitle or m.font
-        size, flags = inkSize or fs.azSize or 11, ""
-    else
-        font, size, flags = m.font, fs.azSize or 11, "OUTLINE"
+local function ReadTexInfo(tex)
+    if not tex then return nil end
+    local info = {}
+    if tex.GetAtlas then
+        local ok, atlas = pcall(tex.GetAtlas, tex)
+        if ok and atlas and atlas ~= "" then info.atlas = atlas end
     end
-    local ok = pcall(fs.SetFont, fs, font or "Fonts\\ARIALN.TTF", size, flags)
-    if not ok or not fs:GetFont() then fs:SetFont("Fonts\\ARIALN.TTF", size, flags) end
-    if ink then
-        fs:SetShadowOffset(0, 0)
-        fs:SetShadowColor(0, 0, 0, 0)
-    else
-        fs:SetShadowOffset(1, -1)
-        fs:SetShadowColor(0, 0, 0, 0.8)
+    if not info.atlas and tex.GetTexture then
+        local ok, path = pcall(tex.GetTexture, tex)
+        if ok and path and path ~= "" then
+            info.texture = path
+            if tex.GetTexCoord then
+                local cok, l, r, t, b = pcall(tex.GetTexCoord, tex)
+                if cok and l then info.coords = { l, r, t, b } end
+            end
+        end
+    end
+    if not info.atlas and not info.texture then return nil end
+    if tex.GetWidth then
+        local w, h = tex:GetWidth(), tex:GetHeight()
+        if w and w > 0 and h and h > 0 then
+            info.w, info.h = w, h
+        end
+    end
+    return info
+end
+
+local function ApplyTexInfo(dst, info, useAtlasSize)
+    if not (dst and info) then return false end
+    if info.atlas and dst.SetAtlas then
+        local ok, res = pcall(dst.SetAtlas, dst, info.atlas, useAtlasSize and true or false)
+        if ok and res ~= false then return true end
+    end
+    if info.texture then
+        dst:SetTexture(info.texture)
+        if info.coords then
+            dst:SetTexCoord(info.coords[1], info.coords[2], info.coords[3], info.coords[4])
+        else
+            dst:SetTexCoord(0, 1, 0, 1)
+        end
+        return true
+    end
+    return false
+end
+
+local function TryAtlas(dst, atlasName, useAtlasSize)
+    if not (dst and dst.SetAtlas and atlasName) then return false end
+    local ok, res = pcall(dst.SetAtlas, dst, atlasName, useAtlasSize and true or false)
+    return ok and res ~= false
+end
+
+local function CaptureBlizzardAssets()
+    if blizzAssets.captured then return end
+    blizzAssets.captured = true
+
+    local mc = _G.MinimapCluster
+    local bt = mc and mc.BorderTop
+    if bt then
+        local btTex = bt.Bg or bt.Background
+        if btTex then blizzAssets.headerBg = ReadTexInfo(btTex) end
+        if not blizzAssets.headerBg and bt.GetRegions then
+            for _, reg in ipairs({ bt:GetRegions() }) do
+                if reg and reg.IsObjectType and reg:IsObjectType("Texture") then
+                    local info = ReadTexInfo(reg)
+                    if info and (not info.w or info.w > 60) then
+                        blizzAssets.headerBg = info
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    local trk = mc and mc.Tracking
+    if trk then
+        if trk.Background then blizzAssets.trackBg = ReadTexInfo(trk.Background) end
+        local btn = trk.Button or _G.MiniMapTrackingButton
+        if btn then
+            blizzAssets.trackUp = btn.GetNormalTexture and ReadTexInfo(btn:GetNormalTexture())
+            blizzAssets.trackHl = btn.GetHighlightTexture and ReadTexInfo(btn:GetHighlightTexture())
+            blizzAssets.trackDown = btn.GetPushedTexture and ReadTexInfo(btn:GetPushedTexture())
+        end
+    elseif _G.MiniMapTrackingIcon then
+        blizzAssets.trackUp = ReadTexInfo(_G.MiniMapTrackingIcon)
+    end
+
+    -- Botão de calendário (na barra superior) e botão de sol/lua (na borda superior direita)
+    local gt = _G.GameTimeFrame
+    if gt then
+        local gtTex = (gt.GetNormalTexture and ReadTexInfo(gt:GetNormalTexture()))
+                   or (gt.Texture and ReadTexInfo(gt.Texture))
+        if not gtTex and gt.GetRegions then
+            for _, reg in ipairs({ gt:GetRegions() }) do
+                if reg and reg.IsObjectType and reg:IsObjectType("Texture") then
+                    gtTex = ReadTexInfo(reg)
+                    if gtTex then break end
+                end
+            end
+        end
+        if gtTex then
+            local id = (gtTex.atlas or tostring(gtTex.texture or "")):lower()
+            if id:find("calendar") then
+                blizzAssets.calUp = gtTex
+                if gt.GetHighlightTexture then blizzAssets.calHl = ReadTexInfo(gt:GetHighlightTexture()) end
+                if gt.GetPushedTexture then blizzAssets.calDown = ReadTexInfo(gt:GetPushedTexture()) end
+            else
+                blizzAssets.sun = gtTex
+            end
+        end
+    end
+    if bt and bt.GetChildren then
+        for _, kid in ipairs({ bt:GetChildren() }) do
+            if kid and kid.IsObjectType and kid:IsObjectType("Button") and kid ~= (trk and trk.Button) then
+                local norm = kid.GetNormalTexture and ReadTexInfo(kid:GetNormalTexture())
+                if norm then
+                    local id = (norm.atlas or tostring(norm.texture or "")):lower()
+                    if id:find("calendar") or kid == _G.CalendarButton or kid == _G.GameTimeFrame then
+                        blizzAssets.calUp = norm
+                        if kid.GetHighlightTexture then blizzAssets.calHl = ReadTexInfo(kid:GetHighlightTexture()) end
+                        if kid.GetPushedTexture then blizzAssets.calDown = ReadTexInfo(kid:GetPushedTexture()) end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Anel circular e seta norte (MinimapCompassTexture / MinimapBackdrop / MinimapContainer / Minimap)
+    local compass = _G.MinimapCompassTexture or Minimap.CompassTexture or (mc and mc.MinimapContainer and mc.MinimapContainer.MinimapCompassTexture)
+    if compass then
+        blizzAssets.compass = ReadTexInfo(compass)
+    end
+    for _, container in ipairs({ _G.MinimapBackdrop, Minimap.Backdrop, mc and mc.MinimapContainer, Minimap }) do
+        if container and container.GetRegions then
+            for _, reg in ipairs({ container:GetRegions() }) do
+                if reg and reg ~= compass and reg.IsObjectType and reg:IsObjectType("Texture") then
+                    local info = ReadTexInfo(reg)
+                    if info then
+                        local id = (info.atlas or tostring(info.texture or "")):lower()
+                        if id:find("compass") and not blizzAssets.compass then
+                            blizzAssets.compass = info
+                        elseif not id:find("shadow") and not id:find("mask") and (not info.w or info.w >= 100) then
+                            blizzAssets.ring = blizzAssets.ring or info
+                        end
+                    end
+                end
+            end
+        end
     end
 end
 
-local function UsePortolan()
-    return false -- o antigo portulano redondo foi substituído pelo minimapa quadrado estilo Guild Wars 2
-end
-
--- Coloca os indicadores resgatados pelo HideBlizz junto ao minimapa.
--- Também chamada pelo HideBlizz quando ele roda depois deste módulo
--- (ex.: /reload em combate adia o HideBlizz).
+-- Posiciona indicadores resgatados pelo HideBlizz junto ao minimapa.
 function Azaath.AnchorIndicators(indicators)
     local mm = _G.AzaathUIMinimap
     if not (mm and indicators) then return false end
     indicators:ClearAllPoints()
-    if portolan then
-        -- por fora da borda esquerda do pergaminho, à altura da base do mapa
-        local size = mm:GetHeight()
-        local leftOffset = -(PORTOLAN.mapX - 0.5) * size - 6
-        indicators:SetPoint("TOPRIGHT", mm, "TOPLEFT", leftOffset, -(size * 0.85))
+    if mm.mail and mm.mail:IsShown() then
+        indicators:SetPoint("TOPRIGHT", mm.mail, "TOPLEFT", -4, 0)
+    elseif round and mm.header then
+        indicators:SetPoint("TOPRIGHT", mm.header, "BOTTOMLEFT", 0, -2)
     elseif round then
-        -- canto inferior esquerdo do quadrado, fora do círculo
-        indicators:SetPoint("TOPRIGHT", mm, "BOTTOMLEFT", 12, 12)
+        indicators:SetPoint("TOPRIGHT", mm, "BOTTOMLEFT", 10, 10)
     else
         indicators:SetPoint("TOPRIGHT", mm, "BOTTOMLEFT", -6, 24)
     end
     return true
 end
 
+local function UpdateMailTooltip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    local s1, s2, s3
+    if _G.GetLatestThreeSenders then
+        s1, s2, s3 = _G.GetLatestThreeSenders()
+    end
+    local text
+    if s1 or s2 or s3 then
+        text = _G.HAVE_MAIL_FROM or "Correio não lido de:"
+        if s1 then text = text .. "\n" .. s1 end
+        if s2 then text = text .. "\n" .. s2 end
+        if s3 then text = text .. "\n" .. s3 end
+    else
+        text = _G.HAVE_MAIL or "Você tem correio não lido"
+    end
+    GameTooltip:SetText(text)
+    GameTooltip:Show()
+end
+
+local function UpdateMail()
+    local mail = holder and holder.mail
+    if not mail then return end
+    local hasMail = _G.HasNewMail and _G.HasNewMail()
+    if Azaath.IsSecret and Azaath.IsSecret(hasMail) then hasMail = false end
+    if hasMail then
+        mail:Show()
+        if GameTooltip:IsOwned(mail) then
+            UpdateMailTooltip(mail)
+        end
+    else
+        mail:Hide()
+        if GameTooltip:IsOwned(mail) then
+            GameTooltip:Hide()
+        end
+    end
+    Azaath.AnchorIndicators(_G.AzaathUIIndicators)
+end
+
 --------------------------------------------------------------------------------
 -- Atualizações
 --------------------------------------------------------------------------------
 local function UpdateZone()
+    if not zoneText then return end
     local pvp = API.ZonePVPInfo()
-    local col
-    if portolan then
-        col = INK_PVP[pvp or ""] or INK
-    else
-        col = PVP_COLORS[pvp or ""] or Azaath.colors.cream
-    end
+    local col = PVP_COLORS[pvp or ""] or Azaath.colors.cream
     zoneText:SetText(GetMinimapZoneText() or "")
     zoneText:SetTextColor(col[1], col[2], col[3])
 end
 
 local function UpdateDifficulty()
+    if not diffText then return end
     local _, instanceType, difficulty, _, maxPlayers = GetInstanceInfo()
     if (instanceType == "party" or instanceType == "raid") and maxPlayers and maxPlayers > 0 then
         local heroic = (instanceType == "party" and difficulty == 2)
                     or (instanceType == "raid" and difficulty and difficulty >= 3)
         diffText:SetText(maxPlayers .. (heroic and "H" or "N"))
-        local col
-        if portolan then
-            col = heroic and INK_RED or INK
-        else
-            col = heroic and Azaath.colors.accent or Azaath.colors.gold
-        end
+        local col = heroic and Azaath.colors.accent or Azaath.colors.gold
         diffText:SetTextColor(col[1], col[2], col[3])
     else
         diffText:SetText("")
     end
 end
 
--- Mantém o mapa atual sincronizado para GetPlayerMapPosition, sem atrapalhar
--- quem está navegando no mapa-múndi.
 local function SyncMapZone()
-    -- só a 3.3.5 precisa: o cliente moderno consulta o mapa do jogador (C_Map)
     local wm = Azaath:GetModule("WorldMap")
     local mapOpen = (WorldMapFrame and WorldMapFrame:IsShown()) or (wm and wm.IsOpen and wm:IsOpen())
     if API.NeedsMapSync and not mapOpen then
@@ -205,7 +311,7 @@ local function UpdateCoords()
     if x and y and (x > 0 or y > 0) then
         coordText:SetText(format("%.1f, %.1f", x * 100, y * 100))
     else
-        coordText:SetText("--") -- instâncias / mapas sem coordenadas
+        coordText:SetText("--")
     end
 end
 
@@ -225,11 +331,19 @@ local function UpdateNorth(force)
     end
     if not force and angle == lastAngle then return end
     lastAngle = angle
+
+    if round and holder and holder.blizzCompass and holder.blizzCompass:IsShown() then
+        if holder.blizzCompass.SetRotation then
+            pcall(holder.blizzCompass.SetRotation, holder.blizzCompass, angle)
+        end
+        return
+    end
+
+    if not (north and northBacking and north:IsShown()) then return end
     local x, y
     if round then
         x, y = northRadius * sin(angle), northRadius * cos(angle)
     else
-        -- Projeção do ângulo no perímetro do quadrado (estilo bússola GW2)
         local dx, dy = sin(angle), cos(angle)
         local m = max(abs(dx), abs(dy))
         if m > 0.001 then
@@ -241,12 +355,6 @@ local function UpdateNorth(force)
     end
     north:SetPoint("CENTER", holder, "CENTER", x, y)
     northBacking:SetPoint("CENTER", holder, "CENTER", x, y)
-    if holder.pFleur then
-        holder.pFleur:SetPoint("CENTER", holder, "CENTER", x, y)
-        -- a rosa gira junto (SetRotation gira no sentido anti-horário)
-        local rose = holder.pRose
-        if rose and rose.SetRotation then pcall(rose.SetRotation, rose, -angle) end
-    end
 end
 
 local ZOOM_YARDS = { [0] = 300, [1] = 240, [2] = 180, [3] = 120, [4] = 80, [5] = 50 }
@@ -267,10 +375,9 @@ local function UpdateMagicMinimap()
     if not mmPathOverlay then
         mmPathOverlay = CreateFrame("Frame", nil, Minimap)
         mmPathOverlay:SetAllPoints(Minimap)
-        mmPathOverlay:SetFrameLevel((Minimap:GetFrameLevel() or 2) + 3)
+        mmPathOverlay:SetFrameLevel((Minimap:GetFrameLevel() or 2) + 2)
     end
     local halfW = (Minimap:GetWidth() or 160) * 0.5
-    local halfH = (Minimap:GetHeight() or 160) * 0.5
     local radiusYds = (_G.C_Minimap and _G.C_Minimap.GetViewRadius and _G.C_Minimap.GetViewRadius())
                    or ZOOM_YARDS[Minimap:GetZoom() or 0] or 180
     local scale = halfW / radiusYds
@@ -308,7 +415,7 @@ local function UpdateMagicMinimap()
                     rx = dEast * scale
                     ry = dNorth * scale
                 end
-                if math.abs(rx) <= halfW - 6 and math.abs(ry) <= halfH - 6 then
+                if math.abs(rx) <= halfW - 6 and math.abs(ry) <= halfW - 6 then
                     local r2 = rx * rx + ry * ry
                     count = count + 1
                     if count > maxDots then break end
@@ -364,7 +471,7 @@ local function OnUpdate(self, elapsed)
 end
 
 --------------------------------------------------------------------------------
--- Interação
+-- Interação e menu de rastreamento próprio (sem UIDropDownMenu -> sem taint)
 --------------------------------------------------------------------------------
 local function Minimap_OnMouseWheel(self, delta)
     local zoom, levels = self:GetZoom(), self:GetZoomLevels()
@@ -379,14 +486,6 @@ local function OpenCalendar()
     if ToggleCalendar then ToggleCalendar() end
 end
 
---------------------------------------------------------------------------------
--- Menu de rastreamento próprio
--- NÃO usamos ToggleDropDownMenu(MiniMapTrackingDropDown): abrir um
--- UIDropDownMenu a partir de código de addon contamina as globais
--- UIDROPDOWNMENU_* e, depois disso, "Definir foco" nos menus de unidade da
--- Blizzard (grupo/raide/chat) passa a ser bloqueado. GetTrackingInfo/SetTracking
--- não são protegidas, então um menu simples resolve sem taint.
---------------------------------------------------------------------------------
 local trackingMenu
 local TRACK_ROW, TRACK_WIDTH = 20, 200
 
@@ -426,8 +525,6 @@ local function RefreshTrackingMenu()
 
             row:SetScript("OnClick", function(self)
                 local _, _, active = API.TrackingInfo(self.id)
-                -- rastreamentos de "spell" são exclusivos; os de "other"
-                -- (estalajadeiro, mestre de voo...) somam. SetTracking cuida disso.
                 API.SetTracking(self.id, not active)
                 Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
             end)
@@ -453,7 +550,6 @@ local function RefreshTrackingMenu()
     trackingMenu:SetHeight(12 + n * TRACK_ROW)
 end
 
--- O global MouseIsOver não existe em todos os clientes: prefere o método do frame
 local function IsOver(f)
     if f.IsMouseOver then return f:IsMouseOver() end
     if _G.MouseIsOver then return _G.MouseIsOver(f) end
@@ -461,8 +557,8 @@ local function IsOver(f)
 end
 
 local function TrackingMenu_OnUpdate(self, elapsed)
-    -- Fecha sozinho quando o mouse fica fora do menu e do minimapa
-    if IsOver(self) or IsOver(Minimap) then
+    local overBtn = holder and holder.trackBtn and IsOver(holder.trackBtn)
+    if IsOver(self) or IsOver(Minimap) or overBtn then
         self.idle = 0
     else
         self.idle = self.idle + elapsed
@@ -470,7 +566,7 @@ local function TrackingMenu_OnUpdate(self, elapsed)
     end
 end
 
-local function ToggleTrackingMenu()
+local function ToggleTrackingMenu(anchorBtn)
     if not trackingMenu then
         local c = Azaath.colors
         trackingMenu = CreateFrame("Frame", "AzaathUITrackingMenu", UIParent)
@@ -489,7 +585,7 @@ local function ToggleTrackingMenu()
         trackingMenu:SetScript("OnUpdate", TrackingMenu_OnUpdate)
         trackingMenu:SetScript("OnShow", function(self) self.idle = 0 end)
         trackingMenu:Hide()
-        tinsert(UISpecialFrames, "AzaathUITrackingMenu") -- fecha com ESC
+        tinsert(UISpecialFrames, "AzaathUITrackingMenu")
     end
 
     if trackingMenu:IsShown() then
@@ -497,11 +593,14 @@ local function ToggleTrackingMenu()
         return
     end
 
-    -- Abre no cursor, crescendo para a esquerda/baixo (o minimapa fica à direita)
-    local scale = UIParent:GetEffectiveScale()
-    local x, y = GetCursorPosition()
     trackingMenu:ClearAllPoints()
-    trackingMenu:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    if anchorBtn then
+        trackingMenu:SetPoint("TOPRIGHT", anchorBtn, "BOTTOMLEFT", 0, -2)
+    else
+        local scale = UIParent:GetEffectiveScale()
+        local x, y = GetCursorPosition()
+        trackingMenu:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    end
     trackingMenu:Show()
     RefreshTrackingMenu()
 end
@@ -512,9 +611,8 @@ local function Minimap_OnMouseUp(self, button)
     elseif button == "MiddleButton" then
         OpenCalendar()
     elseif Minimap_OnClick then
-        Minimap_OnClick(self) -- ping padrão (3.3.5)
+        Minimap_OnClick(self)
     elseif self.PingLocation then
-        -- cliente moderno: ping no ponto clicado, relativo ao centro do mapa
         local x, y = GetCursorPosition()
         local scale = self:GetEffectiveScale()
         x = x / scale - (self:GetLeft() + self:GetWidth() / 2)
@@ -526,23 +624,31 @@ end
 local function HideTimeManagerButton()
     local b = _G.TimeManagerClockButton
     if b and Azaath.DisableBlizzardFrame then
-        Azaath.DisableBlizzardFrame(b, { keepEvents = true }) -- mantém alarmes funcionando
+        Azaath.DisableBlizzardFrame(b, { keepEvents = true })
     end
 end
 
--- Posiciona um botão ao redor do minimapa a partir de um ângulo (radianos) e raio:
--- no modo redondo usa círculo; no quadrado projeta no perímetro reto do quadrado.
+--------------------------------------------------------------------------------
+-- Botões de addons ao redor do minimapa
+--------------------------------------------------------------------------------
+function Azaath.MinimapButtonRadius()
+    local half = (Minimap and Minimap:GetWidth() or 170) * 0.5
+    if half <= 0 then half = 85 end
+    return round and (half + 8) or (half + 13)
+end
+
 function Azaath.MinimapButtonOffset(angleRad, radius)
+    local r = radius or Azaath.MinimapButtonRadius()
     local dx, dy = cos(angleRad), sin(angleRad)
     if round then
-        return dx * radius, dy * radius
+        return dx * r, dy * r
     end
     local m = max(abs(dx), abs(dy))
     if m > 0.001 then
-        local s = radius / m
+        local s = r / m
         return dx * s, dy * s
     end
-    return radius, 0
+    return r, 0
 end
 
 local BLIZZ_MM_BUTTONS = {
@@ -555,129 +661,391 @@ local BLIZZ_MM_BUTTONS = {
     ExpansionLandingPageMinimapButton = true,
     TimeManagerClockButton = true,
     OlhoAzaathMinimapButton = true,
+    AzaathUIMailButton = true,
+    AzaathUITrackingButton = true,
+    AzaathUICalendarButton = true,
+    AzaathUISunButton = true,
+    AzaathUIZoomIn = true,
+    AzaathUIZoomOut = true,
 }
+
+local hookedButtons = {}
+local hookedLDBI = false
+
+local function IsAddonButton(child)
+    if not (child and child.IsObjectType and child:IsObjectType("Button")) then return false end
+    if child == Minimap.ZoomIn or child == Minimap.ZoomOut then return false end
+    local name = child.GetName and child:GetName() or ""
+    if BLIZZ_MM_BUTTONS[name] then return false end
+    local w, h = child:GetWidth() or 0, child:GetHeight() or 0
+    return w >= 16 and w <= 48 and h >= 16 and h <= 48
+end
+
+local function SnapAddonButton(child)
+    if not (Minimap and holder and IsAddonButton(child) and not child.azaathPosLock) then return end
+    if not child:IsShown() then return end
+
+    local minLevel = (holder.decor and holder.decor:GetFrameLevel() or 3) + 7
+    if (child:GetFrameLevel() or 0) < minLevel then
+        child:SetFrameLevel(minLevel)
+    end
+
+    local half = (Minimap:GetWidth() or 0) * 0.5
+    if half <= 0 then return end
+
+    local ux, uy
+    if child.db and type(child.db.minimapPos) == "number" then
+        local a = rad(child.db.minimapPos)
+        ux, uy = cos(a), sin(a)
+    else
+        local mx, my = Minimap:GetCenter()
+        local bx, by = child:GetCenter()
+        if not (mx and my and bx and by) then return end
+        local dx, dy = bx - mx, by - my
+        local dist = sqrt(dx * dx + dy * dy)
+        if dist < half * 0.3 or dist > half * 2.5 then return end
+        ux, uy = dx / dist, dy / dist
+    end
+
+    local targetR = Azaath.MinimapButtonRadius()
+    local px, py
+    if round then
+        px, py = ux * targetR, uy * targetR
+    else
+        local m = max(abs(ux), abs(uy))
+        local s = (m > 0.001) and (targetR / m) or targetR
+        px, py = ux * s, uy * s
+    end
+
+    local mx, my = Minimap:GetCenter()
+    local bx, by = child:GetCenter()
+    if mx and my and bx and by and abs((bx - mx) - px) < 0.5 and abs((by - my) - py) < 0.5 then
+        return
+    end
+
+    child.azaathPosLock = true
+    child:ClearAllPoints()
+    child:SetPoint("CENTER", Minimap, "CENTER", px, py)
+    child.azaathPosLock = nil
+end
+
+local function HookAddonButton(child)
+    if hookedButtons[child] then return end
+    hookedButtons[child] = true
+    if child.SetPoint then
+        hooksecurefunc(child, "SetPoint", function(btn)
+            SnapAddonButton(btn)
+        end)
+    end
+    if child.HookScript then
+        pcall(child.HookScript, child, "OnShow", function(btn)
+            SnapAddonButton(btn)
+        end)
+    end
+end
 
 local function LayoutAddonButtons()
     if not (Minimap and Minimap:GetWidth()) then return end
-    local half = Minimap:GetWidth() / 2
-    if half <= 0 then return end
-    local targetR = half + 5
 
     if Azaath.OlhoNS and Azaath.OlhoNS.PlaceMinimapButton then
         Azaath.OlhoNS.PlaceMinimapButton()
     end
 
     local LDBI = _G.LibStub and _G.LibStub("LibDBIcon-1.0", true)
-    if LDBI and LDBI.GetButtonList and LDBI.Refresh then
-        for _, name in ipairs(LDBI:GetButtonList()) do
-            pcall(LDBI.Refresh, LDBI, name)
+    if LDBI then
+        if not hookedLDBI and LDBI.Refresh then
+            hookedLDBI = true
+            hooksecurefunc(LDBI, "Refresh", function(_, name)
+                local btn = name and _G["LibDBIcon10_" .. name]
+                if btn then
+                    HookAddonButton(btn)
+                    SnapAddonButton(btn)
+                end
+            end)
+        end
+        if LDBI.GetButtonList and LDBI.Refresh then
+            for _, name in ipairs(LDBI:GetButtonList()) do
+                pcall(LDBI.Refresh, LDBI, name)
+            end
         end
     end
 
-    local mx, my = Minimap:GetCenter()
-    if not (mx and my) then return end
     for _, child in ipairs({ Minimap:GetChildren() }) do
-        if child and child.IsObjectType and child:IsObjectType("Button") and child:IsShown() then
-            local name = child.GetName and child:GetName() or ""
-            if not BLIZZ_MM_BUTTONS[name] then
-                local w, h = child:GetWidth() or 0, child:GetHeight() or 0
-                if w >= 18 and w <= 46 and h >= 18 and h <= 46 then
-                    local bx, by = child:GetCenter()
-                    if bx and by then
-                        local dx, dy = bx - mx, by - my
-                        local dist = sqrt(dx * dx + dy * dy)
-                        if dist >= half * 0.45 and dist <= half * 1.65 then
-                            local isLDBI = name:sub(1, 11) == "LibDBIcon10"
-                            if not round then
-                                if max(abs(dx), abs(dy)) < targetR - 1 then
-                                    local m = max(abs(dx), abs(dy))
-                                    if m > 0.001 then
-                                        local s = targetR / m
-                                        child:ClearAllPoints()
-                                        child:SetPoint("CENTER", Minimap, "CENTER", dx * s, dy * s)
-                                        if not isLDBI then child.azaathSquareAdjusted = true end
-                                    end
-                                end
-                            elseif child.azaathSquareAdjusted then
-                                child.azaathSquareAdjusted = nil
-                                if dist > 0.001 then
-                                    local s = targetR / dist
-                                    child:ClearAllPoints()
-                                    child:SetPoint("CENTER", Minimap, "CENTER", dx * s, dy * s)
-                                end
-                            end
-                        end
-                    end
-                end
-            end
+        if IsAddonButton(child) then
+            HookAddonButton(child)
+            SnapAddonButton(child)
         end
     end
 end
 
 --------------------------------------------------------------------------------
--- Construção
+-- Construção (réplica fiel do minimapa Blizzard + modo quadrado opcional)
 --------------------------------------------------------------------------------
 local function IsRound(db)
     return (db and db.shape ~= "square")
 end
 
+local function BuildHeader(size)
+    local c, blank = Azaath.colors, Azaath.media.blank
+
+    local header = CreateFrame("Frame", "AzaathUIMinimapHeader", holder)
+    header:SetFrameLevel(holder.overlay:GetFrameLevel())
+    header:SetSize(size + 14, HEADER_H)
+    header:SetPoint("BOTTOM", holder, "TOP", 0, HEADER_GAP)
+
+    local bg = header:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(header)
+    local hasBgAtlas = (blizzAssets.headerBg and ApplyTexInfo(bg, blizzAssets.headerBg, false))
+                    or TryAtlas(bg, "ui-hud-minimap-bg", false)
+                    or TryAtlas(bg, "UI-HUD-Minimap-Border-Top", false)
+    if not hasBgAtlas then
+        bg:Hide()
+        Azaath.SetBackdrop(header, {
+            bgFile = blank, edgeFile = blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        header:SetBackdropColor(0.09, 0.08, 0.06, 0.92)
+        header:SetBackdropBorderColor(0.55, 0.43, 0.22, 0.85)
+    end
+    holder.header = header
+
+    -- Lupa de rastreamento (canto esquerdo da barra superior)
+    local trackBtn = CreateFrame("Button", "AzaathUITrackingButton", header)
+    trackBtn:SetSize(20, 20)
+    trackBtn:SetPoint("LEFT", header, "LEFT", 3, 0)
+    local tBg = trackBtn:CreateTexture(nil, "BACKGROUND")
+    tBg:SetAllPoints(trackBtn)
+    if not ((blizzAssets.trackBg and ApplyTexInfo(tBg, blizzAssets.trackBg, false))
+         or TryAtlas(tBg, "ui-hud-minimap-button-bg", false)) then
+        tBg:SetTexture(blank)
+        tBg:SetVertexColor(0.12, 0.10, 0.08, 0.7)
+    end
+    local tNorm = trackBtn:CreateTexture(nil, "ARTWORK")
+    tNorm:SetAllPoints(trackBtn)
+    if not ((blizzAssets.trackUp and ApplyTexInfo(tNorm, blizzAssets.trackUp, false))
+         or TryAtlas(tNorm, "ui-hud-minimap-tracking-up", false)) then
+        tNorm:SetTexture("Interface\\Minimap\\Tracking\\None")
+        tNorm:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    local tHl = trackBtn:CreateTexture(nil, "HIGHLIGHT")
+    tHl:SetAllPoints(trackBtn)
+    if not ((blizzAssets.trackHl and ApplyTexInfo(tHl, blizzAssets.trackHl, false))
+         or TryAtlas(tHl, "ui-hud-minimap-tracking-mouseover", false)) then
+        tHl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+        tHl:SetBlendMode("ADD")
+    end
+    trackBtn:RegisterForClicks("AnyUp")
+    trackBtn:SetScript("OnClick", function(self)
+        ToggleTrackingMenu(self)
+    end)
+    trackBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(_G.MINIMAP_TRACKING_TOOLTIP_NONE or "Rastreamento", 1, 0.82, 0)
+        GameTooltip:AddLine("Clique para selecionar o que rastrear", 0.8, 0.8, 0.8)
+        GameTooltip:Show()
+    end)
+    trackBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    holder.trackBtn = trackBtn
+
+    -- Botão de calendário (canto direito da barra superior)
+    local calBtn = CreateFrame("Button", "AzaathUICalendarButton", header)
+    calBtn:SetSize(20, 20)
+    calBtn:SetPoint("RIGHT", header, "RIGHT", -3, 0)
+    local cNorm = calBtn:CreateTexture(nil, "ARTWORK")
+    cNorm:SetAllPoints(calBtn)
+    if not ((blizzAssets.calUp and ApplyTexInfo(cNorm, blizzAssets.calUp, false))
+         or TryAtlas(cNorm, "ui-hud-minimap-calendar-up", false)) then
+        cNorm:SetTexture("Interface\\Icons\\INV_Misc_PocketWatch_01")
+        cNorm:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    local cHl = calBtn:CreateTexture(nil, "HIGHLIGHT")
+    cHl:SetAllPoints(calBtn)
+    if not ((blizzAssets.calHl and ApplyTexInfo(cHl, blizzAssets.calHl, false))
+         or TryAtlas(cHl, "ui-hud-minimap-calendar-mouseover", false)) then
+        cHl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+        cHl:SetBlendMode("ADD")
+    end
+    calBtn:SetScript("OnClick", OpenCalendar)
+    calBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(_G.GAMETIME_TOOLTIP_TOGGLE_CALENDAR or "Calendário", 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    calBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    holder.calBtn = calBtn
+end
+
+local function BuildMailButton()
+    local mail = CreateFrame("Button", "AzaathUIMailButton", holder.overlay)
+    local mailIcon = mail:CreateTexture(nil, "ARTWORK")
+    mailIcon:SetPoint("CENTER", mail, "CENTER")
+    mail.icon = mailIcon
+
+    local blizzMail = _G.MinimapCluster and _G.MinimapCluster.IndicatorFrame and _G.MinimapCluster.IndicatorFrame.MailFrame
+    local atlas
+    if blizzMail then
+        if blizzMail.MailIcon and blizzMail.MailIcon.GetAtlas then
+            atlas = blizzMail.MailIcon:GetAtlas()
+        elseif blizzMail.GetRegions then
+            for _, reg in ipairs({ blizzMail:GetRegions() }) do
+                if reg and reg.GetAtlas then
+                    local a = reg:GetAtlas()
+                    if a and a ~= "" then atlas = a break end
+                end
+            end
+        end
+    end
+    if not atlas and _G.MiniMapMailIcon and _G.MiniMapMailIcon.GetAtlas then
+        atlas = _G.MiniMapMailIcon:GetAtlas()
+    end
+    atlas = atlas or "ui-hud-minimap-mail-up"
+
+    local usedAtlas = false
+    if mailIcon.SetAtlas then
+        local ok, res = pcall(mailIcon.SetAtlas, mailIcon, atlas, true)
+        if ok and res ~= false then
+            local aw, ah = mailIcon:GetSize()
+            if (not aw or aw <= 0) and _G.C_Texture and C_Texture.GetAtlasInfo then
+                local info = C_Texture.GetAtlasInfo(atlas)
+                if info then aw, ah = info.width, info.height end
+            end
+            if aw and ah and aw > 0 and ah > 0 then
+                usedAtlas = true
+                local w, h = aw, ah
+                if w < 34 then
+                    h = ah * (34 / aw)
+                    w = 34
+                elseif w > 42 then
+                    h = ah * (38 / aw)
+                    w = 38
+                end
+                mail:SetSize(w, h)
+                mailIcon:ClearAllPoints()
+                mailIcon:SetAllPoints(mail)
+                local hl = mail:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints(mail)
+                local hoverAtlas = atlas:find("%-up$") and atlas:gsub("%-up$", "-mouseover") or "ui-hud-minimap-mail-mouseover"
+                local hok, hres = pcall(hl.SetAtlas, hl, hoverAtlas, false)
+                if not (hok and hres ~= false) then
+                    hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+                    hl:SetBlendMode("ADD")
+                end
+            end
+        end
+    end
+
+    if not usedAtlas then
+        mail:SetSize(31, 31)
+        local bg = mail:CreateTexture(nil, "BACKGROUND")
+        bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+        bg:SetSize(20, 20)
+        bg:SetPoint("TOPLEFT", mail, "TOPLEFT", 7, -5)
+        mailIcon:ClearAllPoints()
+        mailIcon:SetSize(18, 18)
+        mailIcon:SetPoint("TOPLEFT", mail, "TOPLEFT", 7, -6)
+        mailIcon:SetTexture((_G.MiniMapMailIcon and _G.MiniMapMailIcon:GetTexture()) or "Interface\\Icons\\INV_Letter_15")
+        mailIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local ringTex = mail:CreateTexture(nil, "OVERLAY")
+        ringTex:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        ringTex:SetSize(53, 53)
+        ringTex:SetPoint("TOPLEFT", mail, "TOPLEFT", 0, 0)
+        mail:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    end
+
+    mail:SetScript("OnEnter", function(self) UpdateMailTooltip(self) end)
+    mail:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    mail:Hide()
+    holder.mail = mail
+end
+
 local function BuildDecor(size)
     local c, blank = Azaath.colors, Azaath.media.blank
+
+    -- decor (nível 3) acima do mapa (2), mas abaixo do overlay (6) e dos botões de addons (10+)
     local decor = CreateFrame("Frame", nil, holder)
     decor:SetAllPoints(holder)
-    decor:SetFrameLevel(Minimap:GetFrameLevel() + 2)
+    decor:SetFrameLevel(Minimap:GetFrameLevel() + 1)
     holder.decor = decor
 
-    local glow = holder:CreateTexture(nil, "BACKGROUND")
-    glow:SetTexture(MEDIA .. "Glow")
-    glow:SetVertexColor(0, 0, 0)
-    glow:SetAlpha(0.6)
-    glow:SetWidth(size * GLOW_SCALE)
-    glow:SetHeight(size * GLOW_SCALE)
-    glow:SetPoint("CENTER", holder, "CENTER")
-    holder.glow = glow
+    local overlay = CreateFrame("Frame", nil, holder)
+    overlay:SetAllPoints(holder)
+    overlay:SetFrameLevel(Minimap:GetFrameLevel() + 4)
+    holder.overlay = overlay
 
+    -- Anel / bússola original da Blizzard (capturados antes de ocultar o cluster)
+    local blizzRing = decor:CreateTexture(nil, "ARTWORK")
+    blizzRing:SetPoint("CENTER", holder, "CENTER")
+    local hasBlizzRing = (blizzAssets.ring and ApplyTexInfo(blizzRing, blizzAssets.ring, false))
+                      or TryAtlas(blizzRing, "ui-hud-minimap-frame", false)
+    if not hasBlizzRing then blizzRing:Hide() end
+    holder.blizzRing = blizzRing
+    holder.hasBlizzRing = hasBlizzRing
+
+    local blizzCompass = decor:CreateTexture(nil, "OVERLAY")
+    blizzCompass:SetPoint("CENTER", holder, "CENTER")
+    local hasBlizzCompass = (blizzAssets.compass and ApplyTexInfo(blizzCompass, blizzAssets.compass, false))
+                         or TryAtlas(blizzCompass, "ui-hud-minimap-compass", false)
+    if not hasBlizzCompass then blizzCompass:Hide() end
+    holder.blizzCompass = blizzCompass
+    holder.hasBlizzCompass = hasBlizzCompass
+
+    -- Fallback do anel quando nenhum atlas da Blizzard existir (ex.: 3.3.5a)
     local ring = decor:CreateTexture(nil, "ARTWORK")
     ring:SetTexture(MEDIA .. "Ring")
-    ring:SetVertexColor(c.gold[1], c.gold[2], c.gold[3])
-    ring:SetAlpha(0.9)
-    ring:SetWidth(size * RING_SCALE)
-    ring:SetHeight(size * RING_SCALE)
+    ring:SetVertexColor(0.68, 0.54, 0.31)
+    ring:SetAlpha(0.95)
     ring:SetPoint("CENTER", holder, "CENTER")
     holder.ring = ring
 
-    local border = CreateFrame("Frame", nil, holder)
-    border:SetPoint("TOPLEFT", holder, "TOPLEFT", -2, 2)
-    border:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 2, -2)
-    border:SetFrameLevel(Minimap:GetFrameLevel() - 1 >= 0 and Minimap:GetFrameLevel() - 1 or 0)
+    -- Moldura do modo quadrado (combina com a barra superior de bronze da Blizzard)
+    local border = CreateFrame("Frame", nil, decor)
+    border:SetPoint("TOPLEFT", holder, "TOPLEFT", -3, 3)
+    border:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 3, -3)
     Azaath.SetBackdrop(border, {
-        bgFile = blank, edgeFile = blank, edgeSize = 1,
+        bgFile = nil, edgeFile = blank, edgeSize = 2,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+    border:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.95)
+    local innerBorder = CreateFrame("Frame", nil, border)
+    innerBorder:SetPoint("TOPLEFT", border, "TOPLEFT", 2, -2)
+    innerBorder:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -2, 2)
+    Azaath.SetBackdrop(innerBorder, {
+        bgFile = nil, edgeFile = blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 },
     })
-    border:SetBackdropColor(c.dark[1], c.dark[2], c.dark[3], 0.8)
-    border:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.6)
+    innerBorder:SetBackdropBorderColor(0.08, 0.07, 0.05, 0.9)
     holder.border = border
 
-    -- Vinheta Suave estilo Guild Wars 2 (Opção 2 - degradê painterly / aquarela)
-    -- Aponta para PortolanCard que já era indexado pelo WoW na inicialização (compatível com /reload)
-    local vignette = decor:CreateTexture(nil, "ARTWORK")
-    vignette:SetTexture(MEDIA .. "Minimap\\PortolanCard")
-    vignette:SetAllPoints(holder)
-    vignette:Hide()
-    holder.vignette = vignette
+    -- Botão de hora do dia (sol/lua azul na borda superior direita do modo redondo)
+    if blizzAssets.sun then
+        local sunBtn = CreateFrame("Button", "AzaathUISunButton", overlay)
+        sunBtn:SetSize(32, 32)
+        local sTex = sunBtn:CreateTexture(nil, "ARTWORK")
+        sTex:SetAllPoints(sunBtn)
+        ApplyTexInfo(sTex, blizzAssets.sun, false)
+        sunBtn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+        sunBtn:SetScript("OnClick", OpenCalendar)
+        sunBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            local h, m = GetGameTime()
+            GameTooltip:AddLine(format("Horário do servidor: %02d:%02d", h, m), 1, 1, 1)
+            GameTooltip:AddLine("Clique: calendário", 0.8, 0.8, 0.8)
+            GameTooltip:Show()
+        end)
+        sunBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        holder.sunBtn = sunBtn
+    end
 
-    -- Botões de zoom flutuantes (+ / −) estilo Guild Wars 2
-    local zoomIn = CreateFrame("Button", "AzaathUIZoomIn", holder)
-    zoomIn:SetWidth(18)
-    zoomIn:SetHeight(18)
+    -- Botões de zoom (+ / −) no modo quadrado
+    local zoomIn = CreateFrame("Button", "AzaathUIZoomIn", overlay)
+    zoomIn:SetSize(18, 18)
     zoomIn:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -4, -4)
-    zoomIn:SetFrameLevel(decor:GetFrameLevel() + 2)
     Azaath.SetBackdrop(zoomIn, {
         bgFile = blank, edgeFile = blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 },
     })
-    zoomIn:SetBackdropColor(c.dark[1], c.dark[2], c.dark[3], 0.75)
-    zoomIn:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.45)
+    zoomIn:SetBackdropColor(0.10, 0.09, 0.07, 0.85)
+    zoomIn:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.85)
     local tIn = CreateText(zoomIn, 12)
     tIn:SetPoint("CENTER", zoomIn, "CENTER", 0, 0)
     tIn:SetText("+")
@@ -689,27 +1057,17 @@ local function BuildDecor(size)
             Azaath.PlaySound("igMiniMapZoomIn")
         end
     end)
-    zoomIn:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(c.gold[1], c.gold[2], c.gold[3], 0.3)
-        self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.9)
-    end)
-    zoomIn:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(c.dark[1], c.dark[2], c.dark[3], 0.75)
-        self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.45)
-    end)
     holder.zoomIn = zoomIn
 
-    local zoomOut = CreateFrame("Button", "AzaathUIZoomOut", holder)
-    zoomOut:SetWidth(18)
-    zoomOut:SetHeight(18)
+    local zoomOut = CreateFrame("Button", "AzaathUIZoomOut", overlay)
+    zoomOut:SetSize(18, 18)
     zoomOut:SetPoint("TOPRIGHT", zoomIn, "BOTTOMRIGHT", 0, -2)
-    zoomOut:SetFrameLevel(decor:GetFrameLevel() + 2)
     Azaath.SetBackdrop(zoomOut, {
         bgFile = blank, edgeFile = blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 },
     })
-    zoomOut:SetBackdropColor(c.dark[1], c.dark[2], c.dark[3], 0.75)
-    zoomOut:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.45)
+    zoomOut:SetBackdropColor(0.10, 0.09, 0.07, 0.85)
+    zoomOut:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.85)
     local tOut = CreateText(zoomOut, 12)
     tOut:SetPoint("CENTER", zoomOut, "CENTER", 0, 0)
     tOut:SetText("−")
@@ -721,235 +1079,142 @@ local function BuildDecor(size)
             Azaath.PlaySound("igMiniMapZoomOut")
         end
     end)
-    zoomOut:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(c.gold[1], c.gold[2], c.gold[3], 0.3)
-        self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.9)
-    end)
-    zoomOut:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(c.dark[1], c.dark[2], c.dark[3], 0.75)
-        self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 0.45)
-    end)
     holder.zoomOut = zoomOut
 
-    if round then
-        border:Hide()
-        vignette:Hide()
-        zoomIn:Hide()
-        zoomOut:Hide()
-        northRadius = size * 0.51 -- centro da faixa principal do anel
-    else
-        glow:Hide()
-        ring:Hide()
-        border:Hide()
-        vignette:Show()
-        zoomIn:Show()
-        zoomOut:Show()
-        northRadius = size * 0.49
-    end
-
-    -- Marcador "N" com fundo escuro circular
-    northBacking = decor:CreateTexture(nil, "OVERLAY")
+    -- Marcador "N" (usado quando não houver bússola nativa da Blizzard ou no modo quadrado)
+    northBacking = overlay:CreateTexture(nil, "ARTWORK")
     northBacking:SetTexture(MEDIA .. "Glow")
     northBacking:SetVertexColor(c.dark[1], c.dark[2], c.dark[3])
-    northBacking:SetAlpha(0.85)
-    northBacking:SetWidth(18)
-    northBacking:SetHeight(18)
+    northBacking:SetAlpha(0.9)
+    northBacking:SetSize(18, 18)
 
-    north = CreateText(decor, 11)
+    north = CreateText(overlay, 11)
     north:SetText("N")
     north:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
 
-    -- Dificuldade da instância (canto superior esquerdo)
-    diffText = CreateText(decor, 11)
-    diffText:SetPoint("TOPLEFT", holder, "TOPLEFT", round and 2 or 6, round and -2 or -6)
+    diffText = CreateText(overlay, 11)
 
-    -- Fundo escuro do minimapa (garante que cavernas e interiores sem tiles
-    -- de terreno desenhem o fundo escuro clássico em vez de ficarem transparentes).
     local mapBackdrop = holder:CreateTexture(nil, "ARTWORK")
     mapBackdrop:SetPoint("CENTER", holder, "CENTER")
     holder.mapBackdrop = mapBackdrop
 
-    -- Portulano (skin Classic): o cartão e a rosa ficam no holder, atrás do
-    -- mapa; o anel e o lírio ficam no decor, por cima da borda do mapa.
-    local card = holder:CreateTexture(nil, "BORDER")
-    card:SetTexture(MEDIA .. "Minimap\\PortolanCard")
-    card:Hide()
-    holder.pCard = card
-
-    local rose = holder:CreateTexture(nil, "ARTWORK")
-    rose:SetTexture(MEDIA .. "Minimap\\PortolanRose")
-    rose:Hide()
-    holder.pRose = rose
-
-    local pring = decor:CreateTexture(nil, "ARTWORK")
-    pring:SetTexture(MEDIA .. "Minimap\\PortolanRing")
-    pring:SetPoint("CENTER", holder, "CENTER")
-    pring:Hide()
-    holder.pRing = pring
-
-    local fleur = decor:CreateTexture(nil, "OVERLAY")
-    fleur:SetTexture(MEDIA .. "Minimap\\PortolanFleur")
-    fleur:Hide()
-    holder.pFleur = fleur
+    BuildHeader(size)
+    BuildMailButton()
 
     return decor
 end
 
--- Posiciona a decoração e os textos conforme o modo: portulano (Classic e
--- redondo), redondo com anel dourado, ou quadrado estilo Guild Wars 2.
 local function LayoutDecor(size, db)
-    portolan = UsePortolan() and true or false
-    local P = PORTOLAN
-    local card, rose, pring, fleur = holder.pCard, holder.pRose, holder.pRing, holder.pFleur
-
-    -- A posição salva vale para o bloco inteiro: no portulano é o pergaminho
-    -- que encosta na margem do canto, então o mapa desce/recua a sobra dele.
-    local overR, overT = 0, 0
-    if portolan then
-        overR = (P.cardW - P.mapX - 0.5) * size
-        overT = (P.mapY - 0.5) * size
-    end
+    local overT = HEADER_H + HEADER_GAP
     holder.overTop = overT
     holder:ClearAllPoints()
-    holder:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", (db.offsetX or -24) - overR, (db.offsetY or -24) - overT)
+    holder:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", db.offsetX or -24, (db.offsetY or -24) - overT)
+    if Azaath.ClampToScreen then Azaath.ClampToScreen(holder) end
 
-    if portolan then
-        holder.glow:Hide()
-        holder.ring:Hide()
+    if holder.header then
+        holder.header:SetWidth(size + 14)
+        holder.header:ClearAllPoints()
+        holder.header:SetPoint("BOTTOM", holder, "TOP", 0, HEADER_GAP)
+    end
+
+    if round then
+        local ringScale = RING_SCALE
+        if blizzAssets.ring and blizzAssets.ring.w and origMapWidth > 0 then
+            ringScale = blizzAssets.ring.w / origMapWidth
+        elseif blizzAssets.compass and blizzAssets.compass.w and origMapWidth > 0 then
+            ringScale = blizzAssets.compass.w / origMapWidth
+        end
+        if ringScale < 1.02 or ringScale > 1.35 then ringScale = RING_SCALE end
+
+        if holder.hasBlizzRing then
+            holder.blizzRing:SetSize(size * ringScale, size * ringScale)
+            holder.blizzRing:Show()
+        else
+            holder.blizzRing:Hide()
+        end
+        if holder.hasBlizzCompass then
+            local cScale = ringScale
+            if blizzAssets.compass and blizzAssets.compass.w and origMapWidth > 0 then
+                cScale = blizzAssets.compass.w / origMapWidth
+            end
+            holder.blizzCompass:SetSize(size * cScale, size * cScale)
+            holder.blizzCompass:Show()
+        else
+            holder.blizzCompass:Hide()
+        end
+
+        if holder.hasBlizzRing or holder.hasBlizzCompass then
+            holder.ring:Hide()
+        else
+            holder.ring:SetSize(size * 1.04, size * 1.04)
+            holder.ring:Show()
+        end
+
+        if holder.hasBlizzCompass then
+            north:Hide()
+            northBacking:Hide()
+        else
+            north:Show()
+            northBacking:Show()
+        end
+
+        if holder.sunBtn then
+            local ang = rad(45)
+            local r = size * 0.45
+            holder.sunBtn:ClearAllPoints()
+            holder.sunBtn:SetPoint("CENTER", holder, "CENTER", cos(ang) * r, sin(ang) * r)
+            holder.sunBtn:Show()
+        end
+
         holder.border:Hide()
-        if holder.vignette then holder.vignette:Hide() end
-        if holder.zoomIn then holder.zoomIn:Hide() end
-        if holder.zoomOut then holder.zoomOut:Hide() end
-        north:Hide()
-        northBacking:Hide()
-
-        card:ClearAllPoints()
-        card:SetPoint("TOPLEFT", holder, "TOPLEFT", -(P.mapX - 0.5) * size, (P.mapY - 0.5) * size)
-        card:SetWidth(P.cardW * size)
-        card:SetHeight(P.cardH * size)
-        card:Show()
-
-        pring:SetWidth(P.ring * size)
-        pring:SetHeight(P.ring * size)
-        pring:Show()
-
-        rose:ClearAllPoints()
-        rose:SetPoint("CENTER", card, "TOPLEFT", P.roseX * size, -P.roseY * size)
-        rose:SetWidth(P.rose * size)
-        rose:SetHeight(P.rose * size)
-        if rose.SetRotation then pcall(rose.SetRotation, rose, 0) end
-        rose:Show()
-
-        fleur:SetWidth(P.fleur * size)
-        fleur:SetHeight(P.fleur * size)
-        fleur:Show()
-        northRadius = P.northR * size
-
-        -- espaço que o cartão ocupa além do mapa (buffs à esquerda, missões embaixo)
-        holder.leftPad = (P.mapX - 0.5) * size + 10
-        holder.belowHeight = (P.cardH - P.mapY - 0.5) * size + 10
+        holder.zoomIn:Hide()
+        holder.zoomOut:Hide()
+        northRadius = size * 0.495
+        holder.leftPad = 24
+        holder.belowHeight = 28
     else
-        card:Hide()
-        rose:Hide()
-        pring:Hide()
-        fleur:Hide()
+        holder.blizzRing:Hide()
+        holder.blizzCompass:Hide()
+        holder.ring:Hide()
+        if holder.sunBtn then holder.sunBtn:Hide() end
+        holder.border:Show()
+        holder.zoomIn:Show()
+        holder.zoomOut:Show()
         north:Show()
         northBacking:Show()
-        if round then
-            if holder.vignette then holder.vignette:Hide() end
-            if holder.zoomIn then holder.zoomIn:Hide() end
-            if holder.zoomOut then holder.zoomOut:Hide() end
-            holder.glow:SetWidth(size * GLOW_SCALE)
-            holder.glow:SetHeight(size * GLOW_SCALE)
-            holder.glow:Show()
-            holder.ring:SetWidth(size * RING_SCALE)
-            holder.ring:SetHeight(size * RING_SCALE)
-            holder.ring:Show()
-            holder.border:Hide()
-            northRadius = size * 0.51
-        else
-            holder.glow:Hide()
-            holder.ring:Hide()
-            holder.border:Hide()
-            if holder.vignette then holder.vignette:Show() end
-            if holder.zoomIn then holder.zoomIn:Show() end
-            if holder.zoomOut then holder.zoomOut:Show() end
-            northRadius = size * 0.49
-        end
-        holder.leftPad, holder.belowHeight = nil, nil
+        northRadius = size * 0.49
+        holder.leftPad = 28
+        holder.belowHeight = 28
     end
 
     if holder.mapBackdrop then
-        holder.mapBackdrop:SetWidth(size)
-        holder.mapBackdrop:SetHeight(size)
-        if round then
-            holder.mapBackdrop:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-        else
-            holder.mapBackdrop:SetTexture(Azaath.media.blank)
-        end
+        holder.mapBackdrop:SetSize(size, size)
+        holder.mapBackdrop:SetTexture(round and "Interface\\Minimap\\UI-Minimap-Background" or Azaath.media.blank)
         holder.mapBackdrop:SetVertexColor(0, 0, 0, 1)
         holder.mapBackdrop:Show()
     end
 
-    -- Textos
-    StyleText(zoneText, portolan, true, (round or portolan) and 15 or 12)
-    StyleText(coordText, portolan, false, 11)
-    StyleText(clockText, portolan, false, 11)
-    StyleText(diffText, portolan, false, 12)
-
     diffText:ClearAllPoints()
+    diffText:SetPoint("TOPLEFT", holder, "TOPLEFT", round and 4 or 6, round and -4 or -6)
+
+    -- Zona e relógio ficam sempre na barra superior estilo Blizzard
     zoneText:ClearAllPoints()
-    coordText:ClearAllPoints()
+    zoneText:SetParent(holder.header)
+    zoneText:SetPoint("LEFT", holder.trackBtn, "RIGHT", 6, 0)
+    zoneText:SetPoint("RIGHT", db.showClock and clockText or holder.calBtn, "LEFT", -6, 0)
+    zoneText:SetHeight(14)
+    zoneText:SetJustifyH("LEFT")
+
     clockText:ClearAllPoints()
+    clockText:SetParent(holder.header)
+    clockText:SetPoint("RIGHT", holder.calBtn, "LEFT", -5, 0)
+    clockText:SetTextColor(Azaath.colors.cream[1], Azaath.colors.cream[2], Azaath.colors.cream[3])
 
-    if portolan then
-        -- medidas do cartão convertidas para a borda inferior esquerda do mapa
-        local left = (P.textX - (P.mapX - 0.5)) * size
-        local function below(y) return -((y - P.mapY - 0.5) * size) end
-        diffText:SetPoint("TOPLEFT", card, "TOPLEFT", 0.075 * size, -0.07 * size)
-
-        zoneText:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", left, below(P.zoneY))
-        zoneText:SetWidth((P.clockX - P.textX) * size)
-        zoneText:SetHeight(18)
-        zoneText:SetJustifyH("LEFT")
-
-        coordText:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", left, below(P.infoY))
-        coordText:SetTextColor(INK_SOFT[1], INK_SOFT[2], INK_SOFT[3])
-
-        clockText:SetPoint("TOPRIGHT", card, "TOPLEFT", P.clockX * size, -P.infoY * size)
-        clockText:SetTextColor(INK[1], INK[2], INK[3])
-    elseif not round then
-        -- Modo Quadrado estilo Guild Wars 2 (Opção 2):
-        -- Textos integrados no rodapé sobre o degradê da vinheta
-        local c = Azaath.colors
-        diffText:SetPoint("TOPLEFT", holder, "TOPLEFT", 6, -6)
-
-        zoneText:SetPoint("BOTTOM", holder, "BOTTOM", 0, 16)
-        zoneText:SetWidth(size - 16)
-        zoneText:SetHeight(14)
-        zoneText:SetJustifyH("CENTER")
-
-        coordText:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 6, 3)
-        coordText:SetTextColor(c.gold[1], c.gold[2], c.gold[3])
-
-        clockText:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -6, 3)
-        clockText:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
-    else
-        local c = Azaath.colors
-        local gap = size * (RING_SCALE - 1) / 2 + 6
-        diffText:SetPoint("TOPLEFT", holder, "TOPLEFT", 2, -2)
-
-        zoneText:SetPoint("TOP", holder, "BOTTOM", 0, -gap)
-        zoneText:SetWidth(size + 40)
-        zoneText:SetHeight(14)
-        zoneText:SetJustifyH("CENTER")
-
-        coordText:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", 4, -(gap + 16))
-        coordText:SetTextColor(c.dim[1], c.dim[2], c.dim[3])
-
-        clockText:SetPoint("TOPRIGHT", holder, "BOTTOMRIGHT", -4, -(gap + 16))
-        clockText:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
-    end
+    -- Coordenadas centralizadas logo abaixo do minimapa (como na captura)
+    coordText:ClearAllPoints()
+    coordText:SetParent(holder.overlay)
+    coordText:SetPoint("TOP", holder, "BOTTOM", 0, round and -6 or -7)
+    coordText:SetTextColor(Azaath.colors.cream[1], Azaath.colors.cream[2], Azaath.colors.cream[3])
 
     if db.showCoords then coordText:Show() else coordText:Hide() end
     if db.showClock then
@@ -962,48 +1227,43 @@ local function LayoutDecor(size, db)
         if holder.clockClick then holder.clockClick:Hide() end
     end
 
+    if holder.mail then
+        holder.mail:ClearAllPoints()
+        if round then
+            -- Sob a lupa de rastreamento, igual à captura original da Blizzard
+            holder.mail:SetPoint("TOPLEFT", holder.header, "BOTTOMLEFT", 4, -2)
+        else
+            holder.mail:SetPoint("TOPRIGHT", holder, "BOTTOMLEFT", -6, 24)
+        end
+    end
+
     UpdateZone()
     UpdateDifficulty()
+    UpdateMail()
 end
 
--- Altura ocupada abaixo do mapa (textos/cartão), usada pelo MinimapCluster
-local function BelowHeight(size)
-    if portolan then return (PORTOLAN.cardH - PORTOLAN.mapY - 0.5) * size end
-    if not round then return 4 end -- minimapa quadrado: textos integrados no rodapé do mapa
-    return TEXT_BLOCK + (round and size * (RING_SCALE - 1) / 2 or 0)
+local function BelowHeight()
+    return (holder and holder.belowHeight) or 28
 end
 
--- Desloca o MinimapCluster (oculto) para baixo do nosso bloco: quem se
--- ancora nele (rastreador de missões, durabilidade, assentos) desce junto.
 local function PlaceCluster(size, db)
     if not MinimapCluster then return end
-    local bottom = -(db.offsetY or -24) + (holder.overTop or 0) + size + BelowHeight(size)
+    local bottom = -(db.offsetY or -24) + (holder.overTop or 0) + size + BelowHeight()
     MinimapCluster:ClearAllPoints()
     MinimapCluster:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0,
         -max(0, bottom - MinimapCluster:GetHeight() + 8))
 end
 
 local function BuildInfo(size, db)
-    local gap = round and (size * (RING_SCALE - 1) / 2 + 6) or 6
-
-    zoneText = CreateText(holder, 12)
-    zoneText:SetPoint("TOP", holder, "BOTTOM", 0, -gap)
-    zoneText:SetWidth(size + 40)
-    zoneText:SetHeight(14)
-
-    coordText = CreateText(holder, 10)
-    coordText:SetPoint("TOPLEFT", holder, "BOTTOMLEFT", 4, -(gap + 16))
-    coordText:SetTextColor(Azaath.colors.dim[1], Azaath.colors.dim[2], Azaath.colors.dim[3])
+    zoneText = CreateText(holder.header, 12)
+    coordText = CreateText(holder.overlay, 11)
     if not db.showCoords then coordText:Hide() end
 
-    clockText = CreateText(holder, 10)
-    clockText:SetPoint("TOPRIGHT", holder, "BOTTOMRIGHT", -4, -(gap + 16))
+    clockText = CreateText(holder.header, 11)
 
-    -- Área clicável sobre o relógio: cronômetro/alarme e calendário
-    local click = CreateFrame("Button", "AzaathUIMinimapClock", holder)
-    click:SetWidth(44)
-    click:SetHeight(14)
-    click:SetPoint("TOPRIGHT", clockText, "TOPRIGHT", 4, 2)
+    local click = CreateFrame("Button", "AzaathUIMinimapClock", holder.header)
+    click:SetSize(44, 16)
+    click:SetPoint("CENTER", clockText, "CENTER", 0, 0)
     click:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     click:SetScript("OnClick", function(_, button)
         if button == "RightButton" then
@@ -1044,14 +1304,11 @@ function M:ApplyLayout()
     local scale = (db.scale and db.scale > 0) and db.scale or 1
 
     holder:SetScale(scale)
-    holder:SetWidth(size)
-    holder:SetHeight(size)
-    holder:ClearAllPoints()
-    holder:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", db.offsetX or -24, db.offsetY or -24)
-    if Azaath.ClampToScreen then Azaath.ClampToScreen(holder) end
+    holder:SetSize(size, size)
 
-    Minimap:SetWidth(size)
-    Minimap:SetHeight(size)
+    Minimap:ClearAllPoints()
+    Minimap:SetPoint("CENTER", holder, "CENTER")
+    Minimap:SetSize(size, size)
     Minimap:SetMaskTexture(round and ROUND_MASK or SQUARE_MASK)
 
     local backdrop = _G.MinimapBackdrop
@@ -1083,30 +1340,31 @@ end
 function M:Build()
     local db = self.db
     round = IsRound(db)
-    local size = db.size
+    local size = db.size or 170
+
+    origMapWidth = Minimap:GetWidth() or size
+    if origMapWidth <= 0 then origMapWidth = size end
+    CaptureBlizzardAssets()
 
     holder = CreateFrame("Frame", "AzaathUIMinimap", Azaath.root)
     holder:SetFrameStrata("LOW")
+    holder:SetFrameLevel(1)
     holder:SetScale((db.scale and db.scale > 0) and db.scale or 1)
-    holder:SetWidth(size)
-    holder:SetHeight(size)
-    holder:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", db.offsetX, db.offsetY)
+    holder:SetSize(size, size)
+    holder:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", db.offsetX or -24, (db.offsetY or -24) - (HEADER_H + HEADER_GAP))
     if Azaath.ClampToScreen then Azaath.ClampToScreen(holder) end
 
-    -- Reaproveita o Minimap nativo (renderização, blips, ping)
     Minimap:SetParent(holder)
     Minimap:ClearAllPoints()
     Minimap:SetPoint("CENTER", holder, "CENTER")
-    Minimap:SetWidth(size)
-    Minimap:SetHeight(size)
+    Minimap:SetSize(size, size)
     Minimap:SetFrameStrata("LOW")
-    Minimap:SetFrameLevel(holder:GetFrameLevel() + 2)
+    Minimap:SetFrameLevel(2)
     Minimap:SetMaskTexture(round and ROUND_MASK or SQUARE_MASK)
     Minimap:EnableMouseWheel(true)
     Minimap:SetScript("OnMouseWheel", Minimap_OnMouseWheel)
     Minimap:SetScript("OnMouseUp", Minimap_OnMouseUp)
 
-    -- Neutraliza bordas e botões legados da Blizzard / Forever que residem fora do MinimapCluster
     for _, name in ipairs({
         "MinimapBackdrop", "MinimapBorder", "MinimapBorderTop",
         "MiniMapTracking", "MiniMapTrackingButton", "MiniMapTrackingBorder", "MiniMapTrackingIcon",
@@ -1120,17 +1378,25 @@ function M:Build()
             if f.SetParent and Azaath.hider then f:SetParent(Azaath.hider) end
         end
     end
+    for _, f in ipairs({ Minimap.ZoomIn, Minimap.ZoomOut }) do
+        if f then
+            if f.UnregisterAllEvents then pcall(f.UnregisterAllEvents, f) end
+            f:Hide()
+            if f.SetParent and Azaath.hider then pcall(f.SetParent, f, Azaath.hider) end
+        end
+    end
     for _, region in ipairs({ Minimap:GetRegions() }) do
         if region and region.IsObjectType and region:IsObjectType("Texture") then
             local tex = region:GetTexture()
-            if tex and type(tex) == "string" and (tex:find("Border") or tex:find("Corner") or tex:find("Compass")) then
+            local atlas = region.GetAtlas and region:GetAtlas() or ""
+            if (type(tex) == "string" and (tex:find("Border") or tex:find("Corner") or tex:find("Compass")))
+            or (type(atlas) == "string" and (atlas:find("minimap%-frame") or atlas:find("minimap%-compass"))) then
                 region:SetTexture(nil)
                 region:Hide()
             end
         end
     end
 
-    -- Após redimensionar, os blips só se reposicionam quando o zoom muda.
     local zoom = Minimap:GetZoom()
     Minimap:SetZoom(zoom > 0 and zoom - 1 or zoom + 1)
     Minimap:SetZoom(zoom)
@@ -1138,7 +1404,6 @@ function M:Build()
     BuildDecor(size)
     BuildInfo(size, db)
 
-    -- Bibliotecas de botões de minimapa (ex.: LibDBIcon) consultam este global.
     _G.GetMinimapShape = function() return round and "ROUND" or "SQUARE" end
 
     LayoutDecor(size, db)
@@ -1156,6 +1421,7 @@ function M:Build()
     SyncMapZone()
     UpdateZone()
     UpdateDifficulty()
+    UpdateMail()
 end
 
 --------------------------------------------------------------------------------
@@ -1168,9 +1434,13 @@ events:SetScript("OnEvent", function(_, event, arg1)
         UpdateZone()
         UpdateDifficulty()
         if event == "PLAYER_ENTERING_WORLD" then
+            UpdateMail()
             LayoutAddonButtons()
             if C_Timer and C_Timer.After then
-                C_Timer.After(0.5, LayoutAddonButtons)
+                C_Timer.After(0.5, function()
+                    LayoutAddonButtons()
+                    UpdateMail()
+                end)
                 C_Timer.After(2.0, LayoutAddonButtons)
             end
         end
@@ -1178,8 +1448,12 @@ events:SetScript("OnEvent", function(_, event, arg1)
         UpdateZone()
     elseif event == "PLAYER_DIFFICULTY_CHANGED" or event == "UPDATE_INSTANCE_INFO" then
         UpdateDifficulty()
+    elseif event == "UPDATE_PENDING_MAIL" or event == "MAIL_INBOX_UPDATE" or event == "MAIL_CLOSED" then
+        UpdateMail()
     elseif event == "MINIMAP_UPDATE_TRACKING" then
         RefreshTrackingMenu()
+    elseif event == "UI_SCALE_CHANGED" or event == "EDIT_MODE_LAYOUTS_UPDATED" then
+        M:ApplyLayout()
     elseif event == "ADDON_LOADED" then
         if arg1 == "Blizzard_TimeManager" then HideTimeManagerButton() end
         if C_Timer and C_Timer.After then C_Timer.After(0.1, LayoutAddonButtons) end
@@ -1199,14 +1473,15 @@ end
 
 function M:OnEnable()
     if not self.db.enabled then return end
-    -- Com o minimapa da Blizzard restaurado (/azaath blizz minimap), não interfere.
     if not Azaath.db.hideBlizzard.minimap then return end
 
     self:Build()
 
     for _, e in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
                          "PLAYER_ENTERING_WORLD", "PLAYER_DIFFICULTY_CHANGED",
-                         "UPDATE_INSTANCE_INFO", "MINIMAP_UPDATE_TRACKING", "ADDON_LOADED" }) do
+                         "UPDATE_INSTANCE_INFO", "MINIMAP_UPDATE_TRACKING",
+                         "UPDATE_PENDING_MAIL", "MAIL_INBOX_UPDATE", "MAIL_CLOSED",
+                         "UI_SCALE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED", "ADDON_LOADED" }) do
         Azaath.SafeRegister(events, e)
     end
 end

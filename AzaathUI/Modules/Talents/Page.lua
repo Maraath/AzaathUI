@@ -143,7 +143,7 @@ local function OnUpdate(_, dt)
         local done = true
         for i, blk in ipairs(right.blocks) do
             local u = Clamp((rr.t - i * 0.025) / 0.30, 0, 1)
-            blk:SetAlpha(EaseOut(u))
+            blk:SetAlpha(EaseOut(u) * (blk.realAlpha or 1))
             if u < 1 then done = false end
         end
         if done then anim.rightReveal = nil end
@@ -162,7 +162,8 @@ local function OnUpdate(_, dt)
         ip.t = ip.t + dt
         local u = min(1, ip.t / 0.45)
         local s = 0.4 + 0.6 * BackOut(u)
-        right.icon:SetSize(136 * CS * s, 136 * CS * s)
+        local d = right.iconD or 52
+        right.icon:SetSize(d * s, d * s)
         right.flash:SetAlpha((1 - u) * 0.85)
         if u >= 1 then anim.iconPop = nil end
     end
@@ -170,12 +171,15 @@ local function OnUpdate(_, dt)
     -- emblema do painel: raios girando, brilho e runas pulsando
     local dim = right.lockedGlow and 0.35 or 1
     if right.rays.SetRotation then right.rays:SetRotation(t * 0.22) end
+    if right.runes.SetRotation and not right.lockedGlow then right.runes:SetRotation(-t * 0.07) end
     -- o canto do talento mostrado acende o ícone, os raios e as runas do card
     local cl = right.cueLv or 0
+    local raysD, glowD = right.raysD or 196, right.glowD or 168
     right.rays:SetAlpha(min(1, (0.42 + 0.14 * sin(t * 1.7)) * dim + cl * 0.55))
-    right.rays:SetSize(205 * CS * (1 + 0.30 * cl), 205 * CS * (1 + 0.30 * cl))
+    right.rays:SetSize(raysD * (1 + 0.30 * cl), raysD * (1 + 0.30 * cl))
     right.glow:SetAlpha(min(1, (0.50 + 0.15 * sin(t * 2.2)) * dim + cl * 0.50))
-    right.glow:SetSize(175 * CS * (1 + 0.35 * cl), 175 * CS * (1 + 0.35 * cl))
+    right.glow:SetSize(glowD * (1 + 0.35 * cl), glowD * (1 + 0.35 * cl))
+    right.runes:SetAlpha((0.55 + 0.25 * (0.5 + 0.5 * sin(t * 2.4))) * dim + cl * 0.45)
     right.iconSheen:SetAlpha((0.10 + 0.06 * sin(t * 2.6 + 1)) * dim + cl * 0.30)
     right.cardGlow:SetAlpha(min(1, 0.35 + 0.30 * (0.5 + 0.5 * sin(t * 1.8)) + cl * 0.45))
     if not anim.iconPop then right.flash:SetAlpha(cl * 0.28) end
@@ -190,13 +194,18 @@ local function OnUpdate(_, dt)
     -- cristais das pontas do botão: acesos quando dá para infundir
     for _, g in ipairs(right.crystals) do g:Tick(t, canImbue and (0.85 + imbHov * 0.35) or 0.18) end
 
+    -- rodapé do card: Purificar (vermelho) e Selar (azul) ganham realce no hover e com prévia aberta
     local staged = U.treeData and (U.treeData.staged or 0) > 0
-    local purgeHov = bottom.purgeBtn.hover and 1 or 0
-    bottom.purgeGlow:SetAlpha(Damp(bottom.purgeGlow:GetAlpha() or 0, staged and min(1, 0.48 + purgeHov * 0.52) or purgeHov * 0.25, 0.004, dt))
-    bottom.purgeTint:SetAlpha(Damp(bottom.purgeTint:GetAlpha() or 0, staged and min(1, 0.55 + 0.15 * pulse + purgeHov * 0.30) or purgeHov * 0.18, 0.004, dt))
-    local sealHov = bottom.sealBtn.hover and 1 or 0
-    bottom.sealGlow:SetAlpha(Damp(bottom.sealGlow:GetAlpha() or 0, staged and min(1, 0.78 + sealHov * 0.22) or sealHov * 0.25, 0.004, dt))
-    bottom.sealTint:SetAlpha(Damp(bottom.sealTint:GetAlpha() or 0, staged and min(1, 0.75 + 0.20 * pulse + sealHov * 0.25) or sealHov * 0.18, 0.004, dt))
+    local purgeHot = staged or right.purgeBtn.hover
+    right.purgePlate:SetAlpha(right.purgeBtn.hover and 1 or (staged and 0.95 or 0.82))
+    right.purgeText:SetTextColor(purgeHot and 1.00 or 0.92, purgeHot and 0.88 or 0.78, purgeHot and 0.86 or 0.76, 1)
+    right.purgeGlow:SetAlpha(Damp(right.purgeGlow:GetAlpha() or 0,
+        right.purgeBtn.hover and 0.65 or (staged and (0.28 + 0.14 * pulse) or 0), 0.004, dt))
+    local sealHot = staged or right.sealBtn.hover
+    right.sealPlate:SetAlpha(right.sealBtn.hover and 1 or (staged and 0.96 or 0.82))
+    right.sealText:SetTextColor(sealHot and 0.92 or 0.80, sealHot and 0.97 or 0.88, sealHot and 1.00 or 0.98, 1)
+    right.sealGlow:SetAlpha(Damp(right.sealGlow:GetAlpha() or 0,
+        right.sealBtn.hover and 0.75 or (staged and (0.38 + 0.18 * pulse) or 0), 0.004, dt))
     for _, L in ipairs(buttonLights) do L:Tick(t, L.a) end
 end
 
@@ -257,7 +266,9 @@ end
 
 function M:IsOpen()
     local sheet = Azaath:GetModule("Sheet")
-    return (U.page and U.page:IsVisible() and sheet and sheet.IsOpen and sheet:IsOpen()) and true or false
+    local su = Azaath.SheetUI
+    local mob = su and su.mobileFrame and su.mobileFrame:IsShown() and su.current == "talents"
+    return (mob or (U.page and U.page:IsVisible() and sheet and sheet.IsOpen and sheet:IsOpen())) and true or false
 end
 
 function M:Open()

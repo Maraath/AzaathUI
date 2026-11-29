@@ -2,14 +2,14 @@
     AzaathUI - Modules/Nameplates/Quest.lua
     Detecção de mobs de missão (QuestLog, Tooltip, progresso 3/10, Questie) +
     detecção preservada de NPCs utilitários aliados (leilão, estalagem, banco,
-    voo, treinador, conserto, vendedor e pinos de missão).
+    voo, treinador, conserto e vendedor).
 ------------------------------------------------------------------------------]]
 
 local _, Azaath = ...
 local NP = Azaath.NP
 local _G = _G
 local pairs, ipairs, pcall, tonumber, tostring, type = pairs, ipairs, pcall, tonumber, tostring, type
-local wipe, GetTime = wipe, _G.GetTime
+local wipe = wipe
 
 local QL = _G.C_QuestLog
 local TI = _G.C_TooltipInfo
@@ -20,22 +20,13 @@ local QUEST_PLAYER_LINE = TLT and TLT.QuestPlayer or 18
 
 -- Utilitários aliados (preservado do sistema original do AzaathUI)
 NP.UTILITY_ICONS = {
-    auction         = "Interface\\Icons\\INV_Misc_Coin_01",
-    inn             = "Interface\\Icons\\INV_Misc_Rune_01",
-    bank            = "Interface\\GossipFrame\\BankerGossipIcon",
-    repair          = "Interface\\Icons\\Trade_BlackSmithing",
-    flight          = "Interface\\GossipFrame\\TaxiGossipIcon",
-    trainer         = "Interface\\GossipFrame\\TrainerGossipIcon",
-    vendor          = "Interface\\GossipFrame\\VendorGossipIcon",
-    quest_available = "Interface\\GossipFrame\\AvailableQuestIcon",
-    quest_turnin    = "Interface\\GossipFrame\\ActiveQuestIcon",
-    quest           = "Interface\\GossipFrame\\ActiveQuestIcon",
-}
-
-NP.NPC_QUEST_PIN = {
-    new  = { "PinGetN2",  15, 27 },
-    done = { "PinDoneN3", 14, 29 },
-    prog = { "PinProgN2", 21, 25 },
+    auction = "Interface\\Icons\\INV_Misc_Coin_01",
+    inn     = "Interface\\Icons\\INV_Misc_Rune_01",
+    bank    = "Interface\\GossipFrame\\BankerGossipIcon",
+    repair  = "Interface\\Icons\\Trade_BlackSmithing",
+    flight  = "Interface\\GossipFrame\\TaxiGossipIcon",
+    trainer = "Interface\\GossipFrame\\TrainerGossipIcon",
+    vendor  = "Interface\\GossipFrame\\VendorGossipIcon",
 }
 
 local UTILITY_KEYWORDS = {
@@ -46,7 +37,6 @@ local UTILITY_KEYWORDS = {
     { type = "trainer", words = { "treinador", "treinadora", "instrutor", "instrutora", "trainer", "instructor", "mestre de armas", "weapon master" } },
     { type = "repair",  words = { "conserto", "consertos", "repara", "reparo", "ferreir", "ferraria", "armeir", "armaria", "armadur", "forja", "repair", "blacksmith", "armorer", "armourer", "weaponsmith", "armorsmith", "herrero", "armero" } },
     { type = "vendor",  words = { "vendedor", "vendedora", "comerciante", "mercador", "mercadora", "suprimentos", "provis", "vendor", "merchant", "supplies", "provisions", "alquimista", "alfaiate", "coureiro", "comida", "bebida", "reagentes", "reagents", "trader", "goods" } },
-    { type = "quest",   words = { "missões", "missoes", "missao", "missão", "quest" } },
 }
 local NAME_TYPES = { inn = true, bank = true, flight = true, trainer = true, auction = true }
 
@@ -66,7 +56,7 @@ local function MatchUtilityType(text, isName)
     if type(text) ~= "string" or text == "" or NP.IsSecret(text) then return nil end
     local clean = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s*<", ""):lower()
     for _, entry in ipairs(UTILITY_KEYWORDS) do
-        if entry.type ~= "quest" and (not isName or NAME_TYPES[entry.type]) then
+        if not isName or NAME_TYPES[entry.type] then
             for _, w in ipairs(entry.words) do
                 if WordAt(clean, w, isName) then return entry.type end
             end
@@ -75,26 +65,7 @@ local function MatchUtilityType(text, isName)
     return nil
 end
 
-local function ReadyToTurnInAt(guid)
-    if not guid or NP.IsSecret(guid) then return false end
-    local npcID = tonumber((select(6, _G.strsplit("-", guid))))
-    local qdb = npcID and QL and QL.GetNumQuestLogEntries and QL.GetInfo and QL.IsComplete and Azaath:GetModule("QuestDB")
-    if not (qdb and qdb.GetQuest) then return false end
-    local okN, n = pcall(QL.GetNumQuestLogEntries)
-    for i = 1, (okN and n or 0) do
-        local ok, info = pcall(QL.GetInfo, i)
-        local id = ok and info and not info.isHeader and info.questID
-        if id and id > 0 then
-            local okC, done = pcall(QL.IsComplete, id)
-            local q = okC and done and qdb:GetQuest(id)
-            if q and q.endId == npcID then return true end
-        end
-    end
-    return false
-end
-
 NP.utilityCache = {}
-NP.npcQuestState = {}
 
 local function GetInteractingNPCGUID(strict)
     if _G.UnitExists and _G.UnitExists("npc") then
@@ -126,35 +97,12 @@ function NP.DetectNPCUtility(unit)
     if rawName and NP.IsSecret(rawName) then rawName = nil end
 
     local serviceType = MatchUtilityType(subtitle) or (rawName and MatchUtilityType(rawName, true))
-    local qState = guid and NP.npcQuestState[guid]
-    local isRelated = NP.IsMyQuestUnit(unit)
-    if qState and qState.turnedInTime and (GetTime() - qState.turnedInTime < 2.5) and not qState.hasTurnIn then
-        isRelated = false
-    end
-    local readyHere = ReadyToTurnInAt(guid)
-    if readyHere then isRelated = true end
-
-    local questType, questIcon
-    if (qState and qState.hasTurnIn) or isRelated then
-        questType, questIcon = "quest_turnin", NP.UTILITY_ICONS.quest_turnin
-    elseif qState and qState.hasAvailable then
-        questType, questIcon = "quest_available", NP.UTILITY_ICONS.quest_available
-    elseif not (qState and qState.noQuests) and type(subtitle) == "string" then
-        local low = subtitle:lower()
-        if low:find("miss", 1, true) or low:find("quest", 1, true) then
-            questType, questIcon = "quest_available", NP.UTILITY_ICONS.quest_available
-        end
-    end
-
-    local uType = questType or serviceType
-    local icon = questIcon or (serviceType and NP.UTILITY_ICONS[serviceType])
+    local icon = serviceType and NP.UTILITY_ICONS[serviceType]
     local res = nil
-    if uType and icon then
+    if serviceType and icon then
         res = {
-            type = uType,
+            type = serviceType,
             icon = icon,
-            pin  = (uType == "quest_turnin" and (((qState and qState.hasTurnIn) or readyHere) and "done" or "prog"))
-                or (uType == "quest_available" and "new") or nil,
         }
         if guid then NP.utilityCache[guid] = res end
     end
@@ -174,7 +122,9 @@ local function IsMyName(txt)
     if type(myName) ~= "string" or NP.IsSecret(myName) or myName == "" then return false end
     local clean = txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
     if clean == myName then return true end
-    return clean:sub(1, #myName) == myName and clean:sub(#myName + 1, #myName + 1) == "-"
+    -- "Nome-Reino" ou "Nome II" (o Forever pode acrescentar sufixo ao nome na tooltip)
+    local nxt = clean:sub(#myName + 1, #myName + 1)
+    return clean:sub(1, #myName) == myName and (nxt == "-" or nxt == " ")
 end
 
 local function IsMyQuestID(qid)
@@ -184,6 +134,46 @@ local function IsMyQuestID(qid)
         if ok and not NP.IsSecret(onQ) then return onQ == true end
     end
     return nil
+end
+
+-- Tipo do objetivo pelo diário (monster = matar, item = drop); o texto da tooltip
+-- em pt-BR não traz "morto", então a palavra-chave sozinha classificava tudo como item.
+local OBJ_KIND = { monster = "kill", item = "item" }
+local objCache, objCacheAt = nil, -10
+local function ObjKey(txt)
+    return (txt:gsub("%d+%s*/%s*%d+", ""):gsub("[%s:%-%.]", ""):lower())
+end
+local function AddObjectives(map, qid)
+    if type(qid) ~= "number" or qid <= 0 or not (QL and QL.GetQuestObjectives) then return end
+    local ok, objs = pcall(QL.GetQuestObjectives, qid)
+    if not ok or type(objs) ~= "table" then return end
+    for _, o in ipairs(objs) do
+        if type(o) == "table" and type(o.text) == "string" and not NP.IsSecret(o.text)
+            and type(o.type) == "string" and not NP.IsSecret(o.type) then
+            map[ObjKey(o.text)] = OBJ_KIND[o.type] or map[ObjKey(o.text)]
+            -- texto exato (com o meu progresso): prova que o objetivo da tooltip é meu
+            map.exact[(o.text:gsub("%s+", " "))] = true
+        end
+    end
+end
+local function ObjectiveKind(txt)
+    local now = _G.GetTime and _G.GetTime() or 0
+    if not objCache or now - objCacheAt > 2 then
+        objCache, objCacheAt = { exact = {} }, now
+        local n = QL and QL.GetNumQuestLogEntries and select(2, pcall(QL.GetNumQuestLogEntries))
+        if type(n) == "number" and QL.GetInfo then
+            for i = 1, n do
+                local ok, info = pcall(QL.GetInfo, i)
+                if ok and type(info) == "table" and not info.isHeader then AddObjectives(objCache, info.questID) end
+            end
+        elseif _G.GetNumQuestLogEntries and _G.GetQuestLogTitle then
+            for i = 1, (_G.GetNumQuestLogEntries()) or 0 do
+                local _, _, _, isHeader, _, _, _, qid = _G.GetQuestLogTitle(i)
+                if not isHeader then AddObjectives(objCache, qid) end
+            end
+        end
+    end
+    return objCache[ObjKey(txt)], objCache.exact[(txt:gsub("%s+", " "))] == true
 end
 
 local function ReadTooltipQuests(unit)
@@ -208,6 +198,10 @@ local function ReadTooltipQuests(unit)
                     sawQuestLine = true
                     local mine = IsMyQuestID(line.id or line.questID)
                     local allowed = (mine ~= nil) and mine or (not foreignSection)
+                    local lt = line.leftText
+                    if not allowed and mine == nil and type(lt) == "string" and not NP.IsSecret(lt) then
+                        allowed = select(2, ObjectiveKind(lt)) -- texto idêntico ao do meu diário
+                    end
                     local done = line.completed
                     if allowed and not NP.IsSecret(done) and not done then
                         related = true
@@ -218,7 +212,10 @@ local function ReadTooltipQuests(unit)
                                 progText = cur .. "/" .. tot
                             end
                             local low = txt:lower()
-                            if low:find("slain") or low:find("mort") or low:find("abatid") or low:find("killed") then
+                            local k = ObjectiveKind(txt)
+                            if k then
+                                qKind = qKind or k
+                            elseif low:find("slain") or low:find("mort") or low:find("abatid") or low:find("killed") then
                                 qKind = qKind or "kill"
                             else
                                 qKind = qKind or "item"
@@ -268,12 +265,10 @@ function NP.QuestKind(unit)
     return kind or "default"
 end
 
--- Eventos de atualização de missões e interações com NPCs
+-- Eventos de atualização de missões e utilidade de NPCs
 local qEvents = _G.CreateFrame("Frame")
 for _, e in ipairs({
-    "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "GOSSIP_SHOW", "GOSSIP_CLOSED",
-    "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",
-    "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_FINISHED", "MERCHANT_SHOW", "TAXIMAP_OPENED",
+    "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "MERCHANT_SHOW", "TAXIMAP_OPENED",
 }) do
     Azaath.SafeRegister(qEvents, e)
 end
@@ -299,56 +294,7 @@ end
 qEvents:SetScript("OnEvent", function(_, event)
     if not NP.db then return end
     if event == "QUEST_LOG_UPDATE" or event == "UNIT_QUEST_LOG_CHANGED" then
-        wipe(NP.utilityCache)
         RefreshAllQuests()
-    elseif event == "GOSSIP_SHOW" then
-        local g = GetInteractingNPCGUID()
-        if g then
-            local act = Azaath.API.GossipActiveQuests and Azaath.API.GossipActiveQuests() or {}
-            local av = Azaath.API.GossipAvailableQuests and Azaath.API.GossipAvailableQuests() or {}
-            NP.npcQuestState[g] = { hasTurnIn = #act > 0, hasAvailable = #av > 0, noQuests = (#act == 0 and #av == 0), lastCheck = GetTime() }
-            NP.utilityCache[g] = nil
-            RefreshAllQuests()
-        end
-    elseif event == "QUEST_GREETING" then
-        local g = GetInteractingNPCGUID()
-        if g then
-            local na = _G.GetNumActiveQuests and _G.GetNumActiveQuests() or 0
-            local nv = _G.GetNumAvailableQuests and _G.GetNumAvailableQuests() or 0
-            NP.npcQuestState[g] = { hasTurnIn = na > 0, hasAvailable = nv > 0, noQuests = (na == 0 and nv == 0), lastCheck = GetTime() }
-            NP.utilityCache[g] = nil
-            RefreshAllQuests()
-        end
-    elseif event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE" then
-        local g = GetInteractingNPCGUID()
-        if g then
-            local cur = NP.npcQuestState[g]
-            NP.npcQuestState[g] = { hasTurnIn = true, hasAvailable = cur and cur.hasAvailable or false, noQuests = false, lastCheck = GetTime() }
-            NP.utilityCache[g] = nil; RefreshAllQuests()
-        end
-    elseif event == "QUEST_DETAIL" then
-        local g = GetInteractingNPCGUID()
-        if g then
-            local cur = NP.npcQuestState[g]
-            NP.npcQuestState[g] = { hasTurnIn = cur and cur.hasTurnIn or false, hasAvailable = true, noQuests = false, lastCheck = GetTime() }
-            NP.utilityCache[g] = nil; RefreshAllQuests()
-        end
-    elseif event == "QUEST_TURNED_IN" then
-        local g = GetInteractingNPCGUID()
-        if g then
-            NP.npcQuestState[g] = { hasTurnIn = false, hasAvailable = false, noQuests = false, turnedInTime = GetTime(), lastCheck = GetTime() }
-        end
-        wipe(NP.utilityCache); RefreshAllQuests()
-    elseif event == "QUEST_ACCEPTED" then
-        local g = GetInteractingNPCGUID()
-        if g and NP.npcQuestState[g] then NP.npcQuestState[g].hasAvailable = false end
-        wipe(NP.utilityCache); RefreshAllQuests()
-    elseif event == "QUEST_FINISHED" or event == "GOSSIP_CLOSED" then
-        local g = GetInteractingNPCGUID()
-        if g and NP.npcQuestState[g] and not NP.npcQuestState[g].hasAvailable then
-            NP.npcQuestState[g].noQuests = true; NP.npcQuestState[g].hasTurnIn = false
-            NP.utilityCache[g] = nil; RefreshAllQuests()
-        end
     elseif event == "MERCHANT_SHOW" then
         local g = GetInteractingNPCGUID(true)
         if g then

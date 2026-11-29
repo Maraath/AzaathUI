@@ -270,6 +270,75 @@ function NP.LayoutFocusOverlay(f)
     o:SetBlendMode(cfg.additive and "ADD" or "BLEND")
 end
 
+NP.EMBER_TEXTURES = {
+    spark = { label = "Centelhas (BDO)", file = BDO_TEX .. "Spark.tga",                                    aspect = 1.8 },
+    star  = { label = "Estrelas",        file = "Interface\\AddOns\\AzaathUI\\Media\\Star.tga",            aspect = 1.0 },
+    ember = { label = "Brasas suaves",   file = "Interface\\AddOns\\AzaathUI\\Media\\ItemCard\\Ember.tga", aspect = 1.4 },
+}
+NP.EMBER_ORDER = { "spark", "star", "ember" }
+
+local function RespawnEmber(p, bw, cfg)
+    p.baseLife = 0.5 + math.random() * 0.6
+    p.life = p.baseLife / (cfg.speed or 1.0)
+    p.age = 0
+    p.x = (math.random() - 0.5) * ((bw or 110) + 8)
+    p.sway = (math.random() - 0.5) * 12
+    p.riseK = 0.6 + math.random() * 0.8
+    p.sizeK = 0.65 + math.random() * 0.75
+    local w = (cfg.size or 6) * p.sizeK
+    p.t:SetSize(w, w * (cfg.aspect or 1.8))
+end
+
+local function ApplyEmbersConfig(ef, raw)
+    if not ef then return end
+    local cfg = ef.cfg
+    local texInfo = NP.EMBER_TEXTURES[raw and raw.style or "spark"] or NP.EMBER_TEXTURES.spark
+    local count = max(1, min(24, floor((tonumber(raw and raw.count) or 12) + 0.5)))
+    local speed = max(0.2, tonumber(raw and raw.speed) or 1.0)
+    local size = max(2, tonumber(raw and raw.size) or 6)
+    local rise = max(4, tonumber(raw and raw.rise) or 20)
+    local alpha = max(0.05, min(1, tonumber(raw and raw.alpha) or 0.92))
+    local offsetY = tonumber(raw and raw.offsetY) or -1
+    local r, g, b = NP.RGBA(raw and raw.color or { 1, 0.55, 0.08, 1 })
+
+    cfg.count, cfg.speed, cfg.size, cfg.rise = count, speed, size, rise
+    cfg.alpha, cfg.offsetY = alpha, offsetY
+    cfg.r, cfg.g, cfg.b = r, g, b
+    cfg.aspect = texInfo.aspect or 1.8
+
+    local embers = ef.embers
+    local bw = ef:GetWidth()
+    if type(bw) ~= "number" or NP.IsSecret(bw) or bw <= 0 then bw = 110 end
+    for i = #embers + 1, count do
+        local t = ef:CreateTexture(nil, "ARTWORK", nil, 2)
+        t:SetBlendMode("ADD")
+        t:SetAlpha(0)
+        local p = { t = t }
+        RespawnEmber(p, bw, cfg)
+        p.age = math.random() * p.life
+        embers[i] = p
+    end
+    local texChanged = (ef.texFile ~= texInfo.file)
+    ef.texFile = texInfo.file
+    for i = 1, #embers do
+        local p = embers[i]
+        if i <= count then
+            if texChanged or not p.hasTex then
+                p.t:SetTexture(texInfo.file)
+                p.hasTex = true
+            end
+            local w = size * (p.sizeK or 1)
+            p.t:SetSize(w, w * cfg.aspect)
+            p.life = (p.baseLife or 0.8) / speed
+            if p.age >= p.life then p.age = p.age % p.life end
+            p.t:SetVertexColor(r, g, b)
+            p.t:Show()
+        else
+            p.t:Hide()
+        end
+    end
+end
+
 -- Cor do preenchimento com controle de transparência da textura
 function NP.SetHealthFillColor(hb, r, g, b, a)
     a = 1
@@ -361,41 +430,32 @@ function Health:Create(f)
     hb.azFrame = azFrame
     hb.azFramePieces = { azFrame.capL, azFrame.mid, azFrame.capR }
 
-    -- Brasas subindo no alvo selecionado (estilo original Azaath / BDO)
+    -- Centelhas subindo no alvo selecionado (editável em Alvo, Aggro & Foco)
     local embersFrame = _G.CreateFrame("Frame", nil, hb)
     embersFrame:SetAllPoints(hb)
     embersFrame:Hide()
-    local embers = {}
-    local function RespawnEmber(p, bw)
-        p.life = 0.5 + math.random() * 0.6
-        p.age = 0
-        p.x = (math.random() - 0.5) * ((bw or 110) + 8)
-        p.sway = (math.random() - 0.5) * 12
-        p.rise = 12 + math.random() * 16
-        local w = 4 + math.random() * 5
-        p.t:SetSize(w, w * 1.8)
-    end
-    for i = 1, 12 do
-        local t = embersFrame:CreateTexture(nil, "ARTWORK", nil, 2)
-        t:SetTexture(BDO_TEX .. "Spark.tga")
-        t:SetBlendMode("ADD")
-        t:SetAlpha(0)
-        local p = { t = t }
-        RespawnEmber(p, 110)
-        p.age = math.random() * p.life
-        embers[i] = p
-    end
+    embersFrame.cfg = {
+        count = 12, speed = 1.0, size = 6, rise = 20, alpha = 0.92, offsetY = -1,
+        r = 1, g = 0.55, b = 0.08, aspect = 1.8,
+    }
+    embersFrame.embers = {}
+    ApplyEmbersConfig(embersFrame, nil)
     embersFrame:SetScript("OnUpdate", function(self, el)
-        local bw = hb:GetWidth() or 110
-        for i = 1, #embers do
+        local bw = hb:GetWidth()
+        if type(bw) ~= "number" or NP.IsSecret(bw) or bw <= 0 then bw = 110 end
+        local cfg = self.cfg
+        local embers = self.embers
+        local offY, rise, maxA = cfg.offsetY, cfg.rise, cfg.alpha
+        local r, g, b = cfg.r, cfg.g, cfg.b
+        for i = 1, cfg.count do
             local p = embers[i]
             p.age = p.age + el
-            if p.age >= p.life then RespawnEmber(p, bw) end
+            if p.age >= p.life then RespawnEmber(p, bw, cfg) end
             local fr = p.age / p.life
             p.t:ClearAllPoints()
-            p.t:SetPoint("BOTTOM", hb, "TOP", p.x + p.sway * fr, -1 + p.rise * fr)
-            p.t:SetVertexColor(1, 0.3 + 0.5 * fr, 0.08)
-            p.t:SetAlpha(math.sin(math.pi * fr) * 0.92)
+            p.t:SetPoint("BOTTOM", hb, "TOP", p.x + p.sway * fr, offY + rise * p.riseK * fr)
+            p.t:SetVertexColor(r, g, b)
+            p.t:SetAlpha(math.sin(math.pi * fr) * maxA)
         end
     end)
     hb.azEmbers = embersFrame
@@ -785,7 +845,10 @@ function NP.UpdateHealthBorder(f)
     local fx = ind.targetGlow
     local showGlow = targeted and fx.enabled and (fx.glowOn ~= false or fx.marksOn)
     SetGlow(f.health, fx, showGlow, f)
-    f.health.azEmbers:SetShown(targeted and bs ~= "modern" and f.health:IsShown() or false)
+    local em = ind.targetEmbers
+    local showEmbers = targeted and (em == nil or em.enabled ~= false) and f.health:IsShown() or false
+    if showEmbers then ApplyEmbersConfig(f.health.azEmbers, em) end
+    f.health.azEmbers:SetShown(showEmbers)
     local thCfg = db.colors and db.colors.threat
     local thOn = thCfg and thCfg.enabled and (not thCfg.instancesOnly or NP.inInstance or f.isPreview)
     local showOn = (thCfg and thCfg.showOn) or "border"
@@ -863,6 +926,7 @@ function Health:Update(f)
     if f.cfg.mode == "nameOnly" then
         f.health:Hide()
         if f.health.targetFx then f.health.targetFx:Hide() end
+        if f.health.azEmbers then f.health.azEmbers:Hide() end
         return
     end
     UpdateValues(f, false)
@@ -889,6 +953,7 @@ end
 
 function Health:Clear(f)
     if f.health.targetFx then f.health.targetFx:Hide() end
+    if f.health.azEmbers then f.health.azEmbers:Hide() end
     if f.health.azAggro then f.health.azAggro:Hide() end
     if f.health.azAggroRim then f.health.azAggroRim:SetShown(false) end
     if f.health.azAggroHalo then f.health.azAggroHalo:SetShown(false) end

@@ -180,9 +180,9 @@ local function ToggleAchievementsWindow()
 end
 
 local function ToggleQuestLogWindow(mouseButton)
-    if mouseButton == "RightButton" then
+    if mouseButton ~= "RightButton" then
         local wm = Azaath:GetModule("WorldMap")
-        if wm and wm.Toggle and Azaath.db.worldmap.enabled then
+        if wm and wm.Toggle and Azaath.db.worldmap and Azaath.db.worldmap.enabled then
             wm:Toggle()
             return
         end
@@ -191,7 +191,7 @@ local function ToggleQuestLogWindow(mouseButton)
         _G.ToggleQuestLog()
     else
         local wm = Azaath:GetModule("WorldMap")
-        if wm and wm.Toggle and Azaath.db.worldmap.enabled then
+        if mouseButton ~= "RightButton" and wm and wm.Toggle and Azaath.db.worldmap and Azaath.db.worldmap.enabled then
             wm:Toggle()
         elseif _G.ToggleWorldMap then
             _G.ToggleWorldMap()
@@ -261,7 +261,7 @@ local function ToggleHelpWindow()
 end
 
 local function ToggleMainMenuWindow(mouseButton)
-    if mouseButton == "RightButton" then
+    if mouseButton ~= "RightButton" then
         local cfg = Azaath:GetModule("Config")
         if cfg and cfg.Toggle then cfg:Toggle() end
         return
@@ -344,7 +344,7 @@ local BUTTON_DEFS = {
         desc     = "Inspecione atributos, equipamentos, reputação e inventário do seu personagem.",
         binding  = "TOGGLECHARACTER0",
         icon     = MEDIA_DIR .. "Character.tga",
-        hint     = "Clique direito: Ficha padrão da Blizzard",
+        hint     = "Clique esquerdo: Santuário (Azaath) · Clique direito: Ficha padrão da Blizzard",
         group    = "main",
         onClick  = ToggleCharacterAndInventory,
         isOpen   = function()
@@ -359,7 +359,7 @@ local BUTTON_DEFS = {
         desc     = "Consulte suas magias, habilidades de classe, profissões e passivas aprendidas.",
         binding  = "TOGGLESPELLBOOK",
         icon     = MEDIA_DIR .. "Spellbook.tga",
-        hint     = "Clique direito: Livro padrão da Blizzard",
+        hint     = "Clique esquerdo: Grimório (Azaath) · Clique direito: Livro padrão da Blizzard",
         group    = "main",
         secure   = true,
         grimoire = true,
@@ -385,7 +385,7 @@ local BUTTON_DEFS = {
         desc     = "Distribua pontos de talento, alterne especializações e personalize sua build.",
         binding  = "TOGGLETALENTS",
         icon     = MEDIA_DIR .. "Talents.tga",
-        hint     = "Clique direito: Janela padrão do jogo",
+        hint     = "Clique esquerdo: Crisol (Azaath) · Clique direito: Janela padrão do jogo",
         group    = "main",
         badge    = GetUnspentTalentsCount,
         statusFn = function()
@@ -440,7 +440,7 @@ local BUTTON_DEFS = {
         desc     = "Veja todas as missões ativas, objetivos detalhados e recompensas da jornada.",
         binding  = "TOGGLEQUESTLOG",
         icon     = MEDIA_DIR .. "Quests.tga",
-        hint     = "Clique direito: Mapa-Múndi Azaath",
+        hint     = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Registro da Blizzard",
         group    = "main",
         badge    = GetActiveQuestsCount,
         statusFn = function()
@@ -538,7 +538,7 @@ local BUTTON_DEFS = {
         desc     = "Explore o mapa de Azeroth, rotas de missão, pontos de coleta e mestres de voo.",
         binding  = "TOGGLEWORLDMAP",
         icon     = MEDIA_DIR .. "Map.tga",
-        hint     = "Clique direito: Mapa padrão da Blizzard",
+        hint     = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Mapa padrão da Blizzard",
         group    = "sys",
         onClick  = ToggleWorldMapWindow,
         isOpen   = function()
@@ -564,7 +564,7 @@ local BUTTON_DEFS = {
         desc     = "Veja o menu do jogo onde pode alterar gráficos, áudio, teclas e configurações AzaathUI.",
         binding  = "TOGGLEGAMEMENU",
         icon     = MEDIA_DIR .. "Menu.tga",
-        hint     = "Clique direito: Opções AzaathUI",
+        hint     = "Clique esquerdo: Opções AzaathUI · Clique direito: Menu do Jogo (Blizzard)",
         group    = "sys",
         isSys    = true,
         onClick  = ToggleMainMenuWindow,
@@ -1212,14 +1212,14 @@ local BLIZZ_CLICK = {
     character    = { left = { "CharacterMicroButton" }, leftModule = "sheet", right = SAME },
     talents      = { left = { "PlayerSpellsMicroButton", "TalentMicroButton" }, leftModule = "talents", right = SAME },
     achievements = { left = { "AchievementMicroButton" }, right = SAME },
-    quests       = { left = { "QuestLogMicroButton" }, right = SAME, rightModule = "worldmap" },
+    quests       = { left = { "QuestLogMicroButton" }, leftModule = "worldmap", right = SAME },
     social       = { left = { "SocialsMicroButton", "FriendsMicroButton", "QuickJoinToastButton" }, right = SAME },
     guild        = { left = { "GuildMicroButton" }, right = SAME },
     lfd          = { left = { "LFDMicroButton", "LFGMicroButton" }, right = { "PVPMicroButton" } },
     collections  = { left = { "CollectionsMicroButton" }, right = SAME },
     help         = { left = { "HelpMicroButton" }, right = SAME },
     map          = { left = { "WorldMapMicroButton" }, leftModule = "worldmap", right = SAME },
-    menu         = { left = { "MainMenuMicroButton" } },
+    menu         = { left = {}, right = { "MainMenuMicroButton" } },
 }
 
 local function ResolveBlizzButton(list, module)
@@ -1242,6 +1242,27 @@ local function ApplyBlizzClick(b, spec)
         b:SetAttribute("macrotext" .. slot, name and ("/click " .. name) or nil)
     end
 end
+
+Azaath.MicroMenuAPI = {
+    BLIZZ_CLICK        = BLIZZ_CLICK,
+    ResolveBlizzButton = ResolveBlizzButton,
+    ApplyBlizzClick    = ApplyBlizzClick,
+    ToggleCharacter    = ToggleCharacterAndInventory,
+    ToggleTalents      = ToggleTalentsWindow,
+    ToggleAchievements = ToggleAchievementsWindow,
+    ToggleQuests       = ToggleQuestLogWindow,
+    ToggleWorldMap     = ToggleWorldMapWindow,
+    ToggleSocial       = ToggleSocialWindow,
+    ToggleGuild        = ToggleGuildWindow,
+    ToggleGroupFinder  = ToggleGroupFinderWindow,
+    ToggleCollections  = ToggleCollectionsWindow,
+    ToggleHelp         = ToggleHelpWindow,
+    ToggleMainMenu     = ToggleMainMenuWindow,
+    GetUnspentTalents  = GetUnspentTalentsCount,
+    GetActiveQuests    = GetActiveQuestsCount,
+    GetOnlineFriends   = GetOnlineFriendsCount,
+    GetOnlineGuild     = GetOnlineGuildCount,
+}
 
 local function CreateMicroButton(i, def, size)
     if buttons[i] then return buttons[i] end

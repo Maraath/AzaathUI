@@ -8,6 +8,46 @@ const fs = require("fs");
 const path = require("path");
 
 const DIR = path.join(__dirname, "../.cache/wago");
+const WOW_DIR = process.env.WOW_DIR || "C:/Program Files (x86)/World of Warcraft";
+
+// Lê registros ItemSparse (tableHash 0x919be54e, status=1) do cache de hotfix do cliente (DBCache.bin).
+// Devolve Map(id -> { name, ilvl, req, inv, q }).
+function readDbCacheItems(locale = "ptBR") {
+  const out = new Map();
+  const fp = path.join(WOW_DIR, "_forever_/Cache/ADB", locale, "DBCache.bin");
+  if (!fs.existsSync(fp)) return out;
+  const b = fs.readFileSync(fp);
+  let p = 0;
+  while ((p = b.indexOf("XFTH", p)) >= 0) {
+    if (p + 32 > b.length) break;
+    const th = b.readUInt32LE(p + 16);
+    const id = b.readUInt32LE(p + 20);
+    const sz = b.readUInt32LE(p + 24);
+    const st = b.readUInt32LE(p + 28);
+    if (th === 0x919be54e && st === 1 && sz > 300 && p + 32 + sz <= b.length) {
+      let q = p + 32;
+      const end = p + 32 + sz;
+      const strs = [];
+      for (let s = 0; s < 5 && q < end; s++) {
+        const z = b.indexOf(0, q);
+        if (z < 0 || z >= end) break;
+        strs.push(b.subarray(q, z).toString("utf8"));
+        q = z + 1;
+      }
+      if (strs.length === 5 && strs[4] && end - q === 302) {
+        out.set(id, {
+          name: strs[4],
+          ilvl: b.readUInt16LE(q + 280),
+          req: Math.max(0, b.readInt8(q + 298)),
+          inv: b.readUInt8(q + 299),
+          q: b.readUInt8(q + 300),
+        });
+      }
+    }
+    p += 4;
+  }
+  return out;
+}
 
 function readCsv(file) {
   const fp = path.join(DIR, file);
@@ -35,12 +75,23 @@ function readClientItems() {
     for (const r of readCsv(`Item${suf}-enUS.csv`)) {
       const o = get(Number(r.ID));
       o.cid = Number(r.ClassID) || 0; o.scid = Number(r.SubclassID) || 0; o.inv = Number(r.InventoryType) || 0;
+      if (suf === "-era") o.inEra = true;
     }
     for (const r of readCsv(`ItemSparse${suf}-enUS.csv`)) {
       const o = get(Number(r.ID));
       o.q = Number(r.OverallQualityID) || 0; o.ilvl = Number(r.ItemLevel) || 0; o.req = Number(r.RequiredLevel) || 0;
       if (!o.inv) o.inv = Number(r.InventoryType) || 0;
+      if (Number(r.RequiredSkillRank) > 0) o.reqSkill = Number(r.RequiredSkillRank);
+      if (r.Display_lang && (suf === "-era" || !o.name)) o.name = r.Display_lang;
     }
+  }
+  // hotfixes do Forever no DBCache.bin têm prioridade para itens atualizados/novos do servidor
+  for (const [id, d] of readDbCacheItems("ptBR")) {
+    const o = get(id);
+    o.q = d.q;
+    o.ilvl = d.ilvl;
+    o.req = d.req;
+    if (d.inv) o.inv = d.inv;
   }
   // efeitos de uso -> descrição do feitiço
   const spellDesc = new Map();
@@ -94,4 +145,4 @@ function consumableTag(name, use, cid, scid) {
   return "other";
 }
 
-module.exports = { readClientItems, consumableTag };
+module.exports = { readClientItems, consumableTag, readDbCacheItems };

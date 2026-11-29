@@ -8,7 +8,10 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.join(__dirname, "thirdparty/questiedb/classicQuestDB.lua");
+const FILES = [
+  path.join(__dirname, "thirdparty/questiedb/classicQuestDB.lua"),
+  path.join(__dirname, "thirdparty/questiedb/foreverQuestDB.lua"),
+];
 const ZONE_OR_SORT = 17;             // QuestieDB.questKeys.zoneOrSort
 const REQUIRED_SKILL = 18;           // QuestieDB.questKeys.requiredSkill
 const SPECIAL_FLAGS = 24;            // QuestieDB.questKeys.specialFlags (1=Repeatable, 2=Needs event)
@@ -67,25 +70,30 @@ function parseLua(src, i) {
 // Map questID -> { skill: [SkillLine, nível]|null, rep: boolean, event: boolean, sort: number }
 function readQuestieMeta() {
   const out = new Map();
-  if (!fs.existsSync(FILE)) { console.warn("questdb: QuestieDB não encontrado em", FILE, "- sem metadados"); return out; }
-  const src = fs.readFileSync(FILE, "utf8");
-  const re = /^\[(\d+)\] = (?=\{)/gm;
-  let m, bad = 0;
-  while ((m = re.exec(src))) {
-    try {
-      const [rec] = parseLua(src, m.index + m[0].length);
-      const sk = rec[REQUIRED_SKILL - 1];
-      const sf = rec[SPECIAL_FLAGS - 1] || 0;
-      const zs = rec[ZONE_OR_SORT - 1] || 0;
-      const skill = (Array.isArray(sk) && sk[0]) ? [sk[0], sk[1] || 0] : null;
-      const rep = (sf & 1) !== 0;
-      const evt = (sf & 2) !== 0;
-      if (skill || rep || evt || zs < 0) {
-        out.set(Number(m[1]), { skill, rep, evt, sort: zs });
-      }
-    } catch (e) { bad++; }
+  let anyFile = false;
+  for (const file of FILES) {
+    if (!fs.existsSync(file)) continue;
+    anyFile = true;
+    const src = fs.readFileSync(file, "utf8");
+    const re = /^\[(\d+)\] = (?=\{)/gm;
+    let m, bad = 0;
+    while ((m = re.exec(src))) {
+      try {
+        const [rec] = parseLua(src, m.index + m[0].length);
+        const sk = rec[REQUIRED_SKILL - 1];
+        const sf = rec[SPECIAL_FLAGS - 1] || 0;
+        const zs = rec[ZONE_OR_SORT - 1] || 0;
+        const skill = (Array.isArray(sk) && sk[0]) ? [sk[0], sk[1] || 0] : null;
+        const rep = (sf & 1) !== 0;
+        const evt = (sf & 2) !== 0;
+        if (skill || rep || evt || zs < 0) {
+          out.set(Number(m[1]), { skill, rep, evt, sort: zs });
+        }
+      } catch (e) { bad++; }
+    }
+    if (bad) console.warn("questdb: QuestieDB", path.basename(file), "-", bad, "registros não lidos");
   }
-  if (bad) console.warn("questdb: QuestieDB -", bad, "registros não lidos");
+  if (!anyFile) console.warn("questdb: QuestieDB não encontrado em thirdparty/questiedb/ - sem metadados");
   return out;
 }
 

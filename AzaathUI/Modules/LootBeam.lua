@@ -114,6 +114,7 @@ local function DB()
     if not db then
         db = {
             enabled        = true,
+            effect         = "aura",
             showOnUnopened = true,
             rarityBurst    = true,
             persistRarity  = true,
@@ -122,6 +123,9 @@ local function DB()
             offsetY        = 0,   -- Posicionado no centro do corpo do mob no solo
             duration       = 2.6,
         }
+    end
+    if type(db.effect) ~= "string" then
+        db.effect = "aura"
     end
     -- Corrige offsets legados (como -110 ou -55 que afundavam o facho dependendo do angulo de camera)
     if db.offsetY == nil or db.offsetY < -40 or db.offsetY > 30 then
@@ -535,6 +539,7 @@ end
 -- Construção do Facho de Luz (Animação Beam do Olho de Azaath com Cor por Raridade)
 --------------------------------------------------------------------------------
 local OLHO_MEDIA = "Interface\\AddOns\\AzaathUI\\Media\\OlhoAzaath\\"
+local SPARE_TEXTURE = "Interface\\Cooldown\\star4"
 local APPEAR_TIME = 0.28
 local FLASH_TIME  = 0.45
 local TWO_PI      = 2 * pi
@@ -548,14 +553,82 @@ local function Tint(texture, r, g, b, a)
 end
 
 local function CreateOlhoLayer(parent, file, drawLayer, subLevel, blendMode)
-    local texture = parent:CreateTexture(nil, drawLayer, nil, subLevel)
-    texture:SetTexture(OLHO_MEDIA .. file .. ".tga")
+    local texture = parent:CreateTexture(nil, drawLayer or "ARTWORK", nil, subLevel or 0)
+    local ok = texture:SetTexture(OLHO_MEDIA .. file .. ".tga")
+    if ok == false then
+        texture:SetTexture(SPARE_TEXTURE)
+    end
     texture:SetBlendMode(blendMode or "ADD")
     texture:SetPoint("CENTER")
     texture:SetVertexColor(1, 1, 1, 0)
     if texture.SetSnapToPixelGrid then texture:SetSnapToPixelGrid(false) end
     if texture.SetTexelSnappingBias then texture:SetTexelSnappingBias(0) end
-    return texture
+    return texture, ok ~= false
+end
+
+local function SilenceWaves(fx)
+    if not (fx and fx.waves) then return end
+    for _, wave in ipairs(fx.waves) do
+        wave.age = nil
+        Tint(wave.texture, 1, 1, 1, 0)
+    end
+end
+
+local function BuildEffectEntry(beam, eff)
+    local fx = { waves = {} }
+    local layers = {}
+    local missing = false
+    local function Layer(file, drawLayer, subLevel, blendMode)
+        local tex, ok = CreateOlhoLayer(beam, file, drawLayer, subLevel, blendMode)
+        if not ok then missing = true end
+        layers[#layers + 1] = tex
+        return tex
+    end
+    eff.Build(fx, Layer)
+    if eff.wave then
+        for i = 1, 2 do
+            fx.waves[i] = { texture = Layer(eff.wave, "BORDER") }
+        end
+    end
+    return { effect = eff, fx = fx, layers = layers, missing = missing }
+end
+
+local function EnsureEffect(beam, key)
+    local EFFECTS = Azaath.OlhoNS and Azaath.OlhoNS.EFFECTS
+    if not EFFECTS then return nil end
+
+    local resolved = (type(key) == "string" and key ~= "fallback" and EFFECTS[key]) and key or "aura"
+    local eff = EFFECTS[resolved] or EFFECTS.subtle or EFFECTS.sparkle
+    if not eff then return nil end
+
+    local cache = beam.effectsCache
+    if not cache then
+        cache = {}
+        beam.effectsCache = cache
+    end
+
+    local entry = cache[resolved]
+    if not entry then
+        entry = BuildEffectEntry(beam, eff)
+        if entry.missing and EFFECTS.fallback then
+            for _, tex in ipairs(entry.layers) do tex:Hide() end
+            entry = BuildEffectEntry(beam, EFFECTS.fallback)
+        end
+        cache[resolved] = entry
+    end
+
+    if beam.activeCache ~= entry then
+        if beam.activeCache then
+            for _, tex in ipairs(beam.activeCache.layers) do tex:Hide() end
+        end
+        for _, tex in ipairs(entry.layers) do tex:Show() end
+        SilenceWaves(entry.fx)
+        beam.activeCache = entry
+        beam.fx = entry.fx
+        beam.beamEffect = entry.effect
+        beam.effectKey = resolved
+    end
+    return entry
 end
 
 local function StartWave(beam, from, to, duration, peak, inward)
@@ -578,12 +651,7 @@ local function ResetBeamAnim(beam)
     beam.nextPing = 0.8
     beam.phase    = 0
     beam.spin     = math.random() * TWO_PI
-    if beam.fx and beam.fx.waves then
-        for _, wave in ipairs(beam.fx.waves) do
-            wave.age = nil
-            Tint(wave.texture, 1, 1, 1, 0)
-        end
-    end
+    SilenceWaves(beam.fx)
     StartWave(beam, 0.50, 1.50, 0.9, 0.8)
 end
 
@@ -616,22 +684,8 @@ local function CreateBeamWidget()
     f:SetSize(1, 1)
     f:Hide()
 
-    local EFFECTS = Azaath.OlhoNS and Azaath.OlhoNS.EFFECTS
-    local beamEffect = EFFECTS and (EFFECTS.aura or EFFECTS.subtle or EFFECTS.sparkle)
-    local fx = { waves = {} }
-    local function Layer(...)
-        return CreateOlhoLayer(f, ...)
-    end
-    if beamEffect then
-        beamEffect.Build(fx, Layer)
-        if beamEffect.wave then
-            for i = 1, 2 do
-                fx.waves[i] = { texture = Layer(beamEffect.wave, "BORDER") }
-            end
-        end
-    end
-    f.fx = fx
-    f.beamEffect = beamEffect
+    f.effectsCache = {}
+    EnsureEffect(f, DB().effect)
     f.context = {}
 
     f.curR, f.curG, f.curB = COLOR_DEFAULT[1], COLOR_DEFAULT[2], COLOR_DEFAULT[3]
@@ -776,6 +830,10 @@ local function CreateBeamWidget()
         self.curB = self.curB + (self.targetB - self.curB) * min(1, lerpSpeed)
         local r, g, b = self.curR, self.curG, self.curB
 
+        local wantedEffect = db.effect or "aura"
+        if self.effectKey ~= wantedEffect then
+            EnsureEffect(self, wantedEffect)
+        end
         if not self.beamEffect then return end
 
         local dt = min(elapsed, 0.1)
@@ -815,7 +873,7 @@ local function CreateBeamWidget()
         self.nextPing = (self.nextPing or 0) - dt
         if self.nextPing <= 0 then
             self.nextPing = Lerp(2.4, 3.8, self.ready)
-            if not self.dying then
+            if not self.dying and self.beamEffect.ping ~= false then
                 StartWave(self, 0.55, 1.45, 1.0, 0.55)
             end
         end
@@ -835,10 +893,8 @@ local function CreateBeamWidget()
                         or ((1 - progress) ^ 1.5)
                     local width = base * Lerp(wave.from, wave.to, 1 - (1 - progress) ^ 2)
                     wave.texture:SetSize(max(width, 0.01), max(width * flat, 0.01))
-                    if fx.waveY then
-                        wave.texture:SetPoint("CENTER", self, "CENTER", 0, fx.waveY)
-                    end
-                    if fx.waveAngle then wave.texture:SetRotation(fx.waveAngle) end
+                    wave.texture:SetPoint("CENTER", self, "CENTER", 0, fx.waveY or 0)
+                    wave.texture:SetRotation(fx.waveAngle or 0)
                     Tint(wave.texture, c.hr, c.hg, c.hb, gain * wave.peak * fade)
                 end
             end
@@ -1178,16 +1234,21 @@ end
 local function Enforce360Interaction()
     if InCombatLockdown and InCombatLockdown() then return end
     local olhoActive = Azaath.db and Azaath.db.olho and Azaath.db.olho.enabled
+    local ac = Azaath.ActionCam
+    local reticleAim = ac and ac.IsReticleControllingInteract and ac.IsReticleControllingInteract()
     pcall(function()
         if SetCVar then
             SetCVar("nameplateShowAll", "1")
             SetCVar("nameplateShowEnemies", "1")
             SetCVar("SoftTargetInteract", "3")
             SetCVar("SoftTargetNameplateInteract", "1")
-            SetCVar("SoftTargetInteractArc", "2")          -- 2 = 360 graus para detecção em torno do jogador
+            SetCVar("SoftTargetInteractArc", reticleAim and "0" or "2")
             SetCVar("SoftTargetInteractOnlyInRange", "0")
             SetCVar("SoftTargetInteractRangeIsHard", "0")
-            if not olhoActive then
+            if reticleAim then
+                local acDb = ac.DB and ac.DB()
+                SetCVar("SoftTargetInteractRange", tostring((acDb and tonumber(acDb.softTargetInteractRange)) or 15))
+            elseif not olhoActive then
                 -- 45 jd: corpos um pouco mais longe ou num desnível (a altura conta na
                 -- distância) também ganham placa. O jogo ainda corta pelo próprio limite.
                 SetCVar("SoftTargetInteractRange", "45")
@@ -1195,6 +1256,7 @@ local function Enforce360Interaction()
         end
     end)
 end
+Azaath.LootBeamApplyCVars = Enforce360Interaction
 
 --------------------------------------------------------------------------------
 -- Eventos
@@ -1308,6 +1370,7 @@ function M:StartTest()
     local footPad = 0.12 * BeamSize(db)
     local playerPlate = GetUnitNamePlate("player")
     if not testBeam then testBeam = CreateBeamWidget() end
+    EnsureEffect(testBeam, db.effect)
     testBeam:ClearAllPoints()
     if playerPlate then
         testBeam:SetParent(playerPlate)
@@ -1336,21 +1399,35 @@ function M:ToggleTest()
     if testMode then M:StopTest() else M:StartTest() end
 end
 
--- Atualiza a posição de todos os fachos ativos quando o slider de offset muda
+-- Atualiza efeito e posição de todos os fachos ativos quando a configuração muda
 function M:ApplyConfig()
     local db = DB()
+    local wanted = db.effect or "aura"
     local offsetY = db.offsetY or 0
     local footPad = 0.12 * BeamSize(db)
-    for plate, beam in pairs(activeBeams) do
+    for _, beam in pairs(activeBeams) do
+        EnsureEffect(beam, wanted)
         beam.lastOY = nil -- o OnUpdate reposiciona com o novo ajuste
     end
-    if testBeam and testBeam:IsShown() then
-        local playerPlate = GetUnitNamePlate("player")
-        testBeam:ClearAllPoints()
-        if playerPlate then
-            testBeam:SetPoint("CENTER", playerPlate, "CENTER", 0, offsetY + footPad)
-        else
-            testBeam:SetPoint("CENTER", UIParent, "CENTER", 0, -80 + footPad)
+    for _, beam in pairs(ghosts) do
+        EnsureEffect(beam, wanted)
+        beam.lastOY = nil
+    end
+    if testBeam then
+        local changed = testBeam.effectKey ~= wanted
+        EnsureEffect(testBeam, wanted)
+        if testBeam:IsShown() then
+            if changed then
+                ResetBeamAnim(testBeam)
+                testEnd = GetTime() + 10
+            end
+            local playerPlate = GetUnitNamePlate("player")
+            testBeam:ClearAllPoints()
+            if playerPlate then
+                testBeam:SetPoint("CENTER", playerPlate, "CENTER", 0, offsetY + footPad)
+            else
+                testBeam:SetPoint("CENTER", UIParent, "CENTER", 0, -80 + footPad)
+            end
         end
     end
 end

@@ -853,26 +853,11 @@ local function FlushPendingHits()
                 end
             end
         end
-        local firedCrit, firedHit = false, false
         for i, hitData in ipairs(shown) do
             hitData.stackIndex = i - 1 -- empilha números simultâneos
             recentHits._lastTime = GetTime()
             if not hitData.miss then
                 hitData.icon = ResolveSchoolIcon(hitData.school, hitData.iconKey, hitData.isRangedAuto, hitData.isOffHand)
-            end
-            if hitData.mineReason and not hitData.pet and hitData.mineReason ~= "dot" then
-                if (not firedCrit) and (hitData.critical or hitData.isCrushing) then
-                    firedCrit = true
-                    firedHit = true
-                    if Azaath.ActionCam and Azaath.ActionCam.OnPlayerTargetCrit then
-                        Azaath.ActionCam.OnPlayerTargetCrit()
-                    end
-                elseif not firedHit then
-                    firedHit = true
-                    if Azaath.ActionCam and Azaath.ActionCam.OnPlayerTargetHit then
-                        Azaath.ActionCam.OnPlayerTargetHit()
-                    end
-                end
             end
             if textEnabled then
                 M:SpawnText(hitData)
@@ -1285,8 +1270,7 @@ local function OnUnitCombat(unit, action, descriptor, damage, damageType)
     end
 
     local textEnabled = cfg and cfg.enabled
-    local camNeedsCrit = Azaath.ActionCam and Azaath.ActionCam.WantsTargetCrit and Azaath.ActionCam.WantsTargetCrit()
-    if not textEnabled and not camNeedsCrit then return end
+    if not textEnabled then return end
 
     -- Apenas processa o alvo principal ("target") ou "softenemy" quando não há alvo fixo
     if unit ~= "target" and not (unit == "softenemy" and not UnitExists("target")) then
