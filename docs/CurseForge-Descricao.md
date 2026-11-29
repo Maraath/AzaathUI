@@ -1,139 +1,7 @@
 # AzaathUI
 
-**[🇧🇷 Português](#-português)** | **[🇺🇸 English below](#-english)**
+**[🇺🇸 English](#-english)** | **[🇧🇷 Português abaixo](#-português)**
 
----
-
-## 🇧🇷 Português
-
-### Transforme o WoW Forever em um RPG de ação moderno
-
-O **AzaathUI** substitui a interface inteira do jogo por uma experiência completa de **RPG de ação**, feita à mão para o **WoW Forever** (conteúdo WotLK sobre o motor moderno). A HUD fica centralizada para você manter o foco no combate, as placas de nome trazem leitura tática imediata e cada janela — da Ficha do Personagem ao Grimório, Talentos, Ofícios, Relicário, Masmorras e Mochila — tem arte própria desenhada especialmente para o addon.
-
-Prefere manter alguma parte no visual original? Pela **Central de Módulos (22 módulos independentes)** você escolhe em 1 clique o que usa AzaathUI e o que permanece no padrão Blizzard.
-
-![Ficha do Personagem - Santuário](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/sanctuary.png)
-
----
-
-### ✨ Destaques
-
-#### ⚔️ HUD de Combate, Quadros e Placas de Nome
-- **3 Skins de Quadro do Jogador:** **Azaath (Modern)** centralizado na base, **Zerker (Black Desert)** no canto superior esquerdo com losango de nível e barra líquida, e **Blizzard Replica** com arte esculpida exclusiva do **Punho de Prata** para Paladinos (ou clássico).
-- **Quadros completos e editáveis:** Alvo, Grupo, **Quadro do Pet** (com indicador de felicidade), **Contador de Munições** (com alerta configurável) e **Pontos de Combo** (Ladino/Druida) integrados.
-- **Placas de Nome Inteligentes + Designer Visual (`/azplates`):** Escolha entre **Azaath (Pincel & Tinta)**, **Modern**, **Zerker**, **Minimalista (BDO)** ou **Blizzard**, ou personalize tudo ao vivo no editor: barra de conjuração, faixa de execute, auras, ameaça, centelhas de alvo, marcadores de **objetivo de missão** e asas para raros/elites.
-- **Conjuração & Combate:** Espiral ou barra de conjuração com efeitos por escola de magia, anel de interação em objetos do mundo, texto de dano flutuante (`/damage`) e **Facho de Saque** colorido por raridade sobre corpos com loot.
-
-![Quadros de Unidade e Placas de Nome](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/frames_and_plates.png)
-
----
-
-#### 🎯 Barras de Ação & Modo de Edição Inteligente (`/azaath edit`)
-- **3 Layouts de Barra:** **Minimalist** (centralizado ao redor da vida), **NextGen** (octógonos com faixa de vidro) e **Blizzard Replica** (com opção de desacoplar Barra Principal, Barras 2–4, Micromenu e Bolsas em módulos independentes).
-- **Edição Livre:** Arraste e redimensione as barras **1 a 4** individualmente na tela, alterne entre **horizontal e vertical** e ajuste tamanho dos botões, colunas e escala pelo Inspetor.
-- **Assistente de Rotação (`/azrot`):** Destaca a próxima habilidade na barra com efeitos visuais e sonoros (disponível para Guerreiro).
-
-![Estilos das Barras de Ação](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/bars_styles.png)
-
----
-
-#### 📜 Ficha do Personagem (`C`) — Tela Cheia ou Modo Janela
-Alterne a qualquer momento entre o modo imersivo em tela cheia e o **Modo Janela compacto**.
-- **Santuário:** Modelo 3D sobre pedestal rúnico, orbes de equipamento iluminados, **Constelação Alquímica** de atributos e telemetria de combate.
-- **Grimório (`P` / `C`):** Livro de feitiços animado com som de virar páginas, árvore de magias e Mesa de Runas para montar suas barras.
-- **Crisol de Talentos:** Todas as 3 árvores reunidas ao redor do Núcleo Primordial de Azaath.
-- **Mesa do Artesão (Ofícios `K`):** Cartas de receitas, filtros rápidos (*Prontas para criar*, *Sobem perícia*, *Falta pouco*, *Favoritas*) e altar de criação integrado à mochila.
-- **Relicário (Drops):** Catálogo pesquisável com +16.000 itens, filtros por origem/nível/raridade, `ItemCard` com "Onde Obter", anéis de chance de drop, **Provador 3D** e auto-aprendizado ao saquear e visitar vendedores.
-- **Masmorras:** Catálogo com arte em HD, trilha de chefes, espólio filtrável por classe e melhorias, favoritos (*Minha lista*) e missões integradas.
-- **Extras:** Reputação, Perícias, Gladiador (PvP), Tesouro (Moedas) e **Crônicas de Saque (`/saques`)**.
-
-![Grimório de Magias](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/grimoire.png)
-
-![Crisol de Talentos](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/talents.png)
-
-![Mesa do Artesão - Ofícios](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/professions.png)
-
-![Relicário - Espólio](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/reliquary.png)
-
-![Catálogo de Masmorras](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/dungeons.png)
-
----
-
-#### 🎒 Mochila Unificada (`B`), Cartas de Item & Leilão
-- **2 Visuais de Mochila:** **Classic** ou **Azaath** (moldura rúnica), com modos **Categorias**, **Bolsas** ou **Grade Unificada** e botão nativo **Organizar tudo**.
-- **Modos de Abertura:** Câmera aproximada no **personagem 3D no mundo**, painel **Equipado com astrolábio** ao lado da bolsa ou somente bolsas.
-- **Trava de Itens & Card de Item:** Proteja equipamentos contra venda/descarte acidental e substitua a tooltip padrão pelo **Card de Item** com preço de leilão integrado (`/leilao`).
-- **Celebrações & Diário de Saques (`/saques`):** Popups especiais para itens épicos, lendários, saques raros e pesca.
-
-![Mochila Unificada e Personagem 3D](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/inventory.png)
-
----
-
-#### 🗺️ Mundo, Mapa-Múndi Próprio, Câmera Action & Olho de Azaath
-- **Mapa-Múndi Expedição (`M`) & Bússola:** Mapa desenhado do zero sem depender de addons de mapa externos, com áreas de missão, entradas de masmorras, pontos de voo (descobertos e não descobertos), **Rare Scanner (`/azrare`)** e **Caminho Mágico** caminhável até o objetivo (`AzaathUI_Nav_EK` e `AzaathUI_Nav_Kalimdor`).
-- **Minimapa & Rastreador:** Minimapa redondo (réplica Blizzard) ou quadrado com moldura de bronze, além de rastreador de missões com botões seguros clicáveis para itens de missão.
-- **Guia de Missões (`/lore`):** Painel **Loremaster** interativo com rotas e sugestões de masmorras.
-- **Câmera Action & Imersão:** `CameraDirector` com física de molas (ombro dinâmico, zoom em combate/chefe/montaria e hit-stop), **Mouse Look**, **Click Casting**, **Menu Radial** de consumíveis e **Diálogos Cinematográficos** com câmera de foco no NPC e atalhos (`1–9`, `F`).
-- **Olho de Azaath (`/olho`):** Estúdio 3D para personalizar o brilho em ervas, minérios, baús e objetos de missão no mundo e seus ícones no minimapa.
-- **Tutorial Ilustrado & Assistente:** Na primeira entrada, um **Tutorial em 18 capítulos (`/azaath tutorial`)** com prints reais e prévia ao vivo apresenta tudo passo a passo; use também o **Assistente de 8 sessões (`/azaath setup`)** e o **Códice de Opções (`/azaath`)** em **Português (PT-BR)** ou **Inglês (EN-US)**.
-
----
-
-### 📦 Instalação
-
-1. Instale pelo app do **CurseForge** **ou** extraia o `.zip` dentro da pasta `Interface\AddOns\` do seu cliente **WoW Forever**.
-2. O pacote inclui 3 pastas:
-   - `AzaathUI` — addon principal *(obrigatório)*
-   - `AzaathUI_Nav_EK` e `AzaathUI_Nav_Kalimdor` — rotas do Caminho Mágico *(opcionais)*
-3. Entre no jogo e siga o **Tutorial Ilustrado** (ou abra a qualquer momento com `/azaath tutorial` ou `/azaath setup`).
-
-> As configurações são salvas **por personagem**.
-
----
-
-### ⌨️ Principais Comandos
-
-| Comando | Função |
-|---|---|
-| `/azaath` | Abre o Códice de Opções |
-| `/azaath tutorial` | Abre o Tutorial Ilustrado em 18 capítulos |
-| `/azaath setup` | Abre o Assistente de Configuração em 8 sessões |
-| `/azaath edit` | Ativa o Modo de Edição visual da interface |
-| `/azplates` ou `/np` | Abre o Designer Visual de Placas de Nome |
-| `/olho` | Abre o Estúdio 3D do Olho de Azaath |
-| `/lore` | Abre o Guia de Missões (Loremaster) |
-| `/azrare` | Rare Scanner |
-| `/azrot` | Opções do Assistente de Rotação |
-| `/damage` | Opções do texto de dano flutuante |
-| `/leilao` | Dados e preços da Casa de Leilões |
-| `/saques` | Abre as Crônicas de Saque, Pesca e Rolagens |
-
----
-
-### ⚠️ Observações
-
-- Projeto em desenvolvimento ativo (**beta**): encontrou algum bug ou sugestão? Relate na aba *Issues* do GitHub.
-- Feito exclusivamente para **WoW Forever** (não funciona em outros clientes).
-- Por limitações do próprio cliente de jogo, a posição do jogador e do grupo **não aparece dentro de masmorras**.
-- Suporte completo de idioma para **Português (PT-BR)** e **Inglês (EN-US)** no painel e tutorial.
-
----
-
-### 🙏 Créditos & Código-Fonte
-
-Dados de missões, NPCs, spawns, áreas e masmorras adaptados de **AzerothCore** (GPL-2.0+), **pfQuest** (MIT), **Polestar** (GPL-3.0 / MIT / CC-BY-4.0), **QuestieDB** (GPL-3.0), **ForeverLoremaster**, **Dungeon Master** (GPL), **CMaNGOS classic-db** (GPL-3.0), **TrinityCore Forever** (GPL-2.0) e **OneForAll**. Código e arte originais sob **GNU GPL v3.0**.
-
-Repositório oficial: https://github.com/Maraath/AzaathUI
-
----
-
-### ☕ Apoie o Projeto
-
-Se você gostou do projeto e gostaria de apoiar o desenvolvimento contínuo do **AzaathUI**, me apoie no Buy Me a Coffee:
-
-👉 **https://buymeacoffee.com/maraath**
-
----
 ---
 
 ## 🇺🇸 English
@@ -262,5 +130,137 @@ Source code: https://github.com/Maraath/AzaathUI
 ### ☕ Support the Project
 
 If you enjoyed the project and would like to support the continued development of **AzaathUI**, please support me on Buy Me a Coffee:
+
+👉 **https://buymeacoffee.com/maraath**
+
+---
+---
+
+## 🇧🇷 Português
+
+### Transforme o WoW Forever em um RPG de ação moderno
+
+O **AzaathUI** substitui a interface inteira do jogo por uma experiência completa de **RPG de ação**, feita à mão para o **WoW Forever** (conteúdo WotLK sobre o motor moderno). A HUD fica centralizada para você manter o foco no combate, as placas de nome trazem leitura tática imediata e cada janela — da Ficha do Personagem ao Grimório, Talentos, Ofícios, Relicário, Masmorras e Mochila — tem arte própria desenhada especialmente para o addon.
+
+Prefere manter alguma parte no visual original? Pela **Central de Módulos (22 módulos independentes)** você escolhe em 1 clique o que usa AzaathUI e o que permanece no padrão Blizzard.
+
+![Ficha do Personagem - Santuário](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/sanctuary.png)
+
+---
+
+### ✨ Destaques
+
+#### ⚔️ HUD de Combate, Quadros e Placas de Nome
+- **3 Skins de Quadro do Jogador:** **Azaath (Modern)** centralizado na base, **Zerker (Black Desert)** no canto superior esquerdo com losango de nível e barra líquida, e **Blizzard Replica** com arte esculpida exclusiva do **Punho de Prata** para Paladinos (ou clássico).
+- **Quadros completos e editáveis:** Alvo, Grupo, **Quadro do Pet** (com indicador de felicidade), **Contador de Munições** (com alerta configurável) e **Pontos de Combo** (Ladino/Druida) integrados.
+- **Placas de Nome Inteligentes + Designer Visual (`/azplates`):** Escolha entre **Azaath (Pincel & Tinta)**, **Modern**, **Zerker**, **Minimalista (BDO)** ou **Blizzard**, ou personalize tudo ao vivo no editor: barra de conjuração, faixa de execute, auras, ameaça, centelhas de alvo, marcadores de **objetivo de missão** e asas para raros/elites.
+- **Conjuração & Combate:** Espiral ou barra de conjuração com efeitos por escola de magia, anel de interação em objetos do mundo, texto de dano flutuante (`/damage`) e **Facho de Saque** colorido por raridade sobre corpos com loot.
+
+![Quadros de Unidade e Placas de Nome](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/frames_and_plates.png)
+
+---
+
+#### 🎯 Barras de Ação & Modo de Edição Inteligente (`/azaath edit`)
+- **3 Layouts de Barra:** **Minimalist** (centralizado ao redor da vida), **NextGen** (octógonos com faixa de vidro) e **Blizzard Replica** (com opção de desacoplar Barra Principal, Barras 2–4, Micromenu e Bolsas em módulos independentes).
+- **Edição Livre:** Arraste e redimensione as barras **1 a 4** individualmente na tela, alterne entre **horizontal e vertical** e ajuste tamanho dos botões, colunas e escala pelo Inspetor.
+- **Assistente de Rotação (`/azrot`):** Destaca a próxima habilidade na barra com efeitos visuais e sonoros (disponível para Guerreiro).
+
+![Estilos das Barras de Ação](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/bars_styles.png)
+
+---
+
+#### 📜 Ficha do Personagem (`C`) — Tela Cheia ou Modo Janela
+Alterne a qualquer momento entre o modo imersivo em tela cheia e o **Modo Janela compacto**.
+- **Santuário:** Modelo 3D sobre pedestal rúnico, orbes de equipamento iluminados, **Constelação Alquímica** de atributos e telemetria de combate.
+- **Grimório (`P` / `C`):** Livro de feitiços animado com som de virar páginas, árvore de magias e Mesa de Runas para montar suas barras.
+- **Crisol de Talentos:** Todas as 3 árvores reunidas ao redor do Núcleo Primordial de Azaath.
+- **Mesa do Artesão (Ofícios `K`):** Cartas de receitas, filtros rápidos (*Prontas para criar*, *Sobem perícia*, *Falta pouco*, *Favoritas*) e altar de criação integrado à mochila.
+- **Relicário (Drops):** Catálogo pesquisável com +16.000 itens, filtros por origem/nível/raridade, `ItemCard` com "Onde Obter", anéis de chance de drop, **Provador 3D** e auto-aprendizado ao saquear e visitar vendedores.
+- **Masmorras:** Catálogo com arte em HD, trilha de chefes, espólio filtrável por classe e melhorias, favoritos (*Minha lista*) e missões integradas.
+- **Extras:** Reputação, Perícias, Gladiador (PvP), Tesouro (Moedas) e **Crônicas de Saque (`/saques`)**.
+
+![Grimório de Magias](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/grimoire.png)
+
+![Crisol de Talentos](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/talents.png)
+
+![Mesa do Artesão - Ofícios](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/professions.png)
+
+![Relicário - Espólio](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/reliquary.png)
+
+![Catálogo de Masmorras](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/dungeons.png)
+
+---
+
+#### 🎒 Mochila Unificada (`B`), Cartas de Item & Leilão
+- **2 Visuais de Mochila:** **Classic** ou **Azaath** (moldura rúnica), com modos **Categorias**, **Bolsas** ou **Grade Unificada** e botão nativo **Organizar tudo**.
+- **Modos de Abertura:** Câmera aproximada no **personagem 3D no mundo**, painel **Equipado com astrolábio** ao lado da bolsa ou somente bolsas.
+- **Trava de Itens & Card de Item:** Proteja equipamentos contra venda/descarte acidental e substitua a tooltip padrão pelo **Card de Item** com preço de leilão integrado (`/leilao`).
+- **Celebrações & Diário de Saques (`/saques`):** Popups especiais para itens épicos, lendários, saques raros e pesca.
+
+![Mochila Unificada e Personagem 3D](https://raw.githubusercontent.com/Maraath/AzaathUI/main/docs/images/inventory.png)
+
+---
+
+#### 🗺️ Mundo, Mapa-Múndi Próprio, Câmera Action & Olho de Azaath
+- **Mapa-Múndi Expedição (`M`) & Bússola:** Mapa desenhado do zero sem depender de addons de mapa externos, com áreas de missão, entradas de masmorras, pontos de voo (descobertos e não descobertos), **Rare Scanner (`/azrare`)** e **Caminho Mágico** caminhável até o objetivo (`AzaathUI_Nav_EK` e `AzaathUI_Nav_Kalimdor`).
+- **Minimapa & Rastreador:** Minimapa redondo (réplica Blizzard) ou quadrado com moldura de bronze, além de rastreador de missões com botões seguros clicáveis para itens de missão.
+- **Guia de Missões (`/lore`):** Painel **Loremaster** interativo com rotas e sugestões de masmorras.
+- **Câmera Action & Imersão:** `CameraDirector` com física de molas (ombro dinâmico, zoom em combate/chefe/montaria e hit-stop), **Mouse Look**, **Click Casting**, **Menu Radial** de consumíveis e **Diálogos Cinematográficos** com câmera de foco no NPC e atalhos (`1–9`, `F`).
+- **Olho de Azaath (`/olho`):** Estúdio 3D para personalizar o brilho em ervas, minérios, baús e objetos de missão no mundo e seus ícones no minimapa.
+- **Tutorial Ilustrado & Assistente:** Na primeira entrada, um **Tutorial em 18 capítulos (`/azaath tutorial`)** com prints reais e prévia ao vivo apresenta tudo passo a passo; use também o **Assistente de 8 sessões (`/azaath setup`)** e o **Códice de Opções (`/azaath`)** em **Português (PT-BR)** ou **Inglês (EN-US)**.
+
+---
+
+### 📦 Instalação
+
+1. Instale pelo app do **CurseForge** **ou** extraia o `.zip` dentro da pasta `Interface\AddOns\` do seu cliente **WoW Forever**.
+2. O pacote inclui 3 pastas:
+   - `AzaathUI` — addon principal *(obrigatório)*
+   - `AzaathUI_Nav_EK` e `AzaathUI_Nav_Kalimdor` — rotas do Caminho Mágico *(opcionais)*
+3. Entre no jogo e siga o **Tutorial Ilustrado** (ou abra a qualquer momento com `/azaath tutorial` ou `/azaath setup`).
+
+> As configurações são salvas **por personagem**.
+
+---
+
+### ⌨️ Principais Comandos
+
+| Comando | Função |
+|---|---|
+| `/azaath` | Abre o Códice de Opções |
+| `/azaath tutorial` | Abre o Tutorial Ilustrado em 18 capítulos |
+| `/azaath setup` | Abre o Assistente de Configuração em 8 sessões |
+| `/azaath edit` | Ativa o Modo de Edição visual da interface |
+| `/azplates` ou `/np` | Abre o Designer Visual de Placas de Nome |
+| `/olho` | Abre o Estúdio 3D do Olho de Azaath |
+| `/lore` | Abre o Guia de Missões (Loremaster) |
+| `/azrare` | Rare Scanner |
+| `/azrot` | Opções do Assistente de Rotação |
+| `/damage` | Opções do texto de dano flutuante |
+| `/leilao` | Dados e preços da Casa de Leilões |
+| `/saques` | Abre as Crônicas de Saque, Pesca e Rolagens |
+
+---
+
+### ⚠️ Observações
+
+- Projeto em desenvolvimento ativo (**beta**): encontrou algum bug ou sugestão? Relate na aba *Issues* do GitHub.
+- Feito exclusivamente para **WoW Forever** (não funciona em outros clientes).
+- Por limitações do próprio cliente de jogo, a posição do jogador e do grupo **não aparece dentro de masmorras**.
+- Suporte completo de idioma para **Português (PT-BR)** e **Inglês (EN-US)** no painel e tutorial.
+
+---
+
+### 🙏 Créditos & Código-Fonte
+
+Dados de missões, NPCs, spawns, áreas e masmorras adaptados de **AzerothCore** (GPL-2.0+), **pfQuest** (MIT), **Polestar** (GPL-3.0 / MIT / CC-BY-4.0), **QuestieDB** (GPL-3.0), **ForeverLoremaster**, **Dungeon Master** (GPL), **CMaNGOS classic-db** (GPL-3.0), **TrinityCore Forever** (GPL-2.0) e **OneForAll**. Código e arte originais sob **GNU GPL v3.0**.
+
+Repositório oficial: https://github.com/Maraath/AzaathUI
+
+---
+
+### ☕ Apoie o Projeto
+
+Se você gostou do projeto e gostaria de apoiar o desenvolvimento contínuo do **AzaathUI**, me apoie no Buy Me a Coffee:
 
 👉 **https://buymeacoffee.com/maraath**
