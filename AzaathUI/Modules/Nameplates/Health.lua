@@ -339,6 +339,11 @@ local function ApplyEmbersConfig(ef, raw)
     end
 end
 
+local BDO_NEUTRAL_TEX = {
+    [BDO_TEX .. "HPFill.tga"]    = BDO_TEX .. "HPFillNeutral.tga",
+    [BDO_TEX .. "PlateFill.tga"] = BDO_TEX .. "PlateFillNeutral.tga",
+}
+
 -- Cor do preenchimento com controle de transparência da textura
 function NP.SetHealthFillColor(hb, r, g, b, a)
     a = 1
@@ -347,7 +352,19 @@ function NP.SetHealthFillColor(hb, r, g, b, a)
     if k == nil then k = 1 end
     local fill = hb:GetStatusBarTexture()
     if fill then
-        fill:SetDesaturated(false)
+        local bdoNeutral = hb.baseFillTex and BDO_NEUTRAL_TEX[hb.baseFillTex]
+        if bdoNeutral then
+            local isRed = not NP.IsSecret(r) and type(r) == "number" and r >= 0.6 and g <= 0.35 and b <= 0.35
+            if isRed then
+                fill:SetTexture(hb.baseFillTex)
+                fill:SetDesaturated(false)
+            else
+                fill:SetTexture(bdoNeutral)
+                fill:SetDesaturated(true)
+            end
+        else
+            fill:SetDesaturated(false)
+        end
         fill:SetVertexColor(r, g, b, k)
     end
     if hb.flatFill and k < 1 then hb.flatFill:SetVertexColor(r, g, b, 1 - k) end
@@ -359,6 +376,45 @@ function NP.SetHealthFillColor(hb, r, g, b, a)
     local f = hb.ownerFrame
     if f and f.azBadge and f.azBadge.tex then
         f.azBadge.tex:SetVertexColor(min(1, r * 1.24), min(1, g * 1.55), min(1, b * 1.55), 1)
+    end
+end
+
+local function MakeOverlayBar(parent, frameLevel, sublevel, blendMode)
+    local bar = _G.CreateFrame("StatusBar", nil, parent)
+    bar:SetAllPoints()
+    bar:SetFrameLevel(frameLevel)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(1)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+    bar:Hide()
+    local tex = bar:GetStatusBarTexture()
+    if tex then
+        tex:SetDrawLayer("ARTWORK", sublevel)
+        if blendMode then tex:SetBlendMode(blendMode) end
+    end
+    return bar, tex
+end
+
+local function StyleOverlayBar(bar, texPath, sublevel, blendMode, desaturate)
+    bar:SetStatusBarTexture(texPath)
+    local tex = bar:GetStatusBarTexture()
+    if tex then
+        tex:SetDrawLayer("ARTWORK", sublevel)
+        if blendMode then tex:SetBlendMode(blendMode) end
+        tex:SetDesaturated(desaturate and true or false)
+        tex:Show()
+    end
+    return tex
+end
+
+local function SyncBarValue(bar, minV, maxV, val, interp)
+    if not bar then return end
+    if interp then
+        bar:SetMinMaxValues(minV, maxV, interp)
+        bar:SetValue(val, interp)
+    else
+        bar:SetMinMaxValues(minV, maxV)
+        bar:SetValue(val)
     end
 end
 
@@ -471,13 +527,11 @@ function Health:Create(f)
     hb.flatFill:SetColorTexture(1, 1, 1, 1)
     hb.flatFill:Hide()
 
+    hb.kickTintBar, hb.kickTint = MakeOverlayBar(hb, hb:GetFrameLevel() + 1, 3)
+
     hb.overlay = _G.CreateFrame("Frame", nil, hb)
     hb.overlay:SetAllPoints()
     hb.overlay:SetFrameLevel(hb:GetFrameLevel() + 2)
-
-    hb.kickTint = hb.overlay:CreateTexture(nil, "ARTWORK", nil, 3)
-    hb.kickTint:SetAllPoints(hb:GetStatusBarTexture())
-    hb.kickTint:Hide()
 
     local clip = _G.CreateFrame("Frame", nil, hb)
     clip:SetAllPoints()
@@ -515,11 +569,7 @@ function Health:Create(f)
     hb.focusOverlay:SetAllPoints()
     hb.focusOverlay:Hide()
 
-    hb.hover = hb.overlay:CreateTexture(nil, "ARTWORK", nil, 4)
-    hb.hover:SetAllPoints()
-    hb.hover:SetColorTexture(1, 1, 1, 1)
-    hb.hover:SetBlendMode("ADD")
-    hb.hover:Hide()
+    hb.hoverBar, hb.hover = MakeOverlayBar(hb.overlay, hb.overlay:GetFrameLevel(), 4, "ADD")
 
     hb.executeZone = hb.overlay:CreateTexture(nil, "ARTWORK", nil, 3)
     hb.executeZone:SetColorTexture(1, 1, 1, 1)
@@ -619,17 +669,20 @@ function Health:Layout(f)
     hb:ClearAllPoints()
     hb:SetPoint("CENTER", f, "CENTER", NP.PxSnap(f, cfg.healthOffsetX or 0), NP.PxSnap(f, cfg.healthOffsetY or 0))
     hb:SetSize(NP.PxSnap(f, cfg.healthWidth, true), NP.PxSnap(f, cfg.healthHeight, true))
-    hb:SetStatusBarTexture(NP.GetStatusBarTexture(style.healthTexture))
+    local texPath = NP.GetStatusBarTexture(style.healthTexture)
+    hb:SetStatusBarTexture(texPath)
+    hb.baseFillTex = texPath
     do
         local k = max(0, min(1, tonumber(style.healthTextureAlpha) or 1))
         hb.texStrength = k
         local fill = hb:GetStatusBarTexture()
         fill:SetDrawLayer("ARTWORK", 0)
         hb.flatFill:ClearAllPoints(); hb.flatFill:SetAllPoints(fill)
-        hb.kickTint:ClearAllPoints(); hb.kickTint:SetAllPoints(fill)
-        hb.kickTint:SetTexture(NP.GetStatusBarTexture(style.healthTexture))
-        hb.hover:ClearAllPoints(); hb.hover:SetAllPoints(fill)
-        hb.hover:SetTexture(NP.GetStatusBarTexture(style.healthTexture))
+        local tintTex = BDO_NEUTRAL_TEX[texPath] or texPath
+        local isBdoTint = BDO_NEUTRAL_TEX[texPath] ~= nil
+        hb.kickTint = StyleOverlayBar(hb.kickTintBar, tintTex, 3, nil, isBdoTint)
+        hb.hover = StyleOverlayBar(hb.hoverBar, tintTex, 4, "ADD", isBdoTint)
+        if hb.hover then hb.hover:SetVertexColor(1, 1, 1, 1) end
         hb.flatFill:SetShown(k < 1)
         if hb.lastColor then NP.SetHealthFillColor(hb, unpack(hb.lastColor)) end
     end
@@ -740,7 +793,7 @@ function Health:Layout(f)
     hb.selection:SetTexture(TEX .. "focus-shine.png")
     hb.selection:SetVertexColor(NP.RGBA(ind.targetOverlay.color))
     hb.selection:SetAlpha(min(0.35, tonumber(ind.targetOverlay.alpha) or 0.14))
-    hb.hover:SetAlpha(min(0.22, tonumber(ind.hover.alpha) or 0.14))
+    hb.hoverBar:SetAlpha(min(0.22, tonumber(ind.hover.alpha) or 0.14))
     NP.LayoutFocusOverlay(f)
     if NP.LayoutExecute then NP.LayoutExecute(f) end
     if NP.DotKill then NP.DotKill.Layout(f) end
@@ -760,13 +813,9 @@ local function UpdateValues(f, animate)
     local interp = (animate and NP.Prof(f).style.animateHealth and Interp) and Interp.ExponentialEaseOut or (Interp and Interp.Immediate)
     local maxH = UnitHealthMax(unit)
     local curH = UnitHealth(unit)
-    if interp then
-        hb:SetMinMaxValues(0, maxH, interp)
-        hb:SetValue(curH, interp)
-    else
-        hb:SetMinMaxValues(0, maxH)
-        hb:SetValue(curH)
-    end
+    SyncBarValue(hb, 0, maxH, curH, interp)
+    SyncBarValue(hb.kickTintBar, 0, maxH, curH, interp)
+    SyncBarValue(hb.hoverBar, 0, maxH, curH, interp)
 
     local heal = NP.HealPredictionOn(f) and UnitGetIncomingHeals and UnitGetIncomingHeals(unit) or 0
     hb.heal:SetMinMaxValues(0, maxH)
@@ -919,7 +968,7 @@ function NP.UpdateHealthBorder(f)
     end
     f.health.selection:SetShown(targeted and ind.targetOverlay.enabled)
     f.health.focusOverlay:SetShown(f.isFocus and ind.focusOverlay.enabled and f.health:IsShown() or false)
-    f.health.hover:SetShown(f.isMouseover and ind.hover.enabled and f.health:IsShown() or false)
+    f.health.hoverBar:SetShown(f.isMouseover and ind.hover.enabled and f.health:IsShown() or false)
 end
 
 function Health:Update(f)
@@ -960,7 +1009,7 @@ function Health:Clear(f)
     if f.health.azAggroGlow then f.health.azAggroGlow:SetShown(false) end
     if f.health.selection then f.health.selection:Hide() end
     if f.health.focusOverlay then f.health.focusOverlay:Hide() end
-    if f.health.hover then f.health.hover:Hide() end
+    if f.health.hoverBar then f.health.hoverBar:Hide() end
     if NP.ClearExecute then NP.ClearExecute(f) end
     if NP.DotKill then NP.DotKill.Clear(f) end
 end
@@ -983,8 +1032,10 @@ function Health:Preview(f, st)
     if f.cfg.mode == "nameOnly" then Health:Clear(f); return end
     local db = NP.Prof(f)
     local hb = f.health
-    hb:SetMinMaxValues(0, 100)
-    hb:SetValue(st.dots and 71 or (st.execute and 18 or 72))
+    local pv = st.dots and 71 or (st.execute and 18 or 72)
+    SyncBarValue(hb, 0, 100, pv)
+    SyncBarValue(hb.kickTintBar, 0, 100, pv)
+    SyncBarValue(hb.hoverBar, 0, 100, pv)
 
     local col
     local th = db.colors and db.colors.threat

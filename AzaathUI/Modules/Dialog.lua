@@ -93,10 +93,12 @@ local GOSSIP_TALK_FILEID = 132053 -- GossipGossipIcon no cliente moderno
 
 -- Ícone de uma opção de conversa: balão para fala, oficial para serviços
 local function OptionIcon(o)
-    local kind = o.kind and o.kind:lower()
+    local kind = o.kind
+    if type(kind) ~= "string" or Azaath.IsSecret(kind) then kind = nil else kind = kind:lower() end
     local svc = kind and SERVICE_ICONS[kind]
     if svc then return svc.icon, svc.crop end
-    if kind == nil and type(o.icon) == "number" and o.icon ~= GOSSIP_TALK_FILEID then
+    if kind == nil and type(o.icon) == "number" and not Azaath.IsSecret(o.icon)
+        and o.icon ~= GOSSIP_TALK_FILEID then
         return o.icon, false -- cliente moderno: fileID oficial que a própria API manda
     end
     return ICON_TALK, false
@@ -194,6 +196,36 @@ end
 --------------------------------------------------------------------------------
 -- Utilitários
 --------------------------------------------------------------------------------
+-- No motor 12.x alguns valores de NPC/missão chegam como "secret" (mapas
+-- dentro de cenário/instância): não podem ser comparados nem sofrer operações
+-- de string. Safe() devolve nil nesses casos; o texto em si continua podendo
+-- ser entregue ao SetText.
+local function Safe(v)
+    if v == nil or Azaath.IsSecret(v) then return nil end
+    return v
+end
+
+-- Chamada segura: algumas funções de missão mudam (ou somem) entre a 3.3.5 e
+-- o motor moderno. Função ausente/falha devolve nil em vez de derrubar a janela.
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c, d = pcall(fn, ...)
+    if ok then return a, b, c, d end
+end
+
+-- Texto que pode vir secreto: SetText costuma aceitar, mas se o cliente negar
+-- a janela não pode deixar de abrir por causa de uma linha.
+local function SetTextSafe(obj, text)
+    if not pcall(obj.SetText, obj, text) then pcall(obj.SetText, obj, "") end
+end
+
+-- Corpo da tela (títulos, textos, recompensas): um erro aqui não pode impedir
+-- as opções de abrir, senão o jogador fica sem como entregar a missão.
+local function Decorate(fn)
+    local ok, err = pcall(fn)
+    if not ok and Azaath.LogError then Azaath.LogError("Dialog: " .. tostring(err)) end
+end
+
 local function Money(copper)
     return Azaath.FormatMoney(copper)
 end
@@ -276,19 +308,23 @@ local function Place(region, height, gap)
 end
 
 local function AddTitle(text)
-    if not text or text == "" then return end
+    if text == nil then return end
+    local secret = Azaath.IsSecret(text)
+    if not secret and text == "" then return end
     local fs = NextText(Azaath.media.fontBold, P(21), COL.quest)
-    fs:SetText(text)
-    Place(fs, fs:GetStringHeight(), P(14))
+    SetTextSafe(fs, text)
+    Place(fs, Safe(fs:GetStringHeight()) or P(24), P(14))
 end
 
 -- Fala: IM Fell 22 px, linhas a cada 32 px como na referência
 local function AddParagraph(text, color, size)
-    if not text or text == "" then return end
+    if text == nil then return end
+    local secret = Azaath.IsSecret(text)
+    if not secret and text == "" then return end
     local fs = NextText(Azaath.media.fontTitle, P(size or 22), color)
     fs:SetSpacing(P(7))
-    fs:SetText(text)
-    Place(fs, fs:GetStringHeight(), P(18))
+    SetTextSafe(fs, text)
+    Place(fs, Safe(fs:GetStringHeight()) or P(26), P(18))
 end
 
 local function AddHeader(label)
@@ -317,7 +353,7 @@ end
 
 local function Item_OnEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetQuestItem(self.kind, self.index)
+    pcall(GameTooltip.SetQuestItem, GameTooltip, self.kind, self.index)
     GameTooltip:Show()
 end
 
@@ -327,6 +363,7 @@ local function NextItem()
     if not b then
         local media = Azaath.media
         b = CreateFrame("Button", nil, child)
+        itemPool[itemUsed] = b -- antes de qualquer chamada que possa falhar
 
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetTexture(TEX .. "OptionFill")
@@ -358,7 +395,6 @@ local function NextItem()
         b:SetScript("OnClick", Item_OnClick)
         b:SetScript("OnEnter", Item_OnEnter)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        itemPool[itemUsed] = b
     end
     -- tamanhos dependem da escala atual
     local h = P(54)
@@ -383,17 +419,19 @@ local function AddItems(kind, count, selectable)
     local w = (innerWidth - gap) / 2
     local h = P(54)
     for i = 1, count do
-        local name, texture, num, quality = GetQuestItemInfo(kind, i)
+        local name, texture, num, quality = Call(GetQuestItemInfo, kind, i)
+        local q = Safe(quality)
+        local n = Safe(num) or 1
         local b = NextItem()
         b.kind, b.index, b.selectable = kind, i, selectable
         b:SetWidth(w)
-        b.icon:SetTexture(texture)
-        b.count:SetText((num and num > 1) and num or "")
-        b.name:SetText(name or "")
+        pcall(b.icon.SetTexture, b.icon, texture)
+        b.count:SetText((n > 1) and n or "")
+        SetTextSafe(b.name, name or "")
         local r, g, bl = 1, 1, 1
-        if quality and quality >= 0 and Azaath.API.GetItemQualityColor then r, g, bl = Azaath.API.GetItemQualityColor(quality) end
+        if q and q >= 0 and Azaath.API.GetItemQualityColor then r, g, bl = Azaath.API.GetItemQualityColor(q) end
         b.name:SetTextColor(r, g, bl)
-        b.border:SetBackdropBorderColor(r, g, bl, (quality and quality >= 2) and 0.9 or 0.45)
+        b.border:SetBackdropBorderColor(r, g, bl, (q and q >= 2) and 0.9 or 0.45)
         local col, row = (i - 1) % 2, floor((i - 1) / 2)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", child, "TOPLEFT", col * (w + gap), -(y0 + row * (h + gap)))
@@ -403,9 +441,10 @@ local function AddItems(kind, count, selectable)
 end
 
 local function AddRewards(isComplete)
-    local nChoices, nRewards = GetNumQuestChoices(), GetNumQuestRewards()
-    local money = GetRewardMoney() or 0
-    local xp = GetRewardXP and GetRewardXP() or 0
+    local nChoices = Safe(Call(GetNumQuestChoices)) or 0
+    local nRewards = Safe(Call(GetNumQuestRewards)) or 0
+    local money = Safe(Call(GetRewardMoney)) or 0
+    local xp = Safe(Call(GetRewardXP)) or 0
     if nChoices + nRewards == 0 and money == 0 and xp == 0 then return end
 
     AddHeader("Recompensas")
@@ -573,21 +612,22 @@ local function SetRows(entries)
         row.numbered = i <= 9
         row.num:SetText(row.numbered and (i .. ".") or "")
 
-        row.icon:SetTexture(e.icon)
+        if e.icon ~= nil then pcall(row.icon.SetTexture, row.icon, e.icon) end
         if e.crop then row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else row.icon:SetTexCoord(0, 1, 0, 1) end
         if e.icon then row.icon:Show() else row.icon:Hide() end
         row.icon:SetDesaturated(e.desaturate and true or false)
         if e.tint then SetColor(row.icon, e.tint) else row.icon:SetVertexColor(1, 1, 1) end
 
-        row.level:SetText(e.level and format("Nível %d", e.level) or "")
+        local level = Safe(e.level)
+        row.level:SetText(level and format("Nível %d", level) or "")
         row.text:ClearAllPoints()
         row.text:SetPoint("LEFT", row, "LEFT", P(TEXT_OPT_X), 0)
-        if e.level then
+        if level then
             row.text:SetPoint("RIGHT", row.level, "LEFT", -P(10), 0)
         else
             row.text:SetPoint("RIGHT", row, "RIGHT", -P(LEVEL_R), 0)
         end
-        row.text:SetText(e.text)
+        SetTextSafe(row.text, e.text)
         SetColor(row.text, (e.disabled and COL.dim) or e.color or COL.option)
         SetColor(row.num, e.disabled and COL.dim or COL.number)
 
@@ -640,8 +680,14 @@ end
 -- Montagem de uma tela
 --------------------------------------------------------------------------------
 local function SetHeader(name, subtitle)
-    nameText:SetText(Azaath.Tracked(name or ""))
-    subText:SetText(subtitle or "")
+    -- Nome secreto (NPC em cenário/instância): mostra o texto cru, sem
+    -- espaçamento de letras, que exigiria operações de string.
+    if name ~= nil and (Azaath.IsSecret(name) or type(name) ~= "string") then
+        SetTextSafe(nameText, name)
+    else
+        nameText:SetText(Azaath.Tracked(name or ""))
+    end
+    SetTextSafe(subText, subtitle or "")
     nameText:ClearAllPoints()
     local cy = (subtitle and subtitle ~= "") and 46 or (HEADER_H / 2)
     nameText:SetPoint("LEFT", frame, "TOPLEFT", P(58), -P(cy))
@@ -651,10 +697,10 @@ end
 
 local function Begin(newMode, fallbackName)
     mode = newMode
-    for i = 1, fsUsed do fsPool[i]:Hide() end
-    for i = 1, itemUsed do itemPool[i]:Hide() end
+    for i = 1, fsUsed do if fsPool[i] then fsPool[i]:Hide() end end
+    for i = 1, itemUsed do if itemPool[i] then itemPool[i]:Hide() end end
     fsUsed, itemUsed, y = 0, 0, 0
-    local npc = UnitName("npc")
+    local npc = Safe(UnitName("npc"))
     if npc and npc ~= "" then
         SetHeader(npc, NPCSubtitle())
     else
@@ -692,8 +738,9 @@ end
 -- Telas
 --------------------------------------------------------------------------------
 local function Quoted(text)
-    if not text or text == "" then return text end
-    if text:find('^"') then return text end
+    if text == nil then return text end
+    if type(text) ~= "string" or Azaath.IsSecret(text) then return text end
+    if text == "" or text:find('^"') then return text end
     return '"' .. text .. '"'
 end
 
@@ -702,18 +749,20 @@ end
 -- GetActiveQuestID + C_QuestLog.IsComplete ou o registro de missões.
 local function IsActiveQuestDone(i, title)
     if _G.IsActiveQuestComplete then
-        local done = IsActiveQuestComplete(i)
-        if done ~= nil then return done and true or false end
+        local done = Safe(Call(IsActiveQuestComplete, i))
+        if done ~= nil then return done == true or done == 1 end
     end
-    local qid = _G.GetActiveQuestID and GetActiveQuestID(i)
+    local qid = Safe(Call(GetActiveQuestID, i))
     if qid and _G.C_QuestLog and C_QuestLog.IsComplete then
-        return C_QuestLog.IsComplete(qid) and true or false
+        return Safe(Call(C_QuestLog.IsComplete, qid)) == true
     end
     local API = Azaath.API
     if API and API.NumQuestLogEntries and API.QuestInfo then
-        for idx = 1, API.NumQuestLogEntries() do
+        for idx = 1, Safe(API.NumQuestLogEntries()) or 0 do
             local qTitle, _, _, _, isHeader, isComplete, _, questID = API.QuestInfo(idx)
-            if not isHeader and ((qid and questID == qid) or (title and qTitle == title)) then
+            qTitle, questID, isComplete, isHeader = Safe(qTitle), Safe(questID), Safe(isComplete), Safe(isHeader)
+            if not isHeader and ((qid and questID == qid)
+                or (title and type(title) == "string" and type(qTitle) == "string" and qTitle == title)) then
                 return isComplete == 1 or isComplete == true
             end
         end
@@ -729,17 +778,19 @@ local function ShowGossip()
 
     local entries = {}
     for _, q in ipairs(API.GossipAvailableQuests()) do
+        local trivial = Safe(q.trivial)
         entries[#entries + 1] = {
-            text = q.title, icon = ICON_QUEST_NEW, level = q.level,
-            color = q.trivial and COL.trivial or nil,
-            desaturate = q.trivial,
+            text = q.title, icon = ICON_QUEST_NEW, level = Safe(q.level),
+            color = trivial and COL.trivial or nil,
+            desaturate = trivial,
             func = q.select,
         }
     end
     for _, q in ipairs(API.GossipActiveQuests()) do
-        local done = q.complete and true or false
+        local c = Safe(q.complete)
+        local done = c == true or c == 1
         entries[#entries + 1] = {
-            text = q.title, icon = ICON_QUEST_DONE, level = q.level,
+            text = q.title, icon = ICON_QUEST_DONE, level = Safe(q.level),
             desaturate = not done,
             tint = (not done) and COL.incomplete or nil,
             func = q.select,
@@ -756,21 +807,21 @@ end
 
 local function ShowGreeting()
     Begin("quest")
-    AddParagraph(GetGreetingText())
+    AddParagraph(Call(GetGreetingText))
     local entries = {}
-    for i = 1, GetNumActiveQuests() do
-        local title = GetActiveTitle(i)
-        local done = IsActiveQuestDone(i, title)
+    for i = 1, Safe(Call(GetNumActiveQuests)) or 0 do
+        local title = Call(GetActiveTitle, i)
+        local done = IsActiveQuestDone(i, Safe(title))
         entries[#entries + 1] = { text = title, icon = ICON_QUEST_DONE,
             desaturate = not done,
             tint = (not done) and COL.incomplete or nil,
-            level = GetActiveLevel and GetActiveLevel(i) or nil,
-            func = function() SelectActiveQuest(i) end }
+            level = Safe(Call(GetActiveLevel, i)),
+            func = function() if SelectActiveQuest then SelectActiveQuest(i) end end }
     end
-    for i = 1, GetNumAvailableQuests() do
-        entries[#entries + 1] = { text = GetAvailableTitle(i), icon = ICON_QUEST_NEW,
-            level = GetAvailableLevel and GetAvailableLevel(i) or nil,
-            func = function() SelectAvailableQuest(i) end }
+    for i = 1, Safe(Call(GetNumAvailableQuests)) or 0 do
+        entries[#entries + 1] = { text = Call(GetAvailableTitle, i), icon = ICON_QUEST_NEW,
+            level = Safe(Call(GetAvailableLevel, i)),
+            func = function() if SelectAvailableQuest then SelectAvailableQuest(i) end end }
     end
     entries[#entries + 1] = LeaveEntry()
     currentView = ShowGreeting
@@ -778,36 +829,43 @@ local function ShowGreeting()
 end
 
 local function ShowDetail()
-    Begin("quest", GetTitleText())
-    AddTitle(GetTitleText())
-    AddParagraph(GetQuestText())
-    local objectives = GetObjectiveText()
-    if objectives and objectives ~= "" then
-        AddHeader("Objetivos")
-        AddParagraph(objectives)
-    end
-    AddRewards(false)
+    Begin("quest", Call(GetTitleText))
+    Decorate(function()
+        AddTitle(Call(GetTitleText))
+        AddParagraph(Call(GetQuestText))
+        local objectives = Safe(Call(GetObjectiveText))
+        if objectives and objectives ~= "" then
+            AddHeader("Objetivos")
+            AddParagraph(objectives)
+        end
+        AddRewards(false)
+    end)
     currentView = ShowDetail
     Finish({
-        { text = "Aceitar missão", icon = ICON_QUEST, func = function() AcceptQuest() end },
-        LeaveEntry("Recusar", function() DeclineQuest() end),
+        { text = "Aceitar missão", icon = ICON_QUEST, func = function() if AcceptQuest then AcceptQuest() end end },
+        LeaveEntry("Recusar", function() if DeclineQuest then DeclineQuest() end end),
     })
 end
 
 local function ShowProgress()
-    Begin("quest", GetTitleText())
-    AddTitle(GetTitleText())
-    AddParagraph(GetProgressText())
-    local nItems = GetNumQuestItems()
-    local money = GetQuestMoneyToGet and GetQuestMoneyToGet() or 0
-    if nItems > 0 or money > 0 then
-        AddHeader("Itens necessários")
-        if nItems > 0 then AddItems("required", nItems, false) end
-        if money > 0 then AddParagraph(Money(money), nil, 18) end
-    end
+    Begin("quest", Call(GetTitleText))
+    Decorate(function()
+        AddTitle(Call(GetTitleText))
+        AddParagraph(Call(GetProgressText))
+        local nItems = Safe(Call(GetNumQuestItems)) or 0
+        local money = Safe(Call(GetQuestMoneyToGet)) or 0
+        if nItems > 0 or money > 0 then
+            AddHeader("Itens necessários")
+            if nItems > 0 then AddItems("required", nItems, false) end
+            if money > 0 then AddParagraph(Money(money), nil, 18) end
+        end
+    end)
     local entries = {}
-    if IsQuestCompletable() then
-        entries[1] = { text = "Continuar", icon = ICON_QUEST, func = function() CompleteQuest() end }
+    local completable = Safe(Call(IsQuestCompletable))
+    if completable == nil then completable = true end -- valor secreto: o servidor decide
+    if completable then
+        entries[1] = { text = "Continuar", icon = ICON_QUEST,
+            func = function() if CompleteQuest then CompleteQuest() end end }
     else
         entries[1] = { text = "Missão ainda não concluída", icon = ICON_QUEST, desaturate = true, disabled = true }
     end
@@ -817,19 +875,21 @@ local function ShowProgress()
 end
 
 local function CompleteWithReward()
-    local n = GetNumQuestChoices()
+    local n = Safe(Call(GetNumQuestChoices)) or 0
     if n > 1 and not selectedChoice then
         UIErrorsFrame:AddMessage("Escolha uma recompensa primeiro.", 1, 0.3, 0.25)
         return
     end
-    GetQuestReward(selectedChoice or (n == 1 and 1) or 0)
+    Call(GetQuestReward, selectedChoice or 1)
 end
 
 local function ShowComplete()
-    Begin("quest", GetTitleText())
-    AddTitle(GetTitleText())
-    AddParagraph(GetRewardText())
-    AddRewards(true)
+    Begin("quest", Call(GetTitleText))
+    Decorate(function()
+        AddTitle(Call(GetTitleText))
+        AddParagraph(Call(GetRewardText))
+        AddRewards(true)
+    end)
     currentView = ShowComplete
     Finish({
         { text = "Concluir missão", icon = ICON_QUEST, func = CompleteWithReward },
@@ -975,7 +1035,7 @@ local function Build()
                 Azaath.API.CloseGossip()
                 CloseBlizzardPanel("GossipFrame")
             elseif mode == "quest" then
-                CloseQuest()
+                if CloseQuest then CloseQuest() end
                 CloseBlizzardPanel("QuestFrame")
             end
         end

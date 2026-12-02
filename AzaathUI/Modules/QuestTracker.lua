@@ -776,17 +776,24 @@ end
 function M:UpdateNavBadge()
     local qn = Azaath:GetModule("QuestNav")
     local info = qn and qn.GetNavInfo and qn:GetNavInfo()
+    local meta = qn and qn.GetRouteMeta and qn:GetRouteMeta()
     local focusedID = info and info.questID
     for i = 1, #blocks do
         local b = blocks[i]
         if b:IsShown() and b.navBadge and b.entry then
             if focusedID and b.entry.kind == "quest" and b.entry.questID == focusedID then
                 local parts = {}
-                if info.distance then
-                    parts[#parts + 1] = info.distance < 10 and "Perto" or format("%d m", math.floor(info.distance + 0.5))
+                local d = info.distance or (meta and meta.remainingYds)
+                if d then
+                    parts[#parts + 1] = d < 10 and "Perto" or (d >= 1000 and format("%.1f km", d / 1000) or format("%d m", math.floor(d + 0.5)))
                 end
-                if info.contextTag then
-                    parts[#parts + 1] = info.contextTag
+                if meta and meta.etaSeconds and meta.etaSeconds > 5 then
+                    local s = math.floor(meta.etaSeconds + 0.5)
+                    parts[#parts + 1] = s >= 60 and format("~%dm%02d", math.floor(s / 60), s % 60) or format("~%ds", s)
+                end
+                local tag = info.contextTag or (meta and meta.hint)
+                if tag then
+                    parts[#parts + 1] = tag
                 end
                 if #parts > 0 then
                     b.navBadge:SetText(table.concat(parts, " · "))

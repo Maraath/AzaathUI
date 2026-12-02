@@ -156,18 +156,28 @@ local function UpdateOnYou(f)
 end
 
 local function HideKickTint(f)
-    local t = f.health and f.health.kickTint
+    local hb = f.health
+    local bar = hb and hb.kickTintBar
+    if bar and bar.live then bar.live = false; bar:Hide() end
+    local t = hb and hb.kickTint
     if t and t.live then t.live = false; t:Hide() end
 end
 
+local function ShowKickTint(f, color, alpha)
+    local hb = f.health
+    local bar = hb and hb.kickTintBar
+    local t = hb and hb.kickTint
+    if not (bar and t) then return end
+    t:SetVertexColor(NP.RGBA(color))
+    t:Show()
+    bar:SetAlpha(alpha)
+    if not bar.live then bar.live = true; bar:Show() end
+end
+
 local function UpdateKickTint(f, k, cdInfo, ni)
-    local t = f.health and f.health.kickTint
-    if not t then return end
-    if not (k.healthBar and cdInfo and cdInfo.IsZero) then HideKickTint(f); return end
+    if not (k.enabled and k.healthBar and cdInfo and cdInfo.IsZero) then HideKickTint(f); return end
     local aInt = (type(ni) ~= "nil") and EvalBool(ni, 0, 1) or 1
-    t:SetVertexColor(NP.RGBA(k.readyColor))
-    t:SetAlpha(EvalBool(cdInfo:IsZero(), aInt, 0))
-    if not t.live then t.live = true; t:Show() end
+    ShowKickTint(f, k.readyColor, EvalBool(cdInfo:IsZero(), aInt, 0))
 end
 
 local kickTime, kickID, kickCD
@@ -399,7 +409,7 @@ function Cast:Layout(f)
     local oc = cfg.castOnYou
     cb.onYouOn = oc and oc.enabled and (f.kind == "enemynpc" or f.kind == "enemyplayer") and true or false
     if not cb.onYouOn then HideOnYou(cb) end
-    if not c.kick.healthBar then HideKickTint(f) end
+    if not (c.kick.enabled and c.kick.healthBar) then HideKickTint(f) end
     if cb.onYouOn then
         local oy = cb.onYou
         oy.glowOn = oc.glow and oc.glow.enabled and true or false
@@ -444,7 +454,14 @@ local function StartCast(f, channeling, known)
 
     cb.channeling, cb.ended, cb.endTime, cb.duration = channeling, false, nil, duration
     cb.notInterruptible = notInterruptible
-    cb.isImportant = (_G.C_Spell.IsSpellImportant and type(spellID) ~= "nil") and _G.C_Spell.IsSpellImportant(spellID) or nil
+    -- IsSpellImportant devolve um valor secreto em combate: não se pode testar
+    -- o resultado com "and/or" (dá erro e a barra não aparece). Guarda direto e
+    -- deixa o EvalBool/SetAlphaFromBoolean cuidarem do valor secreto.
+    cb.isImportant = nil
+    if _G.C_Spell.IsSpellImportant and type(spellID) ~= "nil" then
+        local okImp, imp = pcall(_G.C_Spell.IsSpellImportant, spellID)
+        if okImp then cb.isImportant = imp end
+    end
     cb:SetAlpha(1)
 
     if duration and cb.SetTimerDuration then
@@ -716,8 +733,8 @@ function Cast:Preview(f, st)
         if f.cfg.castOnYou.replaceTarget then cb.targetDimmed = true; cb.target:SetAlpha(0) end
     end
     HideKickTint(f)
-    if f.health and f.health.kickTint and k.enabled and k.healthBar and st.kickReady and not st.notInterruptible then
-        f.health.kickTint:SetVertexColor(NP.RGBA(k.readyColor)); f.health.kickTint:SetAlpha(1); f.health.kickTint.live = true; f.health.kickTint:Show()
+    if k.enabled and k.healthBar and st.kickReady and not st.notInterruptible then
+        ShowKickTint(f, k.readyColor, 1)
     end
     cb:Show()
 end

@@ -7,9 +7,11 @@
 -- points in UnitPosition's frame (x north, y west, z optional) and map the
 -- instance map ID (0 Eastern Kingdoms, 1 Kalimdor, 2991 Zephras Isle). The
 -- maps are Polestar's own (`nav pack`, PACK.json: maps format 2, 128 cells a
--- tile, 4.17 yd). The engine reads only PolestarPathData, our own copy
--- of the maps, never an installed Shortest Path Forever's tables (its engine
--- evicts decoded entries while ours may be searching them). Added here:
+-- tile, 4.17 yd). The engine reads only Path.Data, our own copy of the maps
+-- (Routing/PathGrid.lua takes it out of PolestarPathData, which an installed
+-- Polestar also fills with another layout), never an installed Shortest Path
+-- Forever's tables (its engine evicts decoded entries while ours may be
+-- searching them). Added here:
 --
 --   Path.Available(map) -> true when walking routes can be found on that map
 --   Path.Sight(map, x1, y1, z1, x2, y2, z2, profile) -> can a player walk
@@ -48,13 +50,14 @@ end
 -- way once that addon loads (Routing/PathGrid.lua EnsurePart).
 local enc = C_EncodingUtil
 local decodes = type(enc) == "table" and type(enc.DecodeBase64) == "function" and type(enc.DecompressString) == "function"
+local maps = Path.Data or {}
 -- diagnóstico: por que um mapa foi descartado (lido pelo QuestNav no pathDiag)
 ns.navLoadDiag = { decodes = decodes, enc = type(enc), b64 = type(enc) == "table" and type(enc.DecodeBase64) or "-",
-	zlib = type(enc) == "table" and type(enc.DecompressString) or "-", data = type(PolestarPathData), maps = "", dropped = "" }
-for map in pairs(type(PolestarPathData) == "table" and PolestarPathData or {}) do
+	zlib = type(enc) == "table" and type(enc.DecompressString) or "-", data = type(Path.Data), maps = "", dropped = "" }
+for map in pairs(maps) do
 	ns.navLoadDiag.maps = ns.navLoadDiag.maps .. tostring(map) .. " "
 end
-for map, D in pairs(type(PolestarPathData) == "table" and PolestarPathData or {}) do
+for map, D in pairs(maps) do
 	local whole = decodes and type(D) == "table"
 	if whole and not D.part and type(D.packed) == "table" and type(D.counts) == "table" then
 		for field, want in pairs(D.counts) do
@@ -70,7 +73,7 @@ for map, D in pairs(type(PolestarPathData) == "table" and PolestarPathData or {}
 	end
 	if not whole then
 		ns.navLoadDiag.dropped = ns.navLoadDiag.dropped .. tostring(map) .. " "
-		PolestarPathData[map] = nil
+		maps[map] = nil
 	end
 end
 

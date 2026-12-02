@@ -18,7 +18,7 @@ local pcall, type, ipairs, pairs, tonumber = pcall, type, ipairs, pairs, tonumbe
 local band, lshift = bit.band, bit.lshift
 
 local parsed = false
-local byID, byZone = {}, {}
+local byID, byZone, byStartMap = {}, {}, {}
 
 local function Safe(fn, ...)
     if not fn then return end
@@ -70,8 +70,9 @@ local function EnsureParsed()
 
     for line in raw:gmatch("[^\r\n]+") do
         local id, lvl, minLvl, races, raceHigh, classes, faction, zone,
-              sMap, sX, sY, eMap, eX, eY, preAll, preAny, excl, startId, endId, title, skill, qflags =
-            line:match("^(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t?([RE]*)$")
+              sMap, sX, sY, eMap, eX, eY, preAll, preAny, excl, startId, endId, title, skill, qflags,
+              nextChain, parent, minRep, maxRep, spec =
+            line:match("^(-?%d+)\t(-?%d+)\t(-?%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t(-?%d+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
         if id then
             id = tonumber(id)
             zone = tonumber(zone) or 0
@@ -101,12 +102,21 @@ local function EnsureParsed()
                 skillMin   = tonumber(skill:match(":(%d+)$")) or 1,
                 repeatable = qflags and qflags:find("R", 1, true) ~= nil or false,
                 isEvent    = qflags and qflags:find("E", 1, true) ~= nil or false,
+                eventGroup = qflags and tonumber(qflags:match("E(%d+)")) or nil,
+                nextChain  = tonumber(nextChain),
+                parent     = tonumber(parent),
+                minRepF    = tonumber(minRep:match("^(%d+):")),
+                minRepV    = tonumber(minRep:match(":(-?%d+)$")),
+                maxRepF    = tonumber(maxRep:match("^(%d+):")),
+                maxRepV    = tonumber(maxRep:match(":(-?%d+)$")),
+                spec       = tonumber(spec),
             }
-            -- sem iniciador e início = entrega: o dado copiou o fim (missão vem de item, ex.: Escritura do
-            -- Artífice); não há quem a ofereça ali. Cartazes de PROCURA-SE ficam (ficam junto da entrega).
-            if (q.startId or 0) == 0 and q.sMap and q.sMap == q.eMap and q.sX and q.eX
-               and math.abs(q.sX - q.eX) < 1 and math.abs((q.sY or 0) - (q.eY or 0)) < 1
-               and not q.title:find("^PROCURA") then
+            -- sem iniciador real (apenas item) ou início = entrega: não há quem a ofereça ali.
+            -- Cartazes de PROCURA-SE ficam (ficam junto da entrega).
+            if (qflags and qflags:find("I", 1, true))
+               or ((q.startId or 0) == 0 and q.sMap and q.sMap == q.eMap and q.sX and q.eX
+                   and math.abs(q.sX - q.eX) < 1 and math.abs((q.sY or 0) - (q.eY or 0)) < 1
+                   and not q.title:find("^PROCURA")) then
                 q.noStarter = true
             end
             zone = FixZone(q, fix)
@@ -118,6 +128,11 @@ local function EnsureParsed()
                 local zlist = byZone[zone]
                 if not zlist then zlist = {}; byZone[zone] = zlist end
                 zlist[#zlist + 1] = q
+            end
+            if q.sMap and q.sMap > 0 and not q.noStarter then
+                local slist = byStartMap[q.sMap]
+                if not slist then slist = {}; byStartMap[q.sMap] = slist end
+                slist[#slist + 1] = q
             end
         end
     end
@@ -133,6 +148,11 @@ local function EnsureParsed()
                     local zlist = byZone[q.zone]
                     if not zlist then zlist = {}; byZone[q.zone] = zlist end
                     zlist[#zlist + 1] = q
+                end
+                if q.sMap and q.sMap > 0 and not q.noStarter then
+                    local slist = byStartMap[q.sMap]
+                    if not slist then slist = {}; byStartMap[q.sMap] = slist end
+                    slist[#slist + 1] = q
                 end
             end
         end
@@ -177,6 +197,9 @@ local function LearnCurrentQuest(questID)
     local zlist = byZone[mapID]
     if not zlist then zlist = {}; byZone[mapID] = zlist end
     zlist[#zlist + 1] = q
+    local slist = byStartMap[mapID]
+    if not slist then slist = {}; byStartMap[mapID] = slist end
+    slist[#slist + 1] = q
 
     if _G.AzaathUIDB then
         _G.AzaathUIDB.learnedQuests = _G.AzaathUIDB.learnedQuests or {}
@@ -212,43 +235,89 @@ Azaath.SafeRegister(learnFrame, "QUEST_ACCEPTED")
 local RACE_FALLBACK = {
     Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5,
     Tauren = 6, Gnome = 7, Troll = 8, Goblin = 9, BloodElf = 10, Draenei = 11,
+    HighElf = 33,
 }
 
 -- profissões do personagem (SkillLine -> nível); nil se o jogo não informar (aí não filtra)
 -- (nomes do jogo em inglês e português, para o caso de só haver a lista de perícias por nome)
 local SKILL_NAMES = {
+    [40]  = { "Poisons", "Venenos" },
     [129] = { "First Aid", "Primeiros Socorros" }, [164] = { "Blacksmithing", "Ferraria" },
     [165] = { "Leatherworking", "Couraria" },      [171] = { "Alchemy", "Alquimia" },
     [182] = { "Herbalism", "Herborismo" },         [185] = { "Cooking", "Culinária" },
     [186] = { "Mining", "Mineração" },             [197] = { "Tailoring", "Alfaiataria" },
     [202] = { "Engineering", "Engenharia" },       [333] = { "Enchanting", "Encantamento" },
     [356] = { "Fishing", "Pesca" },                [393] = { "Skinning", "Esfolamento" },
+    [633] = { "Lockpicking", "Arrombamento" },     [762] = { "Riding", "Montaria" },
 }
 local function PlayerSkills()
     local set, any = {}, false
     if GetProfessions and GetProfessionInfo then
         any = true      -- (a lista vazia também vale: personagem sem profissão)
-        local ok, p1, p2, p3, p4, p5 = pcall(GetProfessions)
-        if ok then
-            for _, idx in pairs({ p1, p2, p3, p4, p5 }) do
-                -- name, icon, rank, maxRank, numSpells, spellOffset, skillLine
-                local ok2, _, _, rank, _, _, _, line = pcall(GetProfessionInfo, idx)
-                if ok2 and line then set[line] = rank or 0 end
+        local res = { pcall(GetProfessions) }
+        if res[1] then
+            for i = 2, #res do
+                local idx = res[i]
+                if type(idx) == "number" then
+                    -- name, icon, rank, maxRank, numSpells, spellOffset, skillLine
+                    local ok2, _, _, rank, _, _, _, line = pcall(GetProfessionInfo, idx)
+                    if ok2 and type(line) == "number" and type(rank) == "number" then
+                        set[line] = rank
+                    end
+                end
             end
         end
     end
-    if GetNumSkillLines and GetSkillLineInfo then
+    local SI = _G.C_SkillInfo or _G.C_SkillLine
+    local num = 0
+    if SI and SI.GetNumSkillLines then
+        num = Safe(SI.GetNumSkillLines) or 0
+        if num > 0 then any = true end
+        if SI.ExpandSkillHeader then
+            for i = 1, num do
+                local d = SI.GetSkillLineInfo and Safe(SI.GetSkillLineInfo, i)
+                if d and d.isHeader and d.isCollapsed then
+                    Safe(SI.ExpandSkillHeader, 0)
+                    num = Safe(SI.GetNumSkillLines) or num
+                    break
+                end
+            end
+        end
+    elseif GetNumSkillLines then
+        num = Safe(GetNumSkillLines) or 0
+        if num > 0 then any = true end
+    end
+    if num > 0 then
         local ranks = {}
-        local okN, num = pcall(GetNumSkillLines)
-        for i = 1, (okN and num or 0) do
-            -- name, isHeader, isExpanded, rank, ...
-            local ok, name, isHeader, _, rank = pcall(GetSkillLineInfo, i)
-            if ok and name and not isHeader then ranks[name:lower()] = rank or 0; any = true end
+        for i = 1, num do
+            local name, isHeader, rank, line
+            if SI and SI.GetSkillLineInfo then
+                local d = Safe(SI.GetSkillLineInfo, i)
+                if d then
+                    name, isHeader, rank = d.name, d.isHeader, d.rank
+                    line = d.skillID or d.skillLineID
+                end
+            elseif GetSkillLineInfo then
+                local nm, hdr, _, rk = Safe(GetSkillLineInfo, i)
+                name, isHeader, rank = nm, hdr, rk
+            end
+            if name and not isHeader then
+                local r = type(rank) == "number" and rank or 0
+                if type(line) == "number" and (set[line] or -1) < r then set[line] = r end
+                ranks[name:lower()] = r
+                any = true
+            end
         end
         for id, list in pairs(SKILL_NAMES) do
             for _, nm in ipairs(list) do
-                local r = ranks[nm:lower()]
-                if r and (set[id] or 0) < r then set[id] = r end
+                local low = nm:lower()
+                local r = ranks[low]
+                if not r then
+                    for k, v in pairs(ranks) do
+                        if k:find(low, 1, true) then r = v; break end
+                    end
+                end
+                if r and (set[id] or -1) < r then set[id] = r end
             end
         end
     end
@@ -282,12 +351,31 @@ function M:GetPlayerProfile()
     }
 end
 
-local holidayCheckedAt, holidayActive = 0, false
-local function HasActiveHoliday()
+local HOLIDAY_KW = {
+    [1]  = { "solstício", "solsticio", "midsummer" },
+    [2]  = { "véu de inverno", "veu de inverno", "winter veil" },
+    [3]  = { "negraluna", "darkmoon" },
+    [4]  = { "festival da lua", "lunar festival" },
+    [5]  = { "amor está no ar", "amor esta no ar", "love is in the air" },
+    [6]  = { "semana das crianças", "semana das criancas", "children's week" },
+    [7]  = { "colheita", "harvest festival" },
+    [8]  = { "noturnália", "noturnalia", "hallow's end" },
+    [9]  = { "pesca", "fishing extravaganza" },
+    [10] = { "ano-novo", "ano novo", "new year", "festival da lua", "lunar festival" },
+    [11] = { "cervafest", "brewfest" },
+    [12] = { "jardinova", "noblegarden", "peregrino", "pilgrim" },
+    [13] = { "ahn'qiraj", "flagelo", "scourge invasion" },
+    [14] = { "chamado às armas", "chamado as armas", "call to arms" },
+}
+local holidayCheckedAt, holidayGroups, holidayAny = 0, {}, false
+local function HasActiveHoliday(group)
     local now = _G.GetTime and _G.GetTime() or 0
-    if holidayCheckedAt > 0 and (now - holidayCheckedAt) < 60 then return holidayActive end
+    local ttl = holidayAny and 60 or 15
+    if holidayCheckedAt > 0 and (now - holidayCheckedAt) < ttl then
+        return group and holidayGroups[group] or false
+    end
     holidayCheckedAt = now
-    holidayActive = false
+    holidayGroups, holidayAny = {}, false
     local cal = _G.C_Calendar
     local dt = _G.C_DateAndTime and _G.C_DateAndTime.GetCurrentCalendarTime and Safe(_G.C_DateAndTime.GetCurrentCalendarTime)
     if cal and cal.GetNumDayEvents and dt and dt.monthDay then
@@ -296,20 +384,75 @@ local function HasActiveHoliday()
         for i = 1, n do
             local ev = cal.GetDayEvent and Safe(cal.GetDayEvent, 0, dt.monthDay, i)
             if ev and (ev.calendarType == "HOLIDAY" or ev.eventType == 0) then
-                holidayActive = true
-                break
+                holidayAny = true
+                local tl = type(ev.title) == "string" and ev.title:lower() or ""
+                if tl ~= "" then
+                    for gid, kws in pairs(HOLIDAY_KW) do
+                        for _, kw in ipairs(kws) do
+                            if tl:find(kw, 1, true) then
+                                holidayGroups[gid] = true
+                                break
+                            end
+                        end
+                    end
+                end
             end
         end
     end
-    return holidayActive
+    return group and holidayGroups[group] or false
+end
+
+local function HasSpecSpell(spellID)
+    if not spellID then return true end
+    local CSB = _G.C_SpellBook
+    if CSB and CSB.IsSpellKnown then return Safe(CSB.IsSpellKnown, spellID) == true end
+    if _G.IsPlayerSpell then return Safe(_G.IsPlayerSpell, spellID) == true end
+    if _G.IsSpellKnown then return Safe(_G.IsSpellKnown, spellID) == true end
+    return true
+end
+
+local function GetRepStanding(factionID)
+    local CR = _G.C_Reputation
+    if CR and CR.GetFactionDataByID then
+        local d = Safe(CR.GetFactionDataByID, factionID)
+        if d and type(d.currentStanding) == "number" then return d.currentStanding end
+        return nil
+    end
+    if _G.GetFactionInfoByID then
+        local _, _, _, _, _, val = Safe(_G.GetFactionInfoByID, factionID)
+        if type(val) == "number" then return val end
+    end
+    return nil
+end
+
+local function HasReputation(q)
+    if q.minRepF then
+        local st = GetRepStanding(q.minRepF)
+        local need = q.minRepV or 0
+        if st == nil then
+            if need > 0 then return false end
+        elseif st < need then
+            return false
+        end
+    end
+    if q.maxRepF then
+        local st = GetRepStanding(q.maxRepF)
+        local cap = q.maxRepV or 0
+        if cap <= 1 then
+            if st == nil or st >= 0 then return false end
+        elseif st ~= nil and st > cap then
+            return false
+        end
+    end
+    return true
 end
 
 function M:IsForPlayer(q, prof)
     if not q then return false end
     prof = prof or self:GetPlayerProfile()
 
-    -- Oculta missões de eventos sazonais / feriados quando não há evento ativo
-    if q.isEvent and not HasActiveHoliday() then return false end
+    -- Oculta missões de eventos sazonais / feriados quando aquele evento não está ativo
+    if q.isEvent and not HasActiveHoliday(q.eventGroup) then return false end
 
     -- Oculta missões exclusivas de Season of Discovery (76000..84999) quando SoD não está ativo
     if q.id >= 76000 and q.id < 85000 then
@@ -332,6 +475,9 @@ function M:IsForPlayer(q, prof)
         local matchHigh = (q.raceHigh > 0 and prof.raceHighBit > 0 and band(q.raceHigh, prof.raceHighBit) ~= 0)
         if not (matchLow or matchHigh) then return false end
     end
+
+    -- Especialização exigida (ex.: Engenharia Gnômica/Goblínica)
+    if q.spec and not HasSpecSpell(q.spec) then return false end
 
     return true
 end
@@ -364,12 +510,20 @@ function M:GetStatus(q, prof, activeSet)
     activeSet = activeSet or GetActiveSet()
     if activeSet[q.id] then return "active" end
 
+    if q.nextChain and not q.repeatable and (IsCompleted(q.nextChain) or activeSet[q.nextChain]) then
+        return "excluded"
+    end
+
     if q.excl then
         for _, exId in ipairs(q.excl) do
             if IsCompleted(exId) or activeSet[exId] then
                 return "excluded"
             end
         end
+    end
+
+    if q.parent and not activeSet[q.parent] then
+        return "locked", "prereq"
     end
 
     prof = prof or self:GetPlayerProfile()
@@ -381,6 +535,10 @@ function M:GetStatus(q, prof, activeSet)
     -- profissão exigida e nível mínimo (ex.: Deschanfradores pede Pesca 30); sem isso o NPC nem oferece
     if q.skill and prof.skills and (prof.skills[q.skill] or -1) < (q.skillMin or 1) then
         return "locked", "skill"
+    end
+
+    if (q.minRepF or q.maxRepF) and not HasReputation(q) then
+        return "locked", "rep"
     end
 
     if q.preAll then
@@ -498,4 +656,27 @@ function M:GetZoneQuests(uiMapID)
     end)
 
     return out, counts
+end
+
+-- Retorna as missões disponíveis cujo iniciador está fisicamente no mapa (sMap == uiMapID),
+-- incluindo missões de outras zonas/masmorras que começam aqui (ex.: em cidades).
+function M:GetMapAvailableQuests(uiMapID)
+    EnsureParsed()
+    local rawList = byStartMap[uiMapID]
+    local out = {}
+    if not rawList then return out end
+
+    local prof = self:GetPlayerProfile()
+    local activeSet = GetActiveSet()
+
+    for _, q in ipairs(rawList) do
+        if not q.noStarter and self:IsForPlayer(q, prof) and self:GetStatus(q, prof, activeSet) == "available" then
+            out[#out + 1] = {
+                quest  = q,
+                title  = self:GetTitle(q),
+                status = "available",
+            }
+        end
+    end
+    return out
 end

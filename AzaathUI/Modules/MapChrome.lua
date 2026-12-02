@@ -497,7 +497,11 @@ local function FillMenu(panel, title, items)
             r:SetPoint("TOPLEFT", panel, "TOPLEFT", 16 + col * 210, -48 - line * 24)
             r:SetWidth(196)
             r.fs:ClearAllPoints()
-            if it.cycle then
+            if it.action then
+                r.box:Hide(); r.mark:Hide(); r.icon:Hide()
+                r.fs:SetPoint("LEFT", 0, 0)
+                r.fs:SetText("|cff5edee6" .. it.label .. "|r")
+            elseif it.cycle then
                 r.box:Hide(); r.mark:Hide(); r.icon:Hide()
                 r.fs:SetPoint("LEFT", 0, 0)
                 r.fs:SetText(it.label .. ": |cffd9b46a" .. it.get() .. "|r")
@@ -516,7 +520,9 @@ local function FillMenu(panel, title, items)
             end
             r.fs:SetTextColor(0.86, 0.86, 0.84)
             r:SetScript("OnClick", function()
-                if it.cycle then it.set() else it.set(not it.get()) end
+                if it.action then it.set()
+                elseif it.cycle then it.set()
+                else it.set(not it.get()) end
                 FillMenu(panel, title, items)
                 api.Redraw()
             end)
@@ -544,6 +550,37 @@ local function MenuItems(which)
               set = function(on)
                   local qn = Azaath:GetModule("QuestNav")
                   if qn and qn.SetMagicPathEnabled then qn:SetMagicPathEnabled(on) end
+              end },
+            { label = "Estilo da rota", cycle = true,
+              get = function()
+                  local qn = Azaath:GetModule("QuestNav")
+                  local st = qn and qn.db and qn.db.routeStyle or "balanced"
+                  return st == "roads" and "Estradas" or st == "fastest" and "Mais curta" or "Equilibrada"
+              end,
+              set = function()
+                  local qn = Azaath:GetModule("QuestNav")
+                  if not (qn and qn.SetRouteStyle) then return end
+                  local st = qn.db and qn.db.routeStyle or "balanced"
+                  qn:SetRouteStyle(st == "balanced" and "roads" or st == "roads" and "fastest" or "balanced")
+              end },
+            { label = "Usar voos na rota",
+              get = function()
+                  local qn = Azaath:GetModule("QuestNav")
+                  return not (qn and qn.db and qn.db.useTaxi == false)
+              end,
+              set = function(on)
+                  local qn = Azaath:GetModule("QuestNav")
+                  if qn and qn.db then qn.db.useTaxi = on; if qn.SetRouteStyle then qn:SetRouteStyle(qn.db.routeStyle) end end
+              end },
+            { label = "Evitar trecho à frente", action = true,
+              set = function()
+                  local qn = Azaath:GetModule("QuestNav")
+                  if qn and qn.AvoidAhead then qn:AvoidAhead() end
+              end },
+            { label = "Limpar trechos evitados", action = true,
+              set = function()
+                  local qn = Azaath:GetModule("QuestNav")
+                  if qn and qn.ClearAvoidSpots then qn:ClearAvoidSpots() end
               end },
             { label = "Grupo", get = function() return db.poiGroup ~= false end, set = function(on) db.poiGroup = on end },
             { label = "Raros", get = function() return db.poiRares ~= false end, set = function(on) db.poiRares = on end },

@@ -1967,7 +1967,7 @@ end
 ---@return number
 function Path.LowerBound(map, from, to, style)
 	---@type SPFNavData?
-	local D = PolestarPathData and PolestarPathData[map]
+	local D = Path.Data and Path.Data[map]
 	-- Unloaded maps need no synchronous addon load just to publish an admissible preview.
 	if not D then
 		return 0
@@ -2054,7 +2054,7 @@ end
 ---@param profile? string
 ---@return string?, string?
 function Path.HubAt(map, x, y, profile)
-	local D = PolestarPathData and PolestarPathData[map]
+	local D = Path.Data and Path.Data[map]
 	profile = Costs.Profile(profile)
 	if not (D and D.hubs and profile and x and y) then
 		return nil
@@ -2142,7 +2142,7 @@ end
 ---@param map number
 ---@return number?
 function Path.AreaFormat(map)
-	local D = PolestarPathData and PolestarPathData[map]
+	local D = Path.Data and Path.Data[map]
 	return D and (D.area ~= nil or (D.packed ~= nil and D.packed.area ~= nil)) and 3 or nil
 end
 
@@ -2151,7 +2151,7 @@ end
 ---@param id number
 ---@return string?
 function Path.AreaName(map, id)
-	local D = PolestarPathData and PolestarPathData[map]
+	local D = Path.Data and Path.Data[map]
 	local name = D and D.areaNames and D.areaNames[id]
 	return name ~= "" and name or nil
 end

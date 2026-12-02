@@ -425,7 +425,7 @@ local function QuestRow(parent, w)
     return r
 end
 
-local REASON = { level = "nível baixo", prereq = "pré-requisito", skill = "profissão" }
+local REASON = { level = "nível baixo", prereq = "pré-requisito", skill = "profissão", rep = "reputação" }
 
 local function RefreshDetail()
     local z = ZoneByID(st.zone)

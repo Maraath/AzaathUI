@@ -3932,8 +3932,8 @@ n1148	Nerrist	1434	32.6	29.2	0
 n1286	Edna Mullby	1453	64.6	71.3	0	Edna Malheiros
 n1250	Drake Lindgren	1429	83.2	66.6	0	Draco Lindgren
 n1347	Alexandra Bolero	1453	53.2	81.7	0	
-n1454	Jennabink Powerseam	1437	8.1	55.8	0	Jennabink Coseajato
-n1474	Rann Flamespinner	1432	35.9	45.9	0	Rann Rodachama
+n1454	Jennabink Powerseam	1437	8.1	56	0	Jennabink Coseajato
+n1474	Rann Flamespinner	1432	36	45.9	0	Rann Rodachama
 n3166	Cutac	1411	53.1	40.9	0	
 n3522	Constance Brisboise	1420	52.6	55.8	0	Constância Brígida
 n5813	[UNUSED] Shikar	0	0	0	0	
@@ -5757,7 +5757,7 @@ n5274	Ironfur Patriarch	1444	49.8	28.5	0	Patriarca Veloférreo
 n5272	Grizzled Ironfur Bear	1444	69.8	61.1	0	Urso Veloférreo Cinzento
 n5268	Ironfur Bear	1441	8	7.6	0	Urso Veloférreo
 n5264	Groddoc Chestpounder	0	0	0	0	Batepeito Groddoc
-n1672	Lohgan Eva	1431	75.7	44.6	0	Lório Veloso
+n1672	Lohgan Eva	1431	75.6	44.6	0	Lório Veloso
 n4189	Valdaron	1439	38.2	40.6	0	
 n4168	Elynna	1438	30.6	51.4	0	
 n5944	Yonada	1413	45	59.3	0	
@@ -19917,14 +19917,14 @@ Azaath.ItemDropsRaw = [[
 22002	3	0	65	4	2	6	8	Cinto do Manto Negro	str10 agi17 sta13 armor102	q:8935,q:8941	Darkmantle Belt	
 22003	4	0	60	4	2	8	8	Botas do Manto Negro	agi24 sta10 armor127	q:8956,q:9020	Darkmantle Boots	
 22004	3	0	65	4	2	9	8	Braçadeiras do Manto Negro	str7 agi15 sta7 armor79	q:8910,q:8917	Darkmantle Bracers	
-22005	4	0	60	4	2	1	8	Casquete do Manto Negro	str13 agi26 sta18 armor150 crit1 spellCrit1	q:9010,q:9004	Darkmantle Cap	
+22005	4	0	60	4	2	1	8	Casquete do Manto Negro	str13 agi26 sta18 armor150 crit1 spellCrit1	q:9004,q:9010	Darkmantle Cap	
 22006	4	0	55	4	2	10	8	Luvas do Manto Negro	str12 agi22 sta9 armor108	q:8935,q:8941	Darkmantle Gloves	
 22007	3	0	66	4	2	7	8	Calças do Manto Negro	str15 agi25 sta15 armor160	q:8956,q:9020	Darkmantle Pants	
 22008	3	0	65	4	2	3	8	Espaldares do Manto Negro	agi24 sta10 armor136	q:8956,q:9020	Darkmantle Spaulders	
-22009	4	0	60	4	2	5	8	Túnica do Manto Negro	agi31 sta15 armor185 hit2 spellHit2	q:9010,q:9004	Darkmantle Tunic	
+22009	4	0	60	4	2	5	8	Túnica do Manto Negro	agi31 sta15 armor185 hit2 spellHit2	q:9004,q:9010	Darkmantle Tunic	
 22010	3	0	65	4	3	6	8	Cinto do Senhor das Feras	agi16 sta16 int10 armor214	q:8931,q:8938	Beastmaster's Belt	
 22011	3	0	65	4	3	9	8	Braceletes do Senhor das Feras	agi16 sta7 int5 armor167	q:8906,q:8914	Beastmaster's Bindings	
-22013	4	0	60	4	3	1	8	Casquete do Senhor das Feras	agi22 sta21 int12 armor314 hit1 spellHit1	q:9008,q:9000	Beastmaster's Cap	
+22013	4	0	60	4	3	1	8	Casquete do Senhor das Feras	agi22 sta21 int12 armor314 hit1 spellHit1	q:9000,q:9008	Beastmaster's Cap	
 22014	1	0	1	12	0	0	1	Braseiro Santificado		n10856:v,n10857:v,n11536:v	Hallowed Brazier	
 22015	4	0	55	4	3	10	8	Luvas do Senhor das Feras	agi14 sta12 int10 armor223	q:8931,q:8938	Beastmaster's Gloves	
 22016	3	0	65	4	3	3	8	Dragonas do Senhor das Feras	agi12 sta18 int10 armor286	q:8952,q:9017	Beastmaster's Mantle	
@@ -19932,7 +19932,7 @@ Azaath.ItemDropsRaw = [[
 22046	1	0	1	12	0	0	2	Parte Direita do Amuleto do Lorde Valthalak		n16080:100,n16097:100,n16101:100,n16102:100,n16118:100	Right Piece of Lord Valthalak's Amulet	
 22047	1	0	1	12	0	0	2	Parte Superior do Amuleto do Lorde Valthalak		n16059:100	Top Piece of Lord Valthalak's Amulet	
 22057	1	0	1	12	0	0	8	Braseiro de Invocação		q:8996	Brazier of Invocation	
-22060	4	0	60	4	3	5	8	Túnica do Senhor das Feras	agi25 sta16 int13 armor387 crit1 spellCrit1	q:9008,q:9000	Beastmaster's Tunic	
+22060	4	0	60	4	3	5	8	Túnica do Senhor das Feras	agi25 sta16 int13 armor387 crit1 spellCrit1	q:9000,q:9008	Beastmaster's Tunic	
 22061	4	0	60	4	3	8	8	Botas do Senhor das Feras	agi24 sta9 armor266	q:8952,q:9017	Beastmaster's Boots	
 22062	3	0	65	4	1	6	8	Cinto do Feiticeiro	sta12 int14 spi7 armor52 sp14 heal14	q:8932,q:8939	Sorcerer's Belt	
 22063	3	0	65	4	1	9	8	Braçadeiras do Feiticeiro	sta8 int12 spi5 armor40 sp8 heal8	q:8907,q:8915	Sorcerer's Bindings	

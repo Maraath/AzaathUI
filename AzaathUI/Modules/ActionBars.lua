@@ -2107,7 +2107,14 @@ local function MainTick(self, elapsed)
         local b = buttons[i]
         local a = b.action
         if a and HasAction(a) then
-            local out = ActionHasRange(a) and IsActionInRange(a) == 0 or nil
+            local hasR = ActionHasRange(a)
+            local out
+            if hasR and not Azaath.IsSecret(hasR) then
+                local r = IsActionInRange(a)
+                if r ~= nil and not Azaath.IsSecret(r) and (r == 0 or r == false) then
+                    out = true
+                end
+            end
             if out ~= b.outOfRange then
                 b.outOfRange = out
                 UpdateUsable(b)

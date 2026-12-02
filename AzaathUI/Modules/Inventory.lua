@@ -149,7 +149,7 @@ local headers = {}     -- pool de títulos de seção
 local filter = ""
 local dirty = true
 local docked, dockHeight = false, nil -- encaixado ao lado do personagem (ver M:Reposition)
-local UpdateViewTabs, AnyBagOpen, ReattachHovered
+local UpdateViewTabs, AnyBagOpen, ReattachHovered, Rebuild
 
 -- Cliente moderno: usar/vender item da bolsa é ação PROTEGIDA (chamar
 -- C_Container.UseContainerItem do addon gera "ação bloqueada"). Um único
@@ -159,6 +159,38 @@ local UpdateViewTabs, AnyBagOpen, ReattachHovered
 -- proteção (Show/Hide/SetPoint livres). Na 3.3.5 a chamada direta funciona.
 local USE_SECURE = false
 local secureUse
+local toggleButton, bindOwner, lastBindingSig, combatDirty
+
+local TOGGLE_SNIPPET = [[
+    local f = self:GetFrameRef("inv")
+    if not f or not PlayerInCombat() then return end
+    if f:IsShown() then f:Hide() else f:Show() end
+]]
+
+local function SetEscCloses(enabled)
+    for i = #UISpecialFrames, 1, -1 do
+        if UISpecialFrames[i] == "AzaathUIInventory" then table.remove(UISpecialFrames, i) end
+    end
+    if enabled then tinsert(UISpecialFrames, "AzaathUIInventory") end
+end
+
+local function UpdateCombatBinding()
+    if not (bindOwner and USE_SECURE and M.db and M.db.combatUse) then return end
+    local keys, sig = {}, ""
+    for _, cmd in ipairs({ "TOGGLEBACKPACK", "OPENALLBAGS" }) do
+        local k1, k2 = GetBindingKey(cmd)
+        if k1 and k1 ~= "" then keys[#keys + 1] = k1; sig = sig .. k1 .. "," end
+        if k2 and k2 ~= "" then keys[#keys + 1] = k2; sig = sig .. k2 .. "," end
+    end
+    if sig == lastBindingSig then return end
+    Azaath:RunOutOfCombat(function()
+        lastBindingSig = sig
+        ClearOverrideBindings(bindOwner)
+        for _, key in ipairs(keys) do
+            SetOverrideBindingClick(bindOwner, false, key, "AzaathUIInventoryToggle", "LeftButton")
+        end
+    end)
+end
 
 local function IsAuctionOpen()
     return (_G.AuctionHouseFrame and _G.AuctionHouseFrame:IsShown())
@@ -634,6 +666,53 @@ ReattachHovered = function()
     end
 end
 
+-------------------------------------------------------------------------------
+-- "Usar itens da mochila em combate" (inventory.combatUse)
+-------------------------------------------------------------------------------
+-- O secureUse é um botão só, preso ao UIParent por posição absoluta: em combate
+-- ele não pode ser reposicionado e por isso o clique direito na mochila avisava
+-- "use o item pela barra de ações". Com a opção ligada, cada espaço ganha um
+-- botão seguro FIXO (filho do próprio espaço, com a macro "/use bolsa espaço"
+-- já gravada) que o gerenciador de estado seguro do cliente mostra só em
+-- combate. Fora de combate ele fica oculto e tudo continua como antes.
+function M.CreateCombatUse(b)
+    local inv = Azaath.db and Azaath.db.inventory
+    if not (USE_SECURE and inv and inv.combatUse) then return end
+    if b.azCombatUse or not _G.RegisterStateDriver then return end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
+    local o = CreateFrame("Button", nil, b, "SecureActionButtonTemplate")
+    o:SetAllPoints(b)
+    o:SetFrameLevel(b:GetFrameLevel() + 6)
+    o:SetAttribute("useOnKeyDown", false)
+    o:SetAttribute("type2", "macro")
+    o:SetAttribute("macrotext2", format("/use %d %d", b.bag, b.slot))
+    o:RegisterForClicks("AnyUp")
+    o:RegisterForDrag("LeftButton")
+    o:SetScript("OnEnter", function(self)
+        if b.LockHighlight then b:LockHighlight() end
+        ShowItemTooltip(self, b.bag, b.slot)
+    end)
+    o:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        if b.UnlockHighlight then b:UnlockHighlight() end
+        if not (SpellIsTargeting and SpellIsTargeting()) then ResetCursor() end
+    end)
+    o:SetScript("PostClick", function(self, button, down)
+        if down or button ~= "LeftButton" then return end
+        ItemLeftClick(b) -- esquerdo (link, dividir, arrastar) segue o botão normal
+    end)
+    o:SetScript("OnDragStart", function()
+        if PickupContainerItem then PickupContainerItem(b.bag, b.slot) end
+    end)
+    o:SetScript("OnReceiveDrag", function()
+        if PickupContainerItem then PickupContainerItem(b.bag, b.slot) end
+    end)
+    o:Hide()
+    if pcall(_G.RegisterStateDriver, o, "visibility", "[combat] show; hide") then
+        b.azCombatUse = o
+    end
+end
+
 local function GetButton(bag, slot)
     buttons[bag] = buttons[bag] or {}
     local b = buttons[bag][slot]
@@ -650,6 +729,9 @@ local function GetButton(bag, slot)
             ShowItemTooltip(self, self.bag, self.slot)
             -- cliente moderno: o botão seguro assume este espaço (usar/vender)
             if USE_SECURE then AttachSecure(self, "item") end
+            -- espaço criado em combate ganha o botão fixo na próxima vez que o
+            -- mouse passar por ele fora de combate
+            if not self.azCombatUse then M.CreateCombatUse(self) end
         end)
         b:SetScript("OnLeave", function()
             GameTooltip:Hide()
@@ -690,9 +772,31 @@ local function GetButton(bag, slot)
             end
         end
         StyleItemButton(b)
+        M.CreateCombatUse(b)
         buttons[bag][slot] = b
     end
     return b
+end
+
+-- Pré-cria os botões de uso em combate fora de combate para que todos os espaços
+-- já estejam prontos mesmo se o jogador nunca tiver aberto a mochila antes.
+local function EnsureCombatUseButtons()
+    if not (USE_SECURE and M.db and M.db.combatUse) then return end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
+    for bag = FIRST_BAG, LAST_BAG do
+        local n = GetContainerNumSlots(bag) or 0
+        for slot = 1, n do
+            local b = GetButton(bag, slot)
+            if b and not b.azCombatUse then
+                M.CreateCombatUse(b)
+            end
+        end
+    end
+    if frame and not frame.azInitialLayout then
+        frame.azInitialLayout = true
+        M:Reposition()
+        Rebuild()
+    end
 end
 
 local function UpdateCooldown(b, bag, slot)
@@ -708,6 +812,46 @@ local function UpdateCooldown(b, bag, slot)
         cd:Show()
     else
         cd:Hide()
+    end
+end
+
+-- Em combate, atualiza apenas ícones/quantidades/recargas sem mover nem ocultar botões.
+local function UpdateCombatSlots()
+    for bag = FIRST_BAG, LAST_BAG do
+        local list = buttons[bag]
+        if list then
+            for slot, b in pairs(list) do
+                if b:IsShown() then
+                    local tex, count, locked = GetContainerItemInfo(bag, slot)
+                    if tex then
+                        if b.icon then
+                            b.icon:SetTexture(tex)
+                            b.icon:SetDesaturated(locked and true or false)
+                            b.icon:Show()
+                        end
+                        if b.Count then
+                            local cnt = SafeNumber(count, 0)
+                            if cnt > 1 then
+                                b.Count:SetText(cnt)
+                                b.Count:Show()
+                            else
+                                b.Count:Hide()
+                            end
+                        end
+                        UpdateCooldown(b, bag, slot)
+                    else
+                        if b.icon then b.icon:SetTexture(nil); b.icon:Hide() end
+                        if b.Count then b.Count:Hide() end
+                        local cd = b.Cooldown or _G[b:GetName() .. "Cooldown"]
+                        if cd then cd:Hide() end
+                        b.azDur:Hide()
+                        b.azBadge:Hide()
+                        b.azQuestBang:Hide()
+                        b.azLevel:SetText("")
+                    end
+                end
+            end
+        end
     end
 end
 
@@ -1225,7 +1369,7 @@ local function GetBagDisplayName(bag)
     return format("Bolsa %d", bag)
 end
 
-local function Rebuild()
+Rebuild = function()
     dirty = false
     local IBar = Azaath.InventoryBags
     local function BagVisible(bag) return not IBar or IBar.Visible(bag) end
@@ -1818,7 +1962,7 @@ local function Build()
     frame:SetWidth(ColumnWidth() * 2 + COL_GAP + PAD * 2)
     frame:SetHeight(400)
     frame:Hide()
-    tinsert(UISpecialFrames, "AzaathUIInventory")
+    SetEscCloses(true)
 
     BuildPanelTextures()
 
@@ -2320,6 +2464,14 @@ local function Build()
 
     frame:SetScript("OnShow", function()
         RefreshMiniRadial()
+        if InCombatLockdown() and USE_SECURE and M.db.combatUse then
+            if dirty then
+                dirty = false
+                combatDirty = true
+                UpdateCombatSlots()
+            end
+            return
+        end
         -- abre o personagem junto (exceto quando o jogo abriu as bolsas num vendedor etc.)
         local charMod = GetCharacter()
         if M.db.unified ~= false and charMod and not charMod.frame:IsShown()
@@ -2338,6 +2490,7 @@ local function Build()
             dirty = true
         end
         DetachSecure()
+        if InCombatLockdown() and USE_SECURE and M.db.combatUse then return end
         if M.db.unified ~= false then
             local charMod = GetCharacter()
             if charMod and charMod.frame:IsShown() then
@@ -2375,14 +2528,31 @@ local function Build()
         self.elapsed = (self.elapsed or 0) + elapsed
         if self.elapsed < THROTTLE then return end
         self.elapsed = 0
+        if InCombatLockdown() and USE_SECURE and M.db.combatUse then
+            dirty = false
+            combatDirty = true
+            UpdateCombatSlots()
+            return
+        end
         Rebuild()
     end)
+
+    if USE_SECURE and M.db and M.db.combatUse and not toggleButton then
+        toggleButton = CreateFrame("Button", "AzaathUIInventoryToggle", UIParent, "SecureHandlerClickTemplate")
+        toggleButton:SetFrameRef("inv", frame)
+        toggleButton:SetAttribute("_onclick", TOGGLE_SNIPPET)
+        toggleButton:RegisterForClicks("AnyUp")
+        toggleButton:SetScript("PostClick", function()
+            if not InCombatLockdown() then M:Toggle() end
+        end)
+        bindOwner = CreateFrame("Frame")
+    end
 end
 
 -- Encaixa à direita do personagem (tela de personagem aberta) ou volta para a
 -- posição salva/padrão. Também refaz o layout, pois a altura muda.
 function M:Reposition()
-    if not frame then return end
+    if not frame or (InCombatLockdown() and USE_SECURE and M.db.combatUse) then return end
     frame:ClearAllPoints()
     if IsMerchantActive() then
         docked, dockHeight = false, nil
@@ -2472,6 +2642,7 @@ end
 
 local function Sync()
     if frame and frame.azClosing then return end
+    if InCombatLockdown() and USE_SECURE and M.db.combatUse then return end
     if AnyBagOpen() then
         if not frame:IsShown() then frame:Show() end
     elseif frame:IsShown() then
@@ -2539,6 +2710,7 @@ function M:IsOpen()
 end
 
 function M:Toggle()
+    if InCombatLockdown() and USE_SECURE and M.db.combatUse then return end
     local charMod = (M.db.unified ~= false) and GetCharacter()
     local charShown = charMod and charMod.frame:IsShown()
     local invShown = frame and frame:IsShown()
@@ -2551,7 +2723,7 @@ function M:Toggle()
 end
 
 function M:Open(fromChar)
-    if not frame then return end
+    if not frame or (InCombatLockdown() and USE_SECURE and M.db.combatUse) then return end
     if not frame:IsShown() then
         if not AnyBagOpen() then
             if _G.OpenAllBags then
@@ -2572,7 +2744,7 @@ function M:Open(fromChar)
 end
 
 function M:Close(fromChar)
-    if not frame then return end
+    if not frame or (InCombatLockdown() and USE_SECURE and M.db.combatUse) then return end
     if frame:IsShown() then
         frame:Hide() -- o OnHide fecha as bolsas da Blizzard e o personagem
     end
@@ -2615,11 +2787,32 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         -- PLAYER_REGEN_DISABLED chega antes do bloqueio de combate: última
         -- chance de esconder o botão seguro
         DetachSecure()
-        if frame and frame:IsShown() then
+        if event == "PLAYER_REGEN_DISABLED" and USE_SECURE and M.db.combatUse then
+            SetEscCloses(false)
+        elseif frame and frame:IsShown() then
             M:Close()
         end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        SetEscCloses(true)
+        EnsureCombatUseButtons()
+        if combatDirty then
+            combatDirty = false
+            dirty = true
+            if frame and frame:IsShown() then Rebuild() end
+        end
+        if frame and not frame:IsShown() and AnyBagOpen() then
+            if _G.CloseAllBags then _G.CloseAllBags() end
+        end
+    elseif event == "UPDATE_BINDINGS" then
+        UpdateCombatBinding()
     else
         dirty = true -- BAG_UPDATE, PLAYER_ENTERING_WORLD, UPDATE_INVENTORY_DURABILITY
+        if event == "PLAYER_ENTERING_WORLD" then
+            UpdateCombatBinding()
+            EnsureCombatUseButtons()
+        elseif event == "BAG_UPDATE" then
+            EnsureCombatUseButtons()
+        end
     end
 end)
 
@@ -2645,6 +2838,7 @@ function M:OnEnable()
     BuildClassMap()
     if USE_SECURE then CreateSecureUse() end
     Build()
+    UpdateCombatBinding()
 
     if ContainerFrame_GenerateFrame then
         hooksecurefunc("ContainerFrame_GenerateFrame", OnGenerateFrame)
@@ -2679,7 +2873,7 @@ function M:OnEnable()
 
     for _, e in ipairs({ "BAG_UPDATE", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY",
                          "PLAYER_ENTERING_WORLD", "UPDATE_INVENTORY_DURABILITY", "QUEST_ACCEPTED", "QUEST_REMOVED",
-                         "PLAYER_STARTED_MOVING", "PLAYER_REGEN_DISABLED" }) do
+                         "PLAYER_STARTED_MOVING", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS" }) do
         Azaath.SafeRegister(events, e)
     end
 end

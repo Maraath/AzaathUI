@@ -1,0 +1,3 @@
+# Arquivos de malha de navegação carregam bytes zlib crus em strings Lua; nunca converter LF/CRLF.
+AzaathUI_Nav_EK/*.lua -text
+AzaathUI_Nav_Kalimdor/*.lua -text

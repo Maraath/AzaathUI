@@ -4,10 +4,13 @@ Interface completa de RPG de ação para **WoW Forever** (conteúdo WotLK sobre 
 
 ## Instalação
 
-Copie as três pastas para `World of Warcraft\_classic_\Interface\AddOns\` (ou a pasta AddOns do seu cliente Forever):
+Baixe o pacote completo pela aba **Releases** (ou pelo **CurseForge**) — evite baixar pelo botão *"Code → Download ZIP"*, ou lembre-se de copiar **as três pastas de dentro** para `Interface\AddOns\`:
 
 - `AzaathUI` (addon principal)
-- `AzaathUI_Nav_EK` e `AzaathUI_Nav_Kalimdor` (dados de rota do caminho mágico, opcionais)
+- `AzaathUI_Nav_EK` (malha de navegação de Reinos do Leste — necessária para o caminho mágico)
+- `AzaathUI_Nav_Kalimdor` (malha de navegação de Kalimdor — necessária para o caminho mágico)
+
+Certifique-se de que os três addons estão marcados como habilitados na tela de AddOns do personagem.
 
 ## Estrutura
 

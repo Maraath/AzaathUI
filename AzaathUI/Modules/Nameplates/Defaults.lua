@@ -71,7 +71,7 @@ local function UnitDefaults(o)
             color = { 1, 1, 1, 1 }, useClassColor = true, hideWhileCasting = true, maxWidth = 0,
             anchor = { side = 4, x = 0, y = -3 },
         },
-        raidMark    = { enabled = true, size = 20, scale = 1.2, anchor = { side = 8, x = 0, y = 16 } },
+        raidMark    = { enabled = true, size = 20, scale = 1.2, anchor = { side = 8, x = 0, y = 58 } },
         eliteIcon   = { enabled = true, size = 16, showRare = true, flip = false, anchor = { side = 2, x = -2, y = 0 } },
         factionIcon = { enabled = false, size = 18, style = "az", anchor = { side = 2, x = -2, y = 0 } },
         classIcon   = {
@@ -530,7 +530,7 @@ NP.DEFAULTS = {
             color = { 1, 0.55, 0.08, 1 },
         },
         hover         = { enabled = true, alpha = 0.14, nameOnly = false },
-        raidMark      = { enabled = true, size = 20, scale = 1.2, anchor = { side = 8, x = 0, y = 16 } },
+        raidMark      = { enabled = true, size = 20, scale = 1.2, anchor = { side = 8, x = 0, y = 58 } },
         quest         = { enabled = true, byType = true, size = 16, anchor = { side = 2, x = -2, y = 0 } },
         questText     = { enabled = true, font = "Noto Sans SemiBold", size = 10, outline = "OUTLINE", shadow = true, color = { 1, 0.72, 0.15, 1 }, anchor = { side = 4, x = 0, y = -2 } },
         idleIcon      = { enabled = false, instancesOnly = true, size = 16, anchor = { side = 6, x = 2, y = 0 } },
@@ -628,6 +628,24 @@ function NP.InitDatabase()
             InitCompanionPref(prof)
             local hadEmbers = prof.indicators and prof.indicators.targetEmbers ~= nil
             FillMissing(prof, NP.DEFAULTS)
+            -- Marcador de raide: o padrão antigo (y 16) caía em cima dos debuffs
+            -- (18..36) e dos buffs (38..56); sobe para o topo dessa pilha.
+            if not prof._v10RaidMarkTop then
+                prof._v10RaidMarkTop = true
+                local function LiftRaidMark(rm)
+                    local a = type(rm) == "table" and rm.anchor
+                    if type(a) == "table" and a.side == 8 and (tonumber(a.x) or 0) == 0
+                        and (tonumber(a.y) or 0) == 16 then
+                        a.y = 58
+                    end
+                end
+                if type(prof.indicators) == "table" then LiftRaidMark(prof.indicators.raidMark) end
+                if type(prof.units) == "table" then
+                    for _, u in pairs(prof.units) do
+                        if type(u) == "table" then LiftRaidMark(u.raidMark) end
+                    end
+                end
+            end
             if not prof._v8TargetEmbersInit then
                 prof._v8TargetEmbersInit = true
                 if not hadEmbers and prof.indicators and prof.indicators.targetEmbers
@@ -766,6 +784,20 @@ function NP.InitDatabase()
         local on = (not npCfg) or (npCfg.comboPoints ~= false)
         if NP.db.classResources then NP.db.classResources.enabled = on end
         NP.ApplyBarStylePreset(NP.db.style and NP.db.style.barStyle or "azaath_ink", true)
+    end
+    -- Corrige perfis que ficaram com a conjuração mais larga que a placa: as
+    -- predefinições antigas trocavam só a largura da vida (114/92 px) e a barra
+    -- de cast continuava nos 164 px do padrão Moderno. Só age quando a
+    -- diferença é a assinatura do defeito, para não mexer em ajuste manual.
+    if not NP.db._v9CastWidthFit then
+        NP.db._v9CastWidthFit = true
+        local st = NP.db.style and NP.db.style.barStyle
+        local en = NP.db.units and NP.db.units.enemynpc
+        if st and st ~= "modern" and en and type(en.healthWidth) == "number"
+            and type(en.castWidth) == "number"
+            and (en.castWidth == 164 or en.castWidth > en.healthWidth + 45) then
+            en.castWidth = en.healthWidth + 4
+        end
     end
 
     NP.InvalidateUnitProfiles()
@@ -945,6 +977,12 @@ function NP.ApplyBarStylePreset(styleKey, silent)
             cr.colors.comboPointsDruid = { 1, 0.48, 0.14, 1 }
         end
     end
+    -- A conjuração acompanha a largura da placa: as skins estreitam a vida
+    -- (114/92 px) e, sem isso, a barra de cast continuava com os 164 px do
+    -- padrão Moderno, ficando mais larga que a própria placa.
+    local hw = en.healthWidth
+    if type(hw) ~= "number" or hw <= 0 then hw = 160 end
+    en.castWidth = hw + 4
     NP.InvalidateUnitProfiles()
     if not silent and NP.RefreshAll then
         NP.RefreshAll()

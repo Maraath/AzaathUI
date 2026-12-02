@@ -266,13 +266,13 @@ Azaath.defaults = {
 
     party = {
         enabled    = true,
-        width      = 150,
-        barHeight  = 5,
+        width      = 190,   -- desenho clean (01/12/2026): nível, vida e recurso
+        barHeight  = 9,     -- barra de vida fina
         spacing    = 40,    -- distância vertical entre membros
         scale      = 1,
         offsetX    = 16,    -- a partir do canto superior esquerdo
         offsetY    = -140,
-        classColor = false, -- barra de vida na cor da classe (padrão: azul Azaath)
+        classColor = true,  -- barra de vida na cor da classe
         showInRaid = false, -- em raide os quadros de grupo somem
     },
 
@@ -281,6 +281,8 @@ Azaath.defaults = {
         worldMarker = true, -- marcador 3D no estilo Azaath com distância e Dentro/Fora/Acima
         compassPin  = true, -- pino da missão em foco na bússola
         magicPath   = true, -- caminho mágico (rota caminhável contornando obstáculos)
+        routeStyle  = "balanced", -- "roads" | "balanced" | "fastest"
+        useTaxi     = true, -- combina Mestre de Voo e barco/zepelim em rotas longas
     },
 
     questroute = {
@@ -352,6 +354,7 @@ Azaath.defaults = {
         collapsed     = {},    -- seções recolhidas pela seta do título
         maxHeight     = 600,   -- acima disso, rola com a roda do mouse
         showItemLevel = true,  -- nível do item no canto (armas e equipamentos)
+        combatUse     = true,  -- usar item da mochila no clique direito em combate (botão seguro fixo por espaço)
         unified       = true,  -- abre junto com o personagem (estilo Azaath)
         openMode      = "camera", -- "camera" (personagem no mundo), "panel" (painel Equipado ao lado) ou "bags"
         equipHidden   = false, -- painel Equipado recolhido pela aba ao lado da mochila (fica salvo)
@@ -769,10 +772,13 @@ local ACCENT_UPPER = {
     ["í"] = "Í", ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ü"] = "Ü", ["ç"] = "Ç",
 }
 function Azaath.Upper(text)
-    return ((text or ""):upper():gsub("\195[\160-\191]", ACCENT_UPPER))
+    if text == nil then return "" end
+    if type(text) ~= "string" or Azaath.IsSecret(text) then return "" end
+    return (text:upper():gsub("\195[\160-\191]", ACCENT_UPPER))
 end
 
 function Azaath.Tracked(text)
+    if type(text) ~= "string" or Azaath.IsSecret(text) then return "" end
     text = Azaath.Upper(text)
     local out = {}
     for word in text:gmatch("%S+") do
@@ -959,13 +965,170 @@ function Azaath.LogError(msg)
     while #log > 60 do table.remove(log, 1) end
 end
 
+--------------------------------------------------------------------------------
+-- Censo de erros de Lua (de qualquer addon)
+--------------------------------------------------------------------------------
+-- O cliente esconde os erros por padrão. Quando eles se repetem, aparece o aviso
+-- "Há muitos erros relacionados aos seus AddOns". Aqui todo erro não tratado é
+-- contado por addon e por mensagem normalizada, com a pilha da primeira ocorrência
+-- (só as linhas de arquivos de addon; os quadros deste censo ficam de fora):
+--   /azaath erros [tudo]   resumo no chat (tudo = com pilha)
+--   /azaath erros copiar   abre o texto num EditBox (Ctrl+C para copiar)
+--   /azaath erros on|off   liga/desliga a exibição de erros do próprio jogo
+--   /azaath erros limpar   zera o censo
+-- A sessão fica em AzaathUIDB.errors; a anterior, em AzaathUIDB.errorsLast.
+local ERR_MAX      = 25 -- assinaturas distintas guardadas
+local ERR_STACK    = 6  -- linhas de pilha por assinatura
+local ERR_WARN_AT  = 25 -- repetições de um mesmo erro antes do aviso no chat
+local ERR_WARN_MAX = 3  -- avisos no chat por sessão
+
+local errStats = { total = 0, list = {}, warned = 0 } -- errStats.list vai para o SavedVariables
+local errByKey = {}
+local errSkip = {} -- funções do próprio censo (para não entrarem na pilha)
+
+-- Números e endereços variáveis não podem separar ocorrências do mesmo erro.
+local function ErrKey(msg)
+    local s = msg:gsub("0x%x+", "0x?"):gsub("%d+", "n")
+    return s:sub(1, 160)
+end
+
+-- Pilha a partir do erro (o tratador e o censo ficam de fora), só com arquivos de addon.
+local function ErrTrace()
+    local out, n, level = {}, 0, 2
+    while n < ERR_STACK do
+        local info = debug.getinfo(level, "Slnf")
+        if not info then break end
+        level = level + 1
+        if info.what ~= "C" and info.func and not errSkip[info.func] then
+            local src = info.source or info.short_src or ""
+            if src:find("AddOns", 1, true) then
+                src = src:gsub("^.*[\\/]AddOns[\\/]", "")
+                n = n + 1
+                out[n] = ("%s:%d%s"):format(src, info.currentline or 0,
+                    info.name and ("  (" .. info.name .. ")") or "")
+            end
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+local function ErrWarn(e)
+    if errStats.warned >= ERR_WARN_MAX then return end
+    errStats.warned = errStats.warned + 1
+    local text = ("|cffff8080%d erros de Lua|r de %s: "):format(e.count, e.addon) .. tostring(e.msg)
+    local function show()
+        Azaath:Print(text .. "  (|cffe3c78b/azaath erros|r para o relatório)")
+    end
+    if _G.C_Timer and _G.C_Timer.After then pcall(_G.C_Timer.After, 0, show) else pcall(show) end
+end
+
+local function ErrRecord(msg)
+    local raw = tostring(msg or "?")
+    errStats.total = errStats.total + 1
+    local e = errByKey[ErrKey(raw)]
+    if e then
+        e.count = e.count + 1
+        e.last = time()
+        if e.count == ERR_WARN_AT then pcall(ErrWarn, e) end
+        return
+    end
+    if #errStats.list >= ERR_MAX then return end
+    local ok, trace = pcall(ErrTrace)
+    trace = ok and type(trace) == "string" and trace or ""
+    e = {
+        addon = trace:match("^([^\\/\n]+)") or "?",
+        msg   = (raw:gsub("Interface[\\/]AddOns[\\/]", "")):sub(1, 220),
+        count = 1,
+        first = time(),
+        last  = time(),
+        stack = trace,
+    }
+    errStats.list[#errStats.list + 1] = e
+    errByKey[ErrKey(raw)] = e
+end
+
+-- Texto puro (uma linha por item), usado no chat e na caixa de copiar.
+local function ErrReport(detail)
+    local lines = { ("AzaathUI: %d erro(s) de Lua nesta sessão, em %d tipo(s)%s"):format(
+        errStats.total, #errStats.list, errStats.started and (" (desde " .. errStats.started .. ")") or "") }
+    local list = {}
+    for i = 1, #errStats.list do list[i] = errStats.list[i] end
+    table.sort(list, function(a, b) return (a.count or 0) > (b.count or 0) end)
+    for _, e in ipairs(list) do
+        lines[#lines + 1] = ("%dx [%s] %s"):format(e.count or 0, e.addon or "?", e.msg or "?")
+        if detail and e.stack and e.stack ~= "" then
+            for line in e.stack:gmatch("[^\n]+") do lines[#lines + 1] = "    " .. line end
+        end
+    end
+    local log = Azaath.db and Azaath.db.errorLog
+    if type(log) == "table" and #log > 0 then
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = "Erros tratados pelo addon (AzaathUIDB.errorLog, últimos " .. #log .. "):"
+        for i = math.max(1, #log - 9), #log do lines[#lines + 1] = "    " .. tostring(log[i]) end
+    end
+    if errStats.total == 0 then lines[#lines + 1] = "Nenhum erro de Lua desde o login. Bom sinal." end
+    return table.concat(lines, "\n")
+end
+
+-- Janela só para copiar o relatório (EditBox: Ctrl+C).
+local function ErrCopyBox(text)
+    local f = Azaath.errReportBox
+    if not f then
+        f = CreateFrame("Frame", "AzaathUIErrorReport", UIParent)
+        f:SetSize(640, 440)
+        f:SetPoint("CENTER")
+        f:SetFrameStrata("DIALOG")
+        f:SetClampedToScreen(true)
+        f:EnableMouse(true)
+        f:SetMovable(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        Azaath.SetBackdrop(f, {
+            bgFile = Azaath.media.blank, edgeFile = Azaath.media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        f:SetBackdropColor(0.04, 0.04, 0.05, 0.97)
+        f:SetBackdropBorderColor(0.89, 0.78, 0.55, 0.65)
+
+        local title = f:CreateFontString(nil, "OVERLAY")
+        title:SetFont(Azaath.media.fontTitleB, 13, "")
+        title:SetTextColor(0.89, 0.78, 0.55)
+        title:SetPoint("TOPLEFT", 14, -10)
+        title:SetText("AzaathUI — relatório de erros (Ctrl+C copia)")
+
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", 2, 2)
+
+        local eb = CreateFrame("EditBox", nil, f)
+        eb:SetMultiLine(true)
+        eb:SetAutoFocus(false)
+        eb:SetMaxLetters(0)
+        eb:SetFont(Azaath.media.font, 11, "")
+        eb:SetPoint("TOPLEFT", 14, -36)
+        eb:SetPoint("BOTTOMRIGHT", -14, 14)
+        eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        f.text = eb
+        Azaath.errReportBox = f
+        tinsert(UISpecialFrames, "AzaathUIErrorReport") -- fecha com ESC
+    end
+    f.text:SetText(text)
+    f:Show()
+    f.text:HighlightText()
+    f.text:SetFocus()
+end
+
 do
     local prev = geterrorhandler()
-    seterrorhandler(function(msg, ...)
+    local function Handler(msg, ...)
         local s = tostring(msg)
         if s:find("AzaathUI", 1, true) then pcall(Azaath.LogError, s) end
+        pcall(ErrRecord, s)
         if prev then return prev(msg, ...) end
-    end)
+    end
+    errSkip[Handler] = true
+    errSkip[ErrRecord] = true
+    seterrorhandler(Handler)
     -- "ação bloqueada" (a janela de Desativar/Ignorar): anota qual função o jogo barrou
     local blocked = CreateFrame("Frame")
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
@@ -1660,6 +1823,12 @@ events:SetScript("OnEvent", function(self, event, arg1)
         end
         Azaath.db = AzaathUIDB
         AzaathUICharDB = AzaathUIDB -- (MergeDefaults pode ter criado a tabela)
+        -- Censo de erros: guarda o relatório da sessão anterior e recomeça o desta.
+        if type(AzaathUIDB.errors) == "table" and AzaathUIDB.errors ~= errStats then
+            AzaathUIDB.errorsLast = AzaathUIDB.errors
+        end
+        errStats.started = date and date("%d/%m/%Y %H:%M") or ""
+        AzaathUIDB.errors = errStats
         Azaath.MigrateSkins()
         Azaath.EnforceSkinBars()
         Azaath.InitLayoutProfiles()
@@ -1674,6 +1843,28 @@ events:SetScript("OnEvent", function(self, event, arg1)
         end
         if not AzaathUIDB.ammoFrameV1 then
             AzaathUIDB.ammoFrameV1 = true
+        end
+        -- 01/12/2026: habilita uso de itens em combate pela mochila por padrão.
+        if not AzaathUIDB.inventoryCombatUseV1 then
+            AzaathUIDB.inventoryCombatUseV1 = true
+            if AzaathUIDB.inventory then
+                AzaathUIDB.inventory.combatUse = true
+            end
+        end
+        -- 01/12/2026: quadro de grupo clean (nível no losango, vida por classe,
+        -- recurso embaixo e debuffs acima da vida). Ajusta quem ficou no desenho
+        -- antigo (barra fina de 5 px e 150 px de largura).
+        if not AzaathUIDB.partyV2 then
+            AzaathUIDB.partyV2 = true
+            local pt = AzaathUIDB.party
+            if pt then
+                pt.width      = 190
+                pt.barHeight  = 9
+                pt.spacing    = 40
+                pt.classColor = true
+                pt.offsetX    = 16
+                pt.offsetY    = -140
+            end
         end
         -- 19/11/2026: Micro Menu estilo Black Desert no canto inferior direito
         if not AzaathUIDB.bdoMicroV1 then
@@ -1983,6 +2174,39 @@ commands.reset = function()
     ReloadUI()
 end
 
+commands.erros = function(arg)
+    arg = (arg or ""):lower()
+    if arg == "on" or arg == "ligar" then
+        local ok = _G.SetCVar and pcall(_G.SetCVar, "scriptErrors", "1")
+        Azaath:Print(ok and "exibição de erros de Lua ativada (o jogo volta ao normal ao sair)."
+            or "não consegui ativar; use /console scriptErrors 1.")
+        return
+    end
+    if arg == "off" or arg == "desligar" then
+        if _G.SetCVar then pcall(_G.SetCVar, "scriptErrors", "0") end
+        Azaath:Print("exibição de erros de Lua desativada.")
+        return
+    end
+    if arg == "limpar" then
+        wipe(errStats.list)
+        errByKey = {}
+        errStats.total, errStats.warned = 0, 0
+        if type(Azaath.db) == "table" then Azaath.db.errorLog = {} end
+        Azaath:Print("censo de erros zerado.")
+        return
+    end
+    if arg == "copiar" then
+        local text = ErrReport(true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        ErrCopyBox(text)
+        Azaath:Print("relatório aberto: o texto já vem selecionado, Ctrl+C copia.")
+        return
+    end
+    local text = ErrReport(arg == "tudo" or arg == "detalhe")
+    for line in text:gmatch("[^\n]+") do Azaath:Print((line:gsub("|", "||"))) end
+    Azaath:Print("para copiar tudo: |cffe3c78b/azaath erros copiar|r. O relatório fica salvo em AzaathUIDB.errors.")
+end
+commands.errors = commands.erros
+
 commands.help = function()
     Azaath:Print("comandos:")
     local c = "|cffe3c78b"
@@ -2004,6 +2228,7 @@ commands.help = function()
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath map|r - abre o mapa-múndi Azaath (tecla M)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath blizz [actionbars|player|target|pet|minimap|buffs]|r - restaura/oculta frames da Blizzard (recarrega)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath perf|r - mostra a memória e a CPU que o AzaathUI usa")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath erros|r [tudo|copiar|on|off|limpar] - erros de Lua da sessão, por addon (/azaath erros copiar copia o texto)")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath cd [nome]|r - diagnóstico da recarga dos botões das barras")
     DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reset|r - volta as configurações DESTE personagem ao padrão (recarrega)")
 end

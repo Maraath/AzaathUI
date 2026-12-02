@@ -587,6 +587,7 @@ P["o.inventory.viewMode=az"]   = { "Categorias", "Armas, equipamentos, consumív
 P["o.inventory.viewMode=bags"] = { "Bolsas separadas", "Cada bolsa em uma seção própria." }
 P["o.inventory.viewMode=unified"] = { "Unificado", "Todos os espaços de todas as bolsas em uma grade única." }
 P["inventory.showItemLevel"] = { "Nível do item", "Escreve o nível de cada equipamento no canto do ícone." }
+P["inventory.combatUse"]     = { "Usar itens da mochila em combate", "Clique direito nos itens da mochila durante a briga (poção, comida, item de missão). Sem isso o cliente bloqueia o uso pela mochila em combate e você precisa usar a barra de ações. Vale após /reload." }
 P["inventory.columns"]       = { "Colunas", "Quantos itens por linha." }
 P["sec.charView"]    = { "Personagem com a mochila", "Equipamento ao redor do personagem (tecla B)." }
 P["character.enabled"]        = { "Equipamento ao redor do personagem", "A tecla B mostra o personagem no centro com os espaços de equipamento em volta." }
@@ -1469,6 +1470,7 @@ E["o.inventory.viewMode=az"]   = { "Categories", "Weapons, gear, consumables, ma
 E["o.inventory.viewMode=bags"] = { "Separate bags", "Each bag in its own section." }
 E["o.inventory.viewMode=unified"] = { "Unified", "All slots from every bag in a single grid." }
 E["inventory.showItemLevel"] = { "Item level", "Prints each gear piece's item level on the icon corner." }
+E["inventory.combatUse"]     = { "Use bag items in combat", "Right-click items in the bag while fighting (potion, food, quest item). Without it the client blocks using items from the bag in combat and you have to use the action bar. Applies after /reload." }
 E["inventory.columns"]       = { "Columns", "Items per row." }
 E["sec.charView"]    = { "Character with bags", "Gear around your character (B key)." }
 E["character.enabled"]        = { "Gear around the character", "The B key shows your character in the center with gear slots around it." }

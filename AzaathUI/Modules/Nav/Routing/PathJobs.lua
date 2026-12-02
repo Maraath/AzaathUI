@@ -122,15 +122,19 @@ end
 pump = function()
 	scheduled, pumped = false, true
 	if InCombatLockdown and InCombatLockdown() then
-		if not combatWait then
-			combatWait = CreateFrame("Frame")
-			combatWait:SetScript("OnEvent", function(self)
-				self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-				schedule()
-			end)
+		local at = nextJob()
+		local peek = at and queue[at]
+		if peek and peek.map and Path.Resident and not Path.Resident(peek.map) then
+			if not combatWait then
+				combatWait = CreateFrame("Frame")
+				combatWait:SetScript("OnEvent", function(self)
+					self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+					schedule()
+				end)
+			end
+			combatWait:RegisterEvent("PLAYER_REGEN_ENABLED")
+			return
 		end
-		combatWait:RegisterEvent("PLAYER_REGEN_ENABLED")
-		return
 	end
 	local now = clock()
 	local budget = Path.budget

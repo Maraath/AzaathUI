@@ -27,6 +27,7 @@ local skipped = {}
 local currentSteps = {}
 local lastAutoKey = nil
 local lastLoremasterTopKey = nil
+local walkCache = { at = 0, mapID = nil, x = 0, y = 0, costs = {}, job = nil }
 
 local function Safe(fn, ...)
     if not fn then return end
@@ -190,6 +191,49 @@ local function TerrainPenalty(mapID, x1Pct, y1Pct, x2Pct, y2Pct)
     return 1.0
 end
 
+local function RefreshWalkCosts(mapID, candidates)
+    local eng = Azaath.NavEngine
+    local CMap = _G.C_Map
+    if not (eng and eng.Available and eng.FindMany and _G.UnitPosition and CMap and CMap.GetWorldPosFromMapPos and _G.CreateVector2D) then return end
+    if #candidates < 2 then return end
+    local pwx, pwy, _, pInst = Safe(_G.UnitPosition, "player")
+    if not (pwx and pwy and pInst and eng.Available(pInst)) then return end
+    local now = _G.GetTime and _G.GetTime() or 0
+    local moved = sqrt((pwx - walkCache.x) ^ 2 + (pwy - walkCache.y) ^ 2)
+    if walkCache.mapID == mapID and moved < 45 and (now - walkCache.at) < 8 then return end
+    if walkCache.job and eng.Cancel then pcall(eng.Cancel, walkCache.job) end
+
+    local targets, keys = {}, {}
+    for _, c in ipairs(candidates) do
+        local tInst, vec = Safe(CMap.GetWorldPosFromMapPos, c.mapID, _G.CreateVector2D(c.x / 100, c.y / 100))
+        local twx, twy
+        if vec and vec.GetXY then twx, twy = vec:GetXY() end
+        if tInst == pInst and twx and twy then
+            targets[#targets + 1] = { x = twx, y = twy }
+            keys[#keys + 1] = c.skipKey
+        end
+    end
+    if #targets == 0 then return end
+    walkCache.at, walkCache.mapID, walkCache.x, walkCache.y = now, mapID, pwx, pwy
+    local pFac = _G.UnitFactionGroup and Safe(_G.UnitFactionGroup, "player")
+    if pFac ~= "Alliance" and pFac ~= "Horde" then pFac = nil end
+    local qn = Azaath:GetModule("QuestNav")
+    local style = qn and qn.db and qn.db.routeStyle or "balanced"
+    walkCache.job = eng.FindMany(pInst, { x = pwx, y = pwy }, targets, function(costs, _, job)
+        walkCache.job = nil
+        local out = {}
+        for i, k in ipairs(keys) do
+            local yd = job and job.yards and job.yards[i]
+            local c = costs and costs[i]
+            if type(yd) == "number" then out[k] = yd
+            elseif type(c) == "number" then out[k] = c end
+        end
+        walkCache.costs = out
+        local qt = Azaath:GetModule("QuestTracker")
+        if qt and qt.Refresh then qt:Refresh() end
+    end, { profile = pFac, style = style })
+end
+
 local function BuildLoremasterSteps(mapID, cx, cy, w, h, logMap)
     local qdb = Azaath:GetModule("QuestDB")
     local QL = _G.C_QuestLog
@@ -241,8 +285,9 @@ local function BuildLoremasterSteps(mapID, cx, cy, w, h, logMap)
         end
     end
 
-    if qdb and qdb.GetZoneQuests then
-        for _, item in ipairs(qdb:GetZoneQuests(mapID)) do
+    local getQuests = qdb and (qdb.GetMapAvailableQuests or qdb.GetZoneQuests)
+    if getQuests then
+        for _, item in ipairs(getQuests(qdb, mapID)) do
             local q = item.quest
             if item.status == "available" and not q.repeatable and not q.noStarter and not seen[q.id] and not skipped[q.id]
                and q.sMap == mapID and q.sX and q.sX > 0 and q.sY and q.sY > 0 then
@@ -286,6 +331,9 @@ local function BuildLoremasterSteps(mapID, cx, cy, w, h, logMap)
         end
     end
 
+    RefreshWalkCosts(mapID, candidates)
+    local useRealWalk = (walkCache.mapID == mapID and next(walkCache.costs) ~= nil)
+
     local steps, rcx, rcy = {}, cx, cy
     while #candidates > 0 and #steps < 12 do
         local hasLocalWork = false
@@ -305,11 +353,13 @@ local function BuildLoremasterSteps(mapID, cx, cy, w, h, logMap)
             local dx = ((c.x - rcx) / 100) * w
             local dy = ((c.y - rcy) / 100) * h
             local dist = sqrt(dx * dx + dy * dy)
+            local realWalk = (#steps == 0 and useRealWalk) and walkCache.costs[c.skipKey] or nil
+            if realWalk then dist = realWalk end
             local wt = c.weight
             if hasLocalWork and c.kind == "turnin" and dist > 40 then
                 wt = 1.15 -- termina o cluster local antes de voltar para entregar
             end
-            local tPen = (dist > 30 and dist <= 650) and TerrainPenalty(mapID, rcx, rcy, c.x, c.y) or 1.0
+            local tPen = (not realWalk and dist > 30 and dist <= 650) and TerrainPenalty(mapID, rcx, rcy, c.x, c.y) or 1.0
             local stab = (#steps == 0 and lastLoremasterTopKey and c.skipKey == lastLoremasterTopKey) and 0.85 or 1.0
             local score = dist * wt * tPen * stab
             if score < bestScore then bestScore, bestIdx = score, i end
@@ -500,6 +550,10 @@ end
 
 function M:GetHeight()
     return 0
+end
+
+function M:GetSteps()
+    return currentSteps
 end
 
 function M:UpdateCard()

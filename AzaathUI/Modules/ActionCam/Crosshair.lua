@@ -270,6 +270,10 @@ local function SafeUnitNameUnmodified(unit)
     return name
 end
 
+local function SafeBool(v)
+    return v ~= nil and not Azaath.IsSecret(v) and v and true or false
+end
+
 function AC.UpdateCrosshairReaction()
     local f = crosshairFrame
     if not f or not f:IsShown() then return end
@@ -298,9 +302,9 @@ function AC.UpdateCrosshairReaction()
     if db.supportModeActive then
         colorKey = "support"
     elseif UnitExists("mouseover") then
-        if UnitCanAttack("player", "mouseover") and not UnitIsDeadOrGhost("mouseover") then
+        if SafeBool(UnitCanAttack("player", "mouseover")) and not SafeBool(UnitIsDeadOrGhost("mouseover")) then
             colorKey = "hostile"
-        elseif UnitIsFriend("player", "mouseover") then
+        elseif SafeBool(UnitIsFriend("player", "mouseover")) then
             colorKey = "friendly"
         else
             colorKey = "interact"
@@ -332,7 +336,7 @@ function AC.UpdateCrosshairReaction()
             if not Azaath.IsSecret(isPlayer) and isPlayer and not db.interactionHUDPlayers then
                 unit = nil
             end
-            if unit and UnitIsUnit(unit, "player") then
+            if unit and SafeBool(UnitIsUnit(unit, "player")) then
                 unit = nil
             end
         end
@@ -341,7 +345,7 @@ function AC.UpdateCrosshairReaction()
             local d = UnitIsDeadOrGhost(unit)
             isDead = not Azaath.IsSecret(d) and d and true or false
         end
-        if unit and (unit == "softinteract" or isDead or not UnitCanAttack("player", unit)) then
+        if unit and (unit == "softinteract" or isDead or not SafeBool(UnitCanAttack("player", unit))) then
             local name = SafeUnitName(unit)
                 or SafeUnitNameUnmodified(unit)
                 or (_G.GetUnitName and _G.GetUnitName(unit, false))

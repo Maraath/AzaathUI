@@ -293,8 +293,10 @@ local function BuildModern(parent)
     s.levelText:SetPoint("BOTTOMRIGHT", bars, "TOPRIGHT", -1, 3)
     s.levelText:SetTextColor(0.79, 0.66, 0.42)
 
+    -- Felicidade ao lado do quadro, à esquerda (mesma disposição do quadro do
+    -- pet da Blizzard: o ícone fica do lado de fora, junto ao topo do quadro)
     s.happiness = CreateHappinessWidget(s, 20, "modern")
-    s.happiness:SetPoint("LEFT", bars, "RIGHT", 5, 0)
+    s.happiness:SetPoint("RIGHT", s, "LEFT", -3, 2)
     s:Hide()
     return s
 end
@@ -449,7 +451,7 @@ local function BuildBDO(parent)
     s.nameText:SetTextColor(0.95, 0.92, 0.82)
 
     s.happiness = CreateHappinessWidget(top, 20, "bdo")
-    s.happiness:SetPoint("LEFT", hp, "RIGHT", 4, -5)
+    s.happiness:SetPoint("RIGHT", s, "LEFT", -3, 6)
 
     s:SetScript("OnUpdate", function(self, elapsed)
         for _, set in ipairs(self.sparkSets) do
@@ -791,6 +793,7 @@ function M:ApplyLayout()
                 petFrame:Hide()
             end)
         end
+        if Azaath.ApplyPetTarget then Azaath.ApplyPetTarget() end
         return
     end
     local db = (Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.pet) or self.db
@@ -848,6 +851,7 @@ function M:ApplyLayout()
                 petFrame:Hide()
             end
         end
+        if Azaath.ApplyPetTarget then Azaath.ApplyPetTarget() end
     end)
 end
 

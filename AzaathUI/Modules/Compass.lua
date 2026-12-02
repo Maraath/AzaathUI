@@ -281,7 +281,17 @@ local function UpdateWaypointMarker()
     local x = Clamp(delta * pxPerDegree, -limit, limit)
     wpPin:ClearAllPoints()
     wpPin:SetPoint("CENTER", frame, "BOTTOM", x, LINE_Y + 9)
-    wpText:SetText(wpDist and string.format("%d m", floor(wpDist + 0.5)) or "")
+    local distTxt = ""
+    if wpDist then
+        distTxt = wpDist >= 1000 and string.format("%.1f km", wpDist / 1000) or string.format("%d m", floor(wpDist + 0.5))
+        local qn = Azaath:GetModule("QuestNav")
+        local meta = qn and qn.GetRouteMeta and qn:GetRouteMeta()
+        if meta and meta.etaSeconds and meta.etaSeconds > 5 then
+            local s = floor(meta.etaSeconds + 0.5)
+            distTxt = distTxt .. (s >= 60 and string.format(" · %dm%02d", floor(s / 60), s % 60) or string.format(" · %ds", s))
+        end
+    end
+    wpText:SetText(distTxt)
     wpPin:Show()
 end
 

@@ -1348,6 +1348,7 @@ local function LayoutPOI()
         if x < x0 or x > x1 or y < y0 or y > y1 or p.used >= 300 then return end
         local e = PoiGet()
         e.questID = questID
+        e.kind = kind
         e.icon:SetDesaturated(false)
         local qp = (BLIZZ_PIN and BLIZZ_PIN[kind]) or QUEST_PIN[kind]
         if qp then
@@ -1412,12 +1413,13 @@ local function LayoutPOI()
                         if unread then new = n.isUndiscovered or a:find("Undiscovered") or a:find("Gr[ae]y") end
                         if new then
                             Add(c.x0 + nx * (c.x1 - c.x0), c.y0 + ny * (c.y1 - c.y0), "taxiNew", nil, n.name,
-                                { "Mestre de voo", "|cffff4d38Ainda não coletado|r" })
+                                { "Mestre de voo", "|cffff4d38Ainda não coletado|r", { "Clique: traçar rota", 0.6, 0.6, 0.6 } })
                         else
                             -- continente sem mestre de voo aberto ainda: o jogo não diz se você tem este ponto
                             Add(c.x0 + nx * (c.x1 - c.x0), c.y0 + ny * (c.y1 - c.y0), "taxi", n.atlasName, n.name,
                                 unread and { "Mestre de voo", "|cffaaaaaaAbra um mestre de voo neste continente|r",
-                                             "|cffaaaaaapara marcar os que faltam.|r" } or { "Mestre de voo" })
+                                             "|cffaaaaaapara marcar os que faltam.|r", { "Clique: traçar rota", 0.6, 0.6, 0.6 } }
+                                        or { "Mestre de voo", { "Clique: traçar rota", 0.6, 0.6, 0.6 } })
                         end
                     end
                 end
@@ -1441,7 +1443,7 @@ local function LayoutPOI()
                         local nx, ny = pos:GetXY()
                         local raid = (d.atlasName or ""):lower():find("raid") and true or false
                         Add(zone.x0 + nx * zw, zone.y0 + ny * zh, raid and "raid" or "dungeon", d.atlasName, d.name,
-                            { raid and "Raide" or "Masmorra", d.description or "" })
+                            { raid and "Raide" or "Masmorra", d.description or "", { "Clique: traçar rota", 0.6, 0.6, 0.6 } })
                     end
                 end
             end
@@ -1473,8 +1475,9 @@ local function LayoutPOI()
                     end
                 end
                 local qdb = Azaath:GetModule("QuestDB")
-                if qdb and qdb.GetZoneQuests then
-                    for _, item in ipairs(PoiCached("lm" .. zone.id, function() return (qdb:GetZoneQuests(zone.id)) or {} end)) do
+                local getQuests = qdb and (qdb.GetMapAvailableQuests or qdb.GetZoneQuests)
+                if getQuests then
+                    for _, item in ipairs(PoiCached("lm" .. zone.id, function() return getQuests(qdb, zone.id) or {} end)) do
                         local q = item.quest
                         if item.status == "available" and q and not q.noStarter and q.sMap == zone.id
                            and q.sX and q.sX > 0 and q.sY and q.sY > 0 then
@@ -2555,6 +2558,12 @@ local function HideMultiRoute(r)
     if r.magicDots then
         for i = 1, #r.magicDots do r.magicDots[i]:Hide(); r.magicDots[i].o:Hide() end
     end
+    if r.flightDots then
+        for i = 1, #r.flightDots do r.flightDots[i]:Hide(); r.flightDots[i].o:Hide() end
+    end
+    if r.chokePins then
+        for i = 1, #r.chokePins do r.chokePins[i]:Hide() end
+    end
 end
 
 
@@ -2570,87 +2579,236 @@ end
 local function DrawMagicPath(r)
     local qn = Azaath:GetModule("QuestNav")
     local mp = qn and qn.GetMagicPath and qn:GetMagicPath()
-    if not (mp and mp.nodes and #mp.nodes >= 2 and S.mode == "terrain") then
-        MagicDiag(not qn and "sem QuestNav" or not mp and "sem caminho" or "modo/nós", mp)
+    local meta = qn and qn.GetRouteMeta and qn:GetRouteMeta()
+
+    -- Atualiza a pílula de status / ETA / passo da rota no mapa
+    if r.UpdateBanner then r.UpdateBanner(meta) end
+
+    if not (mp and mp.nodes and #mp.nodes >= 2) then
+        MagicDiag(not qn and "sem QuestNav" or not mp and "sem caminho" or "nós", mp)
         if r.magicDots then for i = 1, #r.magicDots do r.magicDots[i]:Hide(); r.magicDots[i].o:Hide() end end
+        if r.flightDots then for i = 1, #r.flightDots do r.flightDots[i]:Hide(); r.flightDots[i].o:Hide() end end
+        if r.chokePins then for i = 1, #r.chokePins do r.chokePins[i]:Hide() end end
         return false
     end
-    -- os nós trazem a posição no mundo (jardas): vai direto para o plano pelo continente, sem depender de o mapa
-    -- do alvo ser uma das zonas do plano (cidades e sub-zonas não são)
+
     local pl = S.route and S.route.parent
     local cont
-    if mp.mapID and S.P and _G.CreateVector2D then
-        local inst = Safe(C_Map.GetWorldPosFromMapPos, mp.mapID, CreateVector2D(0.5, 0.5))
+    if S.mode == "terrain" and mp.mapID and S.P and _G.CreateVector2D then
+        local inst = mp.inst or Safe(C_Map.GetWorldPosFromMapPos, mp.mapID, CreateVector2D(0.5, 0.5))
         for _, c in ipairs(S.P.conts) do if c.inst == inst then cont = c break end end
     end
-    if not (cont and pl) then
+    if not pl or (S.mode == "terrain" and not cont) then
         MagicDiag(not cont and "continente não achado" or "sem camada", mp)
         if r.magicDots then for i = 1, #r.magicDots do r.magicDots[i]:Hide(); r.magicDots[i].o:Hide() end end
+        if r.flightDots then for i = 1, #r.flightDots do r.flightDots[i]:Hide(); r.flightDots[i].o:Hide() end end
+        if r.chokePins then for i = 1, #r.chokePins do r.chokePins[i]:Hide() end end
         return false
     end
-    if r.multi then for i = 1, #r.multi do r.multi[i]:Hide(); r.multi[i].o:Hide() end end
+
+    local function ToPlane(wx, wy)
+        if S.mode == "terrain" then
+            return cont.ax + cont.bx * wy, cont.ay + cont.by * wx
+        elseif C_Map and C_Map.GetMapPosFromWorldPos and _G.CreateVector2D and mp.inst and S.mapID then
+            local _, mvec = Safe(C_Map.GetMapPosFromWorldPos, mp.inst, CreateVector2D(wx, wy), S.mapID)
+            if mvec and mvec.GetXY then
+                local mx, my = mvec:GetXY()
+                if mx and my and mx >= -0.05 and mx <= 1.05 and my >= -0.05 and my <= 1.05 then
+                    return mx * W, my * H
+                end
+            end
+        end
+    end
+
     local z = S.zoom
     r.magicDots = r.magicDots or {}
     local dotTex = Azaath.media.path .. "MapFrame\\ExpPathDotS.tga"
     local now = GetTime()
-    local phase = (now % 1.1) / 1.1
+    local isCoarse = mp.isCoarse
+    local phase = (now % (isCoarse and 1.8 or 1.1)) / (isCoarse and 1.8 or 1.1)
     local count, maxDots = 0, 650
-    local totalYds = mp.totalYds or 0
-    local spacingYds = math.max(10, totalYds > 0 and (totalYds / (maxDots - 8)) or 10)
+    local remYds = mp.remainingYds or mp.totalYds or 0
+    local spacingYds = math.max(isCoarse and 16 or 10, remYds > 0 and (remYds / (maxDots - 8)) or 10)
     local carry = phase * spacingYds
 
-    for i = 1, #mp.nodes - 1 do
+    local startIdx = math.max(1, (mp.idx or 2) - 1)
+    local pwx, pwy, _, pInst = _G.UnitPosition and Safe(_G.UnitPosition, "player")
+    local hasPlayer = (pwx and pwy and pInst and pInst == mp.inst)
+
+    for i = startIdx, #mp.nodes - 1 do
         local a, b = mp.nodes[i], mp.nodes[i + 1]
-        if a.wx and a.wy and b.wx and b.wy then
-            local dx = b.wx - a.wx
-            local dy = b.wy - a.wy
+        local awx, awy = a.wx, a.wy
+        if i == startIdx and hasPlayer and mp.nodes[i + 1] then
+            awx, awy = pwx, pwy
+        end
+        if awx and awy and b.wx and b.wy then
+            local dx = b.wx - awx
+            local dy = b.wy - awy
             local segLen = math.sqrt(dx * dx + dy * dy)
             if segLen > 0.1 then
-                -- extremos no plano: x = ax + bx * Y (oeste), y = ay + by * X (norte)
-                local ax, ay = cont.ax + cont.bx * a.wy, cont.ay + cont.by * a.wx
-                local bx, by = cont.ax + cont.bx * b.wy, cont.ay + cont.by * b.wx
-                local pos = carry
-                while pos <= segLen do
-                    local frac = pos / segLen
-                    local wx = ax + (bx - ax) * frac
-                    local wy = ay + (by - ay) * frac
-                    local x, y = S.ox + wx * z, S.oy - wy * z
-                    count = count + 1
-                    if count > maxDots then break end
-                    local dot = r.magicDots[count]
-                    if not dot then
-                        -- (mistura normal com contorno escuro: a aditiva some sobre o papel claro do mar)
-                        dot = pl:CreateTexture(nil, "OVERLAY", nil, 2)
-                        dot:SetTexture(dotTex)
-                        dot.o = pl:CreateTexture(nil, "OVERLAY", nil, 1)
-                        dot.o:SetTexture(dotTex)
-                        dot.o:SetVertexColor(0.03, 0.09, 0.12, 1)
-                        r.magicDots[count] = dot
+                local ax, ay = ToPlane(awx, awy)
+                local bx, by = ToPlane(b.wx, b.wy)
+                if ax and ay and bx and by then
+                    local pos = carry
+                    while pos <= segLen do
+                        local frac = pos / segLen
+                        local px = ax + (bx - ax) * frac
+                        local py = ay + (by - ay) * frac
+                        local x, y = S.ox + px * z, S.oy - py * z
+                        count = count + 1
+                        if count > maxDots then break end
+                        local dot = r.magicDots[count]
+                        if not dot then
+                            dot = pl:CreateTexture(nil, "OVERLAY", nil, 2)
+                            dot:SetTexture(dotTex)
+                            dot.o = pl:CreateTexture(nil, "OVERLAY", nil, 1)
+                            dot.o:SetTexture(dotTex)
+                            dot.o:SetVertexColor(0.03, 0.09, 0.12, 1)
+                            r.magicDots[count] = dot
+                        end
+                        local wave = 0.5 + 0.5 * math.sin(now * (isCoarse and 3.0 or 5.0) - count * 0.55)
+                        local sz = (isCoarse and 4.0 or 4.5) + wave * 1.5
+                        dot:SetSize(sz, sz)
+                        dot:ClearAllPoints()
+                        dot:SetPoint("CENTER", S.view, "TOPLEFT", x, y)
+                        if isCoarse then
+                            dot:SetVertexColor(0.95, 0.78, 0.35)
+                            dot:SetAlpha(0.55)
+                        else
+                            dot:SetVertexColor(0.25 + 0.30 * wave, 0.92, 0.97)
+                            dot:SetAlpha(0.95)
+                        end
+                        dot:Show()
+                        dot.o:SetSize(sz + 3, sz + 3)
+                        dot.o:ClearAllPoints()
+                        dot.o:SetPoint("CENTER", S.view, "TOPLEFT", x, y)
+                        dot.o:SetAlpha(isCoarse and 0.32 or 0.5)
+                        dot.o:Show()
+                        pos = pos + spacingYds
                     end
-                    local wave = 0.5 + 0.5 * math.sin(now * 5.0 - count * 0.55)
-                    local sz = 4.5 + wave * 1.5
-                    dot:SetSize(sz, sz)
-                    dot:ClearAllPoints()
-                    dot:SetPoint("CENTER", S.view, "TOPLEFT", x, y)
-                    dot:SetVertexColor(0.25 + 0.30 * wave, 0.92, 0.97)
-                    dot:SetAlpha(0.95)
-                    dot:Show()
-                    dot.o:SetSize(sz + 3, sz + 3)
-                    dot.o:ClearAllPoints()
-                    dot.o:SetPoint("CENTER", S.view, "TOPLEFT", x, y)
-                    dot.o:SetAlpha(0.5)
-                    dot.o:Show()
-                    pos = pos + spacingYds
+                    carry = pos - segLen
                 end
-                carry = pos - segLen
                 if count >= maxDots then break end
             end
         end
     end
-    MagicDiag("desenhado", mp, "pontos=" .. count .. " cont=" .. tostring(cont.id) .. " zoom=" .. string.format("%.2f", z))
-    if count == 0 then return false end
     for i = count + 1, #r.magicDots do r.magicDots[i]:Hide(); r.magicDots[i].o:Hide() end
-    return true
+
+    -- Arco de voo dourado quando a rota inclui perna de Mestre de Voo
+    local fCount = 0
+    r.flightDots = r.flightDots or {}
+    if mp.flightArc then
+        local fa = mp.flightArc
+        local p1x, p1y = ToPlane(fa.fromWx, fa.fromWy)
+        local p2x, p2y = ToPlane(fa.toWx, fa.toWy)
+        if p1x and p1y and p2x and p2y then
+            local midX = (p1x + p2x) * 0.5
+            local midY = (p1y + p2y) * 0.5
+            local span = math.sqrt((p2x - p1x) ^ 2 + (p2y - p1y) ^ 2)
+            local ctrlX = midX
+            local ctrlY = midY - span * 0.16
+            local steps = math.min(40, math.max(12, math.floor(span * z / 14)))
+            for s = 0, steps do
+                local t = s / steps
+                local u = 1 - t
+                local px = u * u * p1x + 2 * u * t * ctrlX + t * t * p2x
+                local py = u * u * p1y + 2 * u * t * ctrlY + t * t * p2y
+                local x, y = S.ox + px * z, S.oy - py * z
+                fCount = fCount + 1
+                local fd = r.flightDots[fCount]
+                if not fd then
+                    fd = pl:CreateTexture(nil, "OVERLAY", nil, 3)
+                    fd:SetTexture(dotTex)
+                    fd.o = pl:CreateTexture(nil, "OVERLAY", nil, 2)
+                    fd.o:SetTexture(dotTex)
+                    fd.o:SetVertexColor(0.12, 0.06, 0.01, 1)
+                    r.flightDots[fCount] = fd
+                end
+                fd:SetSize(5, 5); fd:ClearAllPoints(); fd:SetPoint("CENTER", S.view, "TOPLEFT", x, y)
+                fd:SetVertexColor(1.0, 0.82, 0.30); fd:SetAlpha(0.92); fd:Show()
+                fd.o:SetSize(8, 8); fd.o:ClearAllPoints(); fd.o:SetPoint("CENTER", S.view, "TOPLEFT", x, y)
+                fd.o:SetAlpha(0.55); fd.o:Show()
+            end
+        end
+    end
+    for i = fCount + 1, #r.flightDots do r.flightDots[i]:Hide(); r.flightDots[i].o:Hide() end
+
+    -- Marcos de passagem (elevadores, túneis, pontes, cavernas) à frente na rota
+    local cpCount = 0
+    r.chokePins = r.chokePins or {}
+    if mp.chokepoints then
+        local curIdx = mp.idx or 2
+        for _, cp in ipairs(mp.chokepoints) do
+            if cp.nodeIdx >= curIdx - 1 then
+                local px, py = ToPlane(cp.wx, cp.wy)
+                if px and py then
+                    cpCount = cpCount + 1
+                    if cpCount > 8 then break end
+                    local pin = r.chokePins[cpCount]
+                    if not pin then
+                        pin = pl:CreateTexture(nil, "OVERLAY", nil, 4)
+                        pin:SetTexture(Azaath.media.path .. "Diamond")
+                        pin:SetSize(11, 11)
+                        r.chokePins[cpCount] = pin
+                    end
+                    pin:ClearAllPoints()
+                    pin:SetPoint("CENTER", S.view, "TOPLEFT", S.ox + px * z, S.oy - py * z)
+                    pin:SetVertexColor(1.0, 0.85, 0.35, 0.95)
+                    pin:Show()
+                end
+            end
+        end
+    end
+    for i = cpCount + 1, #r.chokePins do r.chokePins[i]:Hide() end
+
+    MagicDiag("desenhado", mp, "pontos=" .. count .. " zoom=" .. string.format("%.2f", z))
+    return count > 0
+end
+
+-- Linha sutil multi-paradas entre os passos do QuestRoute quando habilitado
+local function DrawMultiSteps(r)
+    if not (M.db and M.db.multiRoute ~= false and S.mode == "terrain" and S.P) then return end
+    local qr = Azaath:GetModule("QuestRoute")
+    local steps = qr and qr.GetSteps and qr:GetSteps()
+    if not (steps and #steps >= 2) then return end
+    local pl = S.route and S.route.parent
+    if not pl then return end
+    r.multi = r.multi or {}
+    local dotTex = Azaath.media.path .. "MapFrame\\ExpPathDotS.tga"
+    local z, count, maxD = S.zoom, 0, 120
+    local prevX, prevY = UnitPlane("player")
+    for _, st in ipairs(steps) do
+        local uz = st.mapID and S.P.byID[st.mapID]
+        if uz and st.x and st.y and st.x > 0 then
+            local sx = uz.x0 + (st.x / 100) * (uz.x1 - uz.x0)
+            local sy = uz.y0 + (st.y / 100) * (uz.y1 - uz.y0)
+            if prevX and prevY then
+                local dx, dy = sx - prevX, sy - prevY
+                local len = math.sqrt(dx * dx + dy * dy)
+                local n = math.min(18, math.max(2, math.floor(len * z / 16)))
+                for k = 1, n - 1 do
+                    count = count + 1
+                    if count > maxD then break end
+                    local d = r.multi[count]
+                    if not d then
+                        d = pl:CreateTexture(nil, "OVERLAY", nil, 1)
+                        d:SetTexture(dotTex)
+                        d.o = pl:CreateTexture(nil, "OVERLAY", nil, 0)
+                        d.o:SetTexture(dotTex)
+                        d.o:SetVertexColor(0.05, 0.04, 0.02, 0.8)
+                        r.multi[count] = d
+                    end
+                    local frac = k / n
+                    local px, py = S.ox + (prevX + dx * frac) * z, S.oy - (prevY + dy * frac) * z
+                    d:SetSize(4, 4); d:ClearAllPoints(); d:SetPoint("CENTER", S.view, "TOPLEFT", px, py)
+                    d:SetVertexColor(0.95, 0.78, 0.36); d:SetAlpha(0.50); d:Show()
+                    d.o:SetSize(6, 6); d.o:ClearAllPoints(); d.o:SetPoint("CENTER", S.view, "TOPLEFT", px, py); d.o:Show()
+                end
+            end
+            prevX, prevY = sx, sy
+            if count >= maxD then break end
+        end
+    end
 end
 
 local function UpdateRoute()
@@ -2676,12 +2834,12 @@ local function UpdateRoute()
             end
         end
     end
+    local hasMagic = DrawMagicPath(r)
+    if not hasMagic then DrawMultiSteps(r) end
     if not target then
         r.ring:Hide(); r.ringO:Hide()
-        DrawMagicPath(r)
         return
     end
-    DrawMagicPath(r)
     local z, t = S.zoom, GetTime()
     local tx, ty = S.ox + target._x * z, S.oy - target._y * z
     local pulse = 0.5 + 0.5 * math.sin(t * 4)
@@ -2936,6 +3094,67 @@ local function Build()
     S.route.ringO:SetVertexColor(0.03, 0.09, 0.12, 1)
     S.route.ringO:Hide()
 
+    -- pílula discreta de status / ETA / passo da rota ativa (rodapé do mapa)
+    do
+        local bn = CreateFrame("Frame", nil, v)
+        bn:SetFrameLevel(v:GetFrameLevel() + 14)
+        bn:SetPoint("BOTTOM", v, "BOTTOM", 0, 12)
+        bn:SetSize(380, 26)
+        bn:EnableMouse(true)
+        local bg = bn:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.04, 0.06, 0.08, 0.88)
+        local bd = bn:CreateTexture(nil, "BORDER")
+        bd:SetPoint("TOPLEFT"); bd:SetPoint("TOPRIGHT"); bd:SetHeight(1)
+        bd:SetColorTexture(0.37, 0.89, 0.90, 0.45)
+        local txt = bn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        txt:SetPoint("LEFT", 10, 0)
+        txt:SetTextColor(0.92, 0.95, 0.96)
+        local clr = CreateFrame("Button", nil, bn)
+        clr:SetSize(48, 20); clr:SetPoint("RIGHT", -6, 0)
+        local clrt = clr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        clrt:SetAllPoints(); clrt:SetText("|cffff7060Limpar|r")
+        clr:SetScript("OnClick", function()
+            local qn = Azaath:GetModule("QuestNav")
+            if qn then
+                if qn.ClearCustomWaypoint then qn:ClearCustomWaypoint() end
+                if qn.GetFocusedQuest and qn:GetFocusedQuest() and qn.SetFocusedQuest then qn:SetFocusedQuest(nil) end
+            end
+            S.customPin = nil
+            LayoutPOI(); LayoutAreas()
+        end)
+        local avd = CreateFrame("Button", nil, bn)
+        avd:SetSize(46, 20); avd:SetPoint("RIGHT", clr, "LEFT", -4, 0)
+        local avdt = avd:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        avdt:SetAllPoints(); avdt:SetText("|cffd9b46aEvitar|r")
+        avd:SetScript("OnClick", function()
+            local qn = Azaath:GetModule("QuestNav")
+            if qn and qn.AvoidAhead then qn:AvoidAhead() end
+        end)
+        bn:Hide()
+        S.route.UpdateBanner = function(meta)
+            if not meta then bn:Hide(); return end
+            local parts = {}
+            if meta.remainingYds and meta.remainingYds > 0 then
+                local yd = meta.remainingYds
+                parts[#parts + 1] = yd >= 1000 and format("%.1f km", yd / 1000) or format("%d m", floor(yd + 0.5))
+            end
+            if meta.etaSeconds and meta.etaSeconds > 3 then
+                local s = floor(meta.etaSeconds + 0.5)
+                parts[#parts + 1] = s >= 60 and format("~%dm%02ds", floor(s / 60), s % 60) or format("~%ds", s)
+            end
+            local msg = meta.hint or meta.statusText
+            if msg and msg ~= "" then parts[#parts + 1] = msg end
+            if #parts == 0 then bn:Hide(); return end
+            txt:SetText(table.concat(parts, "  ·  "))
+            local w = math.max(220, math.min(540, txt:GetStringWidth() + 122))
+            bn:SetWidth(w)
+            local warn = (meta.status == "offmesh" or meta.status == "unreachable" or meta.status == "cross_continent")
+            bd:SetColorTexture(warn and 0.95 or 0.37, warn and 0.45 or 0.89, warn and 0.30 or 0.90, 0.55)
+            bn:Show()
+        end
+    end
+
     S.empty = v:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     S.empty:SetPoint("CENTER")
     S.empty:SetText("Sem mapa para este lugar.")
@@ -2985,14 +3204,15 @@ local function Build()
                 local x, y = Cursor()
                 local hit = x and S.mode == "terrain" and HitAt(x, y)
                 if x and S.mode == "terrain" and IsControlKeyDown() then
-                    -- pin personalizado: Ctrl+clique no pin remove; em outro lugar de uma zona, marca
+                    -- pin personalizado: Ctrl+clique no pin remove; em outro lugar (zona ou continente), marca
                     if hit and UserPinIndex(hit.questID) then
                         RemoveUserPin(UserPinIndex(hit.questID))
                     else
-                        local z = ZoneAt(x, y)
-                        if z then
-                            local nx, ny = ToMap(z, x, y)
-                            AddUserPin(z, nx, ny)
+                        local z, c = ZoneAt(x, y)
+                        local place = z or c
+                        if place then
+                            local nx, ny = ToMap(place, x, y)
+                            AddUserPin(place, nx, ny)
                         end
                     end
                     S.poiCache = nil
@@ -3002,17 +3222,18 @@ local function Build()
                     LayoutPOI(); LayoutAreas()
                 elseif hit and hit.rare then
                     -- raro: segue o ponto (caminho mágico + bússola)
-                    local z = ZoneAt(hit._x, hit._y)
+                    local z, c = ZoneAt(hit._x, hit._y)
+                    local place = z or c
                     local qn = Azaath:GetModule("QuestNav")
-                    if z and qn and qn.SetCustomWaypoint then
+                    if place and qn and qn.SetCustomWaypoint then
                         S.selQuest = nil
-                        local nx, ny = ToMap(z, hit._x, hit._y)
-                        qn:SetCustomWaypoint(z.id, nx * 100, ny * 100, hit.title)
+                        local nx, ny = ToMap(place, hit._x, hit._y)
+                        qn:SetCustomWaypoint(place.id, nx * 100, ny * 100, hit.title)
                         PlaySound(_G.SOUNDKIT and SOUNDKIT.UI_MAP_WAYPOINT_CONTROL_CLICK or 856)
                     end
                     LayoutPOI(); LayoutAreas()
                 elseif hit and hit.questID == -999999 then
-                    -- ponto do guarda: segue ele (caminho mágico + bússola)
+                    -- ponto do guarda / destino marcado: segue ele (caminho mágico + bússola)
                     local cp = S.customPin
                     local z = cp and cp.mapID and S.P and S.P.byID[cp.mapID]
                     local qn = Azaath:GetModule("QuestNav")
@@ -3029,6 +3250,23 @@ local function Build()
                     elseif M.api and M.api.SelectQuest then
                         M.api.SelectQuest(hit.questID)
                     end
+                elseif hit and hit._x and hit._y and (hit.kind == "taxi" or hit.kind == "taxiNew" or hit.kind == "dungeon" or hit.kind == "raid" or hit.names or hit.title) then
+                    -- clique em Mestre de Voo, Masmorra, Coleta ou membro do grupo: traça rota até o ponto
+                    local z, c = ZoneAt(hit._x, hit._y)
+                    local place = z or c
+                    local qn = Azaath:GetModule("QuestNav")
+                    if place and qn and qn.SetCustomWaypoint then
+                        S.selQuest = nil
+                        local nx, ny = ToMap(place, hit._x, hit._y)
+                        local label = hit.title
+                        if not label and hit.names then
+                            label = next(hit.names)
+                        end
+                        S.customPin = { mapID = place.id, x = hit._x, y = hit._y, label = label or "Destino", sub = "Rota marcada" }
+                        qn:SetCustomWaypoint(place.id, nx * 100, ny * 100, label or "Destino")
+                        PlaySound(_G.SOUNDKIT and SOUNDKIT.UI_MAP_WAYPOINT_CONTROL_CLICK or 856)
+                    end
+                    LayoutPOI(); LayoutAreas()
                 else
                     GoDown()
                 end
@@ -3585,7 +3823,10 @@ function M:OnEnable()
     ev:RegisterEvent("MAP_EXPLORATION_UPDATED")
     ev:RegisterEvent("QUEST_LOG_UPDATE")
     ev:RegisterEvent("TAXIMAP_OPENED")
-    for _, e in ipairs({ "GOSSIP_POI_UPDATE", "GOSSIP_CLOSED", "GOSSIP_SHOW" }) do pcall(ev.RegisterEvent, ev, e) end
+    for _, e in ipairs({ "GOSSIP_POI_UPDATE", "GOSSIP_CLOSED", "GOSSIP_SHOW",
+                         "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "CALENDAR_UPDATE_EVENT_LIST" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
     ev:SetScript("OnEvent", function(_, event)
         if event == "UPDATE_BINDINGS" then
             UpdateBinding()
@@ -3596,7 +3837,9 @@ function M:OnEnable()
                 S.poiCache = nil
                 if M:IsOpen() then LayoutPOI(); LayoutAreas() end
             end
-        elseif event == "QUEST_LOG_UPDATE" or event == "TAXIMAP_OPENED" then
+        elseif event == "QUEST_LOG_UPDATE" or event == "TAXIMAP_OPENED"
+            or event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED"
+            or event == "UPDATE_FACTION" or event == "CALENDAR_UPDATE_EVENT_LIST" then
             -- missões e voos mudaram: relê na próxima vez (e já, se o mapa estiver aberto, sem repetir à toa)
             S.poiCache = nil
             S.qhCache = nil

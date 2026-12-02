@@ -1,28 +1,29 @@
 ## Interface: 16001
 ## Title: AzaathUI Nav (Kalimdor)
-## Notes: Walking maps of Kalimdor for Polestar's arrow, from Leffe's navigation maps. Loaded on demand on that continent.
-## Title-deDE: Polestar Navigation (Kalimdor)
-## Notes-deDE: Laufkarten von Kalimdor für Polestars Pfeil, aus Leffes Navigationskarten. Wird auf diesem Kontinent bei Bedarf geladen.
-## Title-esES: Polestar: navegación (Kalimdor)
-## Notes-esES: Mapas a pie de Kalimdor para la flecha de Polestar, a partir de los mapas de navegación de Leffe. Se carga bajo demanda en ese continente.
-## Title-esMX: Polestar: navegación (Kalimdor)
-## Notes-esMX: Mapas a pie de Kalimdor para la flecha de Polestar, a partir de los mapas de navegación de Leffe. Se carga bajo demanda en ese continente.
-## Title-frFR: Polestar : navigation (Kalimdor)
-## Notes-frFR: Cartes de marche de Kalimdor pour la flèche de Polestar, tirées des cartes de navigation de Leffe. Chargé à la demande sur ce continent.
-## Title-koKR: Polestar 길찾기 (칼림도어)
-## Notes-koKR: Polestar 화살표용 칼림도어 도보 지도. Leffe의 길찾기 지도에서 만들었습니다. 그 대륙에서 필요할 때 불러옵니다.
-## Title-ptBR: Polestar: navegação (Kalimdor)
-## Notes-ptBR: Mapas a pé de Kalimdor para a seta do Polestar, a partir dos mapas de navegação do Leffe. Carregado sob demanda nesse continente.
-## Title-ruRU: Polestar: навигация (Калимдор)
-## Notes-ruRU: Пешие карты Калимдора для стрелки Polestar, из навигационных карт Leffe. Загружается по требованию на этом континенте.
-## Title-zhCN: Polestar 导航（卡利姆多）
-## Notes-zhCN: Polestar 箭头使用的卡利姆多步行地图，来自 Leffe 的导航地图。在该大陆上按需加载。
-## Title-zhTW: Polestar 導航（卡林多）
-## Notes-zhTW: Polestar 箭頭使用的卡林多步行地圖，來自 Leffe 的導航地圖。在該大陸上按需載入。
+## Notes: Walking maps of Kalimdor for AzaathUI magic path, from Leffe's navigation maps (Polestar format). Loaded on demand on that continent.
+## Title-deDE: AzaathUI Nav (Kalimdor)
+## Notes-deDE: Laufkarten von Kalimdor für AzaathUIs magischen Pfad, aus Leffes Navigationskarten. Wird auf diesem Kontinent bei Bedarf geladen.
+## Title-esES: AzaathUI Nav (Kalimdor)
+## Notes-esES: Mapas a pie de Kalimdor para el camino mágico de AzaathUI, a partir de los mapas de navegación de Leffe. Se carga bajo demanda en ese continente.
+## Title-esMX: AzaathUI Nav (Kalimdor)
+## Notes-esMX: Mapas a pie de Kalimdor para el camino mágico de AzaathUI, a partir de los mapas de navegación de Leffe. Se carga bajo demanda en ese continente.
+## Title-frFR: AzaathUI Nav (Kalimdor)
+## Notes-frFR: Cartes de marche de Kalimdor pour le chemin magique d'AzaathUI, tirées des cartes de navigation de Leffe. Chargé à la demande sur ce continent.
+## Title-koKR: AzaathUI Nav (칼림도어)
+## Notes-koKR: AzaathUI 마법 경로용 칼림도어 도보 지도. Leffe의 길찾기 지도에서 만들었습니다. 그 대륙에서 필요할 때 불러옵니다.
+## Title-ptBR: AzaathUI Nav (Kalimdor)
+## Notes-ptBR: Mapas a pé de Kalimdor para o caminho mágico do AzaathUI, a partir dos mapas de navegação do Leffe. Carregado sob demanda nesse continente.
+## Title-ruRU: AzaathUI Nav (Калимдор)
+## Notes-ruRU: Пешие карты Калимдора для магического пути AzaathUI, из навигационных карт Leffe. Загружается по требованию на этом континенте.
+## Title-zhCN: AzaathUI Nav（卡利姆多）
+## Notes-zhCN: AzaathUI 魔法路径使用的卡利姆多步行地图，来自 Leffe 的导航地图。在该大陆上按需加载。
+## Title-zhTW: AzaathUI Nav（卡林多）
+## Notes-zhTW: AzaathUI 魔法路徑使用的卡林多步行地圖，來自 Leffe 的導航地圖。在該大陸上按需載入。
 ## Author: Polestar; walking maps: Leffe's navigation maps
 ## Version: 0.4.1
-## Category: Polestar
-## Group: Polestar
+## Category: AzaathUI
+## Group: AzaathUI
+## DefaultState: enabled
 ## LoadOnDemand: 1
 ## Dependencies: AzaathUI
 ## X-License: GPL-3.0-or-later

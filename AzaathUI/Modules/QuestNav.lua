@@ -42,7 +42,42 @@ local function Safe(fn, ...)
     if ok then return a, b, c, d end
 end
 
-local magicState = { key = nil, lastReqAt = 0, lastX = 0, lastY = 0, job = nil, coarseJob = nil, hasFine = false, nodes = nil, mapID = nil, idx = 1, totalYds = nil }
+local magicState = {
+    key = nil, lastReqAt = 0, lastX = 0, lastY = 0,
+    job = nil, coarseJob = nil, multiJob = nil,
+    hasFine = false, isCoarse = false, isFallback = false,
+    nodes = nil, mapID = nil, inst = nil, idx = 1,
+    totalYds = nil, remainingYds = nil, wetYds = 0,
+    status = "idle", statusText = nil,
+    chokepoints = nil, hubs = nil, avoided = nil,
+    flightArc = nil, travelHint = nil, lastFloorZ = nil,
+}
+
+-- Helpers e estado estendido agrupados em tabela única (mantém locais do arquivo baixos)
+local R = {
+    surfZ = {},
+    surfA = {},
+    waterSpells = {
+        [546] = true,    -- Water Walking (Shaman)
+        [3714] = true,   -- Path of Frost (DK)
+        [1706] = true,   -- Levitate (Priest)
+        [1066] = true,   -- Aquatic Form (Druid)
+        [118089] = true, -- Azure Water Strider
+        [127271] = true, -- Crimson Water Strider
+        [179244] = true, -- Chauffeured / Water
+    },
+    chokeLabels = {
+        lift     = "Pegue o elevador",
+        tunnel   = "Entre no túnel",
+        cave     = "Entre na caverna",
+        bridge   = "Atravesse a ponte",
+        gate     = "Passe pelo portão",
+        pass     = "Siga pela passagem",
+        building = "Passe por",
+    },
+    offmeshAngles = { 0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.1416 },
+    offmeshRadii  = { 30, 65 },
+}
 
 -- diagnóstico (SavedVariables: AzaathUIDB.questnav.pathDiag): o último motivo do caminho mágico, só quando muda
 local lastWhy
@@ -52,92 +87,562 @@ local function Why(msg)
     M.db.pathDiag = { time = date("%H:%M:%S"), why = msg }
 end
 
-local function ClearMagicPath()
+local function SetRouteStatus(status, text)
+    magicState.status = status or "idle"
+    magicState.statusText = text
+end
+
+local function ClearMagicPath(keepStatus)
     if Azaath.NavEngine and Azaath.NavEngine.Cancel then
         if magicState.job then pcall(Azaath.NavEngine.Cancel, magicState.job) end
         if magicState.coarseJob then pcall(Azaath.NavEngine.Cancel, magicState.coarseJob) end
+        if magicState.multiJob then pcall(Azaath.NavEngine.Cancel, magicState.multiJob) end
     end
-    magicState.key, magicState.lastReqAt, magicState.job, magicState.coarseJob, magicState.hasFine = nil, 0, nil, nil, false
-    magicState.nodes, magicState.mapID, magicState.idx, magicState.totalYds = nil, nil, 1, nil
+    magicState.key, magicState.lastReqAt, magicState.job, magicState.coarseJob, magicState.multiJob = nil, 0, nil, nil, nil
+    magicState.hasFine, magicState.isCoarse, magicState.isFallback = false, false, false
+    magicState.nodes, magicState.mapID, magicState.inst, magicState.idx = nil, nil, nil, 1
+    magicState.totalYds, magicState.remainingYds, magicState.wetYds = nil, nil, 0
+    magicState.chokepoints, magicState.hubs, magicState.avoided = nil, nil, nil
+    magicState.flightArc, magicState.travelHint = nil, nil
+    if not keepStatus then
+        SetRouteStatus("idle", nil)
+    end
 end
 
-local function ApplyMagicPathResult(path, tMap, pInst)
+function R.HasWaterWalking()
+    local CA = _G.C_UnitAuras
+    if CA and CA.GetPlayerAuraBySpellID then
+        for sid in pairs(R.waterSpells) do
+            if Safe(CA.GetPlayerAuraBySpellID, sid) then return true end
+        end
+    elseif _G.UnitBuff then
+        for i = 1, 40 do
+            local _, _, _, _, _, _, _, _, _, sid = Safe(_G.UnitBuff, "player", i)
+            if not sid then break end
+            if R.waterSpells[sid] then return true end
+        end
+    end
+    return false
+end
+
+function R.SafePlayerSpeed()
+    if not _G.GetUnitSpeed then return (_G.IsMounted and Safe(_G.IsMounted)) and 14 or 7 end
+    local spd = Safe(_G.GetUnitSpeed, "player")
+    if type(spd) ~= "number" or (_G.issecretvalue and _G.issecretvalue(spd)) then
+        return (_G.IsMounted and Safe(_G.IsMounted)) and 14 or 7
+    end
+    return spd >= 3.5 and spd or 7
+end
+
+function R.DetectPlayerFloor(eng, pInst, pwx, pwy)
+    if not (eng and eng.SurfacesAt) then return nil, nil end
+    local n = Safe(eng.SurfacesAt, pInst, pwx, pwy, R.surfZ, R.surfA)
+    if not n or n <= 0 then
+        if magicState.lastFloorZ then
+            return magicState.lastFloorZ, { magicState.lastFloorZ }
+        end
+        return nil, nil
+    end
+    local indoors = _G.IsIndoors and (Safe(_G.IsIndoors) == true) or false
+    local subzone = _G.GetSubZoneText and Safe(_G.GetSubZoneText)
+    if type(subzone) ~= "string" or (_G.issecretvalue and _G.issecretvalue(subzone)) then
+        subzone = nil
+    end
+    local bestIdx, bestScore
+    for i = 1, n do
+        local z = R.surfZ[i]
+        local mk = R.surfZ[-i] or 0
+        local isWater = (mk % 2) == 1
+        local isIn = (floor(mk / 2) % 2) == 1
+        local score = 0
+        if isIn == indoors then score = score + 100 end
+        if isWater then score = score - 25 end
+        if subzone and subzone ~= "" and eng.AreaName and R.surfA[i] and R.surfA[i] > 0 then
+            local aname = eng.AreaName(pInst, R.surfA[i])
+            if aname and aname == subzone then score = score + 150 end
+        end
+        if magicState.lastFloorZ then
+            score = score - math.min(60, abs(z - magicState.lastFloorZ))
+        elseif not indoors then
+            score = score + z * 0.05
+        end
+        if not bestScore or score > bestScore then
+            bestScore, bestIdx = score, i
+        end
+    end
+    local chosen = bestIdx and R.surfZ[bestIdx]
+    if chosen then
+        magicState.lastFloorZ = chosen
+        return chosen, { chosen }
+    end
+    return nil, nil
+end
+
+function R.BuildFindOpts(eng, pInst, pwx, pwy, twx, twy)
+    local profile = _G.UnitFactionGroup and Safe(_G.UnitFactionGroup, "player")
+    if profile ~= "Alliance" and profile ~= "Horde" then profile = nil end
+    local style = (M.db and M.db.routeStyle) or "balanced"
+    local homeHub
+    if eng.HubAt and profile then
+        if eng.HubAt(pInst, pwx, pwy, profile) or (twx and twy and eng.HubAt(pInst, twx, twy, profile)) then
+            homeHub = true
+        end
+    end
+    return {
+        waterWalking = R.HasWaterWalking(),
+        profile      = profile,
+        style        = style,
+        homeHub      = homeHub,
+    }
+end
+
+function R.ScanChokepoints(pInst, nodes)
+    local list = type(_G.PolestarNavChokepoints) == "table" and _G.PolestarNavChokepoints[pInst]
+    if not (list and nodes and #nodes >= 2) then return nil end
+    local hits, seen = {}, {}
+    local CMap = _G.C_Map
+    local cumDist = 0
+    for i = 2, #nodes do
+        local a, b = nodes[i - 1], nodes[i]
+        local dx, dy = b.wx - a.wx, b.wy - a.wy
+        local segLen = sqrt(dx * dx + dy * dy)
+        local seg2 = dx * dx + dy * dy
+        for cpIdx, cp in ipairs(list) do
+            if not seen[cpIdx] and cp.wx and cp.wy then
+                local rad = (cp.r or 10) + 10
+                local t = seg2 > 0 and ((cp.wx - a.wx) * dx + (cp.wy - a.wy) * dy) / seg2 or 0
+                if t < 0 then t = 0 elseif t > 1 then t = 1 end
+                local px, py = a.wx + dx * t, a.wy + dy * t
+                local d2 = (cp.wx - px) ^ 2 + (cp.wy - py) ^ 2
+                if d2 <= rad * rad then
+                    local zOK = true
+                    local nz = a.wz or b.wz
+                    if cp.z and nz and abs(cp.z - nz) > 22 then zOK = false end
+                    if zOK then
+                        seen[cpIdx] = true
+                        local locName = (cp.area and CMap and CMap.GetAreaInfo and Safe(CMap.GetAreaInfo, cp.area)) or cp.name
+                        local prefix = R.chokeLabels[cp.kind] or "Siga por"
+                        local text = (locName and locName ~= "") and (prefix .. " (" .. locName .. ")") or prefix
+                        if cp.kind == "lift" and cp.liftEnd then
+                            text = prefix .. (cp.liftEnd == "bottom" and " (subir)" or " (descer)")
+                                .. ((locName and locName ~= "") and (" · " .. locName) or "")
+                        end
+                        hits[#hits + 1] = {
+                            nodeIdx = i,
+                            kind    = cp.kind,
+                            name    = locName,
+                            text    = text,
+                            wx      = cp.wx,
+                            wy      = cp.wy,
+                            dist    = cumDist + segLen * t,
+                        }
+                    end
+                end
+            end
+        end
+        cumDist = cumDist + segLen
+    end
+    return #hits > 0 and hits or nil
+end
+
+function R.NoDataStatus(eng, pInst, fallback)
+    local diag = eng and eng.partDiag and pInst and eng.partDiag[pInst]
+    if diag then
+        if diag.reason == "DISABLED" or diag.reason == "DEP_DISABLED" then
+            return "Dê /reload para ativar os dados de rota"
+        elseif diag.reason == "MISSING" or diag.reason == "DEP_MISSING" then
+            return "Falta a pasta " .. tostring(diag.part) .. " em AddOns"
+        elseif diag.reason and diag.reason ~= "OK" then
+            return "Erro nos dados de rota (" .. tostring(diag.reason) .. ")"
+        end
+    end
+    if InCombatLockdown and InCombatLockdown() and eng and eng.Resident and pInst and not eng.Resident(pInst) then
+        return "Saia de combate para carregar a malha"
+    end
+    return fallback
+end
+
+function R.ContinentOf(mapID)
+    if not (mapID and mapID > 0) then return 0 end
+    if mapID == 2652 then return 12 end
+    local CMap = _G.C_Map
+    if not (CMap and CMap.GetMapInfo) then return 0 end
+    local cur = mapID
+    for _ = 1, 6 do
+        local info = Safe(CMap.GetMapInfo, cur)
+        if not info then break end
+        if info.mapType == 2 then return info.mapID end
+        if not info.parentMapID or info.parentMapID == 0 or info.parentMapID == cur then break end
+        cur = info.parentMapID
+    end
+    return 0
+end
+
+-- Portos/zepelins para navegação multimodal entre continentes e Teldrassil
+function R.CrossTravelHub(pMapID, pCont, dMap, dCont, profile)
+    local CMap = _G.C_Map
+    if not (CMap and CMap.GetWorldPosFromMapPos and _G.CreateVector2D) then return end
+    local m, xPct, yPct, kind, text
+    if pCont == 13 and dCont == 12 then
+        if profile == "Horde" then
+            if pMapID == 1434 then
+                m, xPct, yPct, kind, text = 1434, 31.4, 30.1, "zep", "Pegue o zepelim em Grom'gol para Orgrimmar"
+            else
+                m, xPct, yPct, kind, text = 1420, 60.6, 58.8, "zep", "Pegue o zepelim em Tirisfal para Orgrimmar"
+            end
+        else
+            local northKal = (dMap == 1438 or dMap == 1439 or dMap == 1440 or dMap == 1448 or dMap == 1452)
+            m, xPct, yPct = 1437, northKal and 4.6 or 9.4, northKal and 57.1 or 59.6
+            kind = "boat"
+            text = "Pegue o barco em Menethil para " .. (northKal and "Auberdine" or "Theramore")
+        end
+    elseif pCont == 12 and dCont == 13 then
+        if profile == "Horde" then
+            m, xPct, yPct, kind, text = 1411, 50.8, 13.8, "zep", "Pegue o zepelim em Durotar para Reinos do Leste"
+        elseif pMapID == 1438 then
+            m, xPct, yPct, kind, text = 1438, 54.9, 96.8, "boat", "Pegue o barco em Rut'theran para Auberdine"
+        else
+            m, xPct, yPct, kind, text = 1439, 32.4, 43.8, "boat", "Pegue o barco em Auberdine para Menethil"
+        end
+    elseif pMapID == 1438 and dMap ~= 1438 and pCont == 12 and dCont == 12 then
+        m, xPct, yPct, kind, text = 1438, 54.9, 96.8, "boat", "Pegue o barco em Rut'theran para Auberdine"
+    elseif dMap == 1438 and pMapID ~= 1438 and pCont == 12 and dCont == 12 then
+        m, xPct, yPct, kind, text = 1439, 33.2, 40.1, "boat", "Pegue o barco em Auberdine para Teldrassil"
+    end
+    if not m then return end
+    local inst, vec = Safe(CMap.GetWorldPosFromMapPos, m, _G.CreateVector2D(xPct / 100, yPct / 100))
+    local wx, wy
+    if vec and vec.GetXY then wx, wy = vec:GetXY() end
+    if inst and wx and wy then
+        return m, xPct / 100, yPct / 100, inst, wx, wy, kind, text
+    end
+end
+
+local function ApplyMagicPathResult(path, tMap, pInst, isCoarse, job)
     local CMap = _G.C_Map
     if type(path) ~= "table" or #path < 2 then return false end
     local nodes = {}
     local total = 0
     for i, pt in ipairs(path) do
         local mx, my
-        if CMap and CMap.GetMapPosFromWorldPos then
-            local _, mvec = Safe(CMap.GetMapPosFromWorldPos, pInst, _G.CreateVector2D(pt.x, pt.y), tMap)
+        if CMap and CMap.GetMapPosFromWorldPos and tMap then
+            local _, mvec = Safe(CMap.GetMapPosFromWorldPos, tMap, _G.CreateVector2D(pt.x, pt.y))
+            if not mvec then
+                _, mvec = Safe(CMap.GetMapPosFromWorldPos, pInst, _G.CreateVector2D(pt.x, pt.y), tMap)
+            end
             if mvec and mvec.GetXY then mx, my = mvec:GetXY() end
         end
         if i > 1 then
             local prev = path[i - 1]
             total = total + sqrt((pt.x - prev.x) ^ 2 + (pt.y - prev.y) ^ 2)
         end
-        nodes[i] = { wx = pt.x, wy = pt.y, mx = mx, my = my }
+        nodes[i] = { wx = pt.x, wy = pt.y, wz = pt.z, mx = mx, my = my }
     end
     magicState.nodes = nodes
     magicState.mapID = tMap
+    magicState.inst = pInst
     magicState.idx = 2
     magicState.totalYds = total
+    magicState.remainingYds = total
+    magicState.wetYds = path.wet or 0
+    magicState.isCoarse = isCoarse and true or false
+    magicState.hubs = job and job.hubs or nil
+    magicState.avoided = job and job.avoided or nil
+    magicState.chokepoints = not isCoarse and R.ScanChokepoints(pInst, nodes) or nil
     local cp = Azaath:GetModule("Compass")
     if cp and cp.UpdateHeading then cp:UpdateHeading(true) end
     return true
 end
 
+-- Verifica se há um ponto evitado pelo usuário perto do trajeto reto até o alvo
+function R.ActiveAvoidSpot(pInst, pwx, pwy, twx, twy)
+    local list = M.db and M.db.avoidSpots and M.db.avoidSpots[pInst]
+    if not (list and #list > 0) then return nil end
+    local dx, dy = twx - pwx, twy - pwy
+    local len2 = dx * dx + dy * dy
+    if len2 < 100 then return nil end
+    for i = #list, 1, -1 do
+        local sp = list[i]
+        local dTarget = sqrt((twx - sp.x) ^ 2 + (twy - sp.y) ^ 2)
+        local dPlayer = sqrt((pwx - sp.x) ^ 2 + (pwy - sp.y) ^ 2)
+        if dTarget > 25 and dPlayer < 600 then
+            local t = ((sp.x - pwx) * dx + (sp.y - pwy) * dy) / len2
+            if t > 0.02 and t < 0.95 then
+                local px, py = pwx + dx * t, pwy + dy * t
+                if ((sp.x - px) ^ 2 + (sp.y - py) ^ 2) <= (sp.r + 35) ^ 2 then
+                    return sp
+                end
+            end
+        end
+    end
+end
+
+function R.StitchPaths(p1, p2)
+    if not (p1 and p2 and #p1 >= 1 and #p2 >= 1) then return nil end
+    local out = { wet = (p1.wet or 0) + (p2.wet or 0) }
+    for i = 1, #p1 do out[#out + 1] = p1[i] end
+    for i = 2, #p2 do out[#out + 1] = p2[i] end
+    return out
+end
+
+function R.KnownTaxisOnContinent(contMapID, profile)
+    local CT = _G.C_TaxiMap
+    if not (CT and CT.GetTaxiNodesForMap and contMapID and contMapID > 0) then return {} end
+    local nodes = Safe(CT.GetTaxiNodesForMap, contMapID)
+    if type(nodes) ~= "table" then return {} end
+    local wantF = (profile == "Horde" and 1) or (profile == "Alliance" and 2) or 0
+    local CMap = _G.C_Map
+    local out = {}
+    for _, n in ipairs(nodes) do
+        local fOK = (n.faction == 0 or n.faction == wantF)
+        local isNew = Azaath.TaxiIsNew and Azaath.TaxiIsNew(n.name)
+        local disc = (isNew == false) or (isNew == nil and not n.isUndiscovered and not (n.atlasName and (n.atlasName:find("Undiscovered") or n.atlasName:find("Gr[ae]y"))))
+        if fOK and disc and n.position and not (n.name and n.name:find("^zzOLD")) then
+            local nx, ny = n.position:GetXY()
+            if nx and ny and CMap and CMap.GetWorldPosFromMapPos and _G.CreateVector2D then
+                local inst, vec = Safe(CMap.GetWorldPosFromMapPos, contMapID, _G.CreateVector2D(nx, ny))
+                local wx, wy
+                if vec and vec.GetXY then wx, wy = vec:GetXY() end
+                if inst and wx and wy then
+                    out[#out + 1] = { name = n.name or "Mestre de Voo", wx = wx, wy = wy, inst = inst, nx = nx, ny = ny }
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function RunPathSearch(eng, pInst, fromPt, toPt, opts, tMap, key, allowFallback, skipAvoid)
+    local function Finish(path, reason, job, isFallback)
+        if magicState.key ~= key then return end
+        if type(path) == "table" and #path >= 2 then
+            if ApplyMagicPathResult(path, tMap, pInst, false, job) then
+                magicState.hasFine = true
+                magicState.isFallback = isFallback and true or false
+                if magicState.coarseJob and eng.Cancel then
+                    pcall(eng.Cancel, magicState.coarseJob)
+                    magicState.coarseJob = nil
+                end
+                if isFallback then
+                    SetRouteStatus("fallback", "Rota até o ponto acessível mais próximo")
+                elseif magicState.travelHint then
+                    SetRouteStatus("multimodal", magicState.travelHint)
+                else
+                    SetRouteStatus("ready", nil)
+                end
+                Why("rota fina: " .. #path .. " pontos" .. (isFallback and " (fallback)" or ""))
+                return true
+            end
+        end
+        return false
+    end
+
+    -- Se há trecho evitado no caminho, tenta desvio lateral antes da busca direta
+    local avoid = not skipAvoid and R.ActiveAvoidSpot(pInst, fromPt.x, fromPt.y, toPt.x, toPt.y)
+    if avoid then
+        local dx, dy = toPt.x - fromPt.x, toPt.y - fromPt.y
+        local dlen = sqrt(dx * dx + dy * dy)
+        if dlen > 1 then
+            local px, py = -dy / dlen, dx / dlen
+            local cand1 = { x = avoid.x + px * 85, y = avoid.y + py * 85 }
+            local cand2 = { x = avoid.x - px * 85, y = avoid.y - py * 85 }
+            local bestPath, bestCost, tried = nil, math.huge, 0
+            local function TryBypass(midPt)
+                local j1
+                j1 = eng.Find(pInst, fromPt, midPt, function(p1, r1)
+                    if magicState.key ~= key then return end
+                    if type(p1) == "table" and #p1 >= 2 and type(r1) == "number" then
+                        local j2
+                        j2 = eng.Find(pInst, midPt, toPt, function(p2, r2, jb2)
+                            tried = tried + 1
+                            if magicState.key ~= key then return end
+                            if type(p2) == "table" and #p2 >= 2 and type(r2) == "number" and (r1 + r2) < bestCost then
+                                bestCost = r1 + r2
+                                bestPath = R.StitchPaths(p1, p2)
+                            end
+                            if tried >= 2 and bestPath then
+                                magicState.job = nil
+                                Finish(bestPath, nil, jb2, false)
+                            elseif tried >= 2 then
+                                RunPathSearch(eng, pInst, fromPt, toPt, opts, tMap, key, allowFallback, true)
+                            end
+                        end, opts)
+                        if j2 then j2.urgent = true end
+                    else
+                        tried = tried + 1
+                        if tried >= 2 and bestPath then
+                            magicState.job = nil
+                            Finish(bestPath, nil, nil, false)
+                        elseif tried >= 2 then
+                            RunPathSearch(eng, pInst, fromPt, toPt, opts, tMap, key, allowFallback, true)
+                        end
+                    end
+                end, opts)
+                if j1 then j1.urgent = true end
+            end
+            TryBypass(cand1)
+            TryBypass(cand2)
+            return
+        end
+    end
+
+    local job
+    job = eng.Find(pInst, fromPt, toPt, function(path, reason)
+        if magicState.job == job then magicState.job = nil end
+        if magicState.key ~= key then return end
+        if Finish(path, reason, job, false) then return end
+
+        Why("rota fina falhou: " .. tostring(reason))
+        if allowFallback and reason == "offmesh" then
+            -- Tenta pontos caminháveis próximos em anéis radiais voltados para o jogador
+            local baseAng = atan2(fromPt.y - toPt.y, fromPt.x - toPt.x)
+            local cands = {}
+            for _, rad in ipairs(R.offmeshRadii) do
+                for _, da in ipairs(R.offmeshAngles) do
+                    local a = baseAng + da
+                    cands[#cands + 1] = { x = toPt.x + math.cos(a) * rad, y = toPt.y + math.sin(a) * rad }
+                end
+            end
+            local idxTry = 0
+            local function NextCand()
+                idxTry = idxTry + 1
+                local pt = cands[idxTry]
+                if not pt or magicState.key ~= key then
+                    ClearMagicPath(true)
+                    SetRouteStatus("offmesh", "Destino fora da área caminhável")
+                    return
+                end
+                local fjob
+                fjob = eng.Find(pInst, fromPt, pt, function(fpath, freason)
+                    if magicState.job == fjob then magicState.job = nil end
+                    if magicState.key ~= key then return end
+                    if not Finish(fpath, freason, fjob, true) then
+                        NextCand()
+                    end
+                end, opts)
+                magicState.job, magicState.jobAt = fjob, GetTime()
+                if fjob then fjob.urgent = true end
+            end
+            NextCand()
+            return
+        end
+
+        -- Se falhou definitivamente, não deixa rota grossa atravessando paredes na tela
+        ClearMagicPath(true)
+        if reason == "offmesh" then
+            SetRouteStatus("offmesh", "Destino fora da área caminhável")
+        elseif reason == "unreachable" then
+            SetRouteStatus("unreachable", "Sem caminho caminhável até o destino")
+        elseif reason == "nodata" then
+            SetRouteStatus("nodata", R.NoDataStatus(eng, pInst, "Dados de rota carregando..."))
+        else
+            SetRouteStatus("unreachable", "Não foi possível formar a rota")
+        end
+    end, opts)
+    magicState.job, magicState.jobAt = job, GetTime()
+    if magicState.job then
+        magicState.job.urgent = true
+        if not magicState.nodes then SetRouteStatus("calculating", "Calculando rota...") end
+        Why("pedido enviado, aguardando o motor")
+    else
+        Why("eng.Find devolveu nil")
+    end
+end
+
 local function UpdateMagicPath(tMap, tx, ty)
     if not (M.db and M.db.magicPath ~= false and tMap and tx and ty) then
-        if magicState.nodes then ClearMagicPath() end
+        if magicState.nodes or magicState.status ~= "idle" then ClearMagicPath() end
         return
     end
-    -- só no destino escolhido pelo jogador (ou na volta ao cadáver): foco automático do
-    -- QuestRoute ou rastreio herdado do jogo não desenham caminho
-    if not ((customTarget and customTarget.isCorpse) or M:HasUserTarget()) then
+    if not (customTarget or focusedQuestID) then
         if magicState.nodes or magicState.job or magicState.coarseJob then ClearMagicPath() end
-        Why("destino não escolhido pelo jogador")
+        Why("sem alvo ativo")
         return
     end
     local eng = Azaath.NavEngine
     local CMap = _G.C_Map
     if not (eng and eng.Available and eng.Find and _G.UnitPosition and CMap and CMap.GetWorldPosFromMapPos and _G.CreateVector2D) then
-        Why("motor ausente: eng=" .. tostring(eng) .. " Available=" .. tostring(eng and eng.Available) .. " Find=" .. tostring(eng and eng.Find)
-            .. " UnitPosition=" .. tostring(_G.UnitPosition) .. " CreateVector2D=" .. tostring(_G.CreateVector2D))
+        Why("motor ausente")
+        SetRouteStatus("nodata", "Motor de rota indisponível")
         return
     end
     local pwx, pwy, _, pInst = Safe(_G.UnitPosition, "player")
     if not (pwx and pwy and pInst and eng.Available(pInst)) then
-        Why("sem dados de rota: pos=" .. tostring(pwx) .. "," .. tostring(pwy) .. " inst=" .. tostring(pInst)
-            .. " Available=" .. tostring(pInst and eng.Available(pInst)) .. " | " .. (function()
-                local d = Azaath.navLoadDiag
-                if not d then return "navLoadDiag ausente (API.lua não rodou)" end
-                return "decodes=" .. tostring(d.decodes) .. " C_EncodingUtil=" .. d.enc .. " b64=" .. d.b64 .. " zlib=" .. d.zlib
-                    .. " PolestarPathData=" .. d.data .. " mapas=[" .. d.maps .. "] descartados=[" .. d.dropped .. "]"
-            end)())
+        Why("sem dados de rota para inst=" .. tostring(pInst))
+        SetRouteStatus("nodata", R.NoDataStatus(eng, pInst, "Sem malha de navegação nesta instância"))
         return
     end
 
-    local key = format("%d:%.3f,%.3f", tMap, tx, ty)
-    local now = GetTime()
-    local moved = sqrt((pwx - magicState.lastX) ^ 2 + (pwy - magicState.lastY) ^ 2)
-    if magicState.key == key and moved < 22 and (now - magicState.lastReqAt) < 3.0 then
-        return
-    end
-    if (now - magicState.lastReqAt) < 1.0 and magicState.key == key then
-        return
-    end
-    -- busca do mesmo destino ainda rodando: deixar terminar (cancelar e recomeçar a cada 3 s
-    -- impedia rotas longas de chegar ao fim); só desiste após 15 s
-    if magicState.key == key and magicState.job and (now - (magicState.jobAt or 0)) < 15 then
-        return
-    end
-
+    local pMap = CMap.GetBestMapForUnit and Safe(CMap.GetBestMapForUnit, "player")
     local tInst, vec = Safe(CMap.GetWorldPosFromMapPos, tMap, _G.CreateVector2D(tx, ty))
     local twx, twy
     if vec and vec.GetXY then twx, twy = vec:GetXY() end
+
+    -- Rota multimodal entre continentes ou Teldrassil <-> continente: direciona ao porto/zepelim local
+    local travelHint, flightArc
+    local pCont, dCont = R.ContinentOf(pMap), R.ContinentOf(tMap)
+    local profile = _G.UnitFactionGroup and Safe(_G.UnitFactionGroup, "player")
+    if profile ~= "Alliance" and profile ~= "Horde" then profile = nil end
+    local origTwx, origTwy = twx, twy
+    if tInst and pInst and (tInst ~= pInst or (pMap == 1438 and tMap ~= 1438) or (tMap == 1438 and pMap ~= 1438)) then
+        local hm, hx, hy, hInst, hwx, hwy, _, hText = R.CrossTravelHub(pMap, pCont, tMap, dCont, profile)
+        if hm and hInst == pInst then
+            tMap, tx, ty, tInst, twx, twy = hm, hx, hy, hInst, hwx, hwy
+            travelHint = hText
+        else
+            ClearMagicPath(true)
+            SetRouteStatus("cross_continent", "Destino em outro continente")
+            Why("alvo em outra instância sem hub mapeado: tMap=" .. tostring(tMap))
+            return
+        end
+    end
+
     if not (tInst and tInst == pInst and twx and twy) then
+        ClearMagicPath(true)
+        SetRouteStatus("cross_continent", "Destino em outra instância")
         Why("alvo em outra instância/sem posição: tMap=" .. tostring(tMap) .. " tInst=" .. tostring(tInst) .. " pInst=" .. tostring(pInst))
+        return
+    end
+
+    local straight = sqrt((twx - pwx) ^ 2 + (twy - pwy) ^ 2)
+    local key = format("%d:%.3f,%.3f:%s:%s", tMap, tx, ty, tostring(M.db.routeStyle or "balanced"), tostring(travelHint or ""))
+    local now = GetTime()
+    local moved = sqrt((pwx - magicState.lastX) ^ 2 + (pwy - magicState.lastY) ^ 2)
+
+    -- Detecção inteligente de desvio da rota ou obstrução à frente
+    local deviated = false
+    if magicState.key == key and magicState.nodes and #magicState.nodes >= 2 and not magicState.isCoarse then
+        local idx = magicState.idx or 2
+        local prevN = magicState.nodes[math.max(1, idx - 1)]
+        local nextN = magicState.nodes[idx]
+        if prevN and nextN then
+            local sdx, sdy = nextN.wx - prevN.wx, nextN.wy - prevN.wy
+            local sl2 = sdx * sdx + sdy * sdy
+            local tt = sl2 > 0 and ((pwx - prevN.wx) * sdx + (pwy - prevN.wy) * sdy) / sl2 or 0
+            if tt < 0 then tt = 0 elseif tt > 1 then tt = 1 end
+            local cx, cy = prevN.wx + sdx * tt, prevN.wy + sdy * tt
+            local perpDist = sqrt((pwx - cx) ^ 2 + (pwy - cy) ^ 2)
+            if perpDist > 28 then
+                deviated = true
+            elseif eng.Sight and (now - magicState.lastReqAt) >= 2.2 then
+                local fz = magicState.lastFloorZ or nextN.wz
+                if fz then
+                    local okS, clear = pcall(eng.Sight, pInst, pwx, pwy, fz, nextN.wx, nextN.wy, nextN.wz, profile)
+                    if okS and clear == false and perpDist > 12 then
+                        deviated = true
+                    end
+                end
+            end
+        end
+    end
+
+    if magicState.key == key and not deviated and moved < 22 and (now - magicState.lastReqAt) < 3.0 then
+        return
+    end
+    if not deviated and (now - magicState.lastReqAt) < 1.0 and magicState.key == key then
+        return
+    end
+    if magicState.key == key and not deviated and magicState.job and (now - (magicState.jobAt or 0)) < 15 then
         return
     end
 
@@ -147,38 +652,104 @@ local function UpdateMagicPath(tMap, tx, ty)
         pcall(eng.Cancel, magicState.coarseJob)
         magicState.coarseJob = nil
     end
-    if isNewKey then magicState.hasFine = false end
+    if isNewKey and magicState.multiJob and eng.Cancel then
+        pcall(eng.Cancel, magicState.multiJob)
+        magicState.multiJob = nil
+    end
+    if isNewKey then
+        magicState.hasFine = false
+        magicState.isFallback = false
+    end
     magicState.key = key
     magicState.lastReqAt = now
     magicState.lastX, magicState.lastY = pwx, pwy
+    magicState.travelHint = travelHint
 
-    local fromPt = { x = pwx, y = pwy }
+    local fz, floors = R.DetectPlayerFloor(eng, pInst, pwx, pwy)
+    local fromPt = { x = pwx, y = pwy, z = fz, floors = floors }
     local toPt = { x = twx, y = twy }
+    local opts = R.BuildFindOpts(eng, pInst, pwx, pwy, twx, twy)
 
-    if isNewKey and eng.FindCoarse then
-        magicState.coarseJob = eng.FindCoarse(pInst, fromPt, toPt, function(path, reason)
-            magicState.coarseJob = nil
-            if magicState.key ~= key or magicState.hasFine then return end
-            if not ApplyMagicPathResult(path, tMap, pInst) then Why("rota grossa falhou: " .. tostring(reason)) end
-        end, nil, true)
-        if magicState.coarseJob then magicState.coarseJob.urgent = true end
+    local function LaunchGroundSearch(targetMap, targetPt, targetYds, arc, hint)
+        magicState.flightArc = arc
+        magicState.travelHint = hint
+        if isNewKey and eng.FindCoarse and not R.ActiveAvoidSpot(pInst, fromPt.x, fromPt.y, targetPt.x, targetPt.y) then
+            magicState.coarseJob = eng.FindCoarse(pInst, fromPt, targetPt, function(path, reason)
+                magicState.coarseJob = nil
+                if magicState.key ~= key or magicState.hasFine then return end
+                if ApplyMagicPathResult(path, targetMap, pInst, true, nil) then
+                    SetRouteStatus("coarse", "Estimando rota...")
+                else
+                    Why("rota grossa falhou: " .. tostring(reason))
+                end
+            end, opts, true)
+            if magicState.coarseJob then magicState.coarseJob.urgent = true end
+        end
+        RunPathSearch(eng, pInst, fromPt, targetPt, opts, targetMap, key, not arc and targetYds > 20)
     end
 
-    local job
-    job = eng.Find(pInst, fromPt, toPt, function(path, reason)
-        if magicState.job == job then magicState.job = nil end
-        if magicState.key ~= key then return end
-        Why("rota fina: " .. (type(path) == "table" and (#path .. " pontos") or ("falhou: " .. tostring(reason))))
-        -- falha da fina não apaga a grossa já desenhada; tenta de novo no próximo ciclo
-        if not ApplyMagicPathResult(path, tMap, pInst) then return end
-        magicState.hasFine = true
-        if magicState.coarseJob and eng.Cancel then
-            pcall(eng.Cancel, magicState.coarseJob)
-            magicState.coarseJob = nil
+    -- Avaliação multimodal de voo (mesmo continente, distância > 750 yd, opção ativada)
+    if isNewKey and M.db.useTaxi ~= false and not travelHint and straight > 750 and pCont > 0 and eng.FindMany then
+        local taxis = R.KnownTaxisOnContinent(pCont, profile)
+        local arrBest, arrD = nil, math.huge
+        for _, txN in ipairs(taxis) do
+            if txN.inst == pInst then
+                local d = sqrt((txN.wx - twx) ^ 2 + (txN.wy - twy) ^ 2)
+                if d < arrD then arrD, arrBest = d, txN end
+            end
         end
-    end)
-    magicState.job, magicState.jobAt = job, now
-    if magicState.job then magicState.job.urgent = true; Why("pedido enviado, aguardando o motor") else Why("eng.Find devolveu nil") end
+        if arrBest and arrD < straight * 0.55 then
+            local depCands = {}
+            for _, txN in ipairs(taxis) do
+                if txN.inst == pInst and txN.name ~= arrBest.name then
+                    local dp = sqrt((txN.wx - pwx) ^ 2 + (txN.wy - pwy) ^ 2)
+                    if dp < straight * 0.6 then
+                        depCands[#depCands + 1] = { node = txN, dp = dp }
+                    end
+                end
+            end
+            table.sort(depCands, function(a, b) return a.dp < b.dp end)
+            if #depCands > 0 then
+                local targets = {}
+                local nCheck = math.min(3, #depCands)
+                for i = 1, nCheck do
+                    targets[i] = { x = depCands[i].node.wx, y = depCands[i].node.wy }
+                end
+                local spd = R.SafePlayerSpeed()
+                if spd < 7 then spd = 7 end
+                magicState.multiJob = eng.FindMany(pInst, fromPt, targets, function(_, _, mjob)
+                    magicState.multiJob = nil
+                    if magicState.key ~= key then return end
+                    local bestDep, bestWalk = nil, math.huge
+                    for i = 1, nCheck do
+                        local yd = mjob and mjob.yards and mjob.yards[i]
+                        if type(yd) == "number" and yd < bestWalk then
+                            bestWalk, bestDep = yd, depCands[i].node
+                        end
+                    end
+                    local flyDist = bestDep and sqrt((arrBest.wx - bestDep.wx) ^ 2 + (arrBest.wy - bestDep.wy) ^ 2) or 0
+                    local estWalkTime = straight / spd
+                    local estFlyTime = bestDep and ((bestWalk / spd) + 18 + (flyDist / 32) + ((arrD * 1.15) / spd)) or math.huge
+                    if bestDep and flyDist > 600 and estFlyTime < estWalkTime * 0.78 then
+                        local arc = {
+                            fromWx = bestDep.wx, fromWy = bestDep.wy,
+                            toWx = arrBest.wx, toWy = arrBest.wy,
+                            destWx = origTwx, destWy = origTwy,
+                            fromName = bestDep.name, toName = arrBest.name,
+                        }
+                        local hint = "Voe: " .. bestDep.name .. " → " .. arrBest.name
+                        LaunchGroundSearch(tMap, { x = bestDep.wx, y = bestDep.wy }, bestWalk, arc, hint)
+                    else
+                        LaunchGroundSearch(tMap, toPt, straight, nil, travelHint)
+                    end
+                end, opts)
+                SetRouteStatus("calculating", "Avaliando rotas e voos...")
+                return
+            end
+        end
+    end
+
+    LaunchGroundSearch(tMap, toPt, straight, flightArc, travelHint)
 end
 
 local function NextMagicSteer()
@@ -193,17 +764,132 @@ local function NextMagicSteer()
         if d > 14 then break end
         idx = idx + 1
     end
+    -- Avança se o jogador cortou caminho e já está mais perto de um nó logo à frente
+    local bestJ, bestD = idx, sqrt((nodes[idx].wx - pwx) ^ 2 + (nodes[idx].wy - pwy) ^ 2)
+    for j = idx + 1, math.min(#nodes, idx + 5) do
+        local d = sqrt((nodes[j].wx - pwx) ^ 2 + (nodes[j].wy - pwy) ^ 2)
+        if d < bestD * 0.75 and d < 28 then
+            bestJ, bestD = j, d
+        end
+    end
+    idx = bestJ
     magicState.idx = idx
+
+    -- Distância restante real ao longo dos segmentos restantes
+    local rem = bestD
+    for j = idx, #nodes - 1 do
+        local a, b = nodes[j], nodes[j + 1]
+        rem = rem + sqrt((b.wx - a.wx) ^ 2 + (b.wy - a.wy) ^ 2)
+    end
+    magicState.remainingYds = rem
+
     local target = nodes[idx] or nodes[#nodes]
     local dNorth = target.wx - pwx
     local dEast = -(target.wy - pwy)
     local angle = (atan2(dEast, dNorth) * RAD2DEG) % 360
-    return angle, magicState.totalYds
+    return angle, rem
 end
 
 function M:GetMagicPath()
     if not (self.db and self.db.magicPath ~= false and magicState.nodes) then return nil end
     return magicState
+end
+
+function M:GetRouteMeta()
+    local mp = (self.db and self.db.magicPath ~= false) and magicState or nil
+    if not mp then return nil end
+    local hasTarget = (customTarget ~= nil) or (focusedQuestID ~= nil)
+    if not hasTarget and not mp.nodes and mp.status == "idle" then return nil end
+    local rem = mp.remainingYds or mp.totalYds
+    local effSpd = R.SafePlayerSpeed()
+    local eta = rem and (rem / effSpd) or nil
+    local nextChoke
+    if mp.chokepoints then
+        local curIdx = mp.idx or 2
+        for _, cp in ipairs(mp.chokepoints) do
+            if cp.nodeIdx >= curIdx - 1 then
+                nextChoke = cp
+                break
+            end
+        end
+    end
+    local hint = mp.travelHint
+    if not hint and nextChoke then
+        hint = nextChoke.text
+    elseif not hint and mp.wetYds and mp.wetYds > 20 then
+        hint = format("Trecho a nado (%d m)", floor(mp.wetYds + 0.5))
+    elseif not hint and mp.hubs and #mp.hubs > 0 then
+        hint = "Atenção: passa por área hostil (" .. (mp.hubs[1].name or "") .. ")"
+    elseif not hint and mp.avoided and #mp.avoided > 0 then
+        hint = "Contornando área hostil (" .. (mp.avoided[1].name or "") .. ")"
+    end
+    return {
+        status        = mp.status,
+        statusText    = mp.statusText,
+        isCoarse      = mp.isCoarse,
+        isFallback    = mp.isFallback,
+        remainingYds  = rem,
+        etaSeconds    = eta,
+        wetYds        = mp.wetYds or 0,
+        hint          = hint,
+        nextChoke     = nextChoke,
+        chokepoints   = mp.chokepoints,
+        hubs          = mp.hubs,
+        avoided       = mp.avoided,
+        flightArc     = mp.flightArc,
+        style         = (self.db and self.db.routeStyle) or "balanced",
+    }
+end
+
+function M:SetRouteStyle(style)
+    if not self.db then return end
+    if style ~= "roads" and style ~= "balanced" and style ~= "fastest" then style = "balanced" end
+    self.db.routeStyle = style
+    magicState.key = nil
+    UpdateNavigation(true)
+end
+
+function M:AvoidAhead()
+    if not (self.db and _G.UnitPosition) then return false end
+    local pwx, pwy, _, pInst = Safe(_G.UnitPosition, "player")
+    if not (pwx and pwy and pInst) then return false end
+    local bx, by
+    local nodes = magicState.nodes
+    if nodes and #nodes >= 2 then
+        local idx = math.min(#nodes, (magicState.idx or 2) + 1)
+        bx, by = nodes[idx].wx, nodes[idx].wy
+    elseif _G.GetPlayerFacing then
+        local f = Safe(_G.GetPlayerFacing)
+        if f then
+            bx = pwx + math.cos(f) * 45
+            by = pwy + math.sin(f) * 45
+        end
+    end
+    if not (bx and by) then return false end
+    self.db.avoidSpots = self.db.avoidSpots or {}
+    self.db.avoidSpots[pInst] = self.db.avoidSpots[pInst] or {}
+    local list = self.db.avoidSpots[pInst]
+    list[#list + 1] = { x = bx, y = by, r = 45 }
+    if #list > 12 then table.remove(list, 1) end
+    magicState.key = nil
+    UpdateNavigation(true)
+    return true
+end
+
+function M:ClearAvoidSpots()
+    if not self.db then return end
+    self.db.avoidSpots = {}
+    magicState.key = nil
+    UpdateNavigation(true)
+end
+
+function M:HasAvoidSpots()
+    local t = self.db and self.db.avoidSpots
+    if type(t) ~= "table" then return false end
+    for _, list in pairs(t) do
+        if type(list) == "table" and #list > 0 then return true end
+    end
+    return false
 end
 
 function M:SetMagicPathEnabled(on)
@@ -388,6 +1074,69 @@ local function GetQuestTargetMapPos(questID, mapID)
     -- (as áreas de QuestAreas.lua já foram tentadas no começo, para objetivo em andamento)
 end
 
+local lastTargetAt, cachedQid, cachedMapID, cachedTx, cachedTy = 0, nil, nil, nil, nil
+
+local function GetCachedTargetPos(qid, mapID)
+    local now = GetTime()
+    if cachedQid == qid and cachedMapID == mapID and (now - lastTargetAt) < 0.5 and cachedTx then
+        return cachedTx, cachedTy
+    end
+    lastTargetAt, cachedQid, cachedMapID = now, qid, mapID
+    cachedTx, cachedTy = GetQuestTargetMapPos(qid, mapID)
+    return cachedTx, cachedTy
+end
+
+-- Resolve a posição da missão mesmo quando está em outra zona/continente
+function R.ResolveQuestTarget(questID, playerMapID)
+    if not (questID and questID > 0) then return end
+    if playerMapID then
+        local tx, ty = GetCachedTargetPos(questID, playerMapID)
+        if tx and ty then return playerMapID, tx, ty end
+    end
+    local qdb = Azaath:GetModule("QuestDB")
+    local q = qdb and qdb.GetQuest and qdb:GetQuest(questID)
+    if not IsQuestInLog(questID) then
+        if q and q.sMap and q.sX and q.sY and q.sX > 0 and q.sY > 0 then
+            return q.sMap, q.sX / 100, q.sY / 100
+        end
+        return
+    end
+    local QL = _G.C_QuestLog
+    local done = QL and ((QL.ReadyForTurnIn and Safe(QL.ReadyForTurnIn, questID)) or (QL.IsComplete and Safe(QL.IsComplete, questID)))
+    if done == true and q and q.eMap and q.eX and q.eY and q.eX > 0 and q.eY > 0 then
+        return q.eMap, q.eX / 100, q.eY / 100
+    end
+    local QA = Azaath.QuestAreaData
+    local qz = QA and QA.zones and QA.zones[questID]
+    if qz and qz ~= playerMapID then
+        local ax, ay = QuestAreaPos(questID, qz)
+        if ax and ay then return qz, ax, ay end
+    end
+    if q and q.sMap and q.sMap ~= playerMapID then
+        local ax, ay = QuestAreaPos(questID, q.sMap)
+        if ax and ay then return q.sMap, ax, ay end
+    end
+    if QA and QA.quests and QA.quests[questID] and QA.spawns then
+        for _, keys in ipairs(QA.quests[questID]) do
+            if keys ~= "" then
+                for k in keys:gmatch("[^%s,]+") do
+                    local raw = QA.spawns[k]
+                    if raw then
+                        local m = tonumber(raw:match("^(%d+),"))
+                        if m and m ~= playerMapID then
+                            local ax, ay = QuestAreaPos(questID, m)
+                            if ax and ay then return m, ax, ay end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if q and q.eMap and q.eX and q.eY and q.eX > 0 and q.eY > 0 then
+        return q.eMap, q.eX / 100, q.eY / 100
+    end
+end
+
 local function ComputeMapVector(questID)
     local CMap = _G.C_Map
     if not (CMap and CMap.GetBestMapForUnit and CMap.GetPlayerMapPosition) then return end
@@ -505,6 +1254,7 @@ end
 function M:SetFocusedQuest(questID, fromMap)
     ClearMagicPath()
     customTarget = nil
+    currentInfo.distance = nil
     focusedQuestID = (questID and questID > 0) and questID or nil
     userPicked = (focusedQuestID ~= nil) and not M.autoFocusing
     userQuestWasInLog = focusedQuestID ~= nil and IsQuestInLog(focusedQuestID)
@@ -527,6 +1277,7 @@ function M:SetCustomWaypoint(mapID, xPct, yPct, label)
     if not (mapID and xPct and yPct) then return end
     ClearMagicPath()
     focusedQuestID = nil
+    currentInfo.distance = nil
     customTarget = { mapID = mapID, x = xPct / 100, y = yPct / 100, label = label or "Destino" }
     userPicked = not M.autoFocusing
     UpdateMagicPath(mapID, customTarget.x, customTarget.y)
@@ -619,8 +1370,13 @@ function M:GetCompassVector()
     local qid = self:GetFocusedQuest()
     if not qid then return end
     local angle, distYards = ComputeMapVector(qid)
+    local mAngle, mDist = NextMagicSteer()
+    if mAngle then
+        angle = mAngle
+        if mDist and mDist > 0 then distYards = mDist end
+    end
     if not angle then return end
-    return angle, currentInfo.distance or distYards
+    return angle, distYards or currentInfo.distance
 end
 
 --------------------------------------------------------------------------------
@@ -713,17 +1469,6 @@ local function PaintMarker(dist, tag, state, clamped)
 end
 
 local lastSync = 0
-local lastTargetAt, cachedQid, cachedMapID, cachedTx, cachedTy = 0, nil, nil, nil, nil
-
-local function GetCachedTargetPos(qid, mapID)
-    local now = GetTime()
-    if cachedQid == qid and cachedMapID == mapID and (now - lastTargetAt) < 0.5 and cachedTx then
-        return cachedTx, cachedTy
-    end
-    lastTargetAt, cachedQid, cachedMapID = now, qid, mapID
-    cachedTx, cachedTy = GetQuestTargetMapPos(qid, mapID)
-    return cachedTx, cachedTy
-end
 
 local function ComputeFastMapVector(questID)
     local CMap = _G.C_Map
@@ -737,7 +1482,19 @@ local function ComputeFastMapVector(questID)
     if not (px and py) then return end
 
     local tx, ty = GetCachedTargetPos(questID, mapID)
-    if not (tx and ty) then return end
+    if not (tx and ty) then
+        local tMap, rx, ry = R.ResolveQuestTarget(questID, nil)
+        if tMap and rx and ry and _G.UnitPosition and CMap.GetWorldPosFromMapPos and _G.CreateVector2D then
+            local pwx, pwy, _, pInst = Safe(_G.UnitPosition, "player")
+            local tInst, vec = Safe(CMap.GetWorldPosFromMapPos, tMap, _G.CreateVector2D(rx, ry))
+            if pwx and pwy and tInst and tInst == pInst and vec and vec.GetXY then
+                local twx, twy = vec:GetXY()
+                local dNorth, dEast = twx - pwx, -(twy - pwy)
+                return (atan2(dEast, dNorth) * RAD2DEG) % 360, sqrt(dNorth * dNorth + dEast * dEast), rx, ry, tMap
+            end
+        end
+        return
+    end
 
     local dx, dy = tx - px, ty - py
     local angle = (atan2(dx, -dy) * RAD2DEG) % 360
@@ -908,6 +1665,20 @@ UpdateNavigation = function(forceText)
     -- NPC do destino com placa visível: a âncora mais precisa (cabeça do NPC)
     local plate = M.db.worldMarker and FindTargetPlate(qid)
 
+    -- Atualiza o caminho mágico independentemente de worldMarker / placa visível / ramo nativo
+    local routeMap, routeX, routeY
+    if customTarget then
+        routeMap, routeX, routeY = customTarget.mapID, customTarget.x, customTarget.y
+    elseif qid then
+        local CMap = _G.C_Map
+        local pMap = CMap and CMap.GetBestMapForUnit and Safe(CMap.GetBestMapForUnit, "player")
+        routeMap, routeX, routeY = R.ResolveQuestTarget(qid, pMap)
+    end
+    if routeMap and routeX and routeY then
+        magicState.missingSince = nil
+        UpdateMagicPath(routeMap, routeX, routeY)
+    end
+
     if hasNative3D then
         pendingNativeCheckAt = 0
         lastNativeAt = now
@@ -919,18 +1690,13 @@ UpdateNavigation = function(forceText)
             navFrame:SetAlpha(0)
         end
 
-        local tMap, tx, ty
-        if customTarget then
-            tMap, tx, ty = customTarget.mapID, customTarget.x, customTarget.y
-        elseif qid then
-            local CMap = _G.C_Map
-            tMap = CMap and CMap.GetBestMapForUnit and Safe(CMap.GetBestMapForUnit, "player")
-            if tMap then tx, ty = GetCachedTargetPos(qid, tMap) end
-        end
-
         if updateText then
-            local vert = not clamped and VerticalYards(currentInfo.distance, tMap, tx, ty) or nil
+            local vert = not clamped and VerticalYards(currentInfo.distance, routeMap, routeX, routeY) or nil
             local tag, elev = ComputeContextTag(state, clamped, currentInfo.indoors, currentInfo.distance, vert)
+            if not tag and not magicState.isCoarse then
+                local meta = M:GetRouteMeta()
+                if meta and meta.hint then tag = meta.hint end
+            end
             currentInfo.contextTag = tag
             currentInfo.elevation = elev
         end
@@ -945,9 +1711,6 @@ UpdateNavigation = function(forceText)
             end
             if updateText or not markerFrame:IsShown() then
                 PaintMarker(currentInfo.distance, currentInfo.contextTag, state, clamped)
-            end
-            if tMap and tx and ty then
-                UpdateMagicPath(tMap, tx, ty)
             end
             return
         end
@@ -995,9 +1758,7 @@ UpdateNavigation = function(forceText)
     else
         angle, mapDist, tx, ty = ComputeFastMapVector(qid)
     end
-    if tx and ty then
-        local tMap = (customTarget and customTarget.mapID) or (_G.C_Map and _G.C_Map.GetBestMapForUnit and Safe(_G.C_Map.GetBestMapForUnit, "player"))
-        if tMap then UpdateMagicPath(tMap, tx, ty) end
+    if routeX and routeY then
         local mAngle, mDist = NextMagicSteer()
         if mAngle then
             angle = mAngle
@@ -1016,6 +1777,10 @@ UpdateNavigation = function(forceText)
     currentInfo.mapX, currentInfo.mapY = tx, ty
 
     local tag = ComputeContextTag(nil, false, currentInfo.indoors, mapDist, nil)
+    if not tag and not magicState.isCoarse then
+        local meta = M:GetRouteMeta()
+        if meta and meta.hint then tag = meta.hint end
+    end
     currentInfo.contextTag = tag
 
     if M.db.worldMarker and angle and GetPlayerFacing then
@@ -1082,10 +1847,20 @@ driver:SetScript("OnEvent", function(_, event, unit)
         if pendingSuperTrack then
             ApplySuperTrack(focusedQuestID)
         end
+        local eng = Azaath.NavEngine
+        local _, _, _, pInst = Safe(_G.UnitPosition, "player")
+        if eng and eng.Preload and pInst then Safe(eng.Preload, pInst) end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not focusedQuestID and _G.C_SuperTrack and _G.C_SuperTrack.GetSuperTrackedQuestID then
             local qid = Safe(_G.C_SuperTrack.GetSuperTrackedQuestID)
             if qid and qid > 0 then focusedQuestID = qid end
+        end
+        if _G.C_Timer and _G.C_Timer.After then
+            _G.C_Timer.After(1.0, function()
+                local eng = Azaath.NavEngine
+                local _, _, _, pInst = Safe(_G.UnitPosition, "player")
+                if eng and eng.Preload and pInst then Safe(eng.Preload, pInst) end
+            end)
         end
     end
     UpdateNavigation()
@@ -1095,6 +1870,10 @@ end)
 
 function M:OnInitialize()
     self.db = Azaath.db.questnav
+    if self.db then
+        if self.db.routeStyle == nil then self.db.routeStyle = "balanced" end
+        if self.db.useTaxi == nil then self.db.useTaxi = true end
+    end
 end
 
 function M:OnEnable()
@@ -1136,6 +1915,13 @@ function M:OnEnable()
         Azaath.SafeRegister(driver, ev)
     end
     UpdateNavigation()
+    if _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(0.5, function()
+            local eng = Azaath.NavEngine
+            local _, _, _, pInst = Safe(_G.UnitPosition, "player")
+            if eng and eng.Preload and pInst then Safe(eng.Preload, pInst) end
+        end)
+    end
 end
 
 _G.SLASH_AZAATHNAV1 = "/azaathnav"
@@ -1180,4 +1966,13 @@ _G.SlashCmdList["AZAATHNAV"] = function()
         tostring(st and st.GetSuperTrackedQuestID and Safe(st.GetSuperTrackedQuestID)),
         tostring(CNav and CNav.GetDistance and Safe(CNav.GetDistance)),
         tostring(CMap and CMap.GetUserWaypoint ~= nil)))
+    local pd = eng and eng.partDiag and pInst and eng.partDiag[pInst]
+    local ld = Azaath.navLoadDiag
+    print(format("|cff5edee6[Azaath Nav]|r status=%s(%s) why=%s part=%s:%s load=%s",
+        tostring(magicState.status),
+        tostring(magicState.statusText or "-"),
+        tostring(M.db and M.db.pathDiag and M.db.pathDiag.why or "-"),
+        tostring(pd and pd.part or "-"),
+        tostring(pd and pd.reason or "-"),
+        tostring(ld and ("dec=" .. tostring(ld.decodes) .. " maps=[" .. ld.maps .. "] drop=[" .. ld.dropped .. "]") or "-")))
 end

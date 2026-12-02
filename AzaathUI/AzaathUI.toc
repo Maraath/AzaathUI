@@ -4,7 +4,7 @@
 ## Title: |cffe3c78bAzaath|rUI
 ## Notes: Interface completa de RPG de ação: bússola superior, unit frames e barras de ação centralizadas.
 ## Author: ProjectAzaath
-## Version: 0.1.5
+## Version: 0.1.6
 ## X-Curse-Project-ID: 1827002
 ## SavedVariables: AzaathUIDB, AzaathUIGatherDB, AzaathUIAuctionDB
 ## SavedVariablesPerCharacter: AzaathUICharDB
@@ -66,6 +66,7 @@ Modules\QuestTracker.lua
 Modules\Experience.lua
 Modules\BDOHUD.lua
 Modules\PetFrame.lua
+Modules\PetTargetFrame.lua
 Modules\AmmoFrame.lua
 Modules\Skins.lua
 Modules\ItemCard.lua

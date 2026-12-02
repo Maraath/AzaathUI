@@ -388,23 +388,27 @@ local function UpdateMagicMinimap()
     end
 
     local dotTex = Azaath.media.path .. "MapFrame\\Dot.tga"
-    local spacingYds = 26
+    local isCoarse = mp.isCoarse
+    local spacingYds = isCoarse and 32 or 26
     local now = GetTime()
-    local phase = (now % 1.1) / 1.1
+    local phase = (now % (isCoarse and 1.8 or 1.1)) / (isCoarse and 1.8 or 1.1)
     local carry = phase * spacingYds
     local count, maxDots = 0, 48
+    local startIdx = math.max(1, (mp.idx or 2) - 1)
 
-    for i = 1, #mp.nodes - 1 do
+    for i = startIdx, #mp.nodes - 1 do
         local a, b = mp.nodes[i], mp.nodes[i + 1]
-        local dx = b.wx - a.wx
-        local dy = b.wy - a.wy
+        local awx, awy = a.wx, a.wy
+        if i == startIdx then awx, awy = pwx, pwy end
+        local dx = b.wx - awx
+        local dy = b.wy - awy
         local segLen = math.sqrt(dx * dx + dy * dy)
         if segLen > 0.1 then
             local pos = carry
             while pos <= segLen do
                 local frac = pos / segLen
-                local wx = a.wx + dx * frac
-                local wy = a.wy + dy * frac
+                local wx = awx + dx * frac
+                local wy = awy + dy * frac
                 local dEast = -(wy - pwy)
                 local dNorth = wx - pwx
                 local rx, ry
@@ -426,13 +430,18 @@ local function UpdateMagicMinimap()
                         dot:SetBlendMode("ADD")
                         mmPathDots[count] = dot
                     end
-                    local wave = 0.5 + 0.5 * math.sin(now * 5.0 - count * 0.55)
-                    local sz = 5 + wave * 2.2
+                    local wave = 0.5 + 0.5 * math.sin(now * (isCoarse and 3.0 or 5.0) - count * 0.55)
+                    local sz = (isCoarse and 4.2 or 5) + wave * 2.2
                     dot:SetSize(sz, sz)
                     dot:ClearAllPoints()
                     dot:SetPoint("CENTER", mmPathOverlay, "CENTER", rx, ry)
-                    dot:SetVertexColor(0.45 + 0.55 * wave, 0.90, 0.55 + 0.45 * (1 - wave))
-                    dot:SetAlpha(r2 < 144 and 0.35 or (0.68 + 0.32 * wave))
+                    if isCoarse then
+                        dot:SetVertexColor(0.95, 0.78, 0.35)
+                        dot:SetAlpha(r2 < 144 and 0.25 or 0.55)
+                    else
+                        dot:SetVertexColor(0.45 + 0.55 * wave, 0.90, 0.55 + 0.45 * (1 - wave))
+                        dot:SetAlpha(r2 < 144 and 0.35 or (0.68 + 0.32 * wave))
+                    end
                     dot:Show()
                 end
                 pos = pos + spacingYds

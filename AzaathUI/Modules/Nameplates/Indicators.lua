@@ -10,9 +10,29 @@ local NP = Azaath.NP
 local _G = _G
 local pairs, ipairs, pcall, tonumber, type = pairs, ipairs, pcall, tonumber, type
 local max, min = math.max, math.min
+local floor = math.floor
 
 local TEX = NP.MEDIA
 local Indicators = {}
+
+-- Arte do marcador de raide (caveira, lua, estrela...): a textura da Blizzard é
+-- uma grade 4x4 com os 8 ícones nas duas primeiras linhas. Em combate o
+-- GetRaidTargetIndex devolve valor secreto, e aí não dá para fazer contas com ele
+-- (SetTexCoord): nesse caso só o SetSpriteSheetCell aceita o índice.
+local MARK_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+function NP.SetRaidMarkArt(tex, idx)
+    if not tex then return false end
+    if NP.IsSecret(idx) then
+        if not tex.SetSpriteSheetCell then return false end
+        return pcall(tex.SetSpriteSheetCell, tex, idx, 4, 4)
+    end
+    local i = tonumber(idx) or 0
+    if i < 1 or i > 8 then return false end
+    tex:SetTexture(MARK_TEX)
+    local col, row = (i - 1) % 4, floor((i - 1) / 4)
+    tex:SetTexCoord(col * 0.25, (col + 1) * 0.25, row * 0.25, (row + 1) * 0.25)
+    return true
+end
 
 function Indicators:Create(f)
     local fr = _G.CreateFrame("Frame", nil, f)
@@ -193,7 +213,11 @@ function NP.UpdateThreatText(f)
     if type(status) == "nil" then fs:Hide(); return end
 
     if NP.IsSecret(status) or NP.IsSecret(isTanking) or NP.IsSecret(raw) or NP.IsSecret(scaled) then
-        fs:SetFormattedText("%.0f%%", scaled)
+        if scaled ~= nil then
+            pcall(fs.SetFormattedText, fs, "%.0f%%", scaled)
+        else
+            fs:SetText("")
+        end
         if cfg.colorByThreat and _G.GetThreatStatusColor then
             local ok, r, g, b = pcall(_G.GetThreatStatusColor, status)
             if ok and r then fs:SetTextColor(r, g, b, 1) else fs:SetTextColor(NP.RGBA(cfg.color)) end
@@ -243,9 +267,14 @@ end
 function NP.UpdateRaidMark(f)
     if not f.active then return end
     local cfg = f.cfg.raidMark or NP.Prof(f).indicators.raidMark
-    local idx = cfg.enabled and _G.GetRaidTargetIndex(f.unit)
-    if NP.IsSecret(idx) or (idx and idx > 0) then
-        f.raidMark:SetSpriteSheetCell(idx, 4, 4)
+    if not cfg.enabled or not _G.GetRaidTargetIndex then f.raidMark:Hide(); return end
+    local idx = _G.GetRaidTargetIndex(f.unit)
+    local secret = NP.IsSecret(idx)
+    local i = (not secret) and (tonumber(idx) or 0) or 0
+    if i >= 1 and i <= 8 then
+        NP.SetRaidMarkArt(f.raidMark, i)
+        f.raidMark:Show()
+    elseif secret and NP.SetRaidMarkArt(f.raidMark, idx) then
         f.raidMark:Show()
     else
         f.raidMark:Hide()
@@ -340,7 +369,6 @@ function Indicators:OnRaidMark(f) NP.UpdateRaidMark(f) end
 function Indicators:OnThreat(f) NP.UpdateThreatText(f) end
 function Indicators:OnClassification(f) NP.UpdateEliteIcon(f) end
 Indicators.unitEvents = {
-    RAID_TARGET_UPDATE           = "OnRaidMark",
     UNIT_THREAT_LIST_UPDATE      = "OnThreat",
     UNIT_THREAT_SITUATION_UPDATE = "OnThreat",
     UNIT_CLASSIFICATION_CHANGED  = "OnClassification",
@@ -350,7 +378,7 @@ function Indicators:Preview(f, st)
     Indicators:Clear(f)
     local ind = NP.Prof(f).indicators
     if (f.cfg.raidMark or ind.raidMark).enabled and st.selected == "indicators" then
-        f.raidMark:SetSpriteSheetCell(8, 4, 4); f.raidMark:Show()
+        NP.SetRaidMarkArt(f.raidMark, 8); f.raidMark:Show()
     end
     if st.quest and f.kind == "enemynpc" and ind.quest.enabled then
         f.questIcon:SetTexture(QUEST_TEX.default); f.questIcon:Show()
@@ -386,5 +414,15 @@ function Indicators:Preview(f, st)
         f.threatText:SetText("112%"); f.threatText:SetTextColor(1, 0.85, 0.15, 1); f.threatText:Show()
     end
 end
+
+-- RAID_TARGET_UPDATE não é evento de unidade (o RegisterUnitEvent não aceita):
+-- uma marca nova/removida precisa atualizar todas as placas ativas de uma vez.
+local markDriver = _G.CreateFrame("Frame")
+markDriver:SetScript("OnEvent", function()
+    for _, f in pairs(NP.ActivePlates) do
+        if f.active then NP.UpdateRaidMark(f) end
+    end
+end)
+pcall(markDriver.RegisterEvent, markDriver, "RAID_TARGET_UPDATE")
 
 NP.RegisterElement("Indicators", Indicators)

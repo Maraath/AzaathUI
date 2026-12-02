@@ -66,13 +66,38 @@ function firstSpawn(entity) {
   return [0, 0, 0];
 }
 
-function deriveFaction(races, rawFaction) {
+function deriveFaction(races, raceHigh, rawFaction) {
   if (rawFaction === 1 || rawFaction === 2) return rawFaction;
-  if (!races) return 0;
-  const a = (races & ALLIANCE_RACES) !== 0;
-  const h = (races & HORDE_RACES) !== 0;
+  if (!races && !raceHigh) return 0;
+  const a = (races & ALLIANCE_RACES) !== 0 || (raceHigh & 1) !== 0;
+  const h = (races & HORDE_RACES) !== 0 || (raceHigh & 2) !== 0;
   if (a && !h) return 1;
   if (h && !a) return 2;
+  return 0;
+}
+
+const CLASS_SORT = new Map([
+  [-81, 1], [-141, 2], [-261, 4], [-162, 8], [-262, 16],
+  [-82, 64], [-161, 128], [-61, 256], [-263, 1024],
+]);
+
+function holidayGroup(hol, meta, nameEn) {
+  const sort = meta ? meta.sort : 0;
+  if (hol === 1 || sort === -369) return 1; // Solstício / Midsummer
+  if (hol === 2 || hol === 21 || /Winter Veil|Metzen|Great-?father Winter/i.test(nameEn)) return 2; // Véu de Inverno
+  if (hol === 4 || hol === 5 || sort === -364) return 3; // Feira de Negraluna
+  if (hol === 7 || sort === -366) return 4; // Festival da Lua
+  if (hol === 8 || hol === 110 || sort === -376 || /Colara|Elenia|Dangerous Love|Fenstad|Zinge|Gift Giving|Tracing the Source|Source Revealed|Aristan|Morgan's Discovery|Bubbling Cauldron/i.test(nameEn)) return 5; // O Amor Está no Ar
+  if (hol === 10 || sort === -284) return 6; // Semana das Crianças
+  if (hol === 11 || /Honoring a Hero/i.test(nameEn)) return 7; // Festival da Colheita
+  if (hol === 12 || /Hallow's End|Wickerman|Southshore|Rotten Eggs|Ruined Kegs|Chicken Clucking|Incoming Gumdrop|Flexing for Nougat|Dancing for Marzipan|Power of Pine/i.test(nameEn)) return 8; // Noturnália
+  if (hol === 14 || hol === 15 || hol === 40 || sort === -101) return 9; // Festerê de Pesca
+  if (hol === 34 || /New Year Celebrations/i.test(nameEn)) return 10; // Ano-Novo
+  if (sort === -370) return 11; // CervaFest
+  if (sort === -374 || sort === -375) return 12; // Jardinova / Peregrino
+  if ([17, 22, 62, 63, 64, 85, 86, 99].includes(hol) || sort === -365 || sort === -368) return 13; // Eventos mundiais únicos (AQ / Flagelo)
+  if (hol === 52 || sort === -367) return 14; // Campos de batalha / Sinetes
+  if ((hol && hol > 0) || sort === -22) return -1;
   return 0;
 }
 
@@ -91,6 +116,7 @@ function readQuestiePtQuests() {
 
 function readForeverDbMaps() {
   const starts = new Map(), ends = new Map(), preAll = new Map(), preAny = new Map();
+  const hasNpcObjStart = new Set(), repeatSet = new Set(), bcNext = new Map();
   const readJsonl = (name, fn) => {
     const fp = path.join(FDB_DIR, name);
     if (!fs.existsSync(fp)) return;
@@ -99,23 +125,33 @@ function readForeverDbMaps() {
       try { fn(JSON.parse(line)); } catch {}
     }
   };
+  readJsonl("quest.jsonl", (r) => {
+    if (r.repeatable) repeatSet.add(r.id);
+  });
   readJsonl("quest_start.jsonl", (r) => {
-    if (!starts.has(r.quest) && (r.kind === "npc" || r.kind === "object")) {
-      starts.set(r.quest, r.kind === "object" ? -r.id : r.id);
+    if (r.kind === "npc" || r.kind === "object") {
+      hasNpcObjStart.add(r.quest);
+      if (!starts.has(r.quest)) starts.set(r.quest, []);
+      starts.get(r.quest).push(r.kind === "object" ? -r.id : r.id);
     }
   });
   readJsonl("quest_end.jsonl", (r) => {
-    if (!ends.has(r.quest) && (r.kind === "npc" || r.kind === "object")) {
-      ends.set(r.quest, r.kind === "object" ? -r.id : r.id);
+    if (r.kind === "npc" || r.kind === "object") {
+      if (!ends.has(r.quest)) ends.set(r.quest, []);
+      ends.get(r.quest).push(r.kind === "object" ? -r.id : r.id);
     }
   });
   readJsonl("quest_prereq.jsonl", (r) => {
+    if (r.breadcrumb) {
+      if (!bcNext.has(r.pre)) bcNext.set(r.pre, r.quest);
+      return;
+    }
     const map = r.mode === "all" ? preAll : preAny;
     if (!map.has(r.quest)) map.set(r.quest, []);
     const arr = map.get(r.quest);
     if (!arr.includes(r.pre)) arr.push(r.pre);
   });
-  return { starts, ends, preAll, preAny };
+  return { starts, ends, preAll, preAny, hasNpcObjStart, repeatSet, bcNext };
 }
 
 const listStr = (v) => {
@@ -136,10 +172,23 @@ function main() {
   const npcs = readPolestarKind("Npcs.lua", "npcs");
   const objects = readPolestarKind("Objects.lua", "objects");
 
-  const coordFor = (refId) => {
-    if (!refId) return [0, 0, 0];
-    if (refId < 0) return firstSpawn(objects.get(-refId));
-    return firstSpawn(npcs.get(refId));
+  const coordFor = (rawRef, fallbackList) => {
+    const list = [];
+    if (Array.isArray(rawRef)) list.push(...rawRef);
+    else if (rawRef != null && Number(rawRef) !== 0) list.push(Number(rawRef));
+    if (Array.isArray(fallbackList)) {
+      for (const id of fallbackList) {
+        if (!list.includes(id)) list.push(id);
+      }
+    }
+    let firstId = 0;
+    for (const refId of list) {
+      if (!refId || Number.isNaN(refId)) continue;
+      if (!firstId) firstId = Math.abs(refId);
+      const [m, x, y] = refId < 0 ? firstSpawn(objects.get(-refId)) : firstSpawn(npcs.get(refId));
+      if (m > 0 && (x > 0 || y > 0)) return [Math.abs(refId), m, x, y];
+    }
+    return [firstId, 0, 0, 0];
   };
 
   const rows = [];
@@ -147,33 +196,47 @@ function main() {
 
   for (const [qid, f] of quests) {
     const nameEn = String(f[0] || "").replace(/[\t\r\n]+/g, " ").trim();
-    if (!nameEn || /^\s*[<[]|\(123\)|UNUSED|DEPRECATED|\bTEST\b/i.test(nameEn)) {
+    if (!nameEn || /^\s*[<[]|\(123\)|UNUSED|DEPRECATED|\bTEST\b|\breuse\b|iCoke/i.test(nameEn)) {
       skipped++;
       continue;
     }
-    const level = Number(f[1]) || 0;
-    const minLevel = Number(f[2]) || 0;
-    const races = Number(f[3]) || 0;
-    const classes = Number(f[4]) || 0;
-    const faction = deriveFaction(races, Number(f[5]) || 0);
-    const startRef = f[6] != null ? Number(f[6]) : (fdb.starts.get(qid) || 0);
-    const endRef = f[7] != null ? Number(f[7]) : (fdb.ends.get(qid) || 0);
-    const startId = Math.abs(startRef) || 0;
-    const endId = Math.abs(endRef) || 0;
-    const preAnyStr = listStr(f[9]) || (fdb.preAny.get(qid) || []).join(",");
-    const exclStr = listStr(f[10]);
-    const zone = Number(f[12]) || 0;
-    const event = Number(f[13]) || 0;
-    const preAllStr = listStr(f[16]) || (fdb.preAll.get(qid) || []).join(",");
-    const raceHigh = Number(f[17]) || 0;
-
-    const [sMap, sX, sY] = coordFor(startRef);
-    const [eMap, eX, eY] = coordFor(endRef);
-
     const meta = qmeta.get(qid);
+    const level = Number(f[1]) || 0;
+    const rawMin = Number(f[2]) || 0;
+    const minLevel = meta && meta.minLevel > rawMin ? meta.minLevel : rawMin;
+
+    let races = Number(f[3]) || 0;
+    let raceHigh = Number(f[17]) || 0;
+    const rawFaction = Number(f[5]) || 0;
+    if (races === 0 && raceHigh === 0 && rawFaction === 0 && meta && (meta.races > 0 || meta.raceHigh > 0)) {
+      races = meta.races;
+      raceHigh = meta.raceHigh;
+    }
+    let classes = Number(f[4]) || 0;
+    if (classes === 0 && meta) {
+      classes = meta.classes || CLASS_SORT.get(meta.sort) || 0;
+    }
+    const faction = deriveFaction(races, raceHigh, rawFaction);
+
+    const [startId, sMap, sX, sY] = coordFor(f[6], fdb.starts.get(qid));
+    const [endId, eMap, eX, eY] = coordFor(f[7], fdb.ends.get(qid));
+
+    const preAnyStr = listStr(f[9]) || (meta && meta.preAny ? meta.preAny.join(",") : "") || (fdb.preAny.get(qid) || []).join(",");
+    const preAllStr = listStr(f[16]) || (meta && meta.preAll ? meta.preAll.join(",") : "") || (fdb.preAll.get(qid) || []).join(",");
+    const exclStr = listStr(f[10]) || (meta && meta.excl ? meta.excl.join(",") : "");
+    const zone = Number(f[12]) || 0;
+    const holiday = Number(f[15]) || 0;
+
+    const holGrp = holidayGroup(holiday, meta, nameEn);
+    const itemStarted = (meta && meta.itemOnly)
+      || (f[8] != null && f[8] !== 0 && !fdb.hasNpcObjStart.has(qid))
+      || /^(?:Craftsman's Writ:|Shipping Label\b)/i.test(nameEn);
+
     let qflags = "";
-    if (meta && meta.rep) qflags += "R";
-    if ((meta && meta.evt) || event > 0) qflags += "E";
+    if ((meta && meta.rep) || fdb.repeatSet.has(qid)) qflags += "R";
+    if (itemStarted) qflags += "I";
+    if (holGrp > 0) qflags += "E" + holGrp;
+    else if (holGrp < 0) qflags += "E";
 
     const wq = wdb.quests.get(qid);
     const title = ((wq && wq.title) || ptPolestar.get(qid) || ptQuestie.get(qid) || nameEn)
@@ -182,6 +245,11 @@ function main() {
 
     const qs = meta && meta.skill;
     const skillStr = qs ? qs[0] + ":" + qs[1] : (Number(f[14]) > 0 ? String(f[14]) : "");
+    const nextChain = (meta && meta.nextChain) || fdb.bcNext.get(qid) || "";
+    const parent = (meta && meta.parent) || "";
+    const minRep = meta && meta.minRep ? meta.minRep[0] + ":" + meta.minRep[1] : "";
+    const maxRep = meta && meta.maxRep ? meta.maxRep[0] + ":" + meta.maxRep[1] : "";
+    const spec = (meta && meta.spec) || "";
 
     rows.push([
       qid, level, minLevel,
@@ -193,6 +261,11 @@ function main() {
       title,
       skillStr,
       qflags,
+      nextChain,
+      parent,
+      minRep,
+      maxRep,
+      spec,
     ].join("\t"));
   }
 
@@ -203,7 +276,7 @@ function main() {
 -- Fonte: Polestar_QuestDB + forever-db + Polestar_ptBR + QuestieDB (GPL-3.0) + cache WDB
 -- Gerado em: ${new Date().toISOString().slice(0, 10)}
 -- ${rows.length} quests
--- Colunas (TAB): id level minLevel races raceHigh classes faction zone sMap sX sY eMap eX eY preAll preAny excl startId endId title skill qflags
+-- Colunas (TAB): id level minLevel races raceHigh classes faction zone sMap sX sY eMap eX eY preAll preAny excl startId endId title skill qflags nextChain parent minRep maxRep spec
 
 local _, Azaath = ...
 Azaath.QuestDBRaw = [=[

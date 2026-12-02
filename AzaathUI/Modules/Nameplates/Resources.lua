@@ -67,8 +67,10 @@ local function CurrentResource()
     if cls == "PALADIN" then key = "holyPower"
     elseif cls == "ROGUE" then key = "comboPoints"
     elseif cls == "DRUID" then
-        if (_G.GetShapeshiftFormID and _G.GetShapeshiftFormID() == 1)
-            or (_G.UnitPowerType and _G.UnitPowerType("player") == 3) then
+        local form = _G.GetShapeshiftFormID and _G.GetShapeshiftFormID()
+        local pt = _G.UnitPowerType and _G.UnitPowerType("player")
+        if (not NP.IsSecret(form) and form == 1)
+            or (not NP.IsSecret(pt) and pt == 3) then
             key = "comboPoints"
         end
     elseif cls == "DEATHKNIGHT" then key = "runes"

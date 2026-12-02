@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.6
+
+### English (enUS)
+
+#### New Features
+- **Pet Target Frame (`PetTargetFrame`):** Added an editable `pettarget` unit frame matching the active skin (`modern`, `bdo`, or Blizzard fallback) with combat-safe `RegisterUnitWatch`, left-click targeting, middle-click focus, and right-click unit menu.
+- **Party Frames Redesign (`PartyFrames`):** Rebuilt party frames (`party1`–`party4`) with faceted class-colored level diamonds, brushed health/resource bars, dispellable debuff gems, range dimming, and a taint-free Azaath right-click menu.
+- **Bag Item Use in Combat (`inventory.combatUse`):** Added an option to allow right-clicking consumables and quest items directly from bags during combat.
+
+#### Fixes & Improvements
+- **Quest Map Filtering (`QuestDB`, `WorldMap`, `QuestRoute`):** Fixed level-60 holiday/event quests, profession quests, reputation-locked quests, chain-superseded breadcrumbs, `parentQuest` sub-quests, missing class/race restrictions, and item-only quests appearing when unavailable. Switched `PlayerSkills()` to `C_SkillInfo`/`C_SkillLine`, matched seasonal events individually against `C_Calendar` titles, prevented `SpecialFlags & 2` from hiding normal exploration/script quests, and indexed map pins by starter map (`GetMapAvailableQuests`).
+- **UI, Combat & Navigation:** General refinements across `Dialog`, `QuestNav`, `Nameplates`, `Inventory`, `BlizzPlayerFrame`, `Minimap`, `Compass`, and `Nav` routing, plus `.gitattributes` binary protection for continent navigation meshes.
+
+---
+
+### Português (ptBR)
+
+#### Novidades
+- **Quadro do Alvo do Ajudante (`PetTargetFrame`):** Novo quadro para a unidade `pettarget` acompanhando a skin ativa (`modern`, `bdo` ou padrão Blizzard), com `RegisterUnitWatch` seguro em combate, clique esquerdo para selecionar alvo, meio para foco e direito para menu de unidade.
+- **Novo Visual dos Quadros de Grupo (`PartyFrames`):** Quadros de grupo (`party1`–`party4`) redesenhados com losangos facetados na cor da classe, barras escovadas de vida/recurso, gemas de debuffs dissipáveis, indicação de alcance e menu próprio livre de contaminação (taint).
+- **Uso de Itens da Mochila em Combate (`inventory.combatUse`):** Nova opção para permitir clicar com o botão direito em poções, comidas e itens de missão diretamente na mochila durante o combate.
+
+#### Correções e Melhorias
+- **Filtro de Missões no Mapa (`QuestDB`, `WorldMap`, `QuestRoute`):** Corrigido o vazamento de missões de nível 60 de feriados/eventos, profissões, reputação, etapas já superadas em cadeias, submissões sem missão pai ativa (`parentQuest`), restrições ausentes de classe/raça e missões iniciadas apenas por item. Atualizada a leitura de perícias para `C_SkillInfo`/`C_SkillLine`, validação individual de eventos pelo título no `C_Calendar`, remoção de falsos positivos de evento em missões de exploração (`SpecialFlags & 2`) e indexação dos pinos do mapa pelo mapa de origem do iniciador (`GetMapAvailableQuests`).
+- **Interface, Combate e Navegação:** Ajustes gerais em `Dialog`, `QuestNav`, `Nameplates`, `Inventory`, `BlizzPlayerFrame`, `Minimap`, `Compass` e roteamento `Nav`, além de proteção binária em `.gitattributes` para as malhas de navegação dos continentes.
+
 ## 0.1.5
 
 ### English (enUS)

@@ -162,6 +162,7 @@ local myCasts             = {} -- { t, isPet, harmful, isProjectile, isNextMelee
 local myShotCasts         = {} -- { t, used } para Tiro Automático / Varinha
 local seenAutoRepeatCast  = false
 local autoAttacking       = false
+local lastAutoAttackEndAt = -10
 local autoRepeating       = false
 local channelUntil        = 0
 local channelSchoolMask   = nil
@@ -169,9 +170,10 @@ local channelIconKey      = nil
 local lastPowerTick       = -10
 local lastPlayerWoundedAt = -10
 -- Neste cliente o UNIT_COMBAT sai sincronizado com a animação do golpe: o ganho de
--- Raiva do swing chega 0,3-0,7 s ANTES do número. Cada ganho vira um "tick" que só
--- pode pagar um golpe (ou um dano recebido / um lançamento).
-local RAGE_LEAD   = 0.85
+-- Raiva do swing chega antes do número. Cada ganho vira um "tick" auxiliar para
+-- ataques extras / desempate de DoTs, sem bloquear ataques básicos quando já há
+-- auto-ataque ativo.
+local RAGE_LEAD   = 1.10
 local powerTicks  = {} -- { t, used }
 local lastRageVal = nil
 -- DoTs aplicados pelo jogador (Dilacerar, Ferimentos Profundos, Garrote...)
@@ -527,11 +529,6 @@ local function RecordMyCast(spellID, isPet)
         return
     end
 
-    -- Gasto de Raiva do lançamento não é ganho de swing
-    for _, p in ipairs(powerTicks) do
-        if math.abs(p.t - now) <= 0.06 then p.used = true end
-    end
-
     if (not isPet) and meta.dotDuration then
         myDots[spellID] = {
             untilT     = now + meta.dotDuration + 0.6,
@@ -601,40 +598,28 @@ local function UsesRage()
     return cachedRage and true or false
 end
 
-local function IsRageCapped()
-    if not _G.UnitPower or not _G.UnitPowerMax then return false end
-    local ok1, cur = pcall(UnitPower, "player", 1)
-    local ok2, mx  = pcall(UnitPowerMax, "player", 1)
-    if ok1 and ok2 and Readable(cur) and Readable(mx) and mx > 0 then
-        return cur >= mx
-    end
-    return false
-end
-
-local function IsAutoAttackActive()
-    if _G.IsCurrentSpell then
-        local ok, on = pcall(IsCurrentSpell, 6603)
+local function IsAutoAttackActive(now)
+    local isCur = (_G.C_Spell and C_Spell.IsCurrentSpell) or _G.IsCurrentSpell
+    if isCur then
+        local ok, on = pcall(isCur, 6603)
         if ok and not IsSec(on) and on then
             autoAttacking = true
         end
     end
-    return autoAttacking
+    if autoAttacking then return true end
+    return ((now or GetTime()) - lastAutoAttackEndAt) <= 0.8
 end
 
 -- Consome o ganho de Raiva mais antigo ainda livre que precedeu o instante h
 local function ClaimPowerTick(h)
     for _, p in ipairs(powerTicks) do
         local d = h - p.t
-        if not p.used and d >= -0.06 and d <= RAGE_LEAD then
+        if not p.used and d >= -0.15 and d <= RAGE_LEAD then
             p.used = true
             return true
         end
     end
     return false
-end
-
-local function IsRageTickForHit(h)
-    return ClaimPowerTick(h)
 end
 
 -- Ferimentos Profundos (talento): sangramento de 6 s após um crítico corpo a corpo
@@ -672,7 +657,7 @@ end
 local function HasFreePowerTick(h)
     for _, p in ipairs(powerTicks) do
         local d = h - p.t
-        if not p.used and d >= -0.06 and d <= RAGE_LEAD then return true end
+        if not p.used and d >= -0.15 and d <= RAGE_LEAD then return true end
     end
     return false
 end
@@ -718,10 +703,10 @@ local function IsMyHit(h, school, isMiss)
     end
 
     -- 4. Ataque automático / tiro automático
-    local meleeOn = IsAutoAttackActive()
+    local meleeOn = IsAutoAttackActive(h)
     if meleeOn or autoRepeating then
         if isMiss then
-            local minInt = (autoRepeating and (cachedRanged * 0.65) or (cachedMain * 0.70))
+            local minInt = (autoRepeating and (cachedRanged * 0.65) or (cachedMain * 0.45))
             local lastPhys = max(lastSwingShown[1] or -10, lastSwingShown["miss"] or -10)
             if (h - lastPhys) >= minInt then
                 lastSwingShown["miss"] = h
@@ -743,16 +728,19 @@ local function IsMyHit(h, school, isMiss)
         elseif meleeOn and (school == 1 or school == "?") then
             RefreshSpeeds()
             local rageUser = UsesRage()
-            local rageOk = (not rageUser) or IsRageTickForHit(h) or IsRageCapped()
-            if rageOk then
-                local factor = rageUser and 0.45 or 0.55
-                if (h - (lastSwingShown[1] or -10)) >= (cachedMain * factor) then
-                    lastSwingShown[1] = h
-                    return "auto", false, false, nil, false, false
-                elseif cachedOff and (h - (lastSwingShown["off"] or -10)) >= (cachedOff * factor) then
-                    lastSwingShown["off"] = h
-                    return "auto", false, false, nil, true, false
-                end
+            local factor = 0.35
+            if (h - (lastSwingShown[1] or -10)) >= (cachedMain * factor) then
+                if rageUser then ClaimPowerTick(h) end
+                lastSwingShown[1] = h
+                return "auto", false, false, nil, false, false
+            elseif cachedOff and (h - (lastSwingShown["off"] or -10)) >= (cachedOff * factor) then
+                if rageUser then ClaimPowerTick(h) end
+                lastSwingShown["off"] = h
+                return "auto", false, false, nil, true, false
+            elseif rageUser and ClaimPowerTick(h) then
+                -- Ataque extra (Windfury, Espada, Mão da Justiça) com ganho próprio de Raiva
+                lastSwingShown[1] = h
+                return "auto", false, false, nil, false, false
             end
         end
     end
@@ -1259,12 +1247,8 @@ local function OnUnitCombat(unit, action, descriptor, damage, damageType)
         end
     end
     if isPlayerUnit then
-        -- Registra quando o jogador recebe dano para distinguir ganho de Raiva
-        -- causado por apanhar de ganho de Raiva causado pelo nosso ataque básico.
         if not IsSec(action) and (action == "WOUND" or action == "ABSORB" or action == "BLOCK") then
             lastPlayerWoundedAt = GetTime()
-            -- a Raiva de dano recebido também chega antes do número: paga um tick
-            ClaimPowerTick(lastPlayerWoundedAt)
         end
         return
     end
@@ -1700,8 +1684,9 @@ function M:OnEnable()
     end
     RefreshSpeeds()
     RefreshWeaponKinds()
-    if _G.IsCurrentSpell then
-        local ok, on = pcall(IsCurrentSpell, 6603) -- ataque automático já ligado após /reload
+    local isCur = (_G.C_Spell and C_Spell.IsCurrentSpell) or _G.IsCurrentSpell
+    if isCur then
+        local ok, on = pcall(isCur, 6603) -- ataque automático já ligado após /reload
         if ok and not IsSec(on) and on then autoAttacking = true end
     end
 
@@ -1765,6 +1750,7 @@ function M:OnEnable()
             autoAttacking = true
         elseif event == "PLAYER_LEAVE_COMBAT" then
             autoAttacking = false
+            lastAutoAttackEndAt = GetTime()
         elseif event == "START_AUTOREPEAT_SPELL" then
             autoRepeating = true
         elseif event == "STOP_AUTOREPEAT_SPELL" then
@@ -1786,11 +1772,7 @@ function M:OnEnable()
                         lastRageVal = cur
                     end
                     if gain then
-                        local castNow = false
-                        for _, c in ipairs(myCasts) do
-                            if math.abs(c.t - now) <= 0.06 and not c.isPet then castNow = true; break end
-                        end
-                        powerTicks[#powerTicks + 1] = { t = now, used = castNow }
+                        powerTicks[#powerTicks + 1] = { t = now, used = false }
                         while powerTicks[1] and (now - powerTicks[1].t) > 2 do
                             table.remove(powerTicks, 1)
                         end

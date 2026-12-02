@@ -119,7 +119,11 @@ function M:Refresh()
             local label = isRep and "Repetível" or st.label
             local sub = format("Nv. %d · %s", q.level or 0, label)
             if item.status == "locked" then
-                sub = sub .. (item.reason == "level" and format(" (Req. %d)", q.minLevel) or " (Pré-req.)")
+                local rtxt = item.reason == "level" and format("Req. %d", q.minLevel)
+                    or item.reason == "skill" and "Profissão"
+                    or item.reason == "rep" and "Reputação"
+                    or "Pré-req."
+                sub = sub .. " (" .. rtxt .. ")"
             elseif q.sX and q.sX > 0 and q.sY and q.sY > 0 then
                 sub = sub .. format(" · (%.1f, %.1f)", q.sX, q.sY)
             end

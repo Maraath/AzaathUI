@@ -410,7 +410,9 @@ function API.GossipAvailableQuests()
     local out = {}
     if GI and GI.GetAvailableQuests then
         for i, q in ipairs(GI.GetAvailableQuests() or {}) do
-            local key = GOSSIP_BY_ID and q.questID or i
+            local qid = q.questID
+            if Azaath.IsSecret(qid) then qid = nil end
+            local key = GOSSIP_BY_ID and qid or i
             out[#out + 1] = { title = q.title, level = q.questLevel, trivial = q.isTrivial,
                 select = function() GI.SelectAvailableQuest(key) end }
         end
@@ -427,10 +429,14 @@ function API.GossipActiveQuests()
     local out = {}
     if GI and GI.GetActiveQuests then
         for i, q in ipairs(GI.GetActiveQuests() or {}) do
-            local key = GOSSIP_BY_ID and q.questID or i
+            local qid = q.questID
+            if Azaath.IsSecret(qid) then qid = nil end
+            local key = GOSSIP_BY_ID and qid or i
             local complete = q.isComplete
-            if complete == nil and q.questID and _G.C_QuestLog and C_QuestLog.IsComplete then
-                complete = C_QuestLog.IsComplete(q.questID)
+            if Azaath.IsSecret(complete) then complete = nil end
+            if complete == nil and qid and _G.C_QuestLog and C_QuestLog.IsComplete then
+                local ok, done = pcall(C_QuestLog.IsComplete, qid)
+                if ok and not Azaath.IsSecret(done) then complete = done end
             end
             out[#out + 1] = { title = q.title, level = q.questLevel, complete = complete,
                 select = function() GI.SelectActiveQuest(key) end }
@@ -450,10 +456,12 @@ function API.GossipOptions()
     if GI and GI.GetOptions then
         for i, o in ipairs(GI.GetOptions() or {}) do
             local id = o.gossipOptionID
+            local kind = o.type
+            if Azaath.IsSecret(kind) then kind = nil end
             out[#out + 1] = {
                 text = o.name,
-                kind = o.type,
-                icon = o.icon or ("Interface\\GossipFrame\\" .. (o.type or "gossip") .. "GossipIcon"),
+                kind = kind,
+                icon = o.icon or ("Interface\\GossipFrame\\" .. (kind or "gossip") .. "GossipIcon"),
                 select = function()
                     if GOSSIP_BY_ID and id then GI.SelectOption(id) else GI.SelectOption(i) end
                 end,

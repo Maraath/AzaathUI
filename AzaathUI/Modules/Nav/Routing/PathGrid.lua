@@ -22,6 +22,44 @@ local ns = select(2, ...)
 local Path = {}
 ns.Path = Path
 
+-- Os mapas do AzaathUI. Os arquivos Nav/*.lua (gerados) preenchem o global PolestarPathData, o mesmo nome que um
+-- Polestar instalado usa para os dados dele -- e o 0.4.x grava ali outro layout (um número onde vão os blocos de um
+-- cluster, desempacotado dos addons de região em Routing/PathGrid.lua). A nossa tabela fica em Path.Data, numa cópia
+-- independente; se o Polestar ainda não carregou (a ordem normal: AzaathUI vem antes), o nome global volta para ele
+-- criar a dele. Os nossos addons de dados são carregados com PolestarPathData apontando para Path.Data (EnsurePart),
+-- então os arquivos gerados continuam válidos sem edição.
+do
+	local shared = PolestarPathData
+	local first = type(shared) == "table" and shared[0] or nil
+	if type(first) == "table" and first.detailMap == nil and first.counts ~= nil then
+		local loaded = (_G.C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+		local polestar = (loaded and (loaded("Polestar_Nav") or loaded("Polestar"))) or _G.Polestar_NavEngine ~= nil
+		local maps = {}
+		for map, D in pairs(shared) do
+			local copy = {}
+			for k, v in pairs(D) do
+				copy[k] = v
+			end
+			if type(D.packed) == "table" then
+				local packed = {}
+				for field, t in pairs(D.packed) do
+					local blocks = {}
+					for k, v in pairs(t) do
+						blocks[k] = v
+					end
+					packed[field] = blocks
+				end
+				copy.packed = packed
+			end
+			maps[map] = copy
+		end
+		Path.Data = maps
+		if not polestar then
+			PolestarPathData = nil
+		end
+	end
+end
+
 Path.budget = 3 -- milliseconds of path work a frame, whatever the frame rate (PathJobs.lua)
 Path.clusters = 64 -- secondary count ceiling per map (at least 4)
 Path.graphKB = 4096 -- decoded entrances/edges across all maps while a search runs (API.lua sets Polestar's)
@@ -111,10 +149,11 @@ local function Expansions(count)
 end
 
 -- Compressed terrain is bundled with the main addon; decoded clusters stay lazy. A map of Leffe's (maps format 5)
--- keeps only its metadata here: its parts ship in a load-on-demand addon (D.part, Polestar_Nav_EK or
--- Polestar_Nav_Kalimdor) that State loads the first time a search needs the map.
+-- keeps only its metadata here: its parts ship in a load-on-demand addon (D.part, generated as Polestar_Nav_EK and
+-- Polestar_Nav_Kalimdor and loaded here as AzaathUI_Nav_EK and AzaathUI_Nav_Kalimdor) that State loads the first time
+-- a search needs the map.
 local function Data(map)
-	return PolestarPathData and PolestarPathData[map]
+	return Path.Data and Path.Data[map]
 end
 
 -- Every packed field holds the clusters its counts promise (API.lua drops a map that does not at load).
@@ -146,23 +185,61 @@ local function EnsurePart(map, D)
 			return false
 		end
 		D.partTried = true
-		local load = C_AddOns and C_AddOns.LoadAddOn
-		if load then
-			local azPart = type(D.part) == "string" and D.part:gsub("^Polestar_", "AzaathUI_")
+		local azPart = type(D.part) == "string" and D.part:gsub("^Polestar_", "AzaathUI_")
+		local load = (C_AddOns and C_AddOns.LoadAddOn) or _G.LoadAddOn
+		local loaded, reason
+		if load and azPart then
 			-- os dados de rota são parte do AzaathUI: se estiverem desabilitados na lista de addons do personagem, o
 			-- carregamento é recusado e o mapa seria descartado (sem caminho mágico). Habilita-os (vale para as próximas sessões também).
 			local enable = (C_AddOns and C_AddOns.EnableAddOn) or _G.EnableAddOn
-			if enable and azPart then
+			if enable then
 				pcall(enable, azPart)
 				pcall(enable, azPart, UnitName and UnitName("player"))
 			end
-			if azPart then pcall(load, azPart) end
-			if not Whole(D) then pcall(load, D.part) end
+			-- O addon de dados lê o global PolestarPathData (gerado com o layout do Polestar); durante o carregamento
+			-- ele aponta para os nossos dados, para que um Polestar instalado não os receba e nem nós os dele.
+			local spare = PolestarPathData
+			PolestarPathData = Path.Data
+			local okCall, resLoaded, resReason = pcall(load, azPart)
+			PolestarPathData = spare
+			if okCall then
+				loaded, reason = resLoaded, resReason
+			else
+				loaded, reason = false, "ERROR"
+			end
+		else
+			loaded, reason = false, "NO_LOADER"
 		end
 		if not Whole(D) then
-			PolestarPathData[map] = nil
+			local failReason = reason or (loaded and "INCOMPLETE") or "UNKNOWN"
+			Path.partDiag = Path.partDiag or {}
+			Path.partDiag[map] = { part = azPart or D.part, loaded = loaded and true or false, reason = failReason }
+			Path.partWarned = Path.partWarned or {}
+			local warnKey = tostring(azPart or D.part)
+			if not Path.partWarned[warnKey] then
+				Path.partWarned[warnKey] = true
+				local msg
+				if failReason == "DISABLED" or failReason == "DEP_DISABLED" then
+					msg = "|cff5edee6[AzaathUI]|r Os dados de rota (" .. warnKey .. ") estavam desabilitados e foram ativados. Dê |cffffd270/reload|r para usar o caminho mágico."
+				elseif failReason == "MISSING" or failReason == "DEP_MISSING" then
+					msg = "|cff5edee6[AzaathUI]|r Pasta '" .. warnKey .. "' não encontrada em Interface\\AddOns\\. Copie as 3 pastas do AzaathUI para ativar o caminho mágico."
+				else
+					msg = "|cff5edee6[AzaathUI]|r Falha ao carregar '" .. warnKey .. "' (" .. tostring(failReason) .. ")."
+				end
+				if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+					DEFAULT_CHAT_FRAME:AddMessage(msg)
+				elseif print then
+					print(msg)
+				end
+			end
+			-- Se estava desabilitado, mantém a entrada para informar que basta /reload; nos demais casos descarta
+			if failReason ~= "DISABLED" and failReason ~= "DEP_DISABLED" and Path.Data then
+				Path.Data[map] = nil
+			end
 			return false
 		end
+		Path.partDiag = Path.partDiag or {}
+		Path.partDiag[map] = { part = azPart or D.part, loaded = true, reason = "OK" }
 	end
 	D.partReady = true
 	return true
@@ -185,7 +262,9 @@ local function unpackField(data, field, key)
 		return loose[key]
 	end
 	local blocks = data.packed[field][key]
-	if not blocks then
+	-- A table of blocks: a number here is an installed Polestar 0.4.x's region-page id (its own layout), never ours;
+	-- the cluster counts as unavailable rather than raising from ipairs.
+	if type(blocks) ~= "table" then
 		return nil
 	end
 	local chunks = {}
@@ -1794,6 +1873,16 @@ function Path.Resident(map)
 		return false
 	end
 	return not D.part or D.partReady == true or (type(D.packed) == "table" and type(D.packed.grid) == "table" and next(D.packed.grid) ~= nil)
+end
+
+-- Pré-carrega o addon de dados do continente fora de combate para que buscas em combate funcionem.
+---@param map number
+---@return boolean
+function Path.Preload(map)
+	if not map or (InCombatLockdown and InCombatLockdown()) then
+		return false
+	end
+	return State(map) ~= nil
 end
 
 ---@param map number

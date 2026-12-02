@@ -99,15 +99,27 @@ local function IsPaladinMode()
     return false
 end
 
+local function SetPairText(fs, cur, max)
+    if Azaath.AnySecret(cur, max) then
+        if not pcall(fs.SetFormattedText, fs, "%s / %s", cur, max) then
+            pcall(fs.SetText, fs, cur)
+        end
+    else
+        fs:SetFormattedText("%s / %s", cur or 0, max or 0)
+    end
+end
+
 local function UpdateHealth()
     if not healthBar then return end
     local u = ActiveUnit()
     local cur, max = UnitHealth(u), UnitHealthMax(u)
-    healthBar:SetMinMaxValues(0, max)
-    healthBar:SetValue(cur)
+    if cur and max then
+        pcall(healthBar.SetMinMaxValues, healthBar, 0, max)
+        pcall(healthBar.SetValue, healthBar, cur)
+    end
     if healthText then
         if ShouldShowTexts() then
-            healthText:SetFormattedText("%s / %s", cur, max)
+            SetPairText(healthText, cur, max)
             healthText:Show()
         else
             healthText:Hide()
@@ -118,7 +130,9 @@ end
 local function UpdatePower()
     if not manaBar then return end
     local u = ActiveUnit()
-    local pType, pToken = UnitPowerType(u)
+    local ok, pType, pToken = pcall(UnitPowerType, u)
+    if not ok or Azaath.IsSecret(pType) then pType = nil end
+    if not ok or Azaath.IsSecret(pToken) then pToken = nil end
     local atlas = POWER_ATLAS[pToken or "MANA"] or POWER_ATLAS.MANA
     local col = POWER_COLORS[pType or 0] or POWER_COLORS[0]
     if manaBar._token ~= pToken then
@@ -126,11 +140,13 @@ local function UpdatePower()
         SetBarAtlasOrColor(manaBar, atlas, col[1], col[2], col[3])
     end
     local cur, max = UnitPower(u, pType), UnitPowerMax(u, pType)
-    manaBar:SetMinMaxValues(0, max)
-    manaBar:SetValue(cur)
+    if cur and max then
+        pcall(manaBar.SetMinMaxValues, manaBar, 0, max)
+        pcall(manaBar.SetValue, manaBar, cur)
+    end
     if manaText then
         if ShouldShowTexts() then
-            manaText:SetFormattedText("%s / %s", cur, max)
+            SetPairText(manaText, cur, max)
             manaText:Show()
         else
             manaText:Hide()

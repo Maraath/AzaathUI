@@ -526,6 +526,14 @@ function M:OnUnitAdded(unit)
     NP.RangeCheckPlate(f)
     f:Show()
     NP.UpdateFrame(f)
+    if kind == "enemynpc" or kind == "enemyplayer" then
+        local th = NP.db.colors and NP.db.colors.threat
+        f.azPollThreat = (th and th.enabled) and NP.GetThreatColor(unit, th) or nil
+        f.azPollIdle = (NP.IdleRuleOn(NP.db.colors and NP.db.colors.idle) and NP.IsIdleMob(f)) and true or false
+        f.azPollIdleIcon = (NP.IdleRuleOn(NP.db.indicators and NP.db.indicators.idleIcon) and NP.IsIdleMob(f)) and true or false
+    else
+        f.azPollThreat, f.azPollIdle, f.azPollIdleIcon = nil, nil, nil
+    end
     AttachBlizzBar(plate, f)
     ApplyGeometry(f, unit, false)
     if NP.RP then NP.RP.OnPlateAdded(f) end
@@ -545,6 +553,7 @@ function M:OnUnitRemoved(unit)
     if NP.focusPlate == f.plate then NP.focusPlate = nil end
     if NP.mouseoverPlate == f.plate then NP.mouseoverPlate = nil end
     if NP.softPlate == f.plate then NP.softPlate = nil end
+    f.azPollThreat, f.azPollIdle, f.azPollIdleIcon = nil, nil, nil
     f.unit = nil
     f:Hide()
 end
@@ -623,10 +632,17 @@ local function EnsureCombatTicker()
                 if f.kind == "enemynpc" or f.kind == "enemyplayer" then
                     local th = NP.db.colors and NP.db.colors.threat
                     local curTh = (th and th.enabled) and NP.GetThreatColor(f.unit, th) or nil
-                    if f.azPollThreat ~= curTh then
+                    local curIdle = (NP.IdleRuleOn(NP.db.colors and NP.db.colors.idle) and NP.IsIdleMob(f)) and true or false
+                    local curIdleIcon = (NP.IdleRuleOn(NP.db.indicators and NP.db.indicators.idleIcon) and NP.IsIdleMob(f)) and true or false
+                    if f.azPollThreat ~= curTh or f.azPollIdle ~= curIdle then
                         f.azPollThreat = curTh
+                        f.azPollIdle = curIdle
                         if NP.UpdateHealthColor then NP.UpdateHealthColor(f) end
                         if NP.UpdateNameText then NP.UpdateNameText(f) end
+                    end
+                    if f.azPollIdleIcon ~= curIdleIcon then
+                        f.azPollIdleIcon = curIdleIcon
+                        if NP.UpdateIdleIcon then NP.UpdateIdleIcon(f) end
                     end
                 end
                 local cfg = NP.db.units[f.kind]
@@ -647,9 +663,16 @@ local function EnsureCombatTicker()
 end
 
 -- CVars e tamanhos de placa no cliente
+local function GetCVarSafe(name)
+    local fn = (_G.C_CVar and _G.C_CVar.GetCVar) or _G.GetCVar
+    if not fn then return nil end
+    local ok, cur = pcall(fn, name)
+    return ok and cur ~= nil and tostring(cur) or nil
+end
+
 local function SetCVarSafe(name, value)
-    local ok, cur = pcall(_G.C_CVar and _G.C_CVar.GetCVar or _G.GetCVar, name)
-    if ok and cur ~= nil and tostring(cur) == tostring(value) then return end
+    local cur = GetCVarSafe(name)
+    if cur ~= nil and cur == tostring(value) then return end
     if _G.C_CVar and _G.C_CVar.SetCVar then pcall(_G.C_CVar.SetCVar, name, value)
     elseif _G.SetCVar then pcall(_G.SetCVar, name, value) end
 end
@@ -696,8 +719,6 @@ function M:ApplyCVars()
     SetCVarSafe("nameplateSelectedScale", tostring(g.targetScale or 1.2))
     SetCVarSafe("nameplateShowOffscreen", g.showOffscreen and "1" or "0")
     SetCVarSafe("nameplateShowEnemies", "1")
-    SetCVarSafe("nameplateShowFriends", "1")
-    SetCVarSafe("nameplateShowFriendlyPlayers", "1")
     SetCVarSafe("nameplateShowFriendlyNPCs", (g.utilityNPCs ~= false) and "1" or "0")
     local wantMinions = (not g.friendlyNpcHideMyPet) or (not g.friendlyNpcHidePets) or g.showCompanionNames
     SetCVarSafe("nameplateShowFriendlyMinions", wantMinions and "1" or "0")
@@ -726,9 +747,46 @@ function NP.RefreshAll(keepAuraStyle)
 end
 NP.ForEachPlate = function(fn) for _, f in pairs(NP.ActivePlates) do fn(f) end end
 
+local function ApplyPendingFriendsCVar()
+    if state.pendingFriendsCVar == nil then return end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return end
+    SetCVarSafe("nameplateShowFriends", state.pendingFriendsCVar)
+    state.pendingFriendsCVar = nil
+end
+
+local function SyncInstanceFriendlyCVar(isInitialLogin, isReloadingUi)
+    if Azaath.IsBlizzPlates() then return end
+    local prev = state.wasInInstance
+    local cur = NP.inInstance and true or false
+    state.wasInInstance = cur
+
+    if prev == nil then
+        -- Primeiro evento após login/reload: só oculta no login inicial dentro de masmorra
+        if isInitialLogin and not isReloadingUi and cur then
+            state.pendingFriendsCVar = "0"
+            ApplyPendingFriendsCVar()
+        end
+        return
+    end
+
+    if not prev and cur then
+        -- Entrou em masmorra/instância: guarda o estado anterior e oculta aliados
+        state.friendsBeforeInstance = GetCVarSafe("nameplateShowFriends")
+        state.pendingFriendsCVar = "0"
+        ApplyPendingFriendsCVar()
+    elseif prev and not cur then
+        -- Saiu da masmorra/instância: restaura o estado anterior (se houver)
+        if state.friendsBeforeInstance ~= nil then
+            state.pendingFriendsCVar = state.friendsBeforeInstance
+            state.friendsBeforeInstance = nil
+            ApplyPendingFriendsCVar()
+        end
+    end
+end
+
 -- Eventos globais
 local events = _G.CreateFrame("Frame")
-events:SetScript("OnEvent", function(_, event, arg1)
+events:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "NAME_PLATE_UNIT_ADDED" then M:OnUnitAdded(arg1)
     elseif event == "NAME_PLATE_UNIT_REMOVED" then M:OnUnitRemoved(arg1)
     elseif event == "UNIT_FACTION" then if arg1 and arg1:find("^nameplate") then M:OnUnitRemoved(arg1); M:OnUnitAdded(arg1) end
@@ -740,12 +798,14 @@ events:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
         if NP.UpdateEncounterUnits() then NP.RefreshAll(true) end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        M:ApplyNamePlateSize(); M:ApplyCVars()
+        M:ApplyNamePlateSize(); M:ApplyCVars(); ApplyPendingFriendsCVar()
         for _, f in pairs(NP.ActivePlates) do if f.active then NP.UpdateAlpha(f) end end
     elseif event == "PLAYER_REGEN_DISABLED" then
         for _, f in pairs(NP.ActivePlates) do if f.active then NP.UpdateAlpha(f) end end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-        NP.UpdateInstanceState(); NP.UpdateEncounterUnits(); NP.ApplyWorldNames()
+        NP.UpdateInstanceState()
+        SyncInstanceFriendlyCVar(event == "PLAYER_ENTERING_WORLD" and arg1, event == "PLAYER_ENTERING_WORLD" and arg2)
+        NP.UpdateEncounterUnits(); NP.ApplyWorldNames()
         _G.C_Timer.After(0.4, function() NP.RefreshAll(true) end)
     end
 end)

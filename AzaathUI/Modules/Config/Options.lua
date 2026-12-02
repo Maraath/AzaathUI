@@ -868,6 +868,7 @@ U.PAGES = {
               options = { { v = "camera" }, { v = "panel" }, { v = "bags" } } },
             { t = "toggle", path = "inventory.enabled", half = true, reload = true },
             { t = "toggle", path = "inventory.showItemLevel", half = true, reload = true, needs = "inventory.enabled" },
+            { t = "toggle", path = "inventory.combatUse", half = true, reload = true, needs = "inventory.enabled" },
             { t = "toggle", path = "character.enabled", half = true, reload = true },
             { t = "toggle", path = "character.hideHUD", half = true, needs = "character.enabled" },
             { t = "toggle", path = "inventory.keepOnMove", half = true, needs = "inventory.unified" },

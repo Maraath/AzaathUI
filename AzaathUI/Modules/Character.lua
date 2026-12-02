@@ -1287,9 +1287,10 @@ events:SetScript("OnEvent", function(_, event, unit)
         return
     end
     if event == "PLAYER_STARTED_MOVING" or event == "PLAYER_REGEN_DISABLED" then
-        -- andando com a opção ligada: fecha só o personagem (solta a câmera)
-        -- e deixa o inventário aberto
-        M.keepInventory = (event == "PLAYER_STARTED_MOVING" and Azaath.db.inventory.keepOnMove ~= false)
+        -- andando (com keepOnMove) ou entrando em combate (com combatUse): fecha só o
+        -- personagem (solta a câmera) e deixa o inventário aberto
+        M.keepInventory = (event == "PLAYER_REGEN_DISABLED" and Azaath.db.inventory.combatUse)
+            or (event == "PLAYER_STARTED_MOVING" and Azaath.db.inventory.keepOnMove ~= false)
         M:Close()
         M.keepInventory = false
         return
