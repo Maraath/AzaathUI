@@ -1,40 +1,57 @@
 --[[----------------------------------------------------------------------------
     AzaathUI - Modules/BlizzBar.lua
-    Cópia fiel da barra clássica da Blizzard (MainMenuBar: grifos, XP de 20
-    segmentos, setas de página, 11 microbotões e 5 bolsas + chaveiro), criada
-    100% pelo Azaath para manter todas as funcionalidades do addon:
-      * Botões de ação são os da própria ActionBars.lua (cooldowns, alcance,
-        procs, assistente de rotação, keybinds e paginação segura).
-      * Micromenu embutido segue a regra global: clique esquerdo abre os painéis
-        do Azaath (Santuário, Grimório, Crisol, Mapa, /azaath); clique direito
-        abre as janelas da Blizzard.
+    Réplica fiel 100% da Barra Clássica da Blizzard (bronze/ouro e grifos
+    castanhos) com arquitetura em Ilhas no Modo de Edição:
+      * Acoplada (padrão): peça clássica completa (BlizzBarFrame), barra de XP
+        translúcida de 20 segmentos, setas (^ 1 v), 12 slots com asas esculpidas
+        nos espaços vazios, 11 microbotões, chaveiro estreito + 5 bolsas com (%d),
+        e grifos castanhos clássicos (BlizzGryphon) nas duas extremidades.
+      * Separada (100% customizável em ilhas no Modo de Edição):
+        - actionBar1..4 (cada barra com própria bandeja, colunas, tamanho e escala)
+        - blizzXP (barra de XP móvel e redimensionável)
+        - blizzMicro (micromenu em moldura metálica)
+        - blizzBags (chaveiro + 5 bolsas em moldura metálica)
+        - blizzCapL / blizzCapR (grifos/ornamentos esquerdo e direito livres)
 ------------------------------------------------------------------------------]]
 
 local _, Azaath = ...
+
 local BlizzBar = {}
 Azaath.BlizzBar = BlizzBar
 
 local _G = _G
-local floor, max, min, format = math.floor, math.max, math.min, string.format
+local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
+local format = string.format
+local ipairs, pcall, type = ipairs, pcall, type
 local UnitXP, UnitXPMax, UnitLevel, GetXPExhaustion = UnitXP, UnitXPMax, UnitLevel, GetXPExhaustion
 
-local BAR_W = 1024
-local BAR_H = 53 -- 43 px corpo + 10 px barra de XP no topo
-local XP_H  = 9
-local BTN_SIZE = 36
-local BTN_GAP  = 6
-local BAG_SIZE = 32
-local BAG_GAP  = 6
-local KR_W, KR_H = BAG_SIZE, BAG_SIZE -- chaveiro: mesmo slot das bolsas (a textura da Blizzard não é legível)
+local TEX_AB         = Azaath.media.path .. "ActionBar\\"
+local TEX_GRYPHON    = TEX_AB .. "BlizzGryphon"
+local TEX_BAR_FRAME  = TEX_AB .. "BlizzBarFrame"
+local TEX_WING_SLOT  = TEX_AB .. "BlizzWingSlot"
+local TEX_EMPTY_SLOT = TEX_AB .. "BlizzEmptySlot"
+local TEX_SLOT_FRAME = TEX_AB .. "BlizzSlotBorder"
 
-local frame, bgFill, gryphonL, gryphonR
+local BAR_W = 972
+local BAR_H = 53 -- 43 px corpo + 10 px barra de XP no topo
+local XP_H  = 10
+local BTN_SIZE = 36
+local BTN_GAP  = 2
+local BAG_SIZE = 32
+local BAG_GAP  = 4
+local KR_W, KR_H = 18, 34
+local MICRO_W, MICRO_H, MICRO_GAP = 23, 33, 0
+local CAP_BASE = 114
+
+local frame, bgFill
 local artSlices = {}
-local xpBg, xpRested, xpBar, xpTick, xpHover
+local xpFrame, xpBgTex, xpRested, xpBar, xpTick, xpHover
 local xpDivs = {}
+local capLFrame, capLTex, capRFrame, capRTex
 local pageHolder, pageUp, pageDown, pageText
-local microFrame -- módulo do micromenu (11 botões)
+local microFrame, microChrome
 local microButtons = {}
-local bagFrame   -- módulo das bolsas (chaveiro + 5 bolsas)
+local bagFrame, bagChrome
 local keyRing
 local bagButtons = {}
 local bagSlots = {}
@@ -43,25 +60,69 @@ local latencyBar
 local eventsRegistered = false
 local lastLayout
 
-local MICRO_W, MICRO_H, MICRO_GAP = 24, 33, 0.5
-local function UtilityBagWidth(sz, gap, krW, krGap)
-    return krW + (krGap or 8) + 5 * sz + 4 * gap
-end
-local BAG_W_ONE = UtilityBagWidth(BAG_SIZE, BAG_GAP, KR_W, 8)
-
 local skinnedButtons = setmetatable({}, { __mode = "k" })
+local barTrays = setmetatable({}, { __mode = "k" })
 
--- Modo de edição da barra Blizzard: com "blizzAttached" falso, cada módulo
--- (barras 1-4, micromenu e bolsas) é posicionado e editado separadamente.
+local function UtilityBagWidth(sz, gap, krW, krGap)
+    return krW + (krGap or 4) + 5 * sz + 4 * gap
+end
+local BAG_W_ONE = UtilityBagWidth(BAG_SIZE, BAG_GAP, KR_W, 4)
+
 function BlizzBar.IsDetached()
     local ab = Azaath.db and Azaath.db.actionbars
     return ab ~= nil and ab.blizzAttached == false
 end
 
+local function TryAtlas(tex, atlas)
+    if not (tex and atlas and _G.C_Texture and _G.C_Texture.GetAtlasInfo) then return false end
+    local ok = pcall(function() return _G.C_Texture.GetAtlasInfo(atlas) end)
+    if ok then
+        local okSet = pcall(tex.SetAtlas, tex, atlas, false)
+        if okSet then return true end
+    end
+    return false
+end
+
 --------------------------------------------------------------------------------
--- Skin clássico dos botões de ação / postura
+-- Moldura escurecida metálica Blizzard (usada nas ilhas separadas)
 --------------------------------------------------------------------------------
-function BlizzBar.SkinButton(b, size)
+local function EnsurePanelChrome(holder, padX, padY)
+    local b = CreateFrame("Frame", nil, holder, _G.BackdropTemplateMixin and "BackdropTemplate" or nil)
+    b:SetPoint("TOPLEFT", holder, "TOPLEFT", -padX, padY)
+    b:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", padX, -padY)
+    b:SetFrameLevel(max(1, holder:GetFrameLevel() - 1))
+    b:EnableMouse(false)
+    if b.SetBackdrop then
+        b:SetBackdrop({
+            bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile     = true, tileSize = 16, edgeSize = 10,
+            insets   = { left = 2, right = 2, top = 2, bottom = 2 },
+        })
+        b:SetBackdropColor(0.06, 0.055, 0.05, 0.90)
+        b:SetBackdropBorderColor(0.62, 0.52, 0.36, 0.95)
+    end
+    return b
+end
+
+local function SetTrayVisible(bar, show)
+    local tray = barTrays[bar]
+    if show then
+        if not tray then
+            tray = EnsurePanelChrome(bar, 5, 4)
+            barTrays[bar] = tray
+        end
+        tray:SetFrameLevel(max(1, bar:GetFrameLevel() - 1))
+        tray:Show()
+    elseif tray then
+        tray:Hide()
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Skin clássico fiel dos botões de ação / postura
+--------------------------------------------------------------------------------
+function BlizzBar.SkinButton(b, size, isMainBar)
     if not b then return end
     size = size or b:GetWidth() or BTN_SIZE
     local texScale = size / 36
@@ -69,7 +130,8 @@ function BlizzBar.SkinButton(b, size)
     if b.keyBox then b.keyBox:Hide() end
     if b.hatch then b.hatch:Hide(); b.hatch:SetAlpha(0) end
     if Azaath.HideSlotBorder then Azaath.HideSlotBorder(b) end
-    b:SetBackdropColor(0.05, 0.05, 0.05, 0.72)
+    -- Fundo do backdrop 100% transparente para deixar aparecer a asa (Barra 1) ou transparência (Barra 2-4)
+    if b.SetBackdropColor then b:SetBackdropColor(0, 0, 0, 0) end
     if b.SetBackdropBorderColor then b:SetBackdropBorderColor(0, 0, 0, 0) end
 
     if b.icon then
@@ -77,6 +139,7 @@ function BlizzBar.SkinButton(b, size)
         b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
         b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
         b.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+        b.icon:SetDrawLayer("ARTWORK", 0)
     end
     for _, t in ipairs({ b.cdOverlay, b.cooldown }) do
         if t then
@@ -88,10 +151,16 @@ function BlizzBar.SkinButton(b, size)
     if Azaath.StyleCooldown then Azaath.StyleCooldown(b, size) end
 
     if not skinnedButtons[b] then
+        local slotBg = b:CreateTexture(nil, "ARTWORK", nil, -2)
+        slotBg:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+        slotBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+
         local border = b:CreateTexture(nil, "OVERLAY", nil, 4)
-        border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+        border:SetTexture(TEX_SLOT_FRAME)
+        border:SetTexCoord(0, 1, 0, 1)
         border:SetPoint("CENTER", b, "CENTER", 0, -1)
-        skinnedButtons[b] = border
+
+        skinnedButtons[b] = { border = border, slotBg = slotBg }
 
         b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
         local pt = b:GetPushedTexture()
@@ -108,9 +177,20 @@ function BlizzBar.SkinButton(b, size)
         end
     end
 
-    local border = skinnedButtons[b]
-    border:SetSize(floor(56 * texScale + 0.5), floor(56 * texScale + 0.5))
-    border:Show()
+    local skin = skinnedButtons[b]
+    if isMainBar then
+        skin.slotBg:SetTexture(TEX_WING_SLOT)
+        skin.slotBg:SetTexCoord(0, 1, 0, 1)
+        skin.slotBg:SetVertexColor(1, 1, 1, 0.96)
+    else
+        skin.slotBg:SetTexture(TEX_EMPTY_SLOT)
+        skin.slotBg:SetTexCoord(0.18, 0.82, 0.18, 0.82)
+        skin.slotBg:SetVertexColor(1, 1, 1, 0.92)
+    end
+    skin.slotBg:Show()
+
+    skin.border:SetSize(floor(58 * texScale + 0.5), floor(58 * texScale + 0.5))
+    skin.border:Show()
 
     if b.hotkey and b.textLayer then
         b.hotkey:SetParent(b.textLayer)
@@ -127,7 +207,7 @@ function BlizzBar.SkinButton(b, size)
 end
 
 --------------------------------------------------------------------------------
--- Barra de XP (20 segmentos no topo da barra)
+-- Barra de XP clássica (20 segmentos finos translúcidos; acoplada ou ilha)
 --------------------------------------------------------------------------------
 local function UpdateXP()
     if not xpBar then return end
@@ -136,9 +216,7 @@ local function UpdateXP()
     local isMax = level >= maxLvl
     local cur = UnitXP("player") or 0
     local maxXP = UnitXPMax("player") or 1
-    if isMax or maxXP <= 0 then
-        cur, maxXP = 1, 1
-    end
+    if isMax or maxXP <= 0 then cur, maxXP = 1, 1 end
 
     xpBar:SetMinMaxValues(0, maxXP)
     xpBar:SetValue(cur)
@@ -146,7 +224,7 @@ local function UpdateXP()
 
     local ex = (not isMax and GetXPExhaustion and GetXPExhaustion()) or 0
     if ex > 0 then
-        xpBar:SetStatusBarColor(0.0, 0.39, 0.88, 1)
+        xpBar:SetStatusBarColor(0.06, 0.42, 0.92, 1)
         xpRested:SetValue(min(maxXP, cur + ex))
         if xpTick then
             local pct = min(1, (cur + ex) / maxXP)
@@ -165,61 +243,68 @@ local function UpdateXP()
     end
 end
 
-local function BuildXPBar(parent)
-    xpBg = CreateFrame("Frame", nil, parent)
-    xpBg:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -1)
-    xpBg:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, -1)
-    xpBg:SetHeight(XP_H)
-    xpBg:SetFrameLevel(parent:GetFrameLevel() + 2)
+local function BuildXPBar()
+    if xpFrame then return xpFrame end
+    xpFrame = CreateFrame("Frame", "AzaathUIBlizzXPBar", Azaath.root)
+    xpFrame:SetSize(BAR_W - 8, XP_H)
+    xpFrame:SetFrameStrata("MEDIUM")
+    xpFrame:SetFrameLevel(18)
 
-    local bgTex = xpBg:CreateTexture(nil, "BACKGROUND")
-    bgTex:SetAllPoints(xpBg)
-    bgTex:SetTexture(Azaath.media.blank)
-    bgTex:SetVertexColor(0.02, 0.02, 0.03, 0.88)
+    xpBgTex = xpFrame:CreateTexture(nil, "BACKGROUND")
+    xpBgTex:SetAllPoints(xpFrame)
+    xpBgTex:SetTexture(Azaath.media.blank)
+    xpBgTex:SetVertexColor(0.02, 0.02, 0.03, 0.72)
 
-    xpRested = CreateFrame("StatusBar", nil, xpBg)
-    xpRested:SetAllPoints(xpBg)
+    xpRested = CreateFrame("StatusBar", nil, xpFrame)
+    xpRested:SetPoint("TOPLEFT", 1, -1)
+    xpRested:SetPoint("BOTTOMRIGHT", -1, 1)
     xpRested:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    xpRested:SetStatusBarColor(0.15, 0.55, 0.95, 0.55)
-    xpRested:SetFrameLevel(xpBg:GetFrameLevel() + 1)
+    xpRested:SetStatusBarColor(0.20, 0.58, 0.96, 0.42)
+    xpRested:SetFrameLevel(xpFrame:GetFrameLevel() + 1)
 
-    xpBar = CreateFrame("StatusBar", nil, xpBg)
-    xpBar:SetAllPoints(xpBg)
+    xpBar = CreateFrame("StatusBar", nil, xpFrame)
+    xpBar:SetPoint("TOPLEFT", 1, -1)
+    xpBar:SetPoint("BOTTOMRIGHT", -1, 1)
     xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    xpBar:SetStatusBarColor(0.0, 0.39, 0.88, 1)
-    xpBar:SetFrameLevel(xpBg:GetFrameLevel() + 2)
+    xpBar:SetStatusBarColor(0.06, 0.42, 0.92, 1)
+    xpBar:SetFrameLevel(xpFrame:GetFrameLevel() + 2)
 
-    local overlay = CreateFrame("Frame", nil, xpBg)
-    overlay:SetAllPoints(xpBg)
-    overlay:SetFrameLevel(xpBg:GetFrameLevel() + 4)
+    local overlay = CreateFrame("Frame", nil, xpFrame)
+    overlay:SetAllPoints(xpFrame)
+    overlay:SetFrameLevel(xpFrame:GetFrameLevel() + 4)
 
-    -- 20 segmentos exatos
-    local segW = (BAR_W - 8) / 20
+    -- Moldura bronze-dourada fina + 19 divisórias finas (20 segmentos) idêntica ao original
+    local topOut = overlay:CreateTexture(nil, "OVERLAY")
+    topOut:SetTexture(Azaath.media.blank); topOut:SetVertexColor(0.52, 0.42, 0.24, 0.92); topOut:SetHeight(1)
+    topOut:SetPoint("TOPLEFT", overlay, "TOPLEFT", 0, 0); topOut:SetPoint("TOPRIGHT", overlay, "TOPRIGHT", 0, 0)
+    local topIn = overlay:CreateTexture(nil, "OVERLAY")
+    topIn:SetTexture(Azaath.media.blank); topIn:SetVertexColor(0.06, 0.05, 0.04, 0.85); topIn:SetHeight(1)
+    topIn:SetPoint("TOPLEFT", overlay, "TOPLEFT", 0, -1); topIn:SetPoint("TOPRIGHT", overlay, "TOPRIGHT", 0, -1)
+    local botOut = overlay:CreateTexture(nil, "OVERLAY")
+    botOut:SetTexture(Azaath.media.blank); botOut:SetVertexColor(0.50, 0.40, 0.22, 0.92); botOut:SetHeight(1)
+    botOut:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 0, 0); botOut:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMRIGHT", 0, 0)
+
     for i = 1, 19 do
         local div = overlay:CreateTexture(nil, "OVERLAY")
         div:SetTexture(Azaath.media.blank)
-        div:SetVertexColor(0.05, 0.05, 0.05, 0.9)
-        div:SetSize(1, XP_H)
-        div:SetPoint("LEFT", overlay, "LEFT", floor(i * segW + 0.5), 0)
+        div:SetVertexColor(0.05, 0.04, 0.03, 0.92)
+        div:SetSize(1, XP_H - 2)
+        local hi = overlay:CreateTexture(nil, "OVERLAY", nil, 1)
+        hi:SetTexture(Azaath.media.blank)
+        hi:SetVertexColor(0.45, 0.36, 0.20, 0.42)
+        hi:SetSize(1, XP_H - 2)
+        div.hi = hi
         xpDivs[i] = div
     end
-    for _, edge in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do
-        local line = overlay:CreateTexture(nil, "OVERLAY")
-        line:SetTexture(Azaath.media.blank)
-        line:SetVertexColor(0.45, 0.42, 0.36, 0.85)
-        line:SetHeight(1)
-        line:SetPoint(edge[1], overlay, edge[1], 0, 0)
-        line:SetPoint(edge[2], overlay, edge[2], 0, 0)
-    end
 
-    xpTick = overlay:CreateTexture(nil, "OVERLAY", nil, 2)
+    xpTick = overlay:CreateTexture(nil, "OVERLAY", nil, 3)
     xpTick:SetTexture("Interface\\MainMenuBar\\UI-ExhaustionTickNormal")
-    xpTick:SetSize(14, 14)
+    xpTick:SetSize(15, 15)
     xpTick:Hide()
 
-    xpHover = CreateFrame("Frame", nil, xpBg)
-    xpHover:SetAllPoints(xpBg)
-    xpHover:SetFrameLevel(xpBg:GetFrameLevel() + 6)
+    xpHover = CreateFrame("Frame", nil, xpFrame)
+    xpHover:SetAllPoints(xpFrame)
+    xpHover:SetFrameLevel(xpFrame:GetFrameLevel() + 6)
     xpHover:EnableMouse(true)
     xpHover:SetScript("OnEnter", function(self)
         local level = UnitLevel("player") or 1
@@ -239,6 +324,23 @@ local function BuildXPBar(parent)
         GameTooltip:Show()
     end)
     xpHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return xpFrame
+end
+
+local function LayoutXPDividers(w)
+    local segW = w / 20
+    for i = 1, 19 do
+        local div = xpDivs[i]
+        if div then
+            local x = floor(i * segW + 0.5)
+            div:ClearAllPoints()
+            div:SetPoint("LEFT", xpFrame, "LEFT", x, 0)
+            if div.hi then
+                div.hi:ClearAllPoints()
+                div.hi:SetPoint("LEFT", xpFrame, "LEFT", x + 1, 0)
+            end
+        end
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -246,15 +348,13 @@ end
 --------------------------------------------------------------------------------
 local function UpdatePageNumber()
     if not pageText then return end
-    local page = (GetActionBarPage and GetActionBarPage()) or 1
-    pageText:SetText(page)
+    pageText:SetText((GetActionBarPage and GetActionBarPage()) or 1)
 end
 
 local function BuildPageButtons(parent)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(18, 40)
-    holder:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", -15, 3)
-    holder:SetFrameLevel(parent:GetFrameLevel() + 8)
+    holder:SetFrameLevel(parent:GetFrameLevel() + 16)
     pageHolder = holder
 
     pageUp = CreateFrame("Button", nil, holder)
@@ -286,13 +386,13 @@ local function BuildPageButtons(parent)
 end
 
 --------------------------------------------------------------------------------
--- 11 Microbotões embutidos (Clique esquerdo = Azaath | Clique direito = Blizzard)
+-- 11 Microbotões clássicos embutidos
 --------------------------------------------------------------------------------
 local MICRO_DEFS = {
     { key = "character", label = "Ficha / Santuário", tex = "Interface\\Buttons\\UI-MicroButtonCharacter-Up", portrait = true,
       hint = "Clique esquerdo: Santuário (Azaath) · Clique direito: Ficha da Blizzard",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleCharacter(btn) end },
-    { key = "professions", label = "Ofícios & Profissões", tex = "Interface\\Buttons\\UI-MicroButton-Professions-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-Spellbook-Up",
+    { key = "professions", label = "Ofícios & Profissões", atlas = "UI-HUD-MicroMenu-Professions-Up", tex = "Interface\\Buttons\\UI-MicroButton-Abilities-Up",
       hint = "Clique esquerdo: Ofícios (Azaath) · Clique direito: Profissões da Blizzard",
       onClick = function(btn)
           local pr = Azaath:GetModule("Professions")
@@ -334,10 +434,10 @@ local MICRO_DEFS = {
     { key = "lfd", label = "Localizador de Grupos", tex = "Interface\\Buttons\\UI-MicroButton-LFG-Up",
       hint = "Clique esquerdo: Localizador · Clique direito: JxJ",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleGroupFinder(btn) end },
-    { key = "collections", label = "Coleções & Guia", tex = "Interface\\Buttons\\UI-MicroButton-EJ-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-Raid-Up",
+    { key = "collections", label = "Coleções & Guia", tex = "Interface\\Buttons\\UI-MicroButton-Mounts-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-EJ-Up",
       hint = "Abre Montarias, Mascotes e Coleções.",
       onClick = function() Azaath.MicroMenuAPI.ToggleCollections() end },
-    { key = "map", label = "Mapa-Múndi", tex = "Interface\\Buttons\\UI-MicroButton-World-Up",
+    { key = "map", label = "Mapa-Múndi", tex = "Interface\\Buttons\\UI-MicroButton-BStore-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-World-Up",
       hint = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Mapa da Blizzard",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleWorldMap(btn) end },
     { key = "menu", label = "AzaathUI / Menu do Jogo", tex = "Interface\\Buttons\\UI-MicroButton-MainMenu-Up", isMenu = true,
@@ -347,12 +447,9 @@ local MICRO_DEFS = {
 
 local function UpdateMicroExtras()
     for _, b in ipairs(microButtons) do
-        if b.portraitTex then
-            SetPortraitTexture(b.portraitTex, "player")
-        end
+        if b.portraitTex then SetPortraitTexture(b.portraitTex, "player") end
         if b.dot and b.def and b.def.badge then
-            local n = b.def.badge() or 0
-            b.dot:SetShown(n > 0)
+            b.dot:SetShown((b.def.badge() or 0) > 0)
         end
     end
     if latencyBar then
@@ -375,6 +472,9 @@ local function BuildMicroMenu()
     mf:SetFrameStrata("MEDIUM")
     mf:SetFrameLevel(20)
     microFrame = mf
+    microChrome = EnsurePanelChrome(mf, 4, 4)
+    microChrome:Hide()
+
     for i, def in ipairs(MICRO_DEFS) do
         local name = "AzaathUIBlizzMicro_" .. def.key
         local proxy = API and API.BLIZZ_CLICK and API.BLIZZ_CLICK[def.key]
@@ -387,11 +487,23 @@ local function BuildMicroMenu()
         b.def = def
 
         local bg = b:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints(b)
-        bg:SetTexture(def.tex)
-        bg:SetTexCoord(0.06, 0.94, 0.38, 0.98)
-        if not bg:GetTexture() and def.fallbackTex then
-            bg:SetTexture(def.fallbackTex)
+        if def.atlas and TryAtlas(bg, def.atlas) then
+            bg:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -6)
+            bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 6)
+            bg:SetDrawLayer("ARTWORK", 1)
+            local under = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+            under:SetAllPoints(b)
+            if not TryAtlas(under, "UI-HUD-MicroMenu-ButtonBG-Up") then
+                under:SetTexture(Azaath.media.blank)
+                under:SetVertexColor(0.14, 0.11, 0.08, 0.92)
+            end
+        else
+            bg:SetAllPoints(b)
+            bg:SetTexture(def.tex)
+            bg:SetTexCoord(0.06, 0.94, 0.38, 0.98)
+            if not bg:GetTexture() and def.fallbackTex then
+                bg:SetTexture(def.fallbackTex)
+            end
         end
 
         if def.portrait then
@@ -471,7 +583,7 @@ local function BuildMicroMenu()
 end
 
 --------------------------------------------------------------------------------
--- Chaveiro + 5 Bolsas (lado direito, com contador [23] na mochila)
+-- Chaveiro estreito (UI-Button-KeyRing) + 5 Bolsas clássicas com asa nos vazios
 --------------------------------------------------------------------------------
 local function UpdateBags()
     local free = 0
@@ -479,7 +591,7 @@ local function UpdateBags()
         free = free + ((Azaath.API and Azaath.API.GetContainerNumFreeSlots and Azaath.API.GetContainerNumFreeSlots(bag)) or 0)
     end
     if backpackCount then
-        backpackCount:SetText(format("[%d]", free))
+        backpackCount:SetText(format("(%d)", free))
     end
     for i = 1, 4 do
         local slot = bagSlots[i]
@@ -489,11 +601,13 @@ local function UpdateBags()
             local tex = invID and GetInventoryItemTexture("player", invID)
             if tex then
                 slot.icon:SetTexture(tex)
-                slot.icon:SetDesaturated(false)
+                slot.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+                slot.icon:SetVertexColor(1, 1, 1, 1)
                 slot.icon:Show()
             else
-                slot.icon:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
-                slot.icon:SetDesaturated(true)
+                slot.icon:SetTexture(TEX_WING_SLOT)
+                slot.icon:SetTexCoord(0, 1, 0, 1)
+                slot.icon:SetVertexColor(1, 1, 1, 0.96)
                 slot.icon:Show()
             end
         end
@@ -521,35 +635,22 @@ local function BuildBags()
     bf:SetFrameStrata("MEDIUM")
     bf:SetFrameLevel(20)
     bagFrame = bf
+    bagChrome = EnsurePanelChrome(bf, 5, 4)
+    bagChrome:Hide()
 
-    -- Chaveiro (slot estreito entre micromenu e as 5 bolsas)
+    -- Chaveiro clássico estreito (UI-Button-KeyRing)
     local kr = CreateFrame("Button", "AzaathUIBlizzKeyRing", bf)
     kr:SetSize(KR_W, KR_H)
-    kr:SetPoint("BOTTOMLEFT", bf, "BOTTOMLEFT", 0, 0)
+    kr:SetPoint("BOTTOMLEFT", bf, "BOTTOMLEFT", 0, -1)
     kr:SetFrameLevel(bf:GetFrameLevel() + 6)
     kr:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 
-    -- Ícone de chave de verdade: a textura Interface\Buttons\UI-Button-KeyRing
-    -- não rende legível (o desenho ocupa um canto do arquivo e sobra um risco
-    -- escuro), então o slot usa um ícone de chave, do tamanho das bolsas.
-    local slotBg = kr:CreateTexture(nil, "BACKGROUND")
-    slotBg:SetPoint("TOPLEFT", kr, "TOPLEFT", 0, 0)
-    slotBg:SetPoint("BOTTOMRIGHT", kr, "BOTTOMRIGHT", 0, 0)
-    slotBg:SetTexture(Azaath.media.blank)
-    slotBg:SetVertexColor(0.05, 0.05, 0.06, 0.90)
-
     local krIcon = kr:CreateTexture(nil, "ARTWORK")
-    krIcon:SetPoint("TOPLEFT", kr, "TOPLEFT", 1, -1)
-    krIcon:SetPoint("BOTTOMRIGHT", kr, "BOTTOMRIGHT", -1, 1)
-    krIcon:SetTexture("Interface\\Icons\\INV_Misc_Key_01")
-    krIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    krIcon:SetAllPoints(kr)
+    krIcon:SetTexture("Interface\\Buttons\\UI-Button-KeyRing")
+    krIcon:SetTexCoord(0.0, 0.56, 0.0, 0.58)
+    krIcon:SetVertexColor(1.0, 0.94, 0.80, 1)
     kr.icon = krIcon
-
-    local krBorder = kr:CreateTexture(nil, "OVERLAY")
-    krBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-    krBorder:SetSize(52, 52)
-    krBorder:SetPoint("CENTER", kr, "CENTER", 0, -1)
-    kr.border = krBorder
     kr:SetScript("OnClick", function(_, btn)
         if _G.ToggleKeyRing and btn == "RightButton" then
             _G.ToggleKeyRing()
@@ -566,8 +667,8 @@ local function BuildBags()
     kr:SetScript("OnLeave", function() GameTooltip:Hide() end)
     keyRing = kr
 
-    -- 4 Bolsas equipadas (4..1) + Mochila principal (0) na direita
-    local startX = KR_W + 8
+    -- 4 Bolsas equipadas (4..1) + Mochila principal (0)
+    local startX = KR_W + 4
     local order = { 4, 3, 2, 1, 0 }
     for idx, bagID in ipairs(order) do
         local b = CreateFrame("Button", "AzaathUIBlizzBag" .. bagID, bf)
@@ -583,8 +684,8 @@ local function BuildBags()
         b.icon = icon
 
         local border = b:CreateTexture(nil, "OVERLAY")
-        border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
-        border:SetSize(54, 54)
+        border:SetTexture(TEX_SLOT_FRAME)
+        border:SetSize(52, 52)
         border:SetPoint("CENTER", b, "CENTER", 0, -1)
         b.border = border
 
@@ -599,9 +700,7 @@ local function BuildBags()
             bagSlots[bagID] = b
         end
 
-        b:SetScript("OnClick", function(_, mouseButton)
-            OpenAzaathOrBlizzBags(mouseButton, bagID)
-        end)
+        b:SetScript("OnClick", function(_, mouseButton) OpenAzaathOrBlizzBags(mouseButton, bagID) end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine(bagID == 0 and "Mochila" or ("Bolsa " .. bagID), 1, 0.82, 0)
@@ -615,7 +714,103 @@ local function BuildBags()
 end
 
 --------------------------------------------------------------------------------
--- Construção & Atualização da Barra Clássica
+-- Grifos clássicos marrons / Ornamentos laterais em frames independentes
+--------------------------------------------------------------------------------
+local function EnsureEndCapFrames()
+    if capLFrame then return end
+    capLFrame = CreateFrame("Frame", "AzaathUIBlizzCapL", Azaath.root)
+    capLFrame:SetSize(CAP_BASE, CAP_BASE)
+    capLFrame:SetFrameStrata("MEDIUM")
+    capLTex = capLFrame:CreateTexture(nil, "OVERLAY", nil, 5)
+    capLTex:SetAllPoints(capLFrame)
+
+    capRFrame = CreateFrame("Frame", "AzaathUIBlizzCapR", Azaath.root)
+    capRFrame:SetSize(CAP_BASE, CAP_BASE)
+    capRFrame:SetFrameStrata("MEDIUM")
+    capRTex = capRFrame:CreateTexture(nil, "OVERLAY", nil, 5)
+    capRTex:SetAllPoints(capRFrame)
+end
+
+local function ApplyCapArtwork(db, capH)
+    local mode = (db and db.blizzEndCap) or "gryphon"
+    if mode == "none" then return false end
+    local usePaladin = (mode == "paladin")
+    if mode == "auto" then
+        local _, cls = UnitClass("player")
+        usePaladin = (cls == "PALADIN")
+    end
+
+    if usePaladin then
+        local tex = TEX_AB .. "PaladinEndCap"
+        capLTex:SetTexture(tex); capLTex:SetTexCoord(0, 1, 0, 1)
+        capRTex:SetTexture(tex); capRTex:SetTexCoord(1, 0, 0, 1)
+        return true, capH, capH, false
+    end
+
+    capLTex:SetTexture(TEX_GRYPHON); capLTex:SetTexCoord(0, 1, 0, 1)
+    capRTex:SetTexture(TEX_GRYPHON); capRTex:SetTexCoord(1, 0, 0, 1)
+    return true, capH, capH, true
+end
+
+local function PlaceCapIsland(capF, cfg, main, isLeft, w, h, overlap, L)
+    if BlizzBar.IsDetached() then
+        local sc = (cfg and cfg.scaleCustom and cfg.scale and cfg.scale > 0) and cfg.scale or (L.ms or 1)
+        capF:SetParent(Azaath.root)
+        capF:SetScale(sc)
+        capF:SetSize(w, h)
+        capF:ClearAllPoints()
+        if cfg and cfg.customPos then
+            capF:SetPoint("BOTTOM", Azaath.root, "BOTTOM", cfg.offsetX or 0, cfg.offsetY or 0)
+            if Azaath.ClampToScreen then Azaath.ClampToScreen(capF) end
+        else
+            local k = (L.ms or 1) / sc
+            if isLeft then
+                capF:SetPoint("BOTTOMRIGHT", main, "BOTTOMLEFT", overlap * k, -2 * k)
+            else
+                capF:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", -overlap * k, -2 * k)
+            end
+        end
+        capF:SetFrameLevel(34)
+        capF:Show()
+    else
+        capF:SetParent(main)
+        capF:SetScale(1)
+        capF:SetSize(w, h)
+        capF:ClearAllPoints()
+        if isLeft then
+            capF:SetPoint("BOTTOMRIGHT", main, "BOTTOMLEFT", overlap, -2)
+        else
+            capF:SetPoint("BOTTOMLEFT", main, "BOTTOMRIGHT", -overlap, -2)
+        end
+        capF:SetFrameLevel(main:GetFrameLevel() + 12)
+        capF:Show()
+    end
+end
+
+local function ApplyEndCaps(db, L)
+    EnsureEndCapFrames()
+    if (db and db.blizzEndCap) == "none" then
+        capLFrame:Hide()
+        capRFrame:Hide()
+        return
+    end
+    local bodyH = (L and L.artH) or (BAR_H - XP_H)
+    local mainH = (L and L.mainH) or BAR_H
+    local capScale = min(1.25, max(0.85, mainH / BAR_H))
+    local capH = floor(CAP_BASE * capScale + 0.5)
+    local ok, w, h, isGryphon = ApplyCapArtwork(db, capH)
+    if not ok then
+        capLFrame:Hide(); capRFrame:Hide()
+        return
+    end
+    local overlap = isGryphon and floor(w * 0.21 + 0.5) or floor(w * 0.14 + 0.5)
+    local ab = Azaath.db and Azaath.db.actionbars or {}
+    PlaceCapIsland(capLFrame, ab.blizzCapL, frame, true,  w, h, overlap, L)
+    PlaceCapIsland(capRFrame, ab.blizzCapR, frame, false, w, h, overlap, L)
+end
+
+--------------------------------------------------------------------------------
+-- Construção do frame clássico principal e Eventos
 --------------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
@@ -640,37 +835,30 @@ local function BuildMainFrame()
 
     bgFill = frame:CreateTexture(nil, "BACKGROUND", nil, -2)
     bgFill:SetTexture(Azaath.media.blank)
-    bgFill:SetVertexColor(0.05, 0.05, 0.06, 0.90)
+    bgFill:SetVertexColor(0.05, 0.04, 0.03, 0.90)
     bgFill:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -XP_H)
     bgFill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 0)
 
     local artH = BAR_H - XP_H
+    local padCrop = 21 / 256
+    -- Slice 3 usa u0=0.148 para pular as 2 caixinhas vazias; Slice 4 usa a moldura limpa das bolsas
     local slices = {
-        { x = 0,   w = 256, u0 = 0.00, u1 = 1.0, v0 = 0.75 + 10/256, v1 = 1.00 },
-        { x = 256, w = 256, u0 = 0.00, u1 = 1.0, v0 = 0.50 + 10/256, v1 = 0.75 },
-        { x = 512, w = 256, u0 = 0.15, u1 = 1.0, v0 = 0.25 + 10/256, v1 = 0.50 },
-        { x = 768, w = 256, u0 = 0.00, u1 = 1.0, v0 = 10/256,        v1 = 0.25 },
+        { u0 = 0.000, u1 = 1.000, v0 = 0.75 + padCrop, v1 = 1.00 },
+        { u0 = 0.000, u1 = 1.000, v0 = 0.50 + padCrop, v1 = 0.75 },
+        { u0 = 0.148, u1 = 1.000, v0 = 0.25 + padCrop, v1 = 0.50 },
+        { u0 = 0.020, u1 = 0.340, v0 = padCrop,        v1 = 0.25 },
     }
     for i, s in ipairs(slices) do
         local t = frame:CreateTexture(nil, "BACKGROUND")
-        t:SetTexture("Interface\\MainMenuBar\\UI-MainMenuBar-Dwarf")
+        t:SetTexture(TEX_BAR_FRAME)
         t:SetTexCoord(s.u0, s.u1, s.v0, s.v1)
-        t:SetSize(s.w, artH)
-        t:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", s.x, 0)
+        t:SetSize(256, artH)
+        t:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", (i - 1) * 256, 0)
         artSlices[i] = { tex = t, u0 = s.u0, u1 = s.u1, v0 = s.v0, v1 = s.v1 }
     end
 
-    -- Ornamentos nas extremidades (Paladino ou Grifos). Ficam acima da pedra da
-    -- barra e abaixo dos botões: assim a peça se encaixa na ponta da barra (o
-    -- começo dela some atrás do primeiro/último botão) em vez de flutuar ao lado.
-    local capHolder = CreateFrame("Frame", nil, frame)
-    capHolder:SetAllPoints(frame)
-    capHolder:SetFrameLevel(frame:GetFrameLevel() + 1)
-
-    gryphonL = capHolder:CreateTexture(nil, "OVERLAY")
-    gryphonR = capHolder:CreateTexture(nil, "OVERLAY")
-
-    BuildXPBar(frame)
+    EnsureEndCapFrames()
+    BuildXPBar()
     BuildPageButtons(frame)
     BuildMicroMenu()
     BuildBags()
@@ -689,93 +877,39 @@ local function BuildMainFrame()
     return frame
 end
 
-local function ApplyEndCaps(db, L)
-    if not (frame and gryphonL and gryphonR) then return end
-    -- Módulos separados: as asas laterais (pontas da barra) somem; sobram os
-    -- botões e a pedra da barra para posicionar cada módulo livremente.
-    if BlizzBar.IsDetached() then
-        gryphonL:Hide()
-        gryphonR:Hide()
-        return
-    end
-    gryphonL:Show()
-    gryphonR:Show()
-    local mode = (db and db.blizzEndCap) or "paladin"
-    local usePaladin = (mode == "paladin")
-    if mode == "auto" then
-        local _, cls = UnitClass("player")
-        usePaladin = (cls == "PALADIN")
-    end
-
-    local bodyH = (L and L.artH) or (BAR_H - XP_H)
-    local capH, capW, tex, u0, u1, v0, v1
-    if usePaladin then
-        -- A arte do Paladino ocupa só 236x172 de um arquivo 256x256 (31% de
-        -- vazio em cima). Desenhar o arquivo inteiro deixava a peça menor e
-        -- "flutuando"; o recorte faz o desenho encostar na barra.
-        capH = floor(min(112, max(64, bodyH * 1.7)) + 0.5)
-        capW = floor(capH * (236 / 172) + 0.5)
-        tex  = Azaath.media.path .. "ActionBar\\PaladinEndCap"
-        u0, u1, v0, v1 = 10 / 256, 246 / 256, 80 / 256, 252 / 256
-    else
-        local mainH = (L and L.mainH) or BAR_H
-        local capScale = min(1.25, max(0.85, mainH / BAR_H))
-        capH = floor(112 * capScale + 0.5)
-        capW = capH
-        tex  = "Interface\\MainMenuBar\\UI-MainMenuBar-EndCap-Dwarf"
-        u0, u1, v0, v1 = 0, 1, 0, 1
-    end
-
-    -- Sobrepõe a moldura (a barra cobre a parte de dentro da peça) e alinha a
-    -- base do ornamento com a base da barra.
-    local overlap = floor(bodyH * 0.65 + 0.5)
-
-    gryphonL:SetTexture(tex)
-    gryphonL:SetTexCoord(u0, u1, v0, v1)
-    gryphonL:SetSize(capW, capH)
-    gryphonL:ClearAllPoints()
-    gryphonL:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", overlap, -4)
-
-    gryphonR:SetTexture(tex)
-    gryphonR:SetTexCoord(u1, u0, v0, v1)
-    gryphonR:SetSize(capW, capH)
-    gryphonR:ClearAllPoints()
-    gryphonR:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", -overlap, -4)
-end
-
+--------------------------------------------------------------------------------
+-- Cálculo de geometria
+--------------------------------------------------------------------------------
 local function ComputeLayout(db)
     db = db or (Azaath.db and Azaath.db.actionbars) or {}
     local detached = (db.blizzAttached == false)
     local btnSz = (db.blizzBtnSize and db.blizzBtnSize > 0) and db.blizzBtnSize or BTN_SIZE
     btnSz = max(24, min(64, floor(btnSz + 0.5)))
-    local btnGap = (btnSz <= 36) and max(3, floor(btnSz / 6 + 0.5)) or 6
+    local btnGap = (btnSz == BTN_SIZE) and BTN_GAP or max(1, min(3, floor(btnSz / 16 + 0.5)))
 
     local cols = (db.blizzCols and db.blizzCols > 0) and db.blizzCols or 12
     cols = max(4, min(12, floor(cols + 0.5)))
-    local rows = math.ceil(12 / cols)
+    local rows = ceil(12 / cols)
 
     local bar1W = cols * btnSz + (cols - 1) * btnGap
     local bar1H = rows * btnSz + (rows - 1) * btnGap
 
-    -- Utilidades: micromenu + chaveiro + bolsas numa fileira só, logo depois dos
-    -- 12 botões (disposição original). A barra cresce para caber; empilhar em
-    -- duas fileiras só quando a barra 1 está quebrada em colunas (cols < 12).
-    local padL = (btnSz == BTN_SIZE and cols == 12) and 8 or 22
-    local padMid, padR = 12, 16
-    local oneRowUtilW = (11 * MICRO_W + 10 * MICRO_GAP) + 7 + BAG_W_ONE
+    local padL = 22
+    local padMid, padR = 14, 14
+    local oneRowUtilW = (11 * MICRO_W + 10 * MICRO_GAP) + 10 + BAG_W_ONE
     local oneRowMinW = padL + bar1W + padMid + oneRowUtilW + padR
 
     local stackMicroW, stackMicroH, stackMicroGap = 19, 20, 0.5
-    local stackBagSz, stackBagGap, stackKrW = 20, 3, 20
+    local stackBagSz, stackBagGap, stackKrW = 20, 3, 14
     local stackPadV = 4
     if bar1H >= 46 then
         stackMicroW, stackMicroH, stackMicroGap = 21, 25, 1
-        stackBagSz, stackBagGap, stackKrW = 24, 4, 24
+        stackBagSz, stackBagGap, stackKrW = 24, 4, 16
         stackPadV = 8
     end
     if bar1H >= 64 then
         stackMicroW, stackMicroH, stackMicroGap = 22, 28, 1
-        stackBagSz, stackBagGap, stackKrW = 28, 4, 28
+        stackBagSz, stackBagGap, stackKrW = 28, 4, 18
         stackPadV = 10
     end
     local stackUtilW = max(11 * stackMicroW + 10 * stackMicroGap, stackKrW + 4 + 5 * stackBagSz + 4 * stackBagGap)
@@ -783,20 +917,19 @@ local function ComputeLayout(db)
     local stackMinW = padL + bar1W + 12 + stackUtilW + padR
 
     local customW = (db.blizzWidth and db.blizzWidth > 0) and db.blizzWidth or nil
-    -- Separado: micromenu e bolsas saem da arte da barra, então ela pode
-    -- encolher até caber só a barra 1 (o padrão de 1024 continua igual).
     local utilStacked = (not detached) and (cols < 12)
     local neededW = detached and (padL + bar1W + padR)
         or (utilStacked and stackMinW or oneRowMinW)
-    -- Sem largura escolhida, separar não muda a arte de tamanho (só some as asas).
     local baseW = (detached and max(BAR_W, oneRowMinW)) or BAR_W
     local reqW = max(customW or baseW, neededW)
     reqW = max(neededW, min(1400, floor(reqW + 0.5)))
 
-    local padBody = (btnSz == BTN_SIZE and rows == 1 and not utilStacked) and 8 or 10
-    local artH = utilStacked and max(bar1H + padBody, stackUtilH + stackPadV, 44) or max(bar1H + padBody, 44)
+    local padBody = (btnSz == BTN_SIZE and rows == 1 and not utilStacked) and 7 or 10
+    local artH = utilStacked and max(bar1H + padBody, stackUtilH + stackPadV, 43) or max(bar1H + padBody, 43)
+    local showXP = (db.blizzShowXP ~= false)
+    local xpSpace = showXP and XP_H or 0
     local mainW = reqW
-    local mainH = artH + XP_H
+    local mainH = artH + xpSpace
 
     return {
         btnSz = btnSz,
@@ -810,6 +943,8 @@ local function ComputeLayout(db)
         mainW = mainW,
         mainH = mainH,
         artH = artH,
+        xpSpace = xpSpace,
+        showXP = showXP,
         utilStacked = utilStacked,
         stackMicroW = stackMicroW,
         stackMicroH = stackMicroH,
@@ -832,7 +967,6 @@ function BlizzBar.GetSize(db)
     return L.mainW, L.mainH
 end
 
--- Tamanhos de fábrica dos módulos soltos (usados pelas alças do editor).
 function BlizzBar.GetUtilitySize(key)
     if key == "micro" then
         return 11 * MICRO_W + 10 * MICRO_GAP, MICRO_H
@@ -840,8 +974,28 @@ function BlizzBar.GetUtilitySize(key)
     return BAG_W_ONE, BAG_SIZE
 end
 
--- Deslocamento equivalente (relativo à base do AzaathUIRoot) que reproduz a
--- posição atual do frame: a alça começa exatamente onde o módulo está.
+function BlizzBar.GetXPSize(db)
+    db = db or (Azaath.db and Azaath.db.actionbars) or {}
+    local c = db.blizzXP or {}
+    local L = ComputeLayout(db)
+    local w = (c.width and c.width > 0) and c.width or (L.mainW - 8)
+    return max(200, min(1200, floor(w + 0.5))), XP_H
+end
+
+function BlizzBar.GetCapSize(key, db)
+    db = db or (Azaath.db and Azaath.db.actionbars) or {}
+    local L = ComputeLayout(db)
+    local capScale = min(1.25, max(0.85, L.mainH / BAR_H))
+    local capH = floor(CAP_BASE * capScale + 0.5)
+    local mode = db.blizzEndCap or "gryphon"
+    local usePaladin = (mode == "paladin")
+    if mode == "auto" then
+        local _, cls = UnitClass("player")
+        usePaladin = (cls == "PALADIN")
+    end
+    return capH, capH
+end
+
 function BlizzBar.GetRootOffset(f)
     if not f then return 0, 0 end
     local root = Azaath.root
@@ -853,72 +1007,139 @@ function BlizzBar.GetRootOffset(f)
     return floor((cx - rx) / s + 0.5), floor((cy - rb) / s - (f:GetHeight() or 0) / 2 + 0.5)
 end
 
--- Ao separar os módulos, congela cada um na posição em que está: a partir
--- daí são livres (arrastar a barra 1 não leva mais micromenu/bolsas junto).
--- Só captura quem ainda não tem posição própria; quem já foi arrastado mantém
--- a posição salva.
+--------------------------------------------------------------------------------
+-- Acoplar / Desacoplar módulos em ilhas
+--------------------------------------------------------------------------------
 function BlizzBar.DetachModules()
     local ab = Azaath.db and Azaath.db.actionbars
     if not ab then return end
-    -- Guarda as medidas acopladas: enquanto separado, mexer na barra 1 altera
-    -- blizzWidth/blizzBtnSize/blizzCols/scale no banco, e ao acoplar de novo
-    -- tudo precisa voltar exatamente ao tamanho que estava antes.
     ab.blizzAttachedSize = {
         width = ab.blizzWidth or 0,
         btn = ab.blizzBtnSize or 0,
         cols = ab.blizzCols or 0,
         scale = (ab.scale and ab.scale > 0) and ab.scale or 1,
+        mainX = ab.bar1 and ab.bar1.offsetX or 0,
+        mainY = ab.bar1 and ab.bar1.offsetY or 0,
     }
+    local snap = ab.blizzDetachedLayout
+    if type(snap) == "table" and snap.bar1 then
+        for id = 1, 4 do
+            local src = snap["bar" .. id]
+            if type(src) == "table" then
+                ab["bar" .. id] = ab["bar" .. id] or {}
+                local dst = ab["bar" .. id]
+                dst.offsetX = src.offsetX or 0
+                dst.offsetY = src.offsetY or 0
+                dst.customPos = src.customPos and true or false
+                dst.buttonSize = src.buttonSize or 0
+                dst.cols = src.cols or 0
+                dst.scale = (src.scale and src.scale > 0) and src.scale or 1
+                dst.scaleCustom = src.scaleCustom and true or false
+            end
+        end
+        for _, key in ipairs({ "blizzMicro", "blizzBags", "blizzXP", "blizzCapL", "blizzCapR" }) do
+            local src = snap[key]
+            if type(src) == "table" then
+                ab[key] = ab[key] or {}
+                local dst = ab[key]
+                dst.offsetX = src.offsetX or 0
+                dst.offsetY = src.offsetY or 0
+                dst.customPos = src.customPos and true or false
+                dst.scale = (src.scale and src.scale > 0) and src.scale or 1
+                dst.scaleCustom = src.scaleCustom and true or false
+                if src.width ~= nil then dst.width = src.width end
+                if src.size ~= nil then dst.size = src.size end
+            end
+        end
+    end
     local function Capture(cfg, f)
         if not (cfg and f) or not f:IsShown() then return end
         if not cfg.customPos then
             cfg.offsetX, cfg.offsetY = BlizzBar.GetRootOffset(f)
             cfg.customPos = true
         end
-        -- Congela também a escala: mexer na escala da barra 1 depois não
-        -- redimensiona mais os módulos que já foram separados.
         if not cfg.scaleCustom then
             local sc = ab.scale
             cfg.scale = (sc and sc > 0) and sc or 1
             cfg.scaleCustom = true
         end
     end
-    local L = BlizzBar.ComputeLayout(ab)
-    -- Colunas que as barras 2-4 realmente usam acopladas (12 quando cabe).
+    local L = ComputeLayout(ab)
     local utilCols = (12 * L.btnSz + 11 * L.btnGap + 16 <= L.mainW) and 12 or L.cols
-    for id = 2, 4 do
+    for id = 1, 4 do
         local cfg = ab["bar" .. id]
         local f = _G["AzaathUIBar" .. id]
         if cfg and f and f:IsShown() then
             Capture(cfg, f)
-            -- Tamanho e colunas atuais ficam próprios de cada barra solta:
-            -- mexer na barra 1 depois não redimensiona as outras.
             if not (cfg.buttonSize and cfg.buttonSize > 0) then cfg.buttonSize = L.btnSz end
-            if not (cfg.cols and cfg.cols > 0) then cfg.cols = utilCols end
+            if not (cfg.cols and cfg.cols > 0) then
+                cfg.cols = (id == 1) and L.cols or utilCols
+            end
         end
+    end
+    ab.blizzXP   = ab.blizzXP   or {}
+    ab.blizzCapL = ab.blizzCapL or {}
+    ab.blizzCapR = ab.blizzCapR or {}
+    if not (ab.blizzXP.width and ab.blizzXP.width > 0) then
+        ab.blizzXP.width = L.mainW - 8
     end
     Capture(ab.blizzMicro, microFrame)
     Capture(ab.blizzBags, bagFrame)
+    Capture(ab.blizzXP, xpFrame)
+    Capture(ab.blizzCapL, capLFrame)
+    Capture(ab.blizzCapR, capRFrame)
 end
 
--- Ao voltar a acoplar, restaura as medidas que a barra tinha antes de separar
--- e descarta os tamanhos/escalas próprios dos módulos soltos. As posições
--- (`customPos`) ficam guardadas para a próxima vez que separar.
 function BlizzBar.AttachModules()
     local ab = Azaath.db and Azaath.db.actionbars
     if not ab then return end
+    local snap = {}
+    for id = 1, 4 do
+        local b = ab["bar" .. id]
+        if type(b) == "table" then
+            snap["bar" .. id] = {
+                offsetX = b.offsetX or 0,
+                offsetY = b.offsetY or 0,
+                customPos = b.customPos and true or false,
+                buttonSize = b.buttonSize or 0,
+                cols = b.cols or 0,
+                scale = (b.scale and b.scale > 0) and b.scale or 1,
+                scaleCustom = b.scaleCustom and true or false,
+            }
+        end
+    end
+    for _, key in ipairs({ "blizzMicro", "blizzBags", "blizzXP", "blizzCapL", "blizzCapR" }) do
+        local c = ab[key]
+        if type(c) == "table" then
+            snap[key] = {
+                offsetX = c.offsetX or 0,
+                offsetY = c.offsetY or 0,
+                customPos = c.customPos and true or false,
+                scale = (c.scale and c.scale > 0) and c.scale or 1,
+                scaleCustom = c.scaleCustom and true or false,
+                width = c.width,
+                size = c.size,
+            }
+        end
+    end
+    ab.blizzDetachedLayout = snap
+
     local s = ab.blizzAttachedSize
     if type(s) == "table" then
         ab.blizzWidth = s.width or 0
         ab.blizzBtnSize = s.btn or 0
         ab.blizzCols = s.cols or 0
         ab.scale = (s.scale and s.scale > 0) and s.scale or 1
+        if ab.bar1 and s.mainX ~= nil then
+            ab.bar1.offsetX = s.mainX
+            ab.bar1.offsetY = s.mainY or 0
+            ab.bar1.customPos = false
+        end
     else
-        -- Estado separado antigo, sem a foto do tamanho acoplado: volta ao
-        -- tamanho de fábrica (é o que corrige medidas erradas já salvas).
         ab.blizzWidth, ab.blizzBtnSize, ab.blizzCols, ab.scale = 0, 0, 0, 1
+        if ab.bar1 then ab.bar1.customPos = false end
     end
-    for id = 2, 4 do
+    for id = 1, 4 do
         local b = ab["bar" .. id]
         if b then
             b.buttonSize = 0
@@ -927,7 +1148,7 @@ function BlizzBar.AttachModules()
             b.scaleCustom = false
         end
     end
-    for _, key in ipairs({ "blizzMicro", "blizzBags" }) do
+    for _, key in ipairs({ "blizzMicro", "blizzBags", "blizzXP", "blizzCapL", "blizzCapR" }) do
         local c = ab[key]
         if c then
             c.scale = 1
@@ -956,12 +1177,11 @@ local function LayoutBagButtons(sz, gap, krW, krGap)
     bagFrame:SetSize(UtilityBagWidth(sz, gap, krW, krGap), sz)
     local bd = floor(52 * sz / BAG_SIZE + 0.5)
     if keyRing then
-        keyRing:SetSize(krW, sz)
+        keyRing:SetSize(krW, floor(sz * 1.06 + 0.5))
         keyRing:ClearAllPoints()
-        keyRing:SetPoint("BOTTOMLEFT", bagFrame, "BOTTOMLEFT", 0, 0)
-        if keyRing.border then keyRing.border:SetSize(bd, bd) end
+        keyRing:SetPoint("BOTTOMLEFT", bagFrame, "BOTTOMLEFT", 0, -1)
     end
-    local bagsX = krW + (krGap or 8)
+    local bagsX = krW + (krGap or 4)
     for idx, b in ipairs(bagButtons) do
         b:SetSize(sz, sz)
         b:ClearAllPoints()
@@ -970,16 +1190,11 @@ local function LayoutBagButtons(sz, gap, krW, krGap)
     end
 end
 
-local function PlaceUtilityModule(f, cfg, main, defX, defY, L)
+local function PlaceUtilityModule(f, chrome, cfg, main, defX, defY, L)
     if not f then return end
-    -- Sem escala própria, o módulo acompanha a escala da barra (como quando
-    -- está acoplado); a roda do mouse no editor marca scaleCustom.
     local detached = BlizzBar.IsDetached()
-    local sc = 1
     if detached then
-        sc = (cfg and cfg.scaleCustom and cfg.scale and cfg.scale > 0) and cfg.scale or (L.ms or 1)
-    end
-    if detached then
+        local sc = (cfg and cfg.scaleCustom and cfg.scale and cfg.scale > 0) and cfg.scale or (L.ms or 1)
         SetFrameParent(f, Azaath.root)
         f:SetScale(sc)
         f:ClearAllPoints()
@@ -987,17 +1202,18 @@ local function PlaceUtilityModule(f, cfg, main, defX, defY, L)
             f:SetPoint("BOTTOM", Azaath.root, "BOTTOM", cfg.offsetX or 0, cfg.offsetY or 0)
             if Azaath.ClampToScreen then Azaath.ClampToScreen(f) end
         else
-            -- Solto, mas ainda preso à arte até ser arrastado.
             local k = (L.ms or 1) / sc
             f:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", defX * k, defY * k)
         end
         f:SetFrameLevel(30)
+        if chrome then chrome:Hide() end
     else
         SetFrameParent(f, main)
         f:SetScale(1)
         f:ClearAllPoints()
         f:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", defX, defY)
         f:SetFrameLevel(main:GetFrameLevel() + 6)
+        if chrome then chrome:Hide() end
     end
     local lvl = f:GetFrameLevel() + 2
     if f == microFrame then
@@ -1009,8 +1225,46 @@ local function PlaceUtilityModule(f, cfg, main, defX, defY, L)
     f:Show()
 end
 
--- Micromenu e bolsas: acoplados à arte (como sempre) ou soltos, com posição
--- própria guardada em actionbars.blizzMicro / actionbars.blizzBags.
+local function LayoutXPModule(main, L, db)
+    if not xpFrame then return end
+    if L.showXP == false then
+        xpFrame:Hide()
+        return
+    end
+    local ab = db or {}
+    local cfg = ab.blizzXP
+    if type(cfg) ~= "table" then cfg = {}; ab.blizzXP = cfg end
+
+    if BlizzBar.IsDetached() then
+        local sc = (cfg.scaleCustom and cfg.scale and cfg.scale > 0) and cfg.scale or (L.ms or 1)
+        local w = BlizzBar.GetXPSize(ab)
+        SetFrameParent(xpFrame, Azaath.root)
+        xpFrame:SetScale(sc)
+        xpFrame:SetSize(w, XP_H)
+        xpFrame:ClearAllPoints()
+        if cfg.customPos then
+            xpFrame:SetPoint("BOTTOM", Azaath.root, "BOTTOM", cfg.offsetX or 0, cfg.offsetY or 0)
+            if Azaath.ClampToScreen then Azaath.ClampToScreen(xpFrame) end
+        else
+            local k = (L.ms or 1) / sc
+            xpFrame:SetPoint("TOPLEFT", main, "TOPLEFT", 4 * k, 0)
+        end
+        xpFrame:SetFrameLevel(28)
+        xpFrame:Show()
+        LayoutXPDividers(w)
+    else
+        SetFrameParent(xpFrame, main)
+        xpFrame:SetScale(1)
+        local w = L.mainW - 8
+        xpFrame:SetSize(w, XP_H)
+        xpFrame:ClearAllPoints()
+        xpFrame:SetPoint("TOPLEFT", main, "TOPLEFT", 4, 0)
+        xpFrame:SetFrameLevel(main:GetFrameLevel() + 4)
+        xpFrame:Show()
+        LayoutXPDividers(w)
+    end
+end
+
 local function LayoutUtilityModules(main, L)
     local ab = (Azaath.db and Azaath.db.actionbars) or {}
     local microCfg = ab.blizzMicro
@@ -1024,25 +1278,25 @@ local function LayoutUtilityModules(main, L)
         local mW, mH, mGap = L.stackMicroW, L.stackMicroH, L.stackMicroGap
         local bSz, bGap, krW = L.stackBagSz, L.stackBagGap, L.stackKrW
         local microTotalW = 11 * mW + 10 * mGap
-        local bagTotalW = UtilityBagWidth(bSz, bGap, krW, 4)
+        local bagTotalW = UtilityBagWidth(bSz, bGap, krW, 3)
         local stackH = bSz + 2 + mH
         local baseY = max(3, floor((L.artH - stackH) * 0.5))
         local utilRight = L.mainW - L.padR
         LayoutMicroButtons(mW, mH, mGap)
-        LayoutBagButtons(bSz, bGap, krW, 4)
-        PlaceUtilityModule(microFrame, { scale = 1 }, main, utilRight - microTotalW, baseY + bSz + 2, L)
-        PlaceUtilityModule(bagFrame, { scale = 1 }, main, utilRight - bagTotalW, baseY, L)
+        LayoutBagButtons(bSz, bGap, krW, 3)
+        PlaceUtilityModule(microFrame, microChrome, { scale = 1 }, main, utilRight - microTotalW, baseY + bSz + 2, L)
+        PlaceUtilityModule(bagFrame, bagChrome, { scale = 1 }, main, utilRight - bagTotalW, baseY, L)
         return
     end
 
     LayoutMicroButtons(MICRO_W, MICRO_H, MICRO_GAP)
-    LayoutBagButtons(BAG_SIZE, BAG_GAP, KR_W, 8)
-    local utilRight = L.mainW - 16
+    LayoutBagButtons(BAG_SIZE, BAG_GAP, KR_W, 4)
+    local utilRight = L.mainW - 14
     local bagsX = utilRight - BAG_W_ONE
-    local microX = bagsX - 7 - microW
+    local microX = bagsX - 8 - microW
     local utilY = max(5, floor((L.artH - MICRO_H) * 0.5))
-    PlaceUtilityModule(microFrame, microCfg, main, microX, utilY, L)
-    PlaceUtilityModule(bagFrame, bagCfg, main, bagsX, utilY, L)
+    PlaceUtilityModule(microFrame, microChrome, microCfg, main, microX, utilY, L)
+    PlaceUtilityModule(bagFrame, bagChrome, bagCfg, main, bagsX, utilY, L)
 end
 
 local function LayoutMainFrame(db)
@@ -1051,50 +1305,45 @@ local function LayoutMainFrame(db)
     lastLayout = L
 
     main:SetSize(L.mainW, L.mainH)
-    ApplyEndCaps(db, L)
+    local detached = BlizzBar.IsDetached()
 
-    -- Arte de pedra: só usa os divisores embutidos no formato clássico 1024x53 (12 cols, 36px, 1 linha);
-    -- ao redimensionar usa o trecho limpo de pedra para não criar linhas desalinhadas atrás dos botões.
-    if L.cols == 12 and L.btnSz == BTN_SIZE and not L.utilStacked and L.mainW >= 900 then
-        local leftW = min(L.mainW - 498, max(L.bar1W + 14, floor(L.mainW * 0.5)))
-        local rightW = L.mainW - leftW
-        local widths = { leftW * 0.5, leftW * 0.5, rightW * 0.5, rightW * 0.5 }
-        local x = 0
-        for i, s in ipairs(artSlices) do
-            local w = widths[i]
-            s.tex:SetTexCoord(s.u0, s.u1, s.v0, s.v1)
-            s.tex:SetSize(max(1, w), L.artH)
-            s.tex:ClearAllPoints()
-            s.tex:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", x, 0)
-            x = x + w
-        end
+    if detached then
+        if bgFill then bgFill:Hide() end
+        for _, s in ipairs(artSlices) do s.tex:Hide() end
     else
-        local sliceW = L.mainW / 4
-        for i, s in ipairs(artSlices) do
-            s.tex:SetTexCoord(0.18, 0.85, 0.25 + 10 / 256, 0.50)
-            s.tex:SetSize(max(1, sliceW), L.artH)
-            s.tex:ClearAllPoints()
-            s.tex:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", (i - 1) * sliceW, 0)
+        if bgFill then
+            bgFill:ClearAllPoints()
+            bgFill:SetPoint("TOPLEFT", main, "TOPLEFT", 2, -L.xpSpace)
+            bgFill:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -2, 0)
+            bgFill:Show()
+        end
+        for _, s in ipairs(artSlices) do s.tex:Show() end
+        if L.cols == 12 and L.btnSz == BTN_SIZE and not L.utilStacked and L.mainW >= 900 then
+            local leftW = min(L.mainW - 472, max(L.bar1W + 26, floor(L.mainW * 0.51)))
+            local rightW = L.mainW - leftW
+            local widths = { leftW * 0.5, leftW * 0.5, rightW * 0.55, rightW * 0.45 }
+            local x = 0
+            for i, s in ipairs(artSlices) do
+                local w = widths[i]
+                s.tex:SetTexCoord(s.u0, s.u1, s.v0, s.v1)
+                s.tex:SetSize(max(1, w), L.artH)
+                s.tex:ClearAllPoints()
+                s.tex:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", x, 0)
+                x = x + w
+            end
+        else
+            local sliceW = L.mainW / 4
+            for i, s in ipairs(artSlices) do
+                s.tex:SetTexCoord(0.18, 0.82, s.v0, s.v1)
+                s.tex:SetSize(max(1, sliceW), L.artH)
+                s.tex:ClearAllPoints()
+                s.tex:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", (i - 1) * sliceW, 0)
+            end
         end
     end
 
-    -- 20 divisões da barra de XP acompanham a largura atual
-    local segW = (L.mainW - 8) / 20
-    for i = 1, 19 do
-        local div = xpDivs[i]
-        if div then
-            div:ClearAllPoints()
-            div:SetPoint("LEFT", xpBg, "LEFT", floor(i * segW + 0.5), 0)
-        end
-    end
-
-    if pageHolder then
-        pageHolder:SetFrameLevel(main:GetFrameLevel() + 14)
-        pageHolder:ClearAllPoints()
-        local px = (L.padL >= 20) and 3 or -15
-        pageHolder:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", px, max(3, floor((L.artH - 40) * 0.5) + 1))
-    end
-
+    ApplyEndCaps(db, L)
+    LayoutXPModule(main, L, db)
     LayoutUtilityModules(main, L)
 
     return main, L
@@ -1102,16 +1351,30 @@ end
 
 function BlizzBar.Hide()
     if frame then frame:Hide() end
+    if xpFrame then xpFrame:Hide() end
+    if capLFrame then capLFrame:Hide() end
+    if capRFrame then capRFrame:Hide() end
     if microFrame then microFrame:Hide() end
     if bagFrame then bagFrame:Hide() end
+    for i = 1, 4 do
+        local b = _G["AzaathUIBar" .. i]
+        if b then SetTrayVisible(b, false) end
+    end
 end
 
 function BlizzBar.GetAnchorFrames(count, bars)
     local main = frame or BuildMainFrame()
     local L2 = lastLayout or ComputeLayout()
+    if BlizzBar.IsDetached() and bars and bars[1] then
+        local top = (count >= 4 and bars[4]) or (count >= 3 and bars[3]) or (count >= 2 and bars[2]) or bars[1]
+        return {
+            stance = { frame = top, point = "BOTTOMLEFT",  relPoint = "TOPLEFT",  x = 0, y = 8 },
+            pet    = { frame = top, point = "BOTTOMRIGHT", relPoint = "TOPRIGHT", x = 0, y = 8 },
+        }
+    end
     if count <= 1 or not (bars and bars[2]) then
         return {
-            stance = { frame = main, point = "BOTTOMLEFT",  relPoint = "TOPLEFT",  x = L2.padL or 8, y = 6 },
+            stance = { frame = main, point = "BOTTOMLEFT",  relPoint = "TOPLEFT",  x = L2.padL or 22, y = 6 },
             pet    = { frame = main, point = "BOTTOMRIGHT", relPoint = "TOPRIGHT", x = -8, y = 6 },
         }
     end
@@ -1126,8 +1389,6 @@ function BlizzBar.GetAnchorFrames(count, bars)
         }
     end
     if count >= 4 and bars[4] then
-        -- Com a barra 4, a postura vai acima dela (que fica acima da 2); o pet
-        -- continua acima da 3 quando ela está à direita.
         if L2.bar3Stacked then
             return {
                 stance = { frame = bars[4], point = "BOTTOMLEFT",  relPoint = "TOPLEFT",  x = 0, y = 6 },
@@ -1151,15 +1412,17 @@ function BlizzBar.GetAnchorFrames(count, bars)
     }
 end
 
--- Posiciona as 3 barras de ação do Azaath dentro/acima da arte clássica.
+--------------------------------------------------------------------------------
+-- Posicionamento das 4 barras de ação
+--------------------------------------------------------------------------------
 function BlizzBar.PlaceBar(bar, id, db)
     local main, L
     if id == 1 or not lastLayout or not frame then
         main, L = LayoutMainFrame(db)
         local sc = (db.scale and db.scale > 0) and db.scale or 1
         local b1cfg = db.bar1 or {}
-        local ox = b1cfg.offsetX or 0
-        local oy = b1cfg.offsetY or 0
+        local ox = (not b1cfg.customPos and b1cfg.offsetX) or 0
+        local oy = (not b1cfg.customPos and b1cfg.offsetY) or 0
 
         main:SetScale(sc)
         main:ClearAllPoints()
@@ -1176,14 +1439,54 @@ function BlizzBar.PlaceBar(bar, id, db)
     local useCols, useRows
     local detached = BlizzBar.IsDetached()
     local bcfg = db["bar" .. id] or {}
-    if id == 1 then
-        useCols, useRows = L.cols, L.rows
-    elseif detached then
-        -- Barra solta: cada uma tem o próprio tamanho de botão e colunas.
+
+    if id >= 5 then
+        local nBtn = 6
         btnSz = (bcfg.buttonSize and bcfg.buttonSize > 0) and max(24, min(64, floor(bcfg.buttonSize + 0.5))) or btnSz
-        btnGap = (btnSz <= 36) and max(3, floor(btnSz / 6 + 0.5)) or 6
+        btnGap = max(1, min(3, floor(btnSz / 16 + 0.5)))
+        useCols = (bcfg.cols and bcfg.cols > 0) and max(1, min(nBtn, floor(bcfg.cols + 0.5))) or nBtn
+        useRows = ceil(nBtn / useCols)
+        local barW = useCols * btnSz + (useCols - 1) * btnGap
+        local barH = useRows * btnSz + (useRows - 1) * btnGap
+        local bsc = (bcfg.scaleCustom and bcfg.scale and bcfg.scale > 0) and bcfg.scale or sc
+        bar:SetScale(bsc)
+        bar:SetWidth(barW)
+        bar:SetHeight(barH)
+        bar:ClearAllPoints()
+        if bcfg.customPos then
+            bar:SetPoint("BOTTOM", Azaath.root, "BOTTOM", bcfg.offsetX or 0, bcfg.offsetY or 0)
+            if Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
+        elseif id == 5 then
+            local cap = (capLFrame and capLFrame:IsShown()) and capLFrame or main
+            local k = (cap:GetScale() or sc) / bsc
+            bar:SetPoint("BOTTOMRIGHT", cap, "BOTTOMLEFT", -2 * k, 2 * k)
+        else
+            local cap = (capRFrame and capRFrame:IsShown()) and capRFrame or main
+            local k = (cap:GetScale() or sc) / bsc
+            bar:SetPoint("BOTTOMLEFT", cap, "BOTTOMRIGHT", 2 * k, 2 * k)
+        end
+        bar:SetFrameLevel(25)
+        SetTrayVisible(bar, false)
+        if bar.buttons then
+            for i, b in ipairs(bar.buttons) do
+                local r, c = floor((i - 1) / useCols), (i - 1) % useCols
+                b:SetSize(btnSz, btnSz)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (btnSz + btnGap), -r * (btnSz + btnGap))
+                BlizzBar.SkinButton(b, btnSz, false)
+                b:Show()
+            end
+        end
+        return
+    end
+
+    if detached then
+        btnSz = (bcfg.buttonSize and bcfg.buttonSize > 0) and max(24, min(64, floor(bcfg.buttonSize + 0.5))) or btnSz
+        btnGap = max(1, min(3, floor(btnSz / 16 + 0.5)))
         useCols = (bcfg.cols and bcfg.cols > 0) and max(1, min(12, floor(bcfg.cols + 0.5))) or L.cols
-        useRows = math.ceil(12 / useCols)
+        useRows = ceil(12 / useCols)
+    elseif id == 1 then
+        useCols, useRows = L.cols, L.rows
     else
         if 12 * btnSz + 11 * btnGap + 16 <= L.mainW then
             useCols, useRows = 12, 1
@@ -1194,8 +1497,9 @@ function BlizzBar.PlaceBar(bar, id, db)
 
     local barW = useCols * btnSz + (useCols - 1) * btnGap
     local barH = useRows * btnSz + (useRows - 1) * btnGap
+    local stackGap = btnGap + 1
 
-    if detached and id >= 2 then
+    if detached then
         local bsc = (bcfg.scaleCustom and bcfg.scale and bcfg.scale > 0) and bcfg.scale or sc
         local k = (L.ms or 1) / bsc
         bar:SetScale(bsc)
@@ -1204,64 +1508,80 @@ function BlizzBar.PlaceBar(bar, id, db)
         bar:ClearAllPoints()
         if bcfg.customPos then
             bar:SetPoint("BOTTOM", Azaath.root, "BOTTOM", bcfg.offsetX or 0, bcfg.offsetY or 0)
+        elseif id == 1 then
+            local b1y = max(3, floor((L.artH - barH) * 0.5))
+            bar:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", L.padL * k, b1y * k)
         else
-            -- Separada, mas na posição acoplada até o usuário arrastar.
             local sideBySide = (L.padL + 2 * L.bar1W + btnGap <= L.mainW)
-            local x, y = L.padL, 5
+            local x, y = L.padL, stackGap
             if id == 3 and sideBySide then
                 x = L.padL + L.bar1W + btnGap
             elseif id == 3 then
-                y = 5 + L.bar1H + btnGap
+                y = stackGap + L.bar1H + stackGap
             elseif id == 4 then
-                y = sideBySide and (5 + L.bar1H + btnGap) or (5 + 2 * (L.bar1H + btnGap))
+                y = sideBySide and (stackGap + L.bar1H + stackGap) or (stackGap + 2 * (L.bar1H + stackGap))
             end
             bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", x * k, y * k)
         end
-        bar:SetFrameLevel(main:GetFrameLevel() + 5)
+        bar:SetFrameLevel(25)
         if bcfg.customPos and Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
+        SetTrayVisible(bar, false)
     else
+        SetTrayVisible(bar, false)
         bar:SetScale(sc)
         bar:SetWidth(barW)
         bar:SetHeight(barH)
         bar:ClearAllPoints()
         if id == 1 then
-            local b1y = max(4, floor((L.artH - barH) * 0.5))
+            local b1y = max(3, floor((L.artH - barH) * 0.5))
             bar:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", L.padL, b1y)
         elseif id == 2 then
-            L.bar2W = barW
-            L.bar2H = barH
-            bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL, 5)
+            L.bar2W, L.bar2H = barW, barH
+            bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL, stackGap)
         elseif id == 3 then
             local sideBySide = (L.padL + 2 * barW + btnGap <= L.mainW)
             L.bar3Stacked = not sideBySide
             L.bar3H = barH
             if sideBySide then
-                bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL + barW + btnGap, 5)
+                bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL + barW + btnGap, stackGap)
             else
                 local b2h = L.bar2H or barH
-                bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL, 5 + b2h + btnGap)
+                bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL, stackGap + b2h + stackGap)
             end
         else
-            -- barra 4: acima da barra 2 (3 está à direita dela); se a 3
-            -- precisou empilhar, fica acima da 3.
             local y
             if L.bar3Stacked then
-                y = 5 + (L.bar2H or barH) + btnGap + (L.bar3H or barH) + btnGap
+                y = stackGap + (L.bar2H or barH) + stackGap + (L.bar3H or barH) + stackGap
             else
-                y = 5 + (L.bar2H or barH) + btnGap
+                y = stackGap + (L.bar2H or barH) + stackGap
             end
             bar:SetPoint("BOTTOMLEFT", main, "TOPLEFT", L.padL, y)
         end
         bar:SetFrameLevel(main:GetFrameLevel() + 5)
     end
 
+    if id == 1 and pageHolder then
+        if detached then
+            SetFrameParent(pageHolder, bar)
+            pageHolder:SetFrameLevel(bar:GetFrameLevel() + 8)
+            pageHolder:ClearAllPoints()
+            pageHolder:SetPoint("RIGHT", bar, "LEFT", -3, 0)
+        else
+            SetFrameParent(pageHolder, main)
+            pageHolder:SetFrameLevel(main:GetFrameLevel() + 16)
+            pageHolder:ClearAllPoints()
+            pageHolder:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", 4, max(2, floor((L.artH - 40) * 0.5)))
+        end
+    end
+
     if bar.buttons then
+        local isMainBar = (id == 1)
         for i, b in ipairs(bar.buttons) do
             local r, c = floor((i - 1) / useCols), (i - 1) % useCols
             b:SetSize(btnSz, btnSz)
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (btnSz + btnGap), -r * (btnSz + btnGap))
-            BlizzBar.SkinButton(b, btnSz)
+            BlizzBar.SkinButton(b, btnSz, isMainBar)
             b:Show()
         end
     end

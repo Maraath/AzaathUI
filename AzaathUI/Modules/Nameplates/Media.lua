@@ -119,16 +119,32 @@ function NP.StatusBarTextureList()
 end
 
 local probeFS
+local probeCache = {}
+
+local function NormFontPath(p)
+    return tostring(p or ""):gsub("/", "\\"):lower()
+end
+
 local function ProbeFont(path)
-    if not path then return false end
+    if type(path) ~= "string" or path == "" then return false end
+    local want = NormFontPath(path)
+    if probeCache[want] ~= nil then return probeCache[want] end
     if not probeFS and _G.UIParent and _G.UIParent.CreateFontString then
         probeFS = _G.UIParent:CreateFontString(nil, "BACKGROUND", "GameFontNormal")
     end
     if not probeFS then return true end
-    local ok = pcall(probeFS.SetFont, probeFS, path, 12, "")
-    if not ok then return false end
-    local cur = probeFS:GetFont()
-    return cur and (cur:lower() == path:lower() or cur:lower():find(path:lower(), 1, true) ~= nil)
+    local sentinel = (want == "fonts\\arialn.ttf") and "Fonts\\FRIZQT__.TTF" or "Fonts\\ARIALN.TTF"
+    pcall(probeFS.SetFont, probeFS, sentinel, 12, "")
+    local ok, applied = pcall(probeFS.SetFont, probeFS, path, 12, "")
+    local cur = ok and probeFS:GetFont()
+    local curNorm = cur and NormFontPath(cur) or ""
+    local sentNorm = NormFontPath(sentinel)
+    local good = ok and (applied ~= false)
+        and curNorm ~= ""
+        and curNorm ~= sentNorm
+        and ((applied == true or applied == 1) or curNorm == want or curNorm:find(want, 1, true) ~= nil)
+    probeCache[want] = good and true or false
+    return probeCache[want]
 end
 
 function NP.GetFontPath(name)
@@ -151,17 +167,27 @@ end
 
 function NP.FontList()
     EnsureLSM()
-    local seen, out = {}, {}
-    for k in pairs(OWN_FONTS) do
-        seen[k] = true
-        out[#out + 1] = k
+    local seen, seenPaths, out = {}, {}, {}
+    for k, path in pairs(OWN_FONTS) do
+        if ProbeFont(path) then
+            seen[k] = true
+            seenPaths[NormFontPath(path)] = true
+            out[#out + 1] = k
+        end
     end
     local lsm = GetLSM()
-    if lsm and lsm.List then
+    if lsm and lsm.List and lsm.Fetch then
         for _, k in ipairs(lsm:List("font") or {}) do
             if not seen[k] then
-                seen[k] = true
-                out[#out + 1] = k
+                local okF, lsmPath = pcall(lsm.Fetch, lsm, "font", k, true)
+                if okF and lsmPath and ProbeFont(lsmPath) then
+                    local norm = NormFontPath(lsmPath)
+                    if not seenPaths[norm] then
+                        seen[k] = true
+                        seenPaths[norm] = true
+                        out[#out + 1] = k
+                    end
+                end
             end
         end
     end

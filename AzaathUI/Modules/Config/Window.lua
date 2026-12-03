@@ -34,7 +34,7 @@ local G = {
 
 local window, nav, navScroll, navChild, content, scroll, scrollTrack, scrollThumb
 local pageTitle, pageSub, pageGroup, noResults, domainFlare
-local searchBox, footerLegend, pendingText, pendingBtn
+local searchBox, searchPopup, footerLegend, pendingText, pendingBtn
 local langButtons, header = {}, {}
 U.pages, U.navButtons, U.domainButtons = {}, {}, {}
 U.filter = ""
@@ -52,17 +52,9 @@ end
 --------------------------------------------------------------------------------
 -- Restaurar seção
 --------------------------------------------------------------------------------
-local function CopyDeep(v)
-    if type(v) ~= "table" then return v end
-    local t = {}
-    for k, x in pairs(v) do t[k] = CopyDeep(x) end
-    return t
-end
-
-local function ResetPath(path)
-    local d = U.DefaultOf(path)
-    local t, k = U.Resolve(path)
-    if t then t[k] = CopyDeep(d) end
+local function ValuesDiffer(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a ~= b end
+    return (a[1] or 0) ~= (b[1] or 0) or (a[2] or 0) ~= (b[2] or 0) or (a[3] or 0) ~= (b[3] or 0)
 end
 
 local function ResetSection(card)
@@ -70,11 +62,11 @@ local function ResetSection(card)
     U.ShowPopup("AZAATHUI_SECTION_RESET", { run = function()
         for _, row in ipairs(card.rows) do
             local def = row.def
-            if def.t == "toggle" or def.t == "slider" or def.t == "choice" or (def.t == "keybind" and def.path) then
-                local old = U.GetValue(def)
-                for _, p in ipairs(def.resetPaths or { def.path }) do ResetPath(p) end
+            if def.t == "toggle" or def.t == "slider" or def.t == "choice" or def.t == "color" or def.t == "input" or def.t == "select" or (def.t == "keybind" and def.path) then
+                local old = U.CopyDeep(U.GetValue(def))
+                for _, p in ipairs(def.resetPaths or { def.path }) do U.ResetPath(p) end
                 local new = U.GetValue(def)
-                if old ~= new then
+                if ValuesDiffer(old, new) then
                     if def.reload then U.MarkReload() end
                     if def.apply then pcall(def.apply, new) end
                     if def.onChange then def.onChange(new) end
@@ -320,6 +312,7 @@ local function PlaceRows(card, rows, padX, innerW, iy, showAll)
                 local h2 = nxt:Measure(halfW)
 
                 local h = max(h1, h2)
+                row._topY, nxt._topY = iy, iy
                 row:SetHeight(h)
                 nxt:SetHeight(h)
                 if row.sep then row.sep:SetShown(not row.isNote) end
@@ -333,6 +326,7 @@ local function PlaceRows(card, rows, padX, innerW, iy, showAll)
                 row:SetPoint("TOPLEFT", card, "TOPLEFT", padX, -iy)
                 row:SetPoint("TOPRIGHT", card, "TOPRIGHT", -padX, -iy)
                 local h = row:Measure(innerW)
+                row._topY = iy
                 row:SetHeight(h)
                 if row.sep then row.sep:SetShown(not row.isNote) end
                 iy = iy + h
@@ -388,6 +382,7 @@ LayoutPage = function(page)
 
             if anyMain or anyGeo then
                 card:Show()
+                card._topY = y
                 card:ClearAllPoints()
                 card:SetPoint("TOPLEFT", page.child, "TOPLEFT", 0, -y)
                 card:SetPoint("TOPRIGHT", page.child, "TOPRIGHT", 0, -y)
@@ -598,6 +593,7 @@ function U.RefreshVisible()
     LayoutPage(page)
     for _, card in ipairs(page.cards) do
         if card:IsShown() then
+            if card.title then card.title:SetTextColor(C.accent[1], C.accent[2], C.accent[3]) end
             for _, row in ipairs(card.rows) do
                 if row:IsShown() and row.Refresh then row:Refresh() end
             end
@@ -606,9 +602,219 @@ function U.RefreshVisible()
     UpdateThumb()
 end
 
+function U.RefreshAccent()
+    if header and header.edit and header.edit.Paint then
+        header.edit.Paint(header.edit:IsMouseOver())
+    end
+    if pendingBtn and pendingBtn.Paint then
+        pendingBtn.Paint(pendingBtn:IsMouseOver())
+    end
+    for _, page in pairs(U.pages) do
+        for _, card in ipairs(page.cards) do
+            if card.title then card.title:SetTextColor(C.accent[1], C.accent[2], C.accent[3]) end
+        end
+    end
+    U.RefreshVisible()
+end
+
+Azaath:RegisterAccent(function()
+    if U.RefreshAccent then U.RefreshAccent() end
+end)
+
+function U.JumpToRow(pageIdx, card, row)
+    if searchPopup then searchPopup:Hide() end
+    if searchBox and (searchBox:GetText() or "") ~= "" then
+        U.filter = ""
+        searchBox._skipApply = true
+        searchBox:SetText("")
+        searchBox._skipApply = false
+        searchBox:ClearFocus()
+        if searchBox.placeholder then searchBox.placeholder:Show() end
+        if searchBox.clearBtn then searchBox.clearBtn:Hide() end
+        for i = 1, #U.PAGES do
+            if U.navButtons[i] then U.navButtons[i].count = nil end
+        end
+    end
+    U.SelectPage(pageIdx)
+    local page = U.pages[pageIdx]
+    if page and card then
+        if row and row.def and row.def.geo and not card.geoOpen then
+            card.geoOpen = true
+        end
+        LayoutPage(page)
+        UpdateThumb()
+        local targetY = max(0, (card._topY or 0) + (row and row._topY or 0) - 48)
+        ScrollTo(targetY)
+        if row and row.FlashHighlight then
+            row:FlashHighlight()
+        end
+    end
+end
+
+function U.OpenSection(pageKey, secKey)
+    U.Open()
+    local idx
+    for i, p in ipairs(U.PAGES) do
+        if p.key == pageKey then idx = i; break end
+    end
+    if not idx then return end
+    U.SelectPage(idx)
+    local page = U.pages[idx]
+    if page and secKey then
+        for _, card in ipairs(page.cards) do
+            if card.sec and card.sec.key == secKey and card:IsShown() then
+                ScrollTo(max(0, (card._topY or 0) - 12))
+                for _, row in ipairs(card.rows) do
+                    if row:IsShown() and not row.isNote and row.FlashHighlight then
+                        row:FlashHighlight()
+                        break
+                    end
+                end
+                break
+            end
+        end
+    end
+end
+
 --------------------------------------------------------------------------------
--- Busca
+-- Busca (filtro + popover com salto direto para a linha)
 --------------------------------------------------------------------------------
+local SEARCH_MAX_HITS = 10
+local searchHits = {}
+
+local function BuildSearchPopup()
+    if searchPopup or not window then return end
+    local pop = CreateFrame("Frame", nil, window)
+    pop:SetWidth(420)
+    pop:SetPoint("TOPRIGHT", searchBox, "BOTTOMRIGHT", 0, -6)
+    pop:SetFrameStrata("FULLSCREEN_DIALOG")
+    pop:SetFrameLevel(window:GetFrameLevel() + 45)
+    pop:EnableMouse(true)
+    U.ApplyHairline(pop, C.bg, 0.98, C.accent, 0.72)
+    pop:Hide()
+    pop.items = {}
+
+    for i = 1, SEARCH_MAX_HITS do
+        local b = CreateFrame("Button", nil, pop)
+        b:SetHeight(40)
+        b:SetPoint("TOPLEFT", pop, "TOPLEFT", 6, -6 - (i - 1) * 42)
+        b:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -6, -6 - (i - 1) * 42)
+
+        b.hl = U.Tex(b, "BACKGROUND")
+        b.hl:SetAllPoints()
+        Azaath.Gradient(b.hl, "HORIZONTAL", C.accent[1], C.accent[2], C.accent[3], 0.14, C.accent[1], C.accent[2], C.accent[3], 0.02)
+        b.hl:Hide()
+
+        b.title = U.Text(b, 12, C.cream, Azaath.media.fontBold)
+        b.title:SetWordWrap(false)
+        b.title:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -5)
+        b.title:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, -5)
+
+        b.path = U.Text(b, 10, C.dim)
+        b.path:SetWordWrap(false)
+        b.path:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -2)
+        b.path:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, -22)
+
+        b:SetScript("OnEnter", function(self)
+            Azaath.Gradient(self.hl, "HORIZONTAL", C.accent[1], C.accent[2], C.accent[3], 0.14, C.accent[1], C.accent[2], C.accent[3], 0.02)
+            self.hl:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+        b:SetScript("OnClick", function(self)
+            local h = self.hit
+            if not h then return end
+            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+            U.JumpToRow(h.pageIdx, h.card, h.row)
+        end)
+        pop.items[i] = b
+    end
+
+    pop.empty = U.Text(pop, 12, C.dim, Azaath.media.fontItalic or Azaath.media.font)
+    pop.empty:SetPoint("CENTER", pop, "CENTER", 0, 0)
+    pop.empty:SetJustifyH("CENTER")
+    pop.empty:Hide()
+
+    searchPopup = pop
+end
+
+local function UpdateSearchPopup()
+    if not searchBox then return end
+    BuildSearchPopup()
+    if not searchPopup then return end
+    local f = U.filter
+    if not f or f == "" or not searchBox:HasFocus() then
+        searchPopup:Hide()
+        return
+    end
+    wipe(searchHits)
+    local unavail = {}
+    for i = 1, #U.PAGES do
+        local page = BuildPage(i)
+        if page then
+            local pTitle = L("page." .. page.def.key) or ""
+            for _, card in ipairs(page.cards) do
+                local secOk = IsSecActive(card.sec)
+                local sTitle = L(card.sec.key) or ""
+                local secMatch = Matches(card.search, f)
+                for _, row in ipairs(card.rows) do
+                    if not row.isNote and (secMatch or Matches(row.search, f)) then
+                        local ok = secOk and IsRowApplicable(row.def)
+                        local entry = {
+                            pageIdx = i,
+                            card = card,
+                            row = row,
+                            pageTitle = pTitle,
+                            secTitle = sTitle,
+                            label = L(row.def.key or row.def.path) or "",
+                            available = ok,
+                        }
+                        if ok then
+                            searchHits[#searchHits + 1] = entry
+                        elseif #unavail < SEARCH_MAX_HITS then
+                            unavail[#unavail + 1] = entry
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for _, u in ipairs(unavail) do
+        if #searchHits >= SEARCH_MAX_HITS then break end
+        searchHits[#searchHits + 1] = u
+    end
+
+    searchPopup:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 0.72)
+    local shownCount = min(SEARCH_MAX_HITS, #searchHits)
+    if shownCount == 0 then
+        for _, b in ipairs(searchPopup.items) do b:Hide() end
+        searchPopup.empty:SetText(format(L("ui.noResults"), searchBox:GetText() or ""))
+        searchPopup.empty:Show()
+        searchPopup:SetHeight(56)
+        searchPopup:Show()
+        return
+    end
+
+    searchPopup.empty:Hide()
+    for i = 1, SEARCH_MAX_HITS do
+        local b = searchPopup.items[i]
+        local h = searchHits[i]
+        if h and i <= shownCount then
+            b.hit = h
+            b.title:SetText(h.label)
+            b.title:SetTextColor(h.available and C.cream[1] or C.dim[1], h.available and C.cream[2] or C.dim[2], h.available and C.cream[3] or C.dim[3])
+            local suffix = h.available and "" or ("  |cffc95240(" .. L("ui.searchUnavailable") .. ")|r")
+            b.path:SetText(format("%s  >  %s%s", h.pageTitle, h.secTitle, suffix))
+            b:SetAlpha(h.available and 1 or 0.65)
+            b:Show()
+        else
+            b.hit = nil
+            b:Hide()
+        end
+    end
+    searchPopup:SetHeight(10 + shownCount * 42)
+    searchPopup:Show()
+end
+
 local function ApplySearch(text)
     U.filter = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     local firstHit
@@ -632,6 +838,7 @@ local function ApplySearch(text)
         PaintNav()
     end
     noResults:SetText(format(L("ui.noResults"), text or ""))
+    UpdateSearchPopup()
 end
 
 --------------------------------------------------------------------------------
@@ -787,22 +994,46 @@ local function BuildHeader()
     local clear = U.IconButton(searchBox, 20, MEDIA .. "MapUI\\Close", function()
         searchBox:SetText("")
         searchBox:ClearFocus()
+        if searchPopup then searchPopup:Hide() end
     end)
     clear:SetPoint("RIGHT", searchBox, "RIGHT", -4, 0)
     clear:Hide()
+    searchBox.clearBtn = clear
     searchBox:SetScript("OnTextChanged", function(self)
         local t = self:GetText() or ""
         self.placeholder:SetShown(t == "")
         clear:SetShown(t ~= "")
+        if self._skipApply then return end
         ApplySearch(t)
     end)
-    searchBox:SetScript("OnEditFocusGained", function(self) self:SetBackdropBorderColor(C.cyan[1], C.cyan[2], C.cyan[3], 0.85) end)
-    searchBox:SetScript("OnEditFocusLost", function(self) self:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 0.30) end)
+    searchBox:SetScript("OnEditFocusGained", function(self)
+        self:SetBackdropBorderColor(C.cyan[1], C.cyan[2], C.cyan[3], 0.85)
+        UpdateSearchPopup()
+    end)
+    searchBox:SetScript("OnEditFocusLost", function(self)
+        self:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 0.30)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.12, function()
+                if searchPopup and not self:HasFocus() and not searchPopup:IsMouseOver() then
+                    searchPopup:Hide()
+                end
+            end)
+        end
+    end)
     searchBox:SetScript("OnEscapePressed", function(self)
+        if searchPopup then searchPopup:Hide() end
         if (self:GetText() or "") ~= "" then self:SetText("") end
         self:ClearFocus()
     end)
-    searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    searchBox:SetScript("OnEnterPressed", function(self)
+        local first = searchHits[1]
+        if first and first.available then
+            U.JumpToRow(first.pageIdx, first.card, first.row)
+            return
+        end
+        if searchPopup then searchPopup:Hide() end
+        self:ClearFocus()
+    end)
 
     -- Barra horizontal dos 5 Macro-Domínios (estilo Santuário)
     local domBar = CreateFrame("Frame", nil, window)
@@ -1113,6 +1344,7 @@ local function BuildWindow()
     window:SetScript("OnHide", function()
         Azaath.PlaySound("igCharacterInfoClose")
         if searchBox:HasFocus() then searchBox:ClearFocus() end
+        if searchPopup then searchPopup:Hide() end
         U.HideTip()
     end)
     Azaath.SafeRegister(window, "UPDATE_BINDINGS")

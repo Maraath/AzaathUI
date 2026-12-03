@@ -27,7 +27,7 @@ Azaath.version = Azaath.API.GetAddOnMetadata(ADDON_NAME, "Version") or "dev"
 Azaath.defaults = {
     enabled = true, -- visibilidade da camada Azaath (/azaath toggle)
     scale   = 1,    -- escala geral de todos os elementos Azaath
-    skin    = "modern", -- skin da Azaath UI (barra de tarefas + frame do personagem): "modern", "bdo" ou "blizzard"
+    skin    = "modern", -- skin da Azaath UI: "modern", "elegancy", "bdo" ou "blizzard"
 
     -- Painel de configuração (/azaath): idioma ("auto" segue o cliente, "ptBR", "enUS"),
     -- tamanho da janela e última aba aberta
@@ -36,6 +36,25 @@ Azaath.defaults = {
         scale = 1,
         page  = "general",
     },
+
+    theme = {
+        accent         = { 0.96, 0.78, 0.38 },
+        useClassAccent = false,
+        font           = "ptsans",
+        fontSize       = 12,
+        fontOutline    = "OUTLINE",
+        statusbar      = "flat",
+        panelHairline  = true,
+        dispelColors   = {
+            Magic   = { 0.24, 0.62, 1.00 },
+            Curse   = { 0.68, 0.34, 0.96 },
+            Disease = { 0.76, 0.56, 0.24 },
+            Poison  = { 0.22, 0.82, 0.40 },
+        },
+    },
+
+    layoutContext = "auto",
+    movers        = {},
 
     -- Skin BDO: quadro do jogador no estilo Black Desert Online (canto superior esquerdo)
     bdo = {
@@ -69,6 +88,7 @@ Azaath.defaults = {
     },
 
     unitframes = {
+        style = "auto", -- "auto" = segue a skin · "azaath" | "elegancy"
         -- Jogador: barra larga de vida no centro inferior (estilo Azaath).
         player = {
             enabled         = true,
@@ -81,6 +101,7 @@ Azaath.defaults = {
             scale           = 1,
             offsetX         = 0,
             offsetY         = 100, -- distância da base da tela (losango de nível/XP e debuffs ficam embaixo)
+            healthTag       = "",
         },
         -- Alvo: centro superior, abaixo da bússola (estilo aliado Azaath).
         target = {
@@ -94,6 +115,8 @@ Azaath.defaults = {
             scale        = 1,
             offsetX      = 0,
             offsetY      = -78, -- distância do topo da tela
+            nameTag      = "",
+            healthTag    = "",
         },
         -- Pet: quadro do ajudante (caçador, bruxo etc.), segue a skin do personagem
         pet = {
@@ -113,6 +136,12 @@ Azaath.defaults = {
             border  = "paladin", -- "paladin" | "auto" | "none"
             scale   = 1,
             offsetX = 18,
+            offsetY = -12,
+        },
+        -- Âncora do TargetFrame nativo da Blizzard (skin "blizzard")
+        blizzTarget = {
+            scale   = 1,
+            offsetX = 320,
             offsetY = -12,
         },
     },
@@ -163,6 +192,7 @@ Azaath.defaults = {
     actionbars = {
         enabled       = true,  -- exige hideBlizzard.actionBars = true
         layout        = "az",  -- "az" = barra 1 à direita e barra 2 à esquerda da vida · "split" = duas barras 6x2 na base · "blizzard" = barras do jogo
+        style         = "auto", -- "auto" = segue a skin · "azaath" | "elegancy" | "bdo" | "blizzard"
         bars          = 3,     -- 1 = principal, 2 = + inferior esquerda, 3 = + inferior direita, 4 = + barra extra
         orientation   = "horizontal", -- "horizontal" (botões por linha) ou "vertical" (botões por fileira/coluna)
         buttonSize    = 46,    -- barra principal
@@ -173,21 +203,28 @@ Azaath.defaults = {
         offsetY       = 34,    -- distância da base da tela
         showHotkeys   = true,
         bagButton     = true,  -- botão redondo de inventário (layout "az")
-        blizzEndCap   = "paladin", -- cantos da barra Blizzard: "paladin" | "auto" | "gryphon"
+        blizzEndCap   = "gryphon", -- cantos da barra Blizzard: "gryphon" | "paladin" | "auto" | "none"
         blizzWidth    = 0,     -- largura da barra Blizzard (0 = 1024 padrão)
         blizzBtnSize  = 0,     -- tamanho dos botões da barra Blizzard (0 = 36 padrão)
         blizzCols     = 0,     -- botões por linha na barra Blizzard (0 = 12 padrão)
         -- Modo de Edição da barra Blizzard: acoplado = tudo junto (como sempre
         -- foi); desacoplado = barra 1, 2, 3, 4, micromenu e bolsas soltos.
         blizzAttached = true,
+        blizzUtilBars = 0,
+        blizzShowXP   = true,
         blizzMicro    = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, customPos = false },
         blizzBags     = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, customPos = false },
+        blizzXP       = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, width = 0, customPos = false },
+        blizzCapL     = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, size = 104, customPos = false },
+        blizzCapR     = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, size = 104, customPos = false },
         rangeInterval = 0.2,   -- throttle da checagem de alcance
 
         bar1 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
         bar2 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
         bar3 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
         bar4 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
+        bar5 = { enabled = true, scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 6, buttonSize = 0, customPos = false },
+        bar6 = { enabled = true, scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 6, buttonSize = 0, customPos = false },
         bag  = { scale = 1, size = 42, offsetX = -24, offsetY = 30 },
 
         -- Postura/forma/aura/presença: alinhada à esquerda, acima da barra superior.
@@ -196,6 +233,25 @@ Azaath.defaults = {
         -- Assistente de rotação (Modules/RotationAssist.lua; só Guerreiro por enquanto)
         rotation = { enabled = true, sound = true, shout = true, castSounds = true, castSfx = true, volume = 1 },
         pet    = { enabled = true, buttonSize = 28, spacing = 3, scale = 1, offsetX = 0, offsetY = 0, customPos = false },
+
+        -- Cores de estado, fade fora de combate e leitura dos textos (Passo 3A)
+        colors = {
+            usable             = { 1.00, 1.00, 1.00 },
+            notUsable          = { 0.40, 0.40, 0.40 },
+            noRange            = { 0.85, 0.25, 0.20 },
+            noPower            = { 0.50, 0.50, 0.85 },
+            desaturateCooldown = false,
+        },
+        fade = {
+            oocAlpha  = 1.0,
+            mouseover = false,
+        },
+        text = {
+            hotkeyPos      = "TOPRIGHT",
+            hotkeyFontSize = 10,
+            countFontSize  = 11,
+            showMacroText  = false,
+        },
     },
 
     castbar = {
@@ -212,6 +268,11 @@ Azaath.defaults = {
             style       = "ring", -- "ring" = espiral do Azaath · "bar" = barra horizontal
             ringSize    = 56,     -- diâmetro do anel (estilo espiral moderno; era 72)
             effects     = true,   -- efeitos por escola de magia (luz, fogo, gelo...)
+            ticks       = true,   -- marcas de ticks em canalizações
+            holdTime    = 0.4,    -- pausa após terminar/interromper
+            format      = "REMAINING", -- "REMAINING" | "CURRENT" | "CURRENT_MAX" | "PERCENT"
+            hideName    = false,
+            showIcon    = true,
         },
         -- Interação com o mundo (baús, minérios, ervas, objetos de missão):
         -- anel em espiral em cima do objeto, no lugar da barra do jogador.
@@ -231,6 +292,11 @@ Azaath.defaults = {
             offsetX   = 0,
             offsetY   = -8,     -- distância abaixo do frame do alvo
             customPos = false,
+            ticks     = true,
+            holdTime  = 0.4,
+            format    = "REMAINING",
+            hideName  = false,
+            showIcon  = true,
         },
     },
 
@@ -248,13 +314,15 @@ Azaath.defaults = {
     auras = {
         -- Buffs do jogador: grade no canto superior direito (exige hideBlizzard.buffs).
         playerBuffs = {
-            enabled = true, size = 24, spacing = 6, perRow = 10, max = 40,
-            scale = 1, offsetX = -12, offsetY = -52, customPos = false, weaponEnchants = true,
+            enabled = true, size = 24, spacing = 6, perRow = 10, perCol = 4, max = 40,
+            scale = 1, offsetX = -12, offsetY = -52, customPos = false,
+            growDir = "rtl", weaponEnchants = true,
         },
         -- Debuffs do jogador: linha centralizada acima da barra de conjuração.
         playerDebuffs = {
-            enabled = true, size = 28, spacing = 4, perRow = 10, max = 16,
+            enabled = true, size = 28, spacing = 4, perRow = 10, perCol = 2, max = 16,
             scale = 1, offsetX = 0, offsetY = 18, customPos = false,
+            growDir = "ltr",
         },
         -- Alvo: debuffs e depois buffs, abaixo do frame do alvo.
         target = {
@@ -262,10 +330,36 @@ Azaath.defaults = {
             scale = 1, offsetX = 0, offsetY = -26, customPos = false,
             onlyMine = false, -- true = mostra só os debuffs aplicados por você
         },
+        filters = {
+            allow = "",
+            block = "",
+        },
+    },
+
+    aurawatch = {
+        enabled     = true,
+        size        = 28,
+        spacing     = 4,
+        scale       = 1,
+        showMissing = true,
+        offsetX     = 0,
+        offsetY     = 190,
+    },
+
+    datatexts = {
+        enabled  = true,
+        width    = 460,
+        height   = 22,
+        scale    = 1,
+        backdrop = true,
+        offsetX  = 18,
+        offsetY  = -14,
+        slots    = { "gold", "bags", "durability", "ilvl", "latency", "time" },
     },
 
     party = {
         enabled    = true,
+        style      = "azaath", -- "azaath" (losango + barras metálicas) | "elegancy" (minimalista)
         width      = 190,   -- desenho clean (01/12/2026): nível, vida e recurso
         barHeight  = 9,     -- barra de vida fina
         spacing    = 40,    -- distância vertical entre membros
@@ -294,6 +388,7 @@ Azaath.defaults = {
 
     questtracker = {
         enabled          = true,
+        style            = "auto", -- "auto" = segue a skin · "azaath" | "elegancy" | "blizzard"
         width            = 270,
         maxHeight        = 300,  -- missões que não cabem viram "+N missões"
         scale            = 1,
@@ -362,6 +457,8 @@ Azaath.defaults = {
         cameraLock    = true,  -- gira e aproxima a câmera de frente para o personagem
         cameraDistance = 3.7,  -- distância da câmera (jardas) com o personagem aberto
         pos           = nil,   -- posição salva ao arrastar o cabeçalho (fora do personagem)
+        showUpgrade   = true,  -- seta verde quando o item tem ilvl maior que o equipado
+        autoOpen      = false, -- abre e fecha junto com banco/mercador/correio/leilão
     },
 
     loot = {
@@ -422,25 +519,36 @@ Azaath.defaults = {
     },
 
     chat = {
-        enabled       = true,  -- chat minimalista e imersivo no estilo Azaath
-        backdrop      = true,  -- painel escuro Azaath com borda e filete
-        channelFilter = "FEED", -- canal selecionado inicialmente (Feed por padrão)
-        cleanTabs     = true,  -- barra lateral Azaath com ícones dedicados
-        cleanEditBox  = true,  -- barra de digitação estilizada com pílula de canal e contador
-        hideButtons   = true,  -- oculta botões poluídos (menu, canal de voz, amigos rápidos)
-        mouseScroll   = true,  -- rolagem com a roda do mouse e botão de retorno
-        activeAlpha   = 0.88,  -- opacidade ao passar o mouse ou digitar
-        idleAlpha     = 0.0,   -- opacidade em repouso (fundo invisível estilo Azaath)
-        idleTextAlpha = 0.65,  -- opacidade do texto em repouso (levemente transparente)
-        fontStyle     = "ptsans",  -- "ptsans" (fonte oficial UI/chat Azaath), "bold", ou "imfell"
-        fontSize      = 13,        -- tamanho da fonte
-        fontOutline   = "OUTLINE", -- contorno nítido Azaath
-        width         = 420,
-        height        = 290,
-        offsetX       = 28,
-        offsetY       = 48,
-        scale         = 1,
-        collapsed     = false,
+        enabled        = true,  -- chat minimalista e imersivo no estilo Azaath
+        backdrop       = true,  -- painel escuro Azaath com borda e filete
+        activeTab      = "geral", -- aba ativa (Geral, Combate, Sussurros ou personalizada)
+        channelFilter  = "FEED", -- compatibilidade retroativa
+        cleanTabs      = true,  -- barra de abas limpa no topo
+        cleanEditBox   = true,  -- barra de digitação estilizada com pílula de canal e contador
+        hideButtons    = true,  -- oculta botões poluídos (menu, canal de voz, amigos rápidos)
+        mouseScroll    = true,  -- rolagem com a roda do mouse e botão de retorno
+        hoverLinks     = true,  -- mostra card de informações ao passar o mouse em links no chat
+        showTimestamps = true,  -- exibe hora da mensagem
+        showClassLevel = true,  -- exibe ícone de classe e nível antes do nome do jogador
+        whisperToast   = true,  -- notificação discreta acima do chat quando chega sussurro
+        whisperSound   = true,  -- alerta sonoro discreto ao receber sussurro
+        activeAlpha    = 0.88,  -- opacidade ao passar o mouse ou digitar
+        idleAlpha      = 0.0,   -- opacidade em repouso (fundo invisível estilo Azaath)
+        idleTextAlpha  = 0.65,  -- opacidade do texto em repouso (levemente transparente)
+        fontStyle      = "ptsans",  -- "ptsans" (fonte oficial UI/chat Azaath), "bold", ou "imfell"
+        fontSize       = 13,        -- tamanho da fonte
+        fontOutline    = "OUTLINE", -- contorno nítido Azaath
+        width          = 420,
+        height         = 290,
+        offsetX        = 28,
+        offsetY        = 48,
+        scale          = 1,
+        collapsed      = false,
+        urlLinks       = true,  -- links http/www clicáveis para copiar
+        shortChannels  = false, -- abrevia canais ([G], [P], [R], [1])
+        keywords       = "",    -- palavras separadas por vírgula para destacar
+        keywordSound   = true,  -- som discreto quando uma palavra-chave aparece
+        saveHistory    = true,  -- restaura as últimas linhas após /reload
     },
 
     sheet = {
@@ -482,6 +590,22 @@ Azaath.defaults = {
         itemCardScale  = 1,
     },
 
+    tooltip = {
+        enabled         = true,
+        classColorNames = true,
+        targetInfo      = true,
+        guildRanks      = true,
+        role            = true,
+        npcID           = true,
+        mount           = true,
+        healthText      = true,
+        hideInCombat    = false,
+        anchorMode      = "default", -- "default" | "cursor" | "mover"
+        offsetX         = -24,
+        offsetY         = 90,
+        scale           = 1.0,
+    },
+
     experience = {
         enabled    = true,
         showBadge  = true,  -- exibe o selo de nível em losango
@@ -513,6 +637,7 @@ Azaath.defaults = {
 
     worldmap = {
         enabled        = true,  -- mapa-múndi próprio do Azaath (tecla do mapa); desligado, abre o da Blizzard
+        style          = "auto", -- "auto" = segue a skin · "azaath" | "elegancy" | "blizzard"
         showUnexplored = true,  -- mostra as áreas ainda não exploradas (escurecidas)
         revealAll      = false, -- mostra as não exploradas coloridas, como se estivessem exploradas
         terrain        = true,  -- visão de terreno (imagens do minimapa) no lugar da arte pintada
@@ -763,6 +888,43 @@ Azaath.colors = {
     slate     = { 0.34, 0.38, 0.42 },  -- bordas de botões
 }
 
+Azaath.DEFAULT_ACCENT = { 0.96, 0.78, 0.38 }
+Azaath._accentCallbacks = Azaath._accentCallbacks or {}
+
+function Azaath:GetAccentColor()
+    local theme = Azaath.db and Azaath.db.theme
+    if theme and theme.useClassAccent and UnitClass then
+        local _, cls = UnitClass("player")
+        local cc = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+        if cc and cc.r and cc.g and cc.b then
+            return cc.r, cc.g, cc.b
+        end
+    end
+    local ac = theme and theme.accent
+    if type(ac) == "table" and type(ac[1]) == "number" and type(ac[2]) == "number" and type(ac[3]) == "number" then
+        return ac[1], ac[2], ac[3]
+    end
+    local def = Azaath.DEFAULT_ACCENT
+    return def[1], def[2], def[3]
+end
+
+function Azaath:RegisterAccent(fn)
+    if type(fn) ~= "function" then return end
+    for _, existing in ipairs(Azaath._accentCallbacks) do
+        if existing == fn then return end
+    end
+    Azaath._accentCallbacks[#Azaath._accentCallbacks + 1] = fn
+end
+
+function Azaath:ApplyAccent()
+    local r, g, b = Azaath:GetAccentColor()
+    local ac = Azaath.colors.accent
+    ac[1], ac[2], ac[3] = r, g, b
+    for _, fn in ipairs(Azaath._accentCallbacks) do
+        pcall(fn, r, g, b)
+    end
+end
+
 -- Espaça as letras de um título ("POSTREKHIN" -> "P O S T R E K H I N"),
 -- imitando o tracking largo dos títulos do Azaath (FontString 3.3.5 não tem
 -- espaçamento de letras). Palavras ficam separadas por 3 espaços.
@@ -935,6 +1097,8 @@ local function MergeDefaults(src, dst)
     return dst
 end
 
+Azaath.MergeDefaults = MergeDefaults
+
 function Azaath.CopyDeep(v)
     if type(v) ~= "table" then return v end
     local t = {}
@@ -944,8 +1108,15 @@ end
 
 -- Volta este personagem aos padrões (o modelo da conta também, senão ele seria copiado de volta)
 function Azaath.ResetDB()
+    if type(AzaathUIProfilesDB) == "table" and Azaath.CurrentProfile then
+        local cur = Azaath:CurrentProfile()
+        if type(AzaathUIProfilesDB.profiles) == "table" and cur then
+            AzaathUIProfilesDB.profiles[cur] = nil
+        end
+    end
     AzaathUIDB = nil
     AzaathUICharDB = nil
+    AzaathUICharPrivateDB = nil
 end
 
 -- Chama um método de módulo isolando erros: um módulo quebrado não derruba os demais.
@@ -1366,20 +1537,21 @@ end
 local GEO_PATHS = {
     "experience", "compass", "minimap", "party", "questtracker", "micromenu",
     "dialog", "loot", "chat",
-    "unitframes.player", "unitframes.target", "unitframes.pet", "ammo",
+    "unitframes.player", "unitframes.target", "unitframes.pet", "unitframes.blizzPlayer", "unitframes.blizzTarget", "ammo",
     "castbar.player", "castbar.target",
     "actionbars", "actionbars.bar1", "actionbars.bar2", "actionbars.bar3",
-    "actionbars.bar4", "actionbars.blizzMicro", "actionbars.blizzBags",
+    "actionbars.bar4", "actionbars.bar5", "actionbars.bar6", "actionbars.blizzMicro", "actionbars.blizzBags",
+    "actionbars.blizzXP", "actionbars.blizzCapL", "actionbars.blizzCapR",
     "actionbars.bag", "actionbars.pet", "actionbars.stance",
     "auras.playerBuffs", "auras.playerDebuffs", "auras.target",
     "lootCelebration",
 }
 local GEO_KEYS = {
     "offsetX", "offsetY", "scale", "width", "height", "size", "buttonSize",
-    "smallSize", "spacing", "cols", "perRow", "customPos", "healthHeight",
+    "smallSize", "spacing", "cols", "perRow", "perCol", "customPos", "healthHeight",
     "powerHeight", "segments", "maxHeight", "barHeight", "nameFont", "fov",
     "badgeX", "badgeY", "badgeSize", "badgeScale", "feedX", "feedY", "feedScale",
-    "ringSize", "anchor", "blizzWidth", "blizzBtnSize", "blizzCols", "blizzAttached", "scaleCustom", "orientation",
+    "ringSize", "anchor", "blizzWidth", "blizzBtnSize", "blizzCols", "blizzAttached", "scaleCustom", "orientation", "growDir",
 }
 Azaath.LAYOUT_GEO_PATHS, Azaath.LAYOUT_GEO_KEYS = GEO_PATHS, GEO_KEYS
 
@@ -1403,15 +1575,16 @@ end
 
 function Azaath.GetSkin()
     local s = Azaath.db and Azaath.db.skin
-    if s == "bdo"   then return "bdo" end
+    if s == "bdo"      then return "bdo" end
     if s == "blizzard" then return "blizzard" end
+    if s == "elegancy" or s == ("elv" .. "ui") then return "elegancy" end
     return "modern"
 end
 
 -- Opções "Blizzard": a parte fica com o quadro/barra/placa padrão do jogo (vale após /reload)
 --   skin "blizzard" ............ quadros do jogador e do alvo da Blizzard
 --   actionbars.layout "blizzard" barras de ação da Blizzard (com o micromenu dela; o nosso some)
---   nameplates.style "blizzard"  placas de nome padrão
+--   nameplates.style "native"    placas de nome padrão sem o módulo AzaathUI
 function Azaath.IsBlizzSkin()
     return Azaath.db ~= nil and Azaath.db.skin == "blizzard"
 end
@@ -1421,7 +1594,7 @@ function Azaath.IsBlizzBars()
 end
 function Azaath.IsBlizzPlates()
     local np = Azaath.db and Azaath.db.nameplates
-    return np ~= nil and np.style == "blizzard"
+    return np ~= nil and (np.enabled == false or np.style == "native")
 end
 -- hideBlizzard[key] já descontando as opções "Blizzard" (alvo, pet e placas)
 function Azaath.HideBlizzOn(key)
@@ -1451,6 +1624,27 @@ function Azaath.IsBDO()
     return Azaath.GetSkin() == "bdo"
 end
 
+-- Skin Elegancy: visual pixel-clean escuro (1px hairline + barras lisas) em toda a UI
+function Azaath.IsElegancy()
+    return Azaath.GetSkin() == "elegancy"
+end
+
+-- Mapeia cada skin principal para o estilo visual padrão dos módulos individuais
+-- quando o módulo está configurado em "auto" (seguir a skin).
+Azaath.SKIN_TO_STYLE = {
+    modern   = "azaath",
+    elegancy = "elegancy",
+    bdo      = "bdo",
+    blizzard = "blizzard",
+}
+
+function Azaath.ResolveModuleStyle(dbTable, field, map)
+    local v = type(dbTable) == "table" and dbTable[field or "style"] or nil
+    if v and v ~= "auto" then return v end
+    local tbl = map or Azaath.SKIN_TO_STYLE
+    return tbl[Azaath.GetSkin()] or "azaath"
+end
+
 -- Chave do perfil de medidas: uma por skin ("modern", "bdo" ou "blizzard")
 -- A skin só muda vida/recurso, XP e nível; a barra de ação é escolha à parte (actionbars.layout):
 -- "split" = Opção 2, "az" = Opção 1. Cada combinação skin + barra tem as suas medidas
@@ -1465,11 +1659,20 @@ function Azaath.LayoutKey()
     return skin
 end
 
--- Garante que barras e skin estejam sempre nos valores suportados ("modern", "bdo" ou "blizzard")
+-- Garante que barras e skin estejam sempre nos valores suportados ("modern", "elegancy", "bdo" ou "blizzard")
 function Azaath.EnforceSkinBars()
     local db = Azaath.db
+    local legacySkin = "elv" .. "ui"
     if db and (db.skin == "classic" or db.skin == "azoth_crystal" or db.skin == "azaath") then
         db.skin = "modern"
+    elseif db and db.skin == legacySkin then
+        db.skin = "elegancy"
+    end
+    if db and db.inventory and db.inventory.style == legacySkin then
+        db.inventory.style = "elegancy"
+    end
+    if Azaath.private and Azaath.private.skin == legacySkin then
+        Azaath.private.skin = "elegancy"
     end
     local ab = db and db.actionbars
     if type(ab) == "table" then
@@ -1813,16 +2016,39 @@ events:SetScript("OnEvent", function(self, event, arg1)
         -- restos de diagnósticos das placas de nome (07/11/2026)
         AzaathUIDB.npStats, AzaathUIDB.auraDiag, AzaathUIDB.apiProbe = nil, nil, nil
         AzaathUIDB.auraFrameProbe, AzaathUIDB.diagTarget = nil, nil
+        if not AzaathUIDB.aurasCustomPosFix then
+            AzaathUIDB.aurasCustomPosFix = true
+            if type(AzaathUIDB.movers) == "table" then
+                for _, tbl in pairs(AzaathUIDB.movers) do
+                    if type(tbl) == "table" then
+                        tbl.playerBuffs = nil
+                        tbl.playerDebuffs = nil
+                    end
+                end
+            end
+            local au = AzaathUIDB.auras
+            if au and au.playerBuffs and au.playerBuffs.customPos then
+                au.playerBuffs.customPos = false
+                au.playerBuffs.offsetX = -12
+                au.playerBuffs.offsetY = -52
+            end
+            if au and au.playerDebuffs and au.playerDebuffs.customPos then
+                au.playerDebuffs.customPos = false
+                au.playerDebuffs.offsetX = 0
+                au.playerDebuffs.offsetY = 18
+            end
+        end
         -- disposição "Asas do Bastião" (Opção B) removida do menu: volta ao HUD Azaath
         if type(AzaathUIDB.actionbars) == "table" and AzaathUIDB.actionbars.layout == "bastion" then
             AzaathUIDB.actionbars.layout = "az"
         end
-        -- Chat: Feed como canal padrão a menos que o usuário tenha alterado manualmente
-        if AzaathUIDB.chat and not AzaathUIDB.chat.userChangedChannel then
-            AzaathUIDB.chat.channelFilter = "FEED"
+        -- Chat: aba Geral como padrão na primeira inicialização
+        if AzaathUIDB.chat and not AzaathUIDB.chat.activeTab then
+            AzaathUIDB.chat.activeTab = "geral"
         end
         Azaath.db = AzaathUIDB
         AzaathUICharDB = AzaathUIDB -- (MergeDefaults pode ter criado a tabela)
+        Azaath:ApplyAccent()
         -- Censo de erros: guarda o relatório da sessão anterior e recomeça o desta.
         if type(AzaathUIDB.errors) == "table" and AzaathUIDB.errors ~= errStats then
             AzaathUIDB.errorsLast = AzaathUIDB.errors
@@ -1879,6 +2105,16 @@ events:SetScript("OnEvent", function(self, event, arg1)
                 m.idleAlpha  = 0.80
                 m.collapsed  = false
             end
+        end
+
+        if Azaath.InitProfiles then
+            Azaath.InitProfiles()
+            if Azaath.db and Azaath.db.aurawatch and not Azaath.db.aurawatchMissingV1 then
+                Azaath.db.aurawatchMissingV1 = true
+                Azaath.db.aurawatch.showMissing = true
+            end
+            Azaath:ApplyAccent()
+            if Azaath.ApplyTheme then Azaath:ApplyTheme("all") end
         end
 
         for _, mod in Azaath:IterateModules() do
@@ -2031,6 +2267,12 @@ commands.beamdiag = function()
     local beam = Azaath:GetModule("LootBeam")
     if beam and beam.Diag then beam:Diag() end
 end
+
+commands.aurawatch = function()
+    local aw = Azaath:GetModule("AuraWatch")
+    if aw and aw.Diag then aw:Diag() end
+end
+commands.aw = commands.aurawatch
 
 commands.saques = function()
     if Azaath.LootCel and Azaath.LootCel.ToggleJournal then

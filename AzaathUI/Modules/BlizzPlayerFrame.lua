@@ -45,7 +45,7 @@ local POWER_COLORS = {
     [6] = { 0.12, 0.72, 0.88 },
 }
 
-local playerFrame
+local playerFrame, targetAnchor, targetHooked
 local portBg, portrait, portMask
 local barBackdrop, healthBar, healthText, manaBar, manaText
 local paladinArt, blizzArt, blizzFrameTex, statusTex, flashTex
@@ -567,7 +567,70 @@ end
 -- Eventos e Ciclo de vida
 --------------------------------------------------------------------------------
 local events = CreateFrame("Frame")
+local function TargetFrameEnabled()
+    if not (Azaath.IsBlizzSkin and Azaath.IsBlizzSkin()) then return false end
+    local t = Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.target
+    return not t or t.enabled ~= false
+end
+
+local function EnsureTargetAnchor()
+    if targetAnchor then return targetAnchor end
+    local f = CreateFrame("Frame", "AzaathUIBlizzTarget", Azaath.root)
+    f:SetSize(BLZ_W, BLZ_H)
+    f:EnableMouse(false)
+    targetAnchor = f
+    return f
+end
+
+local function SyncTargetFramePosition()
+    if not TargetFrameEnabled() then return end
+    local tf = _G.TargetFrame
+    if not (tf and targetAnchor) then return end
+    local bt = (Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.blizzTarget) or {}
+    local sc = (bt.scale and bt.scale > 0) and bt.scale or 1
+    local raw = Azaath.RawFrameCall
+    if raw then
+        raw(tf, "SetScale", sc)
+        raw(tf, "ClearAllPoints")
+        raw(tf, "SetPoint", "TOPLEFT", targetAnchor, "TOPLEFT", 0, 0)
+    else
+        tf:SetScale(sc)
+        tf:ClearAllPoints()
+        tf:SetPoint("TOPLEFT", targetAnchor, "TOPLEFT", 0, 0)
+    end
+end
+
+local function InstallTargetHooks()
+    if targetHooked then return end
+    targetHooked = true
+    local function ReapplyIfBlizz()
+        if TargetFrameEnabled() then
+            Azaath:RunOutOfCombat(SyncTargetFramePosition)
+        end
+    end
+    if _G.UIParent_UpdateTopFramePositions then
+        hooksecurefunc("UIParent_UpdateTopFramePositions", ReapplyIfBlizz)
+    end
+    local em = _G.EditModeManagerFrame
+    if em then
+        if em.UpdateLayoutInfo then hooksecurefunc(em, "UpdateLayoutInfo", ReapplyIfBlizz) end
+        if em.ExitEditMode then hooksecurefunc(em, "ExitEditMode", ReapplyIfBlizz) end
+    end
+end
+
 events:SetScript("OnEvent", function(_, event, unit)
+    if event == "EDIT_MODE_LAYOUTS_UPDATED" or event == "UI_SCALE_CHANGED" then
+        M:ApplyTarget()
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        if TargetFrameEnabled() and not InCombatLockdown() and _G.TargetFrame and targetAnchor then
+            local _, rel = _G.TargetFrame:GetPoint(1)
+            local bt = (Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.blizzTarget) or {}
+            local sc = (bt.scale and bt.scale > 0) and bt.scale or 1
+            if rel ~= targetAnchor or math.abs((_G.TargetFrame:GetScale() or 1) - sc) > 0.001 then
+                SyncTargetFramePosition()
+            end
+        end
+    end
     if not (playerFrame and playerFrame:IsShown()) then return end
     if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         if unit == ActiveUnit() then UpdateHealth() end
@@ -593,18 +656,42 @@ events:SetScript("OnEvent", function(_, event, unit)
         UpdateVehicleUnit()
         UpdateStatus()
         if playerFrame and playerFrame.UpdateCombo then playerFrame.UpdateCombo() end
+        M:ApplyTarget()
     elseif event == "UNIT_COMBO_POINTS" or event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM" then
         if playerFrame and playerFrame.UpdateCombo then playerFrame.UpdateCombo() end
     end
 end)
+
+function M:ApplyTarget()
+    if not TargetFrameEnabled() then
+        if targetAnchor then targetAnchor:Hide() end
+        return
+    end
+    InstallTargetHooks()
+    local f = EnsureTargetAnchor()
+    local tf = _G.TargetFrame
+    local w = (tf and tf.GetWidth and tf:GetWidth()) or 0
+    local h = (tf and tf.GetHeight and tf:GetHeight()) or 0
+    f:SetSize(w >= 10 and w or BLZ_W, h >= 10 and h or BLZ_H)
+    local bt = (Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.blizzTarget) or {}
+    local sc = (bt.scale and bt.scale > 0) and bt.scale or 1
+    f:SetScale(sc)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", Azaath.root, "TOPLEFT", bt.offsetX or 320, bt.offsetY or -12)
+    if Azaath.ClampToScreen then Azaath.ClampToScreen(f) end
+    f:Show()
+    Azaath:RunOutOfCombat(SyncTargetFramePosition)
+end
 
 function M:ApplyLayout()
     if not (Azaath.IsBlizzSkin and Azaath.IsBlizzSkin()) then
         if playerFrame then
             Azaath:RunOutOfCombat(function() playerFrame:Hide() end)
         end
+        if targetAnchor then targetAnchor:Hide() end
         return
     end
+    self:ApplyTarget()
     local pCfg = Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.player
     if pCfg and pCfg.enabled == false then
         if playerFrame then
@@ -640,6 +727,7 @@ function M:OnEnable()
         "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED",
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_UPDATE_RESTING",
         "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_ENTERING_WORLD",
+        "PLAYER_TARGET_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED",
     }) do
         Azaath.SafeRegister(events, ev)
     end

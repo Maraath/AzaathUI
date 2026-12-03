@@ -748,12 +748,13 @@ function Health:Layout(f)
     end
     hb.azAggro:SetAlpha(1)
 
+    local useFramed = (bs == "modern" or bs == "blizzard")
     local corner = (bs == "modern") and NP.CornerRadius("health", f) or 0
     hb.border.corner = corner
     hb.border:SetBorderStyle(style.borderStyle)
-    local bsize = (bs == "modern") and NP.HealthBorderSize(f) or 0
+    local bsize = useFramed and NP.HealthBorderSize(f) or 0
     hb.border:SetBorderSize(bsize)
-    NP.SetBarUnderBorder(hb, (bs == "modern") and NP.UnderBorderSize(bsize, corner, f) or 0, { hb.bgFlat, hb.bg })
+    NP.SetBarUnderBorder(hb, useFramed and NP.UnderBorderSize(bsize, corner, f) or 0, { hb.bgFlat, hb.bg })
     if hb.lastColor then NP.SetHealthFillColor(hb, unpack(hb.lastColor)) end
 
     local hp = style.healPrediction

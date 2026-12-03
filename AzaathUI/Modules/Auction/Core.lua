@@ -33,6 +33,8 @@ local type, pairs, ipairs, tonumber, tostring, floor, max, time, pcall =
       type, pairs, ipairs, tonumber, tostring, math.floor, math.max, time, pcall
 
 A.MIN_GAP = 60     -- segundos mínimos entre duas varreduras automáticas
+A.PACE = 0.6       -- intervalo mínimo (s) entre consultas ao servidor
+A.BACKOFF = 3      -- pausa (s) se o servidor descartar/limitar uma consulta
 A.RETRY = 5        -- segundos sem leva nova antes de pedir de novo
 A.RETRIES = 3      -- pedidos repetidos sem resposta antes de encerrar
 
@@ -151,14 +153,23 @@ local function Open()
     return (f and f:IsShown()) and true or false
 end
 
+local function Now() return _G.GetTime() end
+
+local function UserBusy()
+    local f = _G.AuctionHouseFrame
+    if not f then return false end
+    return ((f.ItemSellFrame and f.ItemSellFrame:IsShown())
+        or (f.CommoditiesSellFrame and f.CommoditiesSellFrame:IsShown())) and true or false
+end
+
 local function Ready()
+    if Now() - (scan.lastSend or 0) < A.PACE then return false end
+    if Now() < (scan.backoffUntil or 0) then return false end
     local ah = AH()
     if not ah.IsThrottledMessageSystemReady then return true end
     local ok, r = pcall(ah.IsThrottledMessageSystemReady)
     return (not ok) or r
 end
-
-local function Now() return _G.GetTime() end
 
 local function Stop()
     scan.state, scan.more = nil, false
@@ -202,7 +213,7 @@ end
 
 local function SendQuick()
     scan.tries = (scan.tries or 0) + 1
-    scan.state, scan.last = "quick", Now()
+    scan.state, scan.last, scan.lastSend = "quick", Now(), Now()
     local ok, err = pcall(AH().SearchForItemKeys, scan.keys, {})
     if not ok then
         geterrorhandler()(err)
@@ -240,7 +251,8 @@ end
 
 -- 2) navegação completa --------------------------------------------------------
 local function SendScan()
-    scan.state, scan.last, scan.retries, scan.began, scan.more = "reading", Now(), 0, Now(), false
+    local now = Now()
+    scan.state, scan.last, scan.lastSend, scan.retries, scan.began, scan.more = "reading", now, now, 0, now, false
     local ok, err = pcall(AH().SendBrowseQuery, {
         -- sem ordenação: ordenar o leilão inteiro deixa cada leva mais lenta no servidor
         searchString = "", sorts = {}, filters = {}, itemClassFilters = {},
@@ -263,7 +275,6 @@ local function OnResults(added)
         Finish(true)
     else
         scan.more = true
-        if Ready() then scan.more = false; pcall(ah.RequestMoreBrowseResults) end
     end
 end
 
@@ -292,6 +303,10 @@ scan.driver:SetScript("OnUpdate", function()
     local st = scan.state
     if not st then scan.driver:Hide(); return end
     if not Open() then Stop(); return end
+    if UserBusy() then
+        scan.last = Now()
+        return
+    end
     local wait = Now() - (scan.last or 0)
     if st == "quickWait" then
         if Ready() then SendQuick() end
@@ -302,14 +317,14 @@ scan.driver:SetScript("OnUpdate", function()
     elseif st == "reading" then
         if scan.more then
             if Ready() then
-                scan.more, scan.last = false, Now()
+                scan.more, scan.last, scan.lastSend = false, Now(), Now()
                 pcall(AH().RequestMoreBrowseResults)
             end
         elseif wait > A.RETRY then
             if scan.retries >= A.RETRIES then
                 Finish(false)
             elseif Ready() then
-                scan.retries, scan.last = scan.retries + 1, Now()
+                scan.retries, scan.last, scan.lastSend = scan.retries + 1, Now(), Now()
                 pcall(AH().RequestMoreBrowseResults)
             end
         end
@@ -367,12 +382,16 @@ end
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(_, event, arg)
     if event == "AUCTION_HOUSE_SHOW" then
-        -- a janela da Blizzard faz a própria consulta inicial; a varredura sai quando o servidor liberar
+        -- a janela da Blizzard faz a própria consulta inicial; aguarda estabilizar antes de varrer
         if Opt().autoScan ~= false then
-            C_Timer.After(0, function() A.StartScan(false) end)
+            C_Timer.After(1.5, function() A.StartScan(false) end)
         end
     elseif event == "AUCTION_HOUSE_CLOSED" then
         if scan.state == "reading" then Finish(false) else Stop() end
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT" then
+        scan.lastSend = Now()
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
+        scan.backoffUntil = Now() + A.BACKOFF
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
         if scan.state == "reading" then Safe(OnResults, nil)
         elseif scan.state == "quick" then Safe(OnQuickResults)
@@ -389,6 +408,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
 end)
 
 for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
+                     "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED",
                      "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
                      "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do
     Azaath.SafeRegister(ev, e)

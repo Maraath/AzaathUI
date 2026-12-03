@@ -72,6 +72,22 @@ function U.Box(frame, bg, bgA, border, borderA)
     frame:SetBackdropBorderColor(border[1], border[2], border[3], borderA or 0.35)
 end
 
+-- Borda fina estilo "hairline sandwich" (1px preto interno + borda + sombra externa sutil)
+function U.ApplyHairline(frame, bg, bgA, border, borderA)
+    U.Box(frame, bg or C.bg, bgA or 0.96, border or C.accent, borderA or 0.65)
+    if Azaath.RegisterFrame then
+        Azaath:RegisterFrame(frame, { hairline = true })
+    elseif not frame._azInnerBorder then
+        local ib = CreateFrame("Frame", nil, frame)
+        ib:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+        ib:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+        ib:SetFrameLevel(frame:GetFrameLevel())
+        Azaath.SetBackdrop(ib, { edgeFile = Azaath.media.blank, edgeSize = 1 })
+        ib:SetBackdropBorderColor(0, 0, 0, 0.95)
+        frame._azInnerBorder = ib
+    end
+end
+
 -- Compatível com o Config.lua antigo (Modo de Edição)
 function U.Panel(frame, alpha, borderAlpha)
     U.Box(frame, Azaath.colors.dark, alpha or 0.9, Azaath.colors.gold, borderAlpha or 0.4)
@@ -81,9 +97,23 @@ U.GetBackdrop = U.Backdrop
 function U.Text(parent, size, color, font, layer)
     local c = color or C.cream or Azaath.colors.cream
     local fs = parent:CreateFontString(nil, layer or "OVERLAY")
-    fs:SetFont(font or Azaath.media.font, size, "")
-    fs:SetShadowOffset(1, -1)
-    fs:SetShadowColor(0, 0, 0, 0.85)
+    if Azaath.RegisterText then
+        local m = Azaath.media
+        local isBold = m and font ~= nil and (font == m.fontBold or font == m.fontTitleB or font == m.fontTitle or font == m.fontCard or font == m.fontBDOB)
+        local isThemeFont = (font == nil) or isBold or (m and (font == m.font or font == m.fontCinzel or font == m.fontCardR or font == m.fontBDO))
+        Azaath:RegisterText(fs, {
+            size = size,
+            font = font,
+            fixedFont = not isThemeFont,
+            bold = isBold,
+            outline = "NONE",
+            shadow = true,
+        })
+    else
+        fs:SetFont(font or Azaath.media.font, size, "")
+        fs:SetShadowOffset(1, -1)
+        fs:SetShadowColor(0, 0, 0, 0.85)
+    end
     fs:SetTextColor(c[1], c[2], c[3])
     fs:SetJustifyH("LEFT")
     fs:SetWordWrap(true)
@@ -383,23 +413,84 @@ function U.SetBindingKey(bindingCmd, newKey, applyFn)
     if U.RefreshVisible then U.RefreshVisible() end
 end
 
+function U.CopyDeep(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = U.CopyDeep(x) end
+    return t
+end
+
+function U.ResetPath(path)
+    if not path then return end
+    local d = U.DefaultOf(path)
+    local t, k = U.Resolve(path)
+    if t and k then t[k] = U.CopyDeep(d) end
+end
+
+local function ColorsEqual(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    return abs((a[1] or 0) - (b[1] or 0)) <= 0.004
+       and abs((a[2] or 0) - (b[2] or 0)) <= 0.004
+       and abs((a[3] or 0) - (b[3] or 0)) <= 0.004
+end
+
+local function IsResettable(def)
+    if not def or def.noReset then return false end
+    if not (def.path or def.resetPaths) then return false end
+    return def.t == "toggle" or def.t == "slider" or def.t == "choice" or def.t == "color" or def.t == "input" or def.t == "select" or def.t == "keybind"
+end
+
+local function DefaultValueOf(def)
+    if def.get then
+        local path = def.resetPaths and def.resetPaths[1]
+        if def.key == "minimap.square" then return U.DefaultOf("minimap.shape") == "square"
+        elseif def.key == "chat.bold" then return U.DefaultOf("chat.fontStyle") == "bold"
+        elseif def.key == "experience.autoWidth" then return (U.DefaultOf("experience.width") or 0) <= 0
+        elseif path then return U.DefaultOf(path) end
+        return nil
+    end
+    if not def.path then return nil end
+    local d = U.DefaultOf(def.path)
+    if def.neg and type(d) == "number" then d = -d end
+    return d
+end
+
+function U.IsDefModified(def)
+    if not IsResettable(def) then return false end
+    local d = DefaultValueOf(def)
+    if d == nil then return false end
+    local cur = U.GetValue(def)
+    if def.t == "color" then return not ColorsEqual(cur, d) end
+    if type(d) == "number" and type(cur) == "number" then return abs(cur - d) > 0.0001 end
+    return cur ~= d
+end
+
+function U.ResetRow(row)
+    local def = row and row.def
+    if not IsResettable(def) then return end
+    local old = U.GetValue(def)
+    for _, p in ipairs(def.resetPaths or { def.path }) do U.ResetPath(p) end
+    local new = U.GetValue(def)
+    local changed = (def.t == "color") and (not ColorsEqual(old, new)) or (old ~= new)
+    if changed then
+        if def.reload then U.MarkReload() end
+        if def.apply then
+            local ok, err = pcall(def.apply, new)
+            if not ok and Azaath.LogError then Azaath.LogError("AzaathUI config " .. tostring(err)) end
+        end
+        if def.onChange then def.onChange(new) end
+    end
+    Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+    if row.resetBtn then row.resetBtn:Hide() end
+    if U.RefreshVisible then U.RefreshVisible() end
+end
+
 local function FormatDefault(def)
     if def.t == "keybind" and def.defaultKey then
         return FormatKeyName(def.defaultKey)
     end
     if not def.path and not def.resetPaths then return nil end
-    local d
-    if def.get then
-        -- opções com acesso próprio: mostra o padrão lendo o banco de padrões
-        local path = def.resetPaths and def.resetPaths[1]
-        if def.key == "minimap.square" then d = U.DefaultOf("minimap.shape") == "square"
-        elseif def.key == "chat.bold" then d = U.DefaultOf("chat.fontStyle") == "bold"
-        elseif def.key == "experience.autoWidth" then d = (U.DefaultOf("experience.width") or 0) <= 0
-        elseif path then d = U.DefaultOf(path) end
-    else
-        d = U.DefaultOf(def.path)
-        if def.neg and type(d) == "number" then d = -d end
-    end
+    local d = DefaultValueOf(def)
     if d == nil then return nil end
     if def.t == "toggle" then
         return U.L(d and "ui.on" or "ui.off")
@@ -407,6 +498,8 @@ local function FormatDefault(def)
         return format(def.fmt or "%d", d)
     elseif def.t == "choice" then
         return U.L("o." .. def.path .. "=" .. tostring(d))
+    elseif def.t == "color" and type(d) == "table" then
+        return format("#%02X%02X%02X", floor((d[1] or 0) * 255 + 0.5), floor((d[2] or 0) * 255 + 0.5), floor((d[3] or 0) * 255 + 0.5))
     elseif def.t == "keybind" then
         return d == "" and U.L("ui.keyNone") or FormatKeyName(d)
     end
@@ -417,6 +510,10 @@ local function RowTooltip(row)
     local def = row.def
     local key = def.key or def.path
     local extra = {}
+    if def.t == "slider" then
+        local fmt = def.fmt or "%d"
+        extra[#extra + 1] = { format(U.L("ui.rangeTip"), format(fmt, def.min), format(fmt, def.max), tostring(def.step)), C.dim[1], C.dim[2], C.dim[3] }
+    end
     local d = FormatDefault(def)
     if d then extra[#extra + 1] = { format(U.L("ui.default"), d), C.dim[1], C.dim[2], C.dim[3] } end
     if def.reload then extra[#extra + 1] = { U.L("ui.reloadTip"), C.reload[1], C.reload[2], C.reload[3] } end
@@ -440,6 +537,10 @@ local function NewRow(parent, def, sec, frameType)
     Azaath.Gradient(row.hl, "HORIZONTAL", C.accent[1], C.accent[2], C.accent[3], 0.07, C.accent[1], C.accent[2], C.accent[3], 0)
     row.hl:Hide()
 
+    row.flash = U.Tex(row, "BACKGROUND", nil, C.accent[1], C.accent[2], C.accent[3], 0)
+    row.flash:SetAllPoints()
+    row.flash:Hide()
+
     row.sep = U.Tex(row, "BORDER", nil, C.gold[1], C.gold[2], C.gold[3], 0.08)
     row.sep:SetHeight(1)
     row.sep:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
@@ -451,15 +552,68 @@ local function NewRow(parent, def, sec, frameType)
     row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
     row.desc:SetSpacing(1)
 
+    if IsResettable(def) then
+        local rb = U.IconButton(row, 18, MEDIA .. "MapUI\\Restore", function() U.ResetRow(row) end, U.L("ui.resetRowTip"))
+        rb:SetFrameLevel(row:GetFrameLevel() + 4)
+        rb:Hide()
+        rb:HookScript("OnEnter", function() row.hl:Show() end)
+        rb:HookScript("OnLeave", function()
+            if not row:IsMouseOver() then
+                row.hl:Hide()
+                rb:Hide()
+            end
+        end)
+        row.resetBtn = rb
+    end
+
+    local function UpdateResetVis(show)
+        if not row.resetBtn then return end
+        if show and row.active and U.IsDefModified(row.def) then
+            if row.ctrl and row.def.t ~= "choice" then
+                row.resetBtn:ClearAllPoints()
+                row.resetBtn:SetPoint("RIGHT", row.ctrl, "LEFT", -6, 0)
+            else
+                row.resetBtn:ClearAllPoints()
+                row.resetBtn:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -S.rowPadY)
+            end
+            row.resetBtn:Show()
+        else
+            row.resetBtn:Hide()
+        end
+    end
+
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self)
         self.hl:Show()
+        UpdateResetVis(true)
         RowTooltip(self)
     end)
     row:SetScript("OnLeave", function(self)
-        self.hl:Hide()
+        if not self:IsMouseOver() then
+            self.hl:Hide()
+            UpdateResetVis(false)
+        end
         HideTip()
     end)
+
+    function row:FlashHighlight()
+        local f = self.flash
+        if not f then return end
+        f:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.30)
+        f:Show()
+        local elapsed = 0
+        self:SetScript("OnUpdate", function(me, dt)
+            elapsed = elapsed + (dt or 0)
+            local dur = 1.25
+            if elapsed >= dur then
+                f:Hide()
+                me:SetScript("OnUpdate", nil)
+                return
+            end
+            local alpha = 0.30 * (1 - elapsed / dur)
+            f:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], alpha)
+        end)
+    end
 
     function row:Localize()
         local key = self.def.key or self.def.path
@@ -468,6 +622,7 @@ local function NewRow(parent, def, sec, frameType)
         self.label:SetText(label)
         self.desc:SetText(U.L(key, 2) or "")
         self.search = ((U.L(key) or "") .. " " .. (U.L(key, 2) or "")):lower()
+        if self.resetBtn then self.resetBtn.tipTitle = U.L("ui.resetRowTip") end
         if self.LocalizeExtra then self:LocalizeExtra() end
     end
 
@@ -496,6 +651,9 @@ local function NewRow(parent, def, sec, frameType)
     end
 
     function row:RefreshActive()
+        if self.hl then
+            Azaath.Gradient(self.hl, "HORIZONTAL", C.accent[1], C.accent[2], C.accent[3], 0.07, C.accent[1], C.accent[2], C.accent[3], 0)
+        end
         local on, reason = U.IsActive(self.def, self.sec)
         self:SetActiveState(on, reason)
         return on
@@ -543,7 +701,7 @@ local function BuildToggle(parent, def, sec)
 
     if row.isHalf then
         function row:Measure(w)
-            local th = self:MeasureText(w - 66 - 16)
+            local th = self:MeasureText(w - 66 - 24)
             return max(44, th + S.rowPadY * 2)
         end
     end
@@ -717,6 +875,10 @@ local function BuildSlider(parent, def, sec)
         local on = self:RefreshActive()
         slider:EnableMouse(on)
         box:EnableMouse(on)
+        box:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
+        thumb:SetVertexColor(C.accent[1], C.accent[2], C.accent[3])
+        Azaath.Gradient(fill, "HORIZONTAL", C.gold[1], C.gold[2], C.gold[3], 0.55, C.accent[1], C.accent[2], C.accent[3], 1)
+        Azaath.Gradient(self.hl, "HORIZONTAL", C.accent[1], C.accent[2], C.accent[3], 0.07, C.accent[1], C.accent[2], C.accent[3], 0)
         local v = U.GetValue(def)
         if type(v) ~= "number" then v = def.min end
         v = Snap(v)
@@ -724,6 +886,91 @@ local function BuildSlider(parent, def, sec)
         slider:SetValue(v)
         self.updating = false
         Show(v)
+    end
+    return row
+end
+
+--------------------------------------------------------------------------------
+-- Seletor de cor (swatch + hex + ColorPickerFrame nativo)
+--------------------------------------------------------------------------------
+local function BuildColor(parent, def, sec)
+    local row = NewRow(parent, def, sec, "Button")
+    local ctrl = CreateFrame("Frame", nil, row)
+    ctrl:SetSize(S.ctrlW, 24)
+    ctrl:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -S.rowPadY + 2)
+    row.ctrl = ctrl
+
+    local swatch = CreateFrame("Frame", nil, ctrl)
+    swatch:SetSize(48, 22)
+    swatch:SetPoint("RIGHT", ctrl, "RIGHT", 0, 0)
+    U.ApplyHairline(swatch, { 0, 0, 0 }, 1, C.gold, 0.55)
+
+    local fill = swatch:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", swatch, "TOPLEFT", 2, -2)
+    fill:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -2, 2)
+
+    local hex = U.Text(ctrl, 11, C.dim, Azaath.media.fontBold)
+    hex:SetPoint("RIGHT", swatch, "LEFT", -10, 0)
+    hex:SetWordWrap(false)
+
+    local function ClampRGB(c)
+        if type(c) ~= "table" then return 1, 1, 1 end
+        return max(0, min(1, tonumber(c[1]) or 1)),
+               max(0, min(1, tonumber(c[2]) or 1)),
+               max(0, min(1, tonumber(c[3]) or 1))
+    end
+
+    local function PaintColor(hover)
+        local r, g, b = ClampRGB(U.GetValue(def))
+        fill:SetColorTexture(r, g, b, 1)
+        hex:SetText(format("#%02X%02X%02X", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5)))
+        local bc = hover and C.accent or C.gold
+        swatch:SetBackdropBorderColor(bc[1], bc[2], bc[3], hover and 0.95 or 0.55)
+        hex:SetTextColor(hover and C.cream[1] or C.dim[1], hover and C.cream[2] or C.dim[2], hover and C.cream[3] or C.dim[3])
+    end
+
+    local function OpenPicker()
+        if not row.active then return end
+        local cp = _G.ColorPickerFrame
+        if not cp then return end
+        local r, g, b = ClampRGB(U.GetValue(def))
+        local function ApplyRGB()
+            local nr, ng, nb = cp:GetColorRGB()
+            U.SetValue(def, { nr, ng, nb })
+            PaintColor(row:IsMouseOver())
+        end
+        local function RevertRGB(prev)
+            local pr, pg, pb = r, g, b
+            if type(prev) == "table" then
+                pr, pg, pb = prev.r or prev[1] or r, prev.g or prev[2] or g, prev.b or prev[3] or b
+            end
+            U.SetValue(def, { pr, pg, pb })
+            PaintColor(row:IsMouseOver())
+        end
+        if cp.SetupColorPickerAndShow then
+            cp:SetupColorPickerAndShow({
+                r = r, g = g, b = b,
+                hasOpacity = false,
+                swatchFunc = ApplyRGB,
+                cancelFunc = RevertRGB,
+            })
+        else
+            cp.hasOpacity = false
+            cp.previousValues = { r, g, b }
+            cp.func = ApplyRGB
+            cp.cancelFunc = RevertRGB
+            cp:SetColorRGB(r, g, b)
+            cp:Show()
+        end
+    end
+
+    row:SetScript("OnClick", OpenPicker)
+    row:HookScript("OnEnter", function(self) PaintColor(true) end)
+    row:HookScript("OnLeave", function(self) PaintColor(false) end)
+
+    function row:Refresh()
+        self:RefreshActive()
+        PaintColor(self:IsMouseOver())
     end
     return row
 end
@@ -747,6 +994,7 @@ local function BuildChoice(parent, def, sec)
             b:SetBackdropColor(C.accent[1] * 0.28, C.accent[2] * 0.22, C.accent[3] * 0.10, 1)
             b:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 1)
             b.text:SetTextColor(1, 0.92, 0.72)
+            b.mark:SetVertexColor(C.accent[1], C.accent[2], C.accent[3])
             b.mark:Show()
         else
             b:SetBackdropColor(C.bg[1], C.bg[2], C.bg[3], 0.95)
@@ -863,6 +1111,7 @@ local function BuildAction(parent, def, sec)
     function row:Refresh()
         local on = self:RefreshActive()
         btn.disabled = not on
+        if btn.Paint then btn.Paint(btn:IsMouseOver()) end
     end
     return row
 end
@@ -897,7 +1146,11 @@ local function BuildNote(parent, def, sec)
         text:SetWidth(w - 50)
         return floor(text:GetStringHeight() + 0.5) + 18 + 16
     end
-    function row:Refresh() end
+    function row:Refresh()
+        Azaath.Gradient(bg, "HORIZONTAL", C.accent[1], C.accent[2], C.accent[3], 0.09, C.accent[1], C.accent[2], C.accent[3], 0.01)
+        bar:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.85)
+        icon:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.9)
+    end
     function row:RefreshActive() return true end
     return row
 end
@@ -1208,11 +1461,15 @@ local function BuildHero(parent, def, sec)
     function row:Refresh()
         local on = U.IsActive(def, sec)
         self.active = on
+        halo:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.28)
+        iconBox:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 0.75)
+        title:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
         for _, b in ipairs(btns) do
             local bon = on
             if bon and b.bdef.needs then bon = PathOn(b.bdef.needs) end
             b.disabled = not bon
             b:SetAlpha(bon and 1 or 0.4)
+            if b.Paint then b.Paint(b:IsMouseOver()) end
         end
     end
     function row:RefreshActive() return self.active end
@@ -1358,10 +1615,298 @@ local function BuildModuleGrid(parent, def, sec)
     return row
 end
 
+--------------------------------------------------------------------------------
+-- Campo de texto (input)
+--------------------------------------------------------------------------------
+local function BuildInput(parent, def, sec)
+    local row = NewRow(parent, def, sec)
+    local ctrl = CreateFrame("Frame", nil, row)
+    ctrl:SetSize(S.ctrlW, 26)
+    ctrl:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -S.rowPadY + 2)
+    row.ctrl = ctrl
+
+    local okBtn
+    if not def.readonly then
+        okBtn = U.Button(ctrl, def.btnLabel or "OK", 54, nil)
+        okBtn:SetHeight(24)
+        okBtn:SetPoint("RIGHT", ctrl, "RIGHT", 0, 0)
+    end
+
+    local box = CreateFrame("EditBox", nil, ctrl)
+    box:SetHeight(24)
+    box:SetPoint("LEFT", ctrl, "LEFT", 0, 0)
+    if okBtn then
+        box:SetPoint("RIGHT", okBtn, "LEFT", -6, 0)
+    else
+        box:SetPoint("RIGHT", ctrl, "RIGHT", 0, 0)
+    end
+    box:SetAutoFocus(false)
+    box:SetFont(Azaath.media.font, 11.5, "")
+    box:SetTextInsets(7, 7, 0, 0)
+    box:SetMaxLetters(def.maxLetters or 128)
+    U.ApplyHairline(box, C.bg, 0.96, C.gold, 0.35)
+    box:SetTextColor(C.cream[1], C.cream[2], C.cream[3])
+
+    local ph = U.Text(box, 11, C.off)
+    ph:SetWordWrap(false)
+    ph:SetPoint("LEFT", box, "LEFT", 7, 0)
+    ph:SetPoint("RIGHT", box, "RIGHT", -7, 0)
+    ph:SetText(def.placeholder or "")
+
+    local function Commit()
+        if not row.active then return end
+        local txt = box:GetText() or ""
+        if def.run then
+            local ok = def.run(txt)
+            if ok ~= false and def.clearOnRun then
+                box:SetText("")
+                ph:Show()
+            end
+        else
+            U.SetValue(def, txt)
+        end
+        box:ClearFocus()
+        if U.RefreshVisible then U.RefreshVisible() end
+    end
+
+    if okBtn then
+        okBtn:SetScript("OnClick", function()
+            if row.active then
+                Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+                Commit()
+            end
+        end)
+        okBtn:HookScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+        okBtn:HookScript("OnLeave", function() row:GetScript("OnLeave")(row) end)
+    end
+
+    box:SetScript("OnTextChanged", function(self)
+        ph:SetShown((self:GetText() or "") == "" and (def.placeholder or "") ~= "")
+    end)
+    box:SetScript("OnEditFocusGained", function(self)
+        if not row.active then self:ClearFocus(); return end
+        self:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 0.95)
+        if def.readonly then self:HighlightText() end
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        self:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 0.35)
+        if def.readonly then
+            local v = U.GetValue(def)
+            if type(v) == "string" then self:SetText(v) end
+        end
+    end)
+    box:SetScript("OnEnterPressed", function()
+        if def.readonly then box:ClearFocus() else Commit() end
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        local v = U.GetValue(def)
+        if v ~= nil then self:SetText(tostring(v)) end
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+    box:SetScript("OnLeave", function() row:GetScript("OnLeave")(row) end)
+
+    function row:LocalizeExtra()
+        if okBtn and def.btnKey then
+            okBtn.text:SetText(U.L(def.btnKey))
+            okBtn:SetWidth(max(46, okBtn.text:GetStringWidth() + 18))
+        end
+    end
+
+    function row:Refresh()
+        local on = self:RefreshActive()
+        box:EnableMouse(on)
+        if okBtn then okBtn.disabled = not on; okBtn:SetAlpha(on and 1 or 0.4) end
+        if not box:HasFocus() then
+            local v = U.GetValue(def)
+            local s = v ~= nil and tostring(v) or ""
+            box:SetText(s)
+            ph:SetShown(s == "" and (def.placeholder or "") ~= "")
+        end
+    end
+    return row
+end
+
+--------------------------------------------------------------------------------
+-- Lista suspensa dinâmica (select)
+--------------------------------------------------------------------------------
+local selectMenu
+local function GetSelectMenu()
+    if selectMenu then return selectMenu end
+    local m = CreateFrame("Frame", "AzaathUISelectMenu", UIParent)
+    m:SetFrameStrata("FULLSCREEN_DIALOG")
+    m:SetFrameLevel(120)
+    m:EnableMouse(true)
+    m:SetClampedToScreen(true)
+    U.ApplyHairline(m, C.bg, 0.98, C.accent, 0.78)
+    m:Hide()
+
+    local sc = CreateFrame("ScrollFrame", nil, m)
+    sc:SetPoint("TOPLEFT", m, "TOPLEFT", 4, -4)
+    sc:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -4, 4)
+    sc:EnableMouseWheel(true)
+    local child = CreateFrame("Frame", nil, sc)
+    sc:SetScrollChild(child)
+    sc:SetScript("OnMouseWheel", function(self, delta)
+        local maxS = max(0, child:GetHeight() - self:GetHeight())
+        local cur = self:GetVerticalScroll() or 0
+        self:SetVerticalScroll(max(0, min(maxS, cur - delta * 24)))
+    end)
+    m.scroll = sc
+    m.child = child
+    m.rows = {}
+    selectMenu = m
+    return m
+end
+
+local function BuildSelect(parent, def, sec)
+    local row = NewRow(parent, def, sec)
+    local ctrl = CreateFrame("Frame", nil, row)
+    ctrl:SetSize(S.ctrlW, 26)
+    ctrl:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10, -S.rowPadY + 2)
+    row.ctrl = ctrl
+
+    local btn = CreateFrame("Button", nil, ctrl)
+    btn:SetAllPoints()
+    U.ApplyHairline(btn, C.bg, 0.96, C.gold, 0.40)
+
+    local arrow = U.Tex(btn, "ARTWORK", MEDIA .. "MapUI\\ChevronDown", C.accent[1], C.accent[2], C.accent[3], 0.9)
+    arrow:SetSize(11, 11)
+    arrow:SetPoint("RIGHT", btn, "RIGHT", -9, 0)
+
+    local lbl = U.Text(btn, 12, C.cream, Azaath.media.fontBold)
+    lbl:SetWordWrap(false)
+    lbl:SetPoint("LEFT", btn, "LEFT", 10, 0)
+    lbl:SetPoint("RIGHT", arrow, "LEFT", -6, 0)
+
+    local function ResolveOpts()
+        local raw, ord
+        if type(def.options) == "function" then
+            raw, ord = def.options()
+        else
+            raw = def.options or {}
+        end
+        if type(def.order) == "function" then
+            ord = def.order()
+        elseif type(def.order) == "table" then
+            ord = def.order
+        end
+        if not ord then
+            ord = {}
+            if #raw > 0 then
+                local map = {}
+                for _, item in ipairs(raw) do
+                    if type(item) == "table" then
+                        map[item.v] = item.label or tostring(item.v)
+                        ord[#ord + 1] = item.v
+                    else
+                        map[item] = tostring(item)
+                        ord[#ord + 1] = item
+                    end
+                end
+                return map, ord
+            end
+            for k in pairs(raw) do ord[#ord + 1] = k end
+            table.sort(ord, function(a, b) return tostring(a) < tostring(b) end)
+        end
+        return raw, ord
+    end
+
+    btn:SetScript("OnClick", function(self)
+        if not row.active then return end
+        local m = GetSelectMenu()
+        if m:IsShown() and m.owner == self then
+            m:Hide()
+            return
+        end
+        m.owner = self
+        m:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 0.78)
+        local map, ord = ResolveOpts()
+        local cur = U.GetValue(def)
+        local w = self:GetWidth() or S.ctrlW
+        local ITEM_H = 24
+        for _, r in ipairs(m.rows) do r:Hide() end
+        for i, key in ipairs(ord) do
+            local item = m.rows[i]
+            if not item then
+                item = CreateFrame("Button", nil, m.child)
+                item:SetHeight(ITEM_H)
+                item.hl = U.Tex(item, "BACKGROUND", nil, C.accent[1], C.accent[2], C.accent[3], 0.16)
+                item.hl:SetAllPoints()
+                item.hl:Hide()
+                item.txt = U.Text(item, 11.5, C.cream, Azaath.media.fontBold)
+                item.txt:SetWordWrap(false)
+                item.txt:SetPoint("LEFT", item, "LEFT", 8, 0)
+                item.txt:SetPoint("RIGHT", item, "RIGHT", -8, 0)
+                item:SetScript("OnEnter", function(s) s.hl:Show() end)
+                item:SetScript("OnLeave", function(s) s.hl:Hide() end)
+                m.rows[i] = item
+            end
+            item:SetWidth(w - 8)
+            item:ClearAllPoints()
+            item:SetPoint("TOPLEFT", m.child, "TOPLEFT", 0, -(i - 1) * ITEM_H)
+            if def.path == "theme.font" and Azaath.GetFont then
+                local previewFont = Azaath:GetFont(key)
+                local okP, appP = pcall(item.txt.SetFont, item.txt, previewFont, 12, "")
+                if not okP or appP == false then
+                    pcall(item.txt.SetFont, item.txt, Azaath.media.fontBold, 11.5, "")
+                end
+            else
+                pcall(item.txt.SetFont, item.txt, Azaath.media.fontBold, 11.5, "")
+            end
+            item.txt:SetText(tostring(map[key] or key))
+            local isCur = (key == cur)
+            item.txt:SetTextColor(isCur and C.accent[1] or C.cream[1], isCur and C.accent[2] or C.cream[2], isCur and C.accent[3] or C.cream[3])
+            item:SetScript("OnClick", function()
+                m:Hide()
+                Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+                U.SetValue(def, key)
+                row:Refresh()
+            end)
+            item:Show()
+        end
+        local visN = min(#ord, 10)
+        local totalH = max(ITEM_H, #ord * ITEM_H)
+        m.child:SetSize(w - 8, totalH)
+        m:SetSize(w, visN * ITEM_H + 8)
+        m.scroll:SetVerticalScroll(0)
+        m:ClearAllPoints()
+        m:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", 0, -4)
+        m:Show()
+    end)
+
+    btn:SetScript("OnEnter", function(self)
+        row:GetScript("OnEnter")(row)
+        self:SetBackdropBorderColor(C.accent[1], C.accent[2], C.accent[3], 0.9)
+    end)
+    btn:SetScript("OnLeave", function(self)
+        row:GetScript("OnLeave")(row)
+        self:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 0.40)
+    end)
+    row:HookScript("OnHide", function()
+        if selectMenu and selectMenu.owner == btn then selectMenu:Hide() end
+    end)
+
+    function row:Refresh()
+        local on = self:RefreshActive()
+        btn:EnableMouse(on)
+        arrow:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.9)
+        local map = ResolveOpts()
+        local cur = U.GetValue(def)
+        local txt = (cur ~= nil and (map[cur] or tostring(cur))) or (def.placeholder or "-")
+        lbl:SetText(txt)
+        lbl:SetTextColor(cur ~= nil and C.cream[1] or C.dim[1], cur ~= nil and C.cream[2] or C.dim[2], cur ~= nil and C.cream[3] or C.dim[3])
+    end
+    return row
+end
+
 U.BUILDERS = {
     toggle     = BuildToggle,
     slider     = BuildSlider,
     choice     = BuildChoice,
+    color      = BuildColor,
+    input      = BuildInput,
+    select     = BuildSelect,
     keybind    = BuildKeybind,
     button     = BuildAction,
     note       = BuildNote,

@@ -59,6 +59,7 @@ A.Compass     = function() CallApply("Compass") end
 A.Experience  = function() CallApply("Experience") end
 A.UnitFrames  = function() CallApply("UnitFrames") end
 A.BlizzPlayer = function() CallApply("BlizzPlayerFrame") end
+A.BlizzTarget = function() CallApply("BlizzPlayerFrame", "ApplyTarget") end
 A.PetFrame    = function() CallApply("PetFrame") end
 A.AmmoFrame   = function() CallApply("AmmoFrame") end
 A.ActionBars  = function() CallApply("ActionBars") end
@@ -94,6 +95,13 @@ A.ItemCard    = function() CallApply("ItemCard", "ApplyConfig") end
 A.Chat        = function() CallApply("Chat", "RefreshStyle") end
 A.Olho        = function() CallApply("OlhoAzaath", "ApplyConfig") end
 A.Character   = function() CallApply("Character", "Layout") end
+A.AuraWatch   = function() CallApply("AuraWatch") end
+A.DataTexts   = function() CallApply("DataTexts") end
+A.Tooltip     = function() CallApply("Tooltip") end
+A.Inventory   = function()
+    local m = Azaath:GetModule("Inventory")
+    if m and m.Refresh then m:Refresh() end
+end
 
 -- posição/escala das notificações: mostra exemplos para ver onde ficam
 A.LootFeed = function()
@@ -151,7 +159,13 @@ A.Layout = function()
         end
     end
 end
-A.SkinChoice = function() A.Layout(); U.ShowPopup("AZAATHUI_SKIN_RELOAD") end
+A.SkinChoice = function()
+    if Azaath.IsElegancy and Azaath.IsElegancy() and Azaath.NP and Azaath.NP.ApplyBarStylePreset then
+        pcall(Azaath.NP.ApplyBarStylePreset, "elegancy", false)
+    end
+    A.Layout()
+    U.ShowPopup("AZAATHUI_SKIN_RELOAD")
+end
 A.BarChoice  = function() A.Layout(); U.ShowPopup("AZAATHUI_BARS_RELOAD") end
 
 A.MagicPath = function(v)
@@ -180,8 +194,8 @@ A.OpenPlatesDesigner = function()
 end
 A.SyncPlateStyle = function(v)
     local np = Azaath.NP
-    if np and np.db and v and v ~= "blizzard" then
-        local map = { auto = "modern", azaath = "azaath", zerker = "bdo", minimal = "bdo_pill" }
+    if np and np.db and v and v ~= "native" then
+        local map = { auto = "modern", azaath = "azaath", zerker = "bdo", minimal = "bdo_pill", blizzard = "blizzard" }
         np.ApplyBarStylePreset(map[v] or "modern", false)
     end
     A.Layout()
@@ -237,7 +251,10 @@ end
 local function IsBDO()        return Azaath.IsBDO and Azaath.IsBDO() end
 local function NotBDO()       return not IsBDO() end
 local function IsBlizzSkin()  return Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() end
-local function IsModernSkin() return Azaath.GetSkin and Azaath.GetSkin() == "modern" end
+local function IsModernSkin()
+    local s = Azaath.GetSkin and Azaath.GetSkin()
+    return s == "modern" or s == "elegancy"
+end
 local function IsBlizzBars()  return Azaath.IsBlizzBars and Azaath.IsBlizzBars() end
 local function NotBlizzBars() return not IsBlizzBars() end
 local function CastStyle(s)   return function() return Azaath.db.castbar.player.style == s end end
@@ -257,6 +274,22 @@ local POPUPS = {
                                  accept = function() local m = Azaath:GetModule("Config"); if m then m:ResetAllElements() end end },
     AZAATHUI_SECTION_RESET = { text = "pop.section", yes = "pop.yes", no = "pop.no",
                                  accept = function(_, data) if data and data.run then data.run() end end },
+    AZAATHUI_PROFILE_RESET = { text = "pop.profileReset", yes = "pop.yes", no = "pop.no",
+                                 accept = function() if Azaath.ResetProfile then Azaath:ResetProfile() end end },
+    AZAATHUI_PROFILE_COPY  = { text = "pop.profileCopy", yes = "pop.yes", no = "pop.no",
+                                 accept = function(_, data)
+                                     if data and data.from and Azaath.CopyProfile and Azaath:CopyProfile(data.from) then
+                                         Azaath:Print("perfil '%s' copiado para o atual.", data.from)
+                                     end
+                                 end },
+    AZAATHUI_PROFILE_DELETE = { text = "pop.profileDelete", yes = "pop.yes", no = "pop.no",
+                                 accept = function(_, data)
+                                     if data and data.target and Azaath.DeleteProfile and Azaath:DeleteProfile(data.target) then
+                                         Azaath:Print("perfil '%s' apagado.", data.target)
+                                         if data.onDone then data.onDone() end
+                                         if U.RefreshVisible then U.RefreshVisible() end
+                                     end
+                                 end },
 }
 
 function U.ShowPopup(name, data, ...)
@@ -326,6 +359,44 @@ end
 --------------------------------------------------------------------------------
 local ICON = "Interface\\Icons\\"
 
+local profileUI = { copyFrom = nil, copyGroup = "__all__", delTarget = nil }
+local function OtherProfiles()
+    local cur = Azaath.CurrentProfile and Azaath:CurrentProfile() or "Default"
+    local map, ord = {}, {}
+    for _, name in ipairs(Azaath.ListProfiles and Azaath:ListProfiles() or {}) do
+        if name ~= cur then
+            map[name] = name
+            ord[#ord + 1] = name
+        end
+    end
+    return map, ord
+end
+local function PickOtherProfile(curVal)
+    local map, ord = OtherProfiles()
+    if curVal and map[curVal] then return curVal end
+    return ord[1]
+end
+local function HasOtherProfiles()
+    local _, ord = OtherProfiles()
+    return #ord > 0
+end
+local function AllProfiles()
+    local map, ord = {}, {}
+    for _, name in ipairs(Azaath.ListProfiles and Azaath:ListProfiles() or { "Default" }) do
+        map[name] = name
+        ord[#ord + 1] = name
+    end
+    return map, ord
+end
+local function ModuleGroupOptions()
+    local map, ord = { __all__ = U.L("o.profile.group=__all__") }, { "__all__" }
+    for _, k in ipairs(Azaath.PROFILE_MODULE_GROUPS or {}) do
+        map[k] = U.L("o.profile.group=" .. k)
+        ord[#ord + 1] = k
+    end
+    return map, ord
+end
+
 local HUB_MODULES = {
     { key = "actionbars",   icon = ICON .. "Ability_DualWield",            paths = { "actionbars.enabled", "actionbars.stance.enabled", "actionbars.pet.enabled" }, hb = "actionBars" },
     { key = "player",       icon = ICON .. "INV_Misc_Head_Human_01",       paths = { "unitframes.player.enabled" }, hb = "playerFrame" },
@@ -351,6 +422,13 @@ local HUB_MODULES = {
     { key = "chat",         icon = ICON .. "INV_Scroll_08",                paths = { "chat.enabled" } },
 }
 
+local function RunSkinPreset(skinKey)
+    if Azaath.ApplySkinPreset then
+        local ok, needReload = Azaath:ApplySkinPreset(skinKey)
+        if ok and needReload and U.MarkReload then U.MarkReload() end
+    end
+end
+
 U.PAGES = {
     ----------------------------------------------------------------------------
     -- DOMÍNIO 1: PAINEL & TEMA
@@ -361,6 +439,9 @@ U.PAGES = {
             { t = "slider", path = "scale", min = 0.6, max = 1.5, step = 0.05, fmt = "%.2fx", apply = A.Scale },
             { t = "slider", path = "config.scale", min = 0.8, max = 1.3, step = 0.05, fmt = "%.2fx",
               apply = function() U.ApplyWindowScale() end },
+            { t = "choice", path = "layoutContext",
+              apply = function() if Azaath.Movers then Azaath.Movers.ApplyContext() end end,
+              options = { { v = "auto" }, { v = "solo" }, { v = "party" }, { v = "raid" }, { v = "pvp" } } },
             { t = "button", key = "btn.resetElements",
               run = function() U.ShowPopup("AZAATHUI_RESET_ELEMENTS") end },
             { t = "button", key = "btn.factoryReset", danger = true,
@@ -372,9 +453,38 @@ U.PAGES = {
     } },
     ----------------------------------------------------------------------------
     { key = "appearance", domain = "domain.core", icon = ICON .. "INV_Enchant_ShardBrilliantLarge", sections = {
+        { key = "sec.skinPresets", noReset = true, rows = {
+            { t = "button", key = "btn.presetModern",   run = function() RunSkinPreset("modern") end },
+            { t = "button", key = "btn.presetElegancy", run = function() RunSkinPreset("elegancy") end },
+            { t = "button", key = "btn.presetBdo",      run = function() RunSkinPreset("bdo") end },
+            { t = "button", key = "btn.presetBlizzard", run = function() RunSkinPreset("blizzard") end },
+        } },
+        { key = "sec.themeAccent", rows = {
+            { t = "toggle", path = "theme.useClassAccent", apply = function() Azaath:ApplyAccent() end },
+            { t = "color",  path = "theme.accent",
+              when = function() return not (Azaath.db.theme and Azaath.db.theme.useClassAccent) end,
+              apply = function() Azaath:ApplyAccent() end },
+            { t = "select", path = "theme.font",
+              options = function() return Azaath:GetFontOptions() end,
+              apply = function() if Azaath.ApplyFontToAll then Azaath:ApplyFontToAll() end end },
+            { t = "slider", path = "theme.fontSize", min = 10, max = 18, step = 1, fmt = "%d pt",
+              apply = function() if Azaath.ApplyFontToAll then Azaath:ApplyFontToAll() end end },
+            { t = "choice", path = "theme.fontOutline",
+              options = { { v = "NONE" }, { v = "OUTLINE" }, { v = "THICKOUTLINE" }, { v = "SHADOW" } },
+              apply = function() if Azaath.ApplyFontToAll then Azaath:ApplyFontToAll() end end },
+            { t = "select", path = "theme.statusbar",
+              options = function() return Azaath:GetStatusBarOptions() end,
+              apply = function() if Azaath.ApplyTheme then Azaath:ApplyTheme("bar") end end },
+            { t = "toggle", path = "theme.panelHairline",
+              apply = function() if Azaath.ApplyTheme then Azaath:ApplyTheme("frame") end end },
+            { t = "button", key = "btn.applyFontAll",
+              run = function() if Azaath.ApplyFontToAll then Azaath:ApplyFontToAll() end end },
+        } },
         { key = "sec.skin", rows = {
             { t = "choice", path = "skin", reload = true, onChange = A.SkinChoice,
-              options = { { v = "modern" }, { v = "bdo" }, { v = "blizzard" } } },
+              options = { { v = "modern" }, { v = "elegancy" }, { v = "bdo" }, { v = "blizzard" } } },
+            { t = "choice", path = "unitframes.style", reload = true, apply = A.UnitFrames, when = IsModernSkin,
+              options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" } } },
             -- Zerker (BDO)
             { t = "slider", path = "bdo.scale", min = 0.5, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.BDOHUD, when = IsBDO, geo = true },
             { t = "slider", path = "bdo.offsetX", min = 0, max = 800, step = 2, fmt = "%d px", apply = A.BDOHUD, when = IsBDO, geo = true },
@@ -385,6 +495,10 @@ U.PAGES = {
             { t = "slider", path = "unitframes.blizzPlayer.scale", min = 0.5, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.BlizzPlayer, when = IsBlizzSkin, geo = true },
             { t = "slider", path = "unitframes.blizzPlayer.offsetX", min = 0, max = 900, step = 2, fmt = "%d px", apply = A.BlizzPlayer, when = IsBlizzSkin, geo = true },
             { t = "slider", path = "unitframes.blizzPlayer.offsetY", neg = true, min = 0, max = 700, step = 2, fmt = "%d px", apply = A.BlizzPlayer, when = IsBlizzSkin, geo = true },
+            -- Blizzard (Alvo)
+            { t = "slider", path = "unitframes.blizzTarget.scale", min = 0.5, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.BlizzTarget, when = IsBlizzSkin, needs = "unitframes.target.enabled", geo = true },
+            { t = "slider", path = "unitframes.blizzTarget.offsetX", min = 0, max = 1600, step = 2, fmt = "%d px", apply = A.BlizzTarget, when = IsBlizzSkin, needs = "unitframes.target.enabled", geo = true },
+            { t = "slider", path = "unitframes.blizzTarget.offsetY", neg = true, min = 0, max = 900, step = 2, fmt = "%d px", apply = A.BlizzTarget, when = IsBlizzSkin, needs = "unitframes.target.enabled", geo = true },
             -- Azaath Modern (barras de vida/recurso + XP)
             { t = "toggle", path = "unitframes.player.fadeOutOfCombat", half = true, apply = A.UnitFrames, when = IsModernSkin, needs = "unitframes.player.enabled" },
             { t = "toggle", path = "experience.enabled", half = true, apply = A.ExperienceEnabled, when = IsModernSkin },
@@ -422,6 +536,121 @@ U.PAGES = {
             { t = "toggle", path = "skins.popups", half = true, reload = true },
             { t = "slider", path = "skins.itemCardScale", min = 0.7, max = 1.5, step = 0.05, fmt = "%.2fx", needs = "skins.itemCard" },
         } },
+        { key = "sec.datatexts", rows = {
+            { t = "toggle", path = "datatexts.enabled", half = true, apply = A.DataTexts },
+            { t = "toggle", path = "datatexts.backdrop", half = true, apply = A.DataTexts, needs = "datatexts.enabled" },
+            { t = "slider", path = "datatexts.width", min = 180, max = 1200, step = 10, fmt = "%d px", apply = A.DataTexts, needs = "datatexts.enabled", geo = true },
+            { t = "slider", path = "datatexts.height", min = 16, max = 40, step = 1, fmt = "%d px", apply = A.DataTexts, needs = "datatexts.enabled", geo = true },
+            { t = "slider", path = "datatexts.scale", min = 0.6, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.DataTexts, needs = "datatexts.enabled", geo = true },
+            { t = "select", key = "datatexts.slot1", half = true, needs = "datatexts.enabled", resetPaths = { "datatexts.slots" }, apply = A.DataTexts,
+              options = function() return Azaath.GetDataTextOptions and Azaath.GetDataTextOptions() or {} end,
+              get = function() return Azaath.db.datatexts and Azaath.db.datatexts.slots and Azaath.db.datatexts.slots[1] or "gold" end,
+              set = function(v) if Azaath.db.datatexts then Azaath.db.datatexts.slots = Azaath.db.datatexts.slots or {}; Azaath.db.datatexts.slots[1] = v end end },
+            { t = "select", key = "datatexts.slot2", half = true, needs = "datatexts.enabled", resetPaths = { "datatexts.slots" }, apply = A.DataTexts,
+              options = function() return Azaath.GetDataTextOptions and Azaath.GetDataTextOptions() or {} end,
+              get = function() return Azaath.db.datatexts and Azaath.db.datatexts.slots and Azaath.db.datatexts.slots[2] or "bags" end,
+              set = function(v) if Azaath.db.datatexts then Azaath.db.datatexts.slots = Azaath.db.datatexts.slots or {}; Azaath.db.datatexts.slots[2] = v end end },
+            { t = "select", key = "datatexts.slot3", half = true, needs = "datatexts.enabled", resetPaths = { "datatexts.slots" }, apply = A.DataTexts,
+              options = function() return Azaath.GetDataTextOptions and Azaath.GetDataTextOptions() or {} end,
+              get = function() return Azaath.db.datatexts and Azaath.db.datatexts.slots and Azaath.db.datatexts.slots[3] or "durability" end,
+              set = function(v) if Azaath.db.datatexts then Azaath.db.datatexts.slots = Azaath.db.datatexts.slots or {}; Azaath.db.datatexts.slots[3] = v end end },
+            { t = "select", key = "datatexts.slot4", half = true, needs = "datatexts.enabled", resetPaths = { "datatexts.slots" }, apply = A.DataTexts,
+              options = function() return Azaath.GetDataTextOptions and Azaath.GetDataTextOptions() or {} end,
+              get = function() return Azaath.db.datatexts and Azaath.db.datatexts.slots and Azaath.db.datatexts.slots[4] or "ilvl" end,
+              set = function(v) if Azaath.db.datatexts then Azaath.db.datatexts.slots = Azaath.db.datatexts.slots or {}; Azaath.db.datatexts.slots[4] = v end end },
+            { t = "select", key = "datatexts.slot5", half = true, needs = "datatexts.enabled", resetPaths = { "datatexts.slots" }, apply = A.DataTexts,
+              options = function() return Azaath.GetDataTextOptions and Azaath.GetDataTextOptions() or {} end,
+              get = function() return Azaath.db.datatexts and Azaath.db.datatexts.slots and Azaath.db.datatexts.slots[5] or "latency" end,
+              set = function(v) if Azaath.db.datatexts then Azaath.db.datatexts.slots = Azaath.db.datatexts.slots or {}; Azaath.db.datatexts.slots[5] = v end end },
+            { t = "select", key = "datatexts.slot6", half = true, needs = "datatexts.enabled", resetPaths = { "datatexts.slots" }, apply = A.DataTexts,
+              options = function() return Azaath.GetDataTextOptions and Azaath.GetDataTextOptions() or {} end,
+              get = function() return Azaath.db.datatexts and Azaath.db.datatexts.slots and Azaath.db.datatexts.slots[6] or "time" end,
+              set = function(v) if Azaath.db.datatexts then Azaath.db.datatexts.slots = Azaath.db.datatexts.slots or {}; Azaath.db.datatexts.slots[6] = v end end },
+        } },
+        { key = "sec.tooltip", rows = {
+            { t = "toggle", path = "tooltip.enabled", half = true, apply = A.Tooltip },
+            { t = "toggle", path = "tooltip.hideInCombat", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "choice", path = "tooltip.anchorMode", apply = A.Tooltip, needs = "tooltip.enabled",
+              options = { { v = "default" }, { v = "cursor" }, { v = "mover" } } },
+            { t = "toggle", path = "tooltip.classColorNames", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "toggle", path = "tooltip.targetInfo", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "toggle", path = "tooltip.guildRanks", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "toggle", path = "tooltip.role", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "toggle", path = "tooltip.npcID", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "toggle", path = "tooltip.mount", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "toggle", path = "tooltip.healthText", half = true, apply = A.Tooltip, needs = "tooltip.enabled" },
+            { t = "slider", path = "tooltip.scale", min = 0.6, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.Tooltip, needs = "tooltip.enabled", geo = true },
+        } },
+    } },
+    ----------------------------------------------------------------------------
+    { key = "profiles", domain = "domain.core", icon = ICON .. "INV_Misc_Book_07", sections = {
+        { key = "sec.profileActive", noReset = true, rows = {
+            { t = "note", key = "note.profiles" },
+            { t = "select", key = "profile.active",
+              get = function() return Azaath.CurrentProfile and Azaath:CurrentProfile() or "Default" end,
+              set = function(v)
+                  if Azaath.SetProfile and Azaath:SetProfile(v) then
+                      Azaath:Print("perfil ativo: '%s'.", v)
+                  end
+              end,
+              options = AllProfiles },
+            { t = "input", key = "profile.new", btnKey = "btn.createProfile", clearOnRun = true,
+              get = function() return "" end,
+              run = function(txt)
+                  if Azaath.CreateProfile and Azaath:CreateProfile(txt, true) then
+                      Azaath:Print("novo perfil '%s' criado e ativado.", txt)
+                      return true
+                  end
+                  return false
+              end },
+            { t = "button", key = "btn.presetModern",   run = function() RunSkinPreset("modern") end },
+            { t = "button", key = "btn.presetElegancy", run = function() RunSkinPreset("elegancy") end },
+            { t = "button", key = "btn.presetBdo",      run = function() RunSkinPreset("bdo") end },
+            { t = "button", key = "btn.presetBlizzard", run = function() RunSkinPreset("blizzard") end },
+            { t = "button", key = "btn.profileReset", danger = true,
+              run = function() U.ShowPopup("AZAATHUI_PROFILE_RESET") end },
+        } },
+        { key = "sec.profileCopy", noReset = true, when = HasOtherProfiles, rows = {
+            { t = "note", key = "note.profileCopy" },
+            { t = "select", key = "profile.modSource",
+              get = function()
+                  profileUI.copyFrom = PickOtherProfile(profileUI.copyFrom)
+                  return profileUI.copyFrom
+              end,
+              set = function(v) profileUI.copyFrom = v end,
+              options = OtherProfiles },
+            { t = "select", key = "profile.modGroup",
+              get = function() return profileUI.copyGroup or "__all__" end,
+              set = function(v) profileUI.copyGroup = v end,
+              options = ModuleGroupOptions },
+            { t = "button", key = "btn.copyModule", primary = true,
+              run = function()
+                  local src = PickOtherProfile(profileUI.copyFrom)
+                  local grp = profileUI.copyGroup or "__all__"
+                  if not src then return end
+                  if grp == "__all__" then
+                      U.ShowPopup("AZAATHUI_PROFILE_COPY", { from = src }, src)
+                  elseif Azaath.CopyProfileModule and Azaath:CopyProfileModule(src, grp) then
+                      Azaath:Print("área '%s' copiada de '%s'.", U.L("o.profile.group=" .. grp), src)
+                  end
+              end },
+            { t = "select", key = "profile.deleteSelect",
+              get = function()
+                  profileUI.delTarget = PickOtherProfile(profileUI.delTarget)
+                  return profileUI.delTarget
+              end,
+              set = function(v) profileUI.delTarget = v end,
+              options = OtherProfiles },
+            { t = "button", key = "btn.profileDelete", danger = true,
+              run = function()
+                  local target = PickOtherProfile(profileUI.delTarget)
+                  if not target then return end
+                  U.ShowPopup("AZAATHUI_PROFILE_DELETE", {
+                      target = target,
+                      onDone = function() profileUI.delTarget = nil end,
+                  }, target)
+              end },
+        } },
     } },
     ----------------------------------------------------------------------------
     -- DOMÍNIO 2: HUD & COMBATE
@@ -437,7 +666,7 @@ U.PAGES = {
         { key = "sec.nameplates", rows = {
             { t = "toggle", path = "nameplates.enabled", apply = A.SyncPlateSetting, reload = true },
             { t = "choice", path = "nameplates.style", apply = A.SyncPlateStyle, needs = "nameplates.enabled",
-              options = { { v = "auto" }, { v = "azaath" }, { v = "zerker" }, { v = "minimal" }, { v = "blizzard" } } },
+              options = { { v = "auto" }, { v = "azaath" }, { v = "zerker" }, { v = "minimal" }, { v = "blizzard" }, { v = "native" } } },
             { t = "toggle", path = "nameplates.castBar", half = true, apply = A.SyncPlateSetting, needs = "nameplates.enabled" },
             { t = "toggle", path = "nameplates.comboPoints", half = true, apply = A.SyncPlateSetting, needs = "nameplates.enabled" },
             { t = "toggle", path = "nameplates.utilityNPCs", half = true, apply = A.SyncPlateSetting, needs = "nameplates.enabled" },
@@ -453,8 +682,11 @@ U.PAGES = {
         { key = "sec.barLayout", rows = {
             { t = "choice", path = "actionbars.layout", onChange = A.BarChoice,
               options = { { v = "az" }, { v = "split" }, { v = "blizzard" } } },
+            { t = "choice", path = "actionbars.style", reload = true, apply = A.ActionBars, when = NotBlizzBars,
+              options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "bdo" } } },
             { t = "choice", path = "actionbars.blizzEndCap", apply = A.ActionBars, when = IsBlizzBars,
-              options = { { v = "paladin" }, { v = "auto" }, { v = "gryphon" } } },
+              options = { { v = "gryphon" }, { v = "paladin" }, { v = "auto" }, { v = "none" } } },
+            { t = "toggle", path = "actionbars.blizzShowXP", half = true, apply = A.ActionBars, when = IsBlizzBars },
             { t = "toggle", path = "actionbars.enabled", half = true, reload = true, onChange = SyncBlizz("actionBars") },
             { t = "toggle", path = "actionbars.showHotkeys", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
             { t = "toggle", path = "actionbars.bagButton", half = true, apply = A.ActionBars, needs = "actionbars.enabled", when = NotBlizzBars },
@@ -507,13 +739,26 @@ U.PAGES = {
         { key = "sec.micromenu", rows = {
             { t = "toggle", path = "micromenu.enabled", apply = A.MicroMenu },
             { t = "choice", path = "micromenu.style", apply = A.MicroMenu, needs = "micromenu.enabled",
-              options = { { v = "bdo" }, { v = "azaath" }, { v = "numenor" }, { v = "tabletop" } } },
+              options = { { v = "auto" }, { v = "bdo" }, { v = "azaath" }, { v = "numenor" }, { v = "tabletop" }, { v = "elegancy" } } },
             { t = "slider", path = "micromenu.idleAlpha", min = 0.1, max = 1.0, step = 0.05, fmt = "%.2f", apply = A.MicroMenu, needs = "micromenu.enabled" },
             { t = "slider", path = "micromenu.buttonSize", min = 14, max = 44, step = 1, fmt = "%d px", apply = A.MicroMenu, needs = "micromenu.enabled", geo = true },
             { t = "slider", path = "micromenu.spacing", min = 1, max = 12, step = 1, fmt = "%d px", apply = A.MicroMenu, needs = "micromenu.enabled", geo = true },
             { t = "slider", path = "micromenu.scale", min = 0.5, max = 2.5, step = 0.05, fmt = "%.2fx", apply = A.MicroMenu, needs = "micromenu.enabled", geo = true },
             { t = "slider", path = "micromenu.offsetX", min = -800, max = 800, step = 2, fmt = "%d px", apply = A.MicroMenu, needs = "micromenu.enabled", geo = true },
             { t = "slider", path = "micromenu.offsetY", min = -400, max = 400, step = 2, fmt = "%d px", apply = A.MicroMenu, needs = "micromenu.enabled", geo = true },
+        } },
+        { key = "sec.barBehavior", rows = {
+            { t = "toggle", path = "actionbars.colors.desaturateCooldown", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "toggle", path = "actionbars.fade.mouseover", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "toggle", path = "actionbars.text.showMacroText", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "slider", path = "actionbars.fade.oocAlpha", min = 0.0, max = 1.0, step = 0.05, fmt = "%.2f", apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "color", path = "actionbars.colors.noRange", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "color", path = "actionbars.colors.noPower", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "color", path = "actionbars.colors.notUsable", half = true, apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "choice", path = "actionbars.text.hotkeyPos", apply = A.ActionBars, needs = "actionbars.enabled",
+              options = { { v = "TOPRIGHT" }, { v = "TOPLEFT" }, { v = "BOTTOMRIGHT" } } },
+            { t = "slider", path = "actionbars.text.hotkeyFontSize", min = 8, max = 16, step = 1, fmt = "%d pt", apply = A.ActionBars, needs = "actionbars.enabled" },
+            { t = "slider", path = "actionbars.text.countFontSize", min = 8, max = 18, step = 1, fmt = "%d pt", apply = A.ActionBars, needs = "actionbars.enabled" },
         } },
     } },
     ----------------------------------------------------------------------------
@@ -539,11 +784,22 @@ U.PAGES = {
             { t = "slider", path = "auras.playerBuffs.scale", min = 0.5, max = 2.5, step = 0.05, fmt = "%.2fx", apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
             { t = "slider", path = "auras.playerBuffs.size", min = 18, max = 54, step = 1, fmt = "%d px", apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
             { t = "slider", path = "auras.playerBuffs.spacing", min = 1, max = 14, step = 1, fmt = "%d px", apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
-            { t = "slider", path = "auras.playerBuffs.perRow", min = 4, max = 20, step = 1, fmt = "%d", apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
+            { t = "slider", path = "auras.playerBuffs.perRow", min = 1, max = 20, step = 1, fmt = "%d", apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
+            { t = "slider", path = "auras.playerBuffs.perCol", min = 1, max = 20, step = 1, fmt = "%d", apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
+            { t = "choice", path = "auras.playerBuffs.growDir", options = { { v = "ltr" }, { v = "rtl" } }, apply = A.Auras, needs = "auras.playerBuffs.enabled", geo = true },
             { t = "slider", path = "auras.playerDebuffs.scale", min = 0.5, max = 2.5, step = 0.05, fmt = "%.2fx", apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
             { t = "slider", path = "auras.playerDebuffs.size", min = 18, max = 56, step = 1, fmt = "%d px", apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
             { t = "slider", path = "auras.playerDebuffs.spacing", min = 1, max = 14, step = 1, fmt = "%d px", apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
-            { t = "slider", path = "auras.playerDebuffs.perRow", min = 4, max = 16, step = 1, fmt = "%d", apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
+            { t = "slider", path = "auras.playerDebuffs.perRow", min = 1, max = 16, step = 1, fmt = "%d", apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
+            { t = "slider", path = "auras.playerDebuffs.perCol", min = 1, max = 20, step = 1, fmt = "%d", apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
+            { t = "choice", path = "auras.playerDebuffs.growDir", options = { { v = "ltr" }, { v = "rtl" } }, apply = A.Auras, needs = "auras.playerDebuffs.enabled", geo = true },
+            { t = "input", path = "auras.filters.allow", maxLetters = 256, apply = A.Auras },
+            { t = "input", path = "auras.filters.block", maxLetters = 256, apply = A.Auras },
+            { t = "toggle", path = "aurawatch.enabled", half = true, apply = A.AuraWatch },
+            { t = "toggle", path = "aurawatch.showMissing", half = true, apply = A.AuraWatch, needs = "aurawatch.enabled" },
+            { t = "slider", path = "aurawatch.size", min = 18, max = 64, step = 1, fmt = "%d px", apply = A.AuraWatch, needs = "aurawatch.enabled", geo = true },
+            { t = "slider", path = "aurawatch.spacing", min = 1, max = 16, step = 1, fmt = "%d px", apply = A.AuraWatch, needs = "aurawatch.enabled", geo = true },
+            { t = "slider", path = "aurawatch.scale", min = 0.5, max = 2.5, step = 0.05, fmt = "%.2fx", apply = A.AuraWatch, needs = "aurawatch.enabled", geo = true },
         } },
         { key = "sec.petAmmo", rows = {
             { t = "toggle", path = "unitframes.pet.enabled", half = true, reload = true, onChange = SyncBlizz("petFrame") },
@@ -564,6 +820,8 @@ U.PAGES = {
         { key = "sec.party", rows = {
             { t = "note", key = "note.party" },
             { t = "toggle", path = "party.enabled", half = true, reload = true, onChange = SyncBlizz("partyFrames") },
+            { t = "choice", path = "party.style", reload = true, needs = "party.enabled",
+              options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" } } },
             { t = "toggle", path = "party.classColor", half = true, apply = A.Party, needs = "party.enabled" },
             { t = "toggle", path = "party.showInRaid", half = true, apply = A.Party, needs = "party.enabled" },
             { t = "slider", path = "party.scale", min = 0.5, max = 2.5, step = 0.05, fmt = "%.2fx", apply = A.Party, needs = "party.enabled", geo = true },
@@ -572,6 +830,12 @@ U.PAGES = {
             { t = "slider", path = "party.spacing", min = 24, max = 80, step = 1, fmt = "%d px", apply = A.Party, needs = "party.enabled", geo = true },
             { t = "slider", path = "party.offsetX", min = 0, max = 600, step = 2, fmt = "%d px", apply = A.Party, needs = "party.enabled", geo = true },
             { t = "slider", path = "party.offsetY", neg = true, min = 0, max = 600, step = 2, fmt = "%d px", apply = A.Party, needs = "party.enabled", geo = true },
+        } },
+        { key = "sec.unitTags", rows = {
+            { t = "note", key = "note.tags" },
+            { t = "input", path = "unitframes.player.healthTag", placeholder = "[health:current:short] ([health:percent])", apply = A.UnitFrames },
+            { t = "input", path = "unitframes.target.nameTag",   placeholder = "[classcolor][name:medium] [difficultycolor][smartlevel]", apply = A.UnitFrames },
+            { t = "input", path = "unitframes.target.healthTag", placeholder = "[health:current-percent]", apply = A.UnitFrames },
         } },
     } },
     ----------------------------------------------------------------------------
@@ -601,6 +865,18 @@ U.PAGES = {
             { t = "slider", path = "castbar.target.height", min = 6, max = 32, step = 1, fmt = "%d px", apply = A.CastBar, needs = "castbar.target.enabled", geo = true },
             { t = "slider", path = "castbar.target.offsetX", min = -600, max = 600, step = 2, fmt = "%d px", apply = A.CastBar, needs = "castbar.target.enabled", geo = true },
             { t = "slider", path = "castbar.target.offsetY", min = -400, max = 200, step = 2, fmt = "%d px", apply = A.CastBar, needs = "castbar.target.enabled", geo = true },
+            { t = "toggle", path = "castbar.player.ticks", half = true, apply = A.CastBar, needs = "castbar.player.enabled", when = CastStyle("bar") },
+            { t = "toggle", path = "castbar.player.showIcon", half = true, apply = A.CastBar, needs = "castbar.player.enabled" },
+            { t = "toggle", path = "castbar.player.hideName", half = true, apply = A.CastBar, needs = "castbar.player.enabled" },
+            { t = "choice", path = "castbar.player.format", apply = A.CastBar, needs = "castbar.player.enabled",
+              options = { { v = "REMAINING" }, { v = "CURRENT" }, { v = "CURRENT_MAX" }, { v = "PERCENT" } } },
+            { t = "slider", path = "castbar.player.holdTime", min = 0.0, max = 2.0, step = 0.1, fmt = "%.1f s", apply = A.CastBar, needs = "castbar.player.enabled" },
+            { t = "toggle", path = "castbar.target.ticks", half = true, apply = A.CastBar, needs = "castbar.target.enabled" },
+            { t = "toggle", path = "castbar.target.showIcon", half = true, apply = A.CastBar, needs = "castbar.target.enabled" },
+            { t = "toggle", path = "castbar.target.hideName", half = true, apply = A.CastBar, needs = "castbar.target.enabled" },
+            { t = "choice", path = "castbar.target.format", apply = A.CastBar, needs = "castbar.target.enabled",
+              options = { { v = "REMAINING" }, { v = "CURRENT" }, { v = "CURRENT_MAX" }, { v = "PERCENT" } } },
+            { t = "slider", path = "castbar.target.holdTime", min = 0.0, max = 2.0, step = 0.1, fmt = "%.1f s", apply = A.CastBar, needs = "castbar.target.enabled" },
         } },
         { key = "sec.combatText", rows = {
             { t = "toggle", path = "combattext.enabled", half = true },
@@ -749,6 +1025,8 @@ U.PAGES = {
         } },
         { key = "sec.worldmap", rows = {
             { t = "toggle", path = "worldmap.enabled", half = true, reload = true },
+            { t = "choice", path = "worldmap.style", reload = true, needs = "worldmap.enabled",
+              options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "blizzard" } } },
             { t = "toggle", path = "worldmap.taxiMap", half = true, needs = "worldmap.enabled" },
             { t = "toggle", path = "worldmap.terrain", half = true, needs = "worldmap.enabled" },
             { t = "toggle", path = "worldmap.showNames", half = true, needs = "worldmap.enabled" },
@@ -786,6 +1064,8 @@ U.PAGES = {
             { t = "toggle", path = "questroute.autoAdvance", half = true },
             { t = "toggle", path = "questroute.autoQuest", half = true },
             { t = "toggle", path = "questtracker.enabled", half = true, reload = true, onChange = SyncBlizz("questTracker") },
+            { t = "choice", path = "questtracker.style", reload = true, apply = A.QuestTracker, needs = "questtracker.enabled",
+              options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "blizzard" } } },
             { t = "toggle", path = "questtracker.showAchievements", half = true, apply = A.QuestTracker, needs = "questtracker.enabled" },
             { t = "toggle", path = "questtracker.customPos", half = true, apply = A.QuestTracker, needs = "questtracker.enabled" },
             { t = "toggle", path = "questtracker.transparentBg", half = true, apply = A.QuestTracker, needs = "questtracker.enabled" },
@@ -856,7 +1136,7 @@ U.PAGES = {
     { key = "inventory", domain = "domain.social", icon = ICON .. "INV_Misc_Bag_08", sections = {
         { key = "sec.inventory", rows = {
             { t = "choice", path = "inventory.style", reload = true, needs = "inventory.enabled",
-              options = { { v = "classic" }, { v = "azaath" } } },
+              options = { { v = "auto" }, { v = "classic" }, { v = "azaath" }, { v = "elegancy" }, { v = "blizzard" } } },
             { t = "choice", path = "inventory.viewMode", reload = true, needs = "inventory.enabled",
               options = { { v = "az" }, { v = "bags" }, { v = "unified" } } },
             { t = "choice", path = "inventory.openMode", resetPaths = { "inventory.openMode", "inventory.unified" },
@@ -868,6 +1148,8 @@ U.PAGES = {
               options = { { v = "camera" }, { v = "panel" }, { v = "bags" } } },
             { t = "toggle", path = "inventory.enabled", half = true, reload = true },
             { t = "toggle", path = "inventory.showItemLevel", half = true, reload = true, needs = "inventory.enabled" },
+            { t = "toggle", path = "inventory.showUpgrade", half = true, apply = A.Inventory, needs = "inventory.enabled" },
+            { t = "toggle", path = "inventory.autoOpen", half = true, needs = "inventory.enabled" },
             { t = "toggle", path = "inventory.combatUse", half = true, reload = true, needs = "inventory.enabled" },
             { t = "toggle", path = "character.enabled", half = true, reload = true },
             { t = "toggle", path = "character.hideHUD", half = true, needs = "character.enabled" },
@@ -882,14 +1164,22 @@ U.PAGES = {
         { key = "sec.chat", rows = {
             { t = "toggle", path = "chat.enabled", half = true, reload = true },
             { t = "toggle", path = "chat.backdrop", half = true, reload = true, needs = "chat.enabled" },
-            { t = "toggle", path = "chat.cleanTabs", half = true, reload = true, needs = "chat.enabled" },
-            { t = "toggle", path = "chat.cleanEditBox", half = true, reload = true, needs = "chat.enabled" },
             { t = "toggle", path = "chat.hideButtons", half = true, reload = true, needs = "chat.enabled" },
             { t = "toggle", path = "chat.mouseScroll", half = true, reload = true, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.showTimestamps", half = true, apply = A.Chat, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.showClassLevel", half = true, apply = A.Chat, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.whisperToast", half = true, apply = A.Chat, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.whisperSound", half = true, apply = A.Chat, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.urlLinks", half = true, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.shortChannels", half = true, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.saveHistory", half = true, needs = "chat.enabled" },
+            { t = "toggle", path = "chat.keywordSound", half = true, needs = "chat.enabled" },
+            { t = "input", path = "chat.keywords", maxLetters = 256, apply = A.Chat, needs = "chat.enabled" },
             { t = "toggle", key = "chat.bold", half = true, resetPaths = { "chat.fontStyle" }, needs = "chat.enabled",
               get = function() return Azaath.db.chat and Azaath.db.chat.fontStyle == "bold" end,
               set = function(v) if Azaath.db.chat then Azaath.db.chat.fontStyle = v and "bold" or "ptsans" end end,
               apply = A.Chat },
+            { t = "toggle", path = "chat.hoverLinks", half = true, apply = A.Chat },
             { t = "slider", path = "chat.activeAlpha", min = 0.40, max = 1.0, step = 0.05, fmt = "%.2f", apply = A.Chat, needs = "chat.enabled" },
             { t = "slider", path = "chat.idleAlpha", min = 0.0, max = 0.80, step = 0.05, fmt = "%.2f", apply = A.Chat, needs = "chat.enabled" },
             { t = "slider", path = "chat.fontSize", min = 10, max = 20, step = 1, fmt = "%d pt", apply = A.Chat, needs = "chat.enabled" },

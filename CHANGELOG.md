@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.1.7
+
+### English (enUS)
+
+> **About the New Theme System:** Our new unified theme system is currently **in development**. The **Blizzard** theme is the first one we are actively focusing on and polishing right now, and we will be refining the remaining themes (**Modern**, **Black Desert / BDO**, and **Elegancy**) soon!
+
+#### What's New
+- **New Theme System & Elegancy Preview:** Laid the foundation for a unified theme and media engine (`Theme`, `Media`, `Profile`, `Tags`, `Movers`), introducing early support for the **Elegancy** dark minimal theme alongside shared profile management.
+- **AuraWatch, DataTexts & Tooltips:** Added built-in aura/proc tracking (`AuraWatch`), screen info texts (`DataTexts`), and custom Azaath tooltips (`Tooltip`).
+- **Modular Chat:** Reorganized the chat module into cleaner parts (window, player info, whispers, and context menu) for smoother behavior.
+
+#### Improvements & Fixes
+- **Blizzard Theme & Action Bars:** Major polish on the Blizzard bar replica (custom gryphons, frame art, and slot borders), player frame, and stance/pet bars.
+- **World Map & Questing:** Adjusted quest icon scaling on the World Map so quest pins remain clearly visible even when zoomed out, without cluttering the map. Also improved the Quest Tracker, map chrome, and quest database.
+- **General UI & Options:** Refinements across the `/azaath` options panel, Edit Mode, inventory & equipment handling, unit/party frames, combat text, cast bar, nameplates, and minimap.
+
+#### Known Issues
+- **Pet Bar & Happiness:** The pet bar and pet happiness indicator are not appearing as they should; we are already working on fixing this.
+- **Buffs Bar Position on Theme Switch:** When switching themes, your buffs bar may occasionally end up behind the action bar, requiring you to move it back to where it was.
+- **Quest Card on Map Close:** When hovering over a quest on the map and closing the map, the quest card may remain stuck under the cursor (simply moving the mouse makes it disappear).
+
+---
+
+### Português (ptBR)
+
+> **Sobre o Novo Sistema de Temas:** O nosso novo sistema de temas está **em desenvolvimento**. O primeiro tema em que estamos trabalhando e polindo ativamente é o tema **Blizzard**, e em breve vamos refinar os outros temas (**Modern**, **Black Desert / BDO** e **Elegancy**)!
+
+#### Novidades
+- **Novo Sistema de Temas e Prévia do Elegancy:** Base unificada de temas, mídia, perfis compartilhados e posicionamento (`Theme`, `Media`, `Profile`, `Tags`, `Movers`), já trazendo os primeiros passos do tema minimalista escuro **Elegancy**.
+- **AuraWatch, DataTexts e Tooltips:** Novos módulos integrados para acompanhar auras/procs (`AuraWatch`), textos informativos na tela (`DataTexts`) e dicas de tela personalizadas (`Tooltip`).
+- **Chat Modularizado:** O chat foi reorganizado em partes menores (janela, informações de jogadores, sussurros e menu) para ficar mais estável e fácil de manter.
+
+#### Melhorias e Correções
+- **Tema Blizzard e Barras de Ação:** Grandes melhorias na réplica das barras Blizzard (novas artes de grifos, moldura e slots), no quadro do jogador e nas barras de postura/ajudante.
+- **Mapa-Múndi e Missões:** Ajustamos o tamanho dos ícones de missões no mapa para que fiquem bem visíveis mesmo com o mapa afastado, sem exagero. Também melhoramos o rastreador de missões, o visual do mapa e a base de quests.
+- **Interface e Configurações:** Diversos ajustes no painel `/azaath`, Modo de Edição, mochila e equipamentos, quadros de unidade e grupo, texto de combate, barra de conjuração, placas de nome e minimapa.
+
+#### Erros Conhecidos
+- **Barra do Pet e Felicidade:** A barra do pet e a felicidade não aparecem como deveriam e já estamos trabalhando nisso.
+- **Posição da Barra de Buffs ao Trocar de Tema:** Ao mudar de tema, eventualmente sua barra de buffs pode ir para trás da barra de ação, sendo necessário movê-la novamente para onde estava.
+- **Card de Missão ao Fechar o Mapa:** Ao passar o mouse em uma missão no mapa e fechar o mapa, o card da missão continua sob o mouse (basta mexer o mouse que ele some).
+
 ## 0.1.6
 
 ### English (enUS)

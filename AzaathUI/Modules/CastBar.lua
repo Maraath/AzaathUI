@@ -197,6 +197,12 @@ local function CreateText(parent, size, justify, font)
 end
 
 local function SetBorder(f, shielded)
+    if Azaath.IsElegancy and Azaath.IsElegancy() and not f.isRing then
+        local c = shielded and COLORS.shielded or { 0, 0, 0 }
+        f:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+        if f.iconFrame then f.iconFrame:SetBackdropBorderColor(c[1], c[2], c[3], 1) end
+        return
+    end
     local c = shielded and COLORS.shielded or Azaath.colors.gold
     local a = shielded and 0.9 or 0.35
     if f.isRing then
@@ -253,6 +259,7 @@ local function CreateLinearBar(key, width, height, withLatency)
     local overlay = CreateFrame("Frame", nil, f)
     overlay:SetAllPoints(bar)
     overlay:SetFrameLevel(bar:GetFrameLevel() + 1)
+    f.overlay = overlay
 
     local gloss = overlay:CreateTexture(nil, "BACKGROUND")
     gloss:SetTexture(blank)
@@ -985,6 +992,67 @@ local function ApplyColor(f)
     SetBorder(f, f.notInterruptible)
 end
 
+local CHANNEL_TICKS = {
+    [5143] = 5, [5144] = 5, [5145] = 5, [8416] = 5, [8417] = 5, [10211] = 5, [10212] = 5, [25345] = 5, [27075] = 5, [38699] = 5, [38704] = 5, [42843] = 5, [42846] = 5, -- Arcane Missiles
+    [12051] = 4, -- Evocation
+    [10] = 8, [6141] = 8, [8427] = 8, [10185] = 8, [10186] = 8, [10187] = 8, [27085] = 8, [42939] = 8, [42940] = 8, -- Blizzard
+    [5740] = 4, [6219] = 4, [11677] = 4, [11678] = 4, [27212] = 4, [47819] = 4, [47820] = 4, -- Rain of Fire
+    [1949] = 15, [11683] = 15, [11684] = 15, [27213] = 15, [47823] = 15, -- Hellfire
+    [1120] = 5, [8288] = 5, [8289] = 5, [11675] = 5, [27217] = 5, [47855] = 5, -- Drain Soul
+    [689] = 5, [699] = 5, [709] = 5, [7651] = 5, [11699] = 5, [11700] = 5, [24302] = 5, [27219] = 5, [27220] = 5, [47857] = 5, -- Drain Life
+    [5138] = 5, -- Drain Mana
+    [15407] = 3, [17311] = 3, [17312] = 3, [17313] = 3, [17314] = 3, [18807] = 3, [25387] = 3, [48155] = 3, [48156] = 3, -- Mind Flay
+    [48045] = 5, [53023] = 5, -- Mind Sear
+    [740] = 4, [8918] = 4, [9862] = 4, [9863] = 4, [26983] = 4, [48446] = 4, [48447] = 4, -- Tranquility
+    [16914] = 10, [17401] = 10, [17402] = 10, [27012] = 10, [48467] = 10, -- Hurricane
+    [47540] = 3, [53005] = 3, [53006] = 3, [53007] = 3, -- Penance
+    [1510] = 6, [14294] = 6, [14295] = 6, [27022] = 6, [58431] = 6, [58434] = 6, -- Volley
+}
+
+local function CastCfg(f)
+    return M.db and M.db[f.key]
+end
+
+local function UpdateTicks(f, spellID)
+    if f.isRing or not f.overlay then return end
+    f.ticks = f.ticks or {}
+    for _, tk in ipairs(f.ticks) do tk:Hide() end
+    local cfg = CastCfg(f)
+    if not (f.channeling and cfg and cfg.ticks ~= false) then return end
+    local count = spellID and CHANNEL_TICKS[spellID]
+    if not count or count <= 1 then return end
+    local w = f.bar:GetWidth()
+    if not w or w <= 0 then return end
+    for i = 1, count - 1 do
+        local tk = f.ticks[i]
+        if not tk then
+            tk = f.overlay:CreateTexture(nil, "ARTWORK")
+            tk:SetTexture(Azaath.media.blank)
+            tk:SetVertexColor(1, 1, 1, 0.45)
+            tk:SetWidth(1)
+            f.ticks[i] = tk
+        end
+        tk:SetHeight(f.bar:GetHeight() or 12)
+        tk:ClearAllPoints()
+        tk:SetPoint("CENTER", f.overlay, "LEFT", (w / count) * i, 0)
+        tk:Show()
+    end
+end
+
+local function FormatCastTime(f, rem, elapsed)
+    local cfg = CastCfg(f)
+    local fmt = (cfg and cfg.format) or "REMAINING"
+    if fmt == "PERCENT" then
+        local pct = f.duration > 0 and min(100, max(0, (elapsed / f.duration) * 100)) or 0
+        return format("%d%%", floor(pct + 0.5))
+    elseif fmt == "CURRENT" then
+        return format("%.1f", max(0, elapsed))
+    elseif fmt == "CURRENT_MAX" then
+        return format("%.1f / %.1f", max(0, elapsed), f.duration)
+    end
+    return format("%.1f", max(rem, 0))
+end
+
 local function UpdateSafeZone(f)
     local safe = f.safe
     if not safe then return end
@@ -1108,12 +1176,30 @@ local function StartCast(f, channel)
         f.icon:Show()
         if f.iconBg then f.iconBg:Show() end
     end
+    local cfg = CastCfg(f)
+    if f.text then
+        if cfg and cfg.hideName and f.key ~= "world" then
+            f.text:Hide()
+        else
+            f.text:Show()
+        end
+    end
+    if f.iconFrame then
+        if cfg and cfg.showIcon == false then
+            f.iconFrame:Hide()
+        else
+            f.iconFrame:Show()
+        end
+    end
+
+    local spellID = CurrentSpellID(f.unit, channel)
     if f.fx then
-        f.theme = ResolveTheme(CurrentSpellID(f.unit, channel), name)
+        f.theme = ResolveTheme(spellID, name)
         StartFX(f)
     end
     ApplyColor(f)
     UpdateSafeZone(f)
+    UpdateTicks(f, spellID)
     ViewValue(f, channel and f.duration or 0)
     ViewSpark(f, true)
     f:SetAlpha(1)
@@ -1140,21 +1226,27 @@ local function Finish(f, success)
     f.casting, f.channeling = false, false
     ViewSpark(f, false)
     if f.safe then f.safe:Hide() end
+    if f.ticks then for _, tk in ipairs(f.ticks) do tk:Hide() end end
     f.time:SetText("")
+    local cfg = CastCfg(f)
+    local hold = (cfg and cfg.holdTime ~= nil) and cfg.holdTime or 0.4
     if success and f.fx and f.fx.active then
         -- conjuração temática: anel cheio na cor da escola + explosão de luz
         ViewFull(f, f.theme and f.theme.color or COLORS.success)
         BurstFX(f)
-        f.holdTime = 0.25 -- deixa a explosão aparecer antes do fade
+        f.holdTime = max(0.25, hold) -- deixa a explosão aparecer antes do fade
         f.fadeOut = true
         return
     end
     if success then
         ViewFull(f, COLORS.success)
+        f.holdTime = hold
     elseif f.isRing then
         CooldownClear(f.cd) -- canalização terminou: anel vazio
+        f.holdTime = 0
+    else
+        f.holdTime = 0
     end
-    f.holdTime = 0
     f.fadeOut = true
 end
 
@@ -1162,6 +1254,7 @@ local function Fail(f, interrupted)
     f.casting, f.channeling = false, false
     ViewSpark(f, false)
     if f.safe then f.safe:Hide() end
+    if f.ticks then for _, tk in ipairs(f.ticks) do tk:Hide() end end
     HideFX(f) -- a magia se desfaz
     ViewFull(f, COLORS.failed)
     if f.key == "world" and f.atCrosshair then
@@ -1170,7 +1263,8 @@ local function Fail(f, interrupted)
         f.text:SetText(interrupted and "Interrompido" or "Falhou")
     end
     f.time:SetText("")
-    f.holdTime = FAIL_HOLD
+    local cfg = CastCfg(f)
+    f.holdTime = (cfg and cfg.holdTime ~= nil) and max(FAIL_HOLD, cfg.holdTime) or FAIL_HOLD
     f.fadeOut = true
 end
 
@@ -1231,7 +1325,7 @@ OnUpdate = function(f, elapsed)
         f.textElapsed = f.textElapsed + elapsed
         if f.textElapsed >= TEXT_INTERVAL then
             f.textElapsed = 0
-            f.time:SetText(format("%.1f", max(f.endTime - now, 0)))
+            f.time:SetText(FormatCastTime(f, f.endTime - now, now - f.startTime))
         end
     elseif f.holdTime > 0 then
         f.holdTime = f.holdTime - elapsed

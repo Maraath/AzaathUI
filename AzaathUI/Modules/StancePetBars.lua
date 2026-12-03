@@ -179,7 +179,7 @@ local function LayoutStanceBar()
     if showCount > 0 then
         local bs, sp = db.buttonSize, db.spacing
         if Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar then
-            bs, sp = 30, 6
+            bs, sp = 30, 2
         end
         if IsBDOStance() then
             local d = BDO_SR + Azaath.BDO_BAR.wgap
@@ -579,7 +579,7 @@ function M:ApplyLayout()
                     local split = Azaath.IsSplitLayout(self.db.layout) and not IsBDOStance()
                     if split then size, spacing = SPLIT_STANCE_SIZE, SPLIT_STANCE_GAP end
                     local blizz = Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar
-                    if blizz then size, spacing = 30, 6 end
+                    if blizz then size, spacing = 30, 2 end
                     local bdoSplit = Azaath.IsSplitLayout(self.db.layout) and IsBDOStance() -- layout split: losangos lado a lado, à esquerda
                     stanceBar:SetHeight(size)
                     stanceBar:ClearAllPoints()
@@ -653,6 +653,7 @@ function M:ApplyLayout()
                     local blizz = Azaath.IsBlizzBars and Azaath.IsBlizzBars() and Azaath.BlizzBar
                     local pa = blizz and ab and ab.blizzAnchors and ab.blizzAnchors.pet
                     if blizz then
+                        size, spacing = 30, 2
                         local bSc = (Azaath.db.actionbars and Azaath.db.actionbars.scale) or 1
                         petBar:SetScale(bSc > 0 and bSc or 1)
                     else

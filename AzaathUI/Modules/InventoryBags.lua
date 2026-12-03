@@ -77,11 +77,24 @@ local function Text(parent, font, size, color)
     return fs
 end
 
+local function IsBlizzInv()
+    if Azaath.ResolveModuleStyle then
+        return Azaath.ResolveModuleStyle("inventory", "classic") == "blizzard"
+    end
+    local s = Azaath.db and Azaath.db.inventory and Azaath.db.inventory.style
+    return s == "blizzard"
+end
+
 local function Box(f, a)
     local media = Azaath.media
     Azaath.SetBackdrop(f, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
-    f:SetBackdropColor(COL.box[1], COL.box[2], COL.box[3], a or 0.85)
-    f:SetBackdropBorderColor(COL.boxBd[1], COL.boxBd[2], COL.boxBd[3], 0.9)
+    if IsBlizzInv() then
+        f:SetBackdropColor(0.04, 0.035, 0.03, 0.52)
+        f:SetBackdropBorderColor(0.42, 0.34, 0.22, 0.85)
+    else
+        f:SetBackdropColor(COL.box[1], COL.box[2], COL.box[3], a or 0.85)
+        f:SetBackdropBorderColor(COL.boxBd[1], COL.boxBd[2], COL.boxBd[3], 0.9)
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -203,9 +216,10 @@ function IB.Build(frame, x, y, width, firstBag, lastBag, selectFn)
     Box(strip, 0.8)
     IB.strip = strip -- a skin Azaath reposiciona
 
-    local label = Text(strip, media.fontTitleB, 9, COL.dim)
+    local blizz = IsBlizzInv()
+    local label = Text(strip, blizz and media.fontBold or media.fontTitleB, blizz and 10 or 9, blizz and COL.gold or COL.dim)
     label:SetPoint("LEFT", 10, 0)
-    label:SetText("MOCHILAS")
+    label:SetText(blizz and "Mochilas" or "MOCHILAS")
 
     local prev
     for bag = firstBag, lastBag do
@@ -226,9 +240,9 @@ function IB.Build(frame, x, y, width, firstBag, lastBag, selectFn)
     free:SetPoint("LEFT", prev, "RIGHT", 14, 0)
     free:SetPoint("RIGHT", strip, "RIGHT", -10, 0)
     free:SetHeight(BTN)
-    local fl = Text(free, media.fontTitleB, 8, COL.dim)
+    local fl = Text(free, blizz and media.fontBold or media.fontTitleB, blizz and 9 or 8, blizz and COL.gold or COL.dim)
     fl:SetPoint("TOPLEFT", 0, -3)
-    fl:SetText("ESPAÇO LIVRE")
+    fl:SetText(blizz and "Espaço livre" or "ESPAÇO LIVRE")
     freeText = Text(free, media.fontBold, 10, COL.text)
     freeText:SetPoint("TOPRIGHT", 0, -2)
     local bg = free:CreateTexture(nil, "ARTWORK")
@@ -245,7 +259,7 @@ function IB.Build(frame, x, y, width, firstBag, lastBag, selectFn)
     free:SetScript("OnSizeChanged", function(self, w)
         freeW = max(1, w or self:GetWidth())
         IB.compact = freeW < 150
-        fl:SetText(IB.compact and "LIVRE" or "ESPAÇO LIVRE")
+        fl:SetText(blizz and (IB.compact and "Livre" or "Espaço livre") or (IB.compact and "LIVRE" or "ESPAÇO LIVRE"))
         IB.Update()
     end)
     IB.Update()
@@ -276,7 +290,8 @@ function IB.Update()
             b:SetBackdropBorderColor(r or 1, g or 1, bl or 1, 0.85)
             b.sel:Hide()
         else
-            b:SetBackdropBorderColor(COL.slot[1], COL.slot[2], COL.slot[3], 0.9)
+            local bd = IsBlizzInv() and { 0.48, 0.38, 0.24 } or COL.slot
+            b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 0.9)
             b.sel:Hide()
         end
         -- outras bolsas apagadas quando uma está escolhida

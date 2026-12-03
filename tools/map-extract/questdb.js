@@ -196,7 +196,7 @@ function main() {
 
   for (const [qid, f] of quests) {
     const nameEn = String(f[0] || "").replace(/[\t\r\n]+/g, " ").trim();
-    if (!nameEn || /^\s*[<[]|\(123\)|UNUSED|DEPRECATED|\bTEST\b|\breuse\b|iCoke/i.test(nameEn)) {
+    if (!nameEn || /^\s*[<[]|\(123\)|UNUSED|DEPRECATED|\bTEST\b|\breuse\b|iCoke|Your Reward has Arrived|A Special Gift|^Legacy Reward:/i.test(nameEn)) {
       skipped++;
       continue;
     }
@@ -244,7 +244,8 @@ function main() {
       .replace(/\]\]/g, "] ]");
 
     const qs = meta && meta.skill;
-    const skillStr = qs ? qs[0] + ":" + qs[1] : (Number(f[14]) > 0 ? String(f[14]) : "");
+    let skillStr = qs ? qs[0] + ":" + qs[1] : (Number(f[14]) > 0 ? String(f[14]) : "");
+    if (!skillStr && (qid === 85712 || qid === 85713)) skillStr = "164:200";
     const nextChain = (meta && meta.nextChain) || fdb.bcNext.get(qid) || "";
     const parent = (meta && meta.parent) || "";
     const minRep = meta && meta.minRep ? meta.minRep[0] + ":" + meta.minRep[1] : "";

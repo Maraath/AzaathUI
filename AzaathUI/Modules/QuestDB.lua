@@ -527,6 +527,10 @@ function M:GetStatus(q, prof, activeSet)
     end
 
     prof = prof or self:GetPlayerProfile()
+    -- sem nível e sem mínimo definidos (ex.: missões de entrega/conta): não mostrar como disponível
+    if q.level == 0 and q.minLevel == 0 and not q.learned and not q.preAll and not q.preAny then
+        return "locked", "level"
+    end
     -- o servidor só barra pelo nível mínimo; a estimativa (nível da missão - 8) fica para quem não tem mínimo
     if (q.minLevel > 0 and prof.level < q.minLevel) or (q.minLevel == 0 and q.level > 0 and prof.level + 8 < q.level) then
         return "locked", "level"

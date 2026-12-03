@@ -221,10 +221,17 @@ local function SetAura(c, b, index, filter, texture, count, debuffType, duration
     end
 
     if filter == "HARMFUL" then
-        local col = (DebuffTypeColor and DebuffTypeColor[debuffType or "none"]) or DEBUFF_FALLBACK
-        SetBorder(b, col, 0.95)
+        if debuffType and Azaath.DispelColor then
+            local dr, dg, db = Azaath:DispelColor(debuffType)
+            SetBorder(b, { dr, dg, db }, 0.95)
+        else
+            local col = (DebuffTypeColor and DebuffTypeColor[debuffType or "none"]) or DEBUFF_FALLBACK
+            SetBorder(b, col, 0.95)
+        end
     elseif not Azaath.IsSecret(stealable) and stealable and c.unit ~= "player" then
         SetBorder(b, STEALABLE_BORDER, 0.95)
+    elseif Azaath.IsElegancy and Azaath.IsElegancy() then
+        SetBorder(b, { 0, 0, 0 }, 1)
     else
         SetBorder(b, Azaath.colors.gold, 0.45)
     end
@@ -433,16 +440,18 @@ local function ConfigureNative(c)
             c.growY < 0 and flow.Down or flow.Up)
     end
     local cfg = c.cfg
-    local step = (cfg.size or 30) + (cfg.spacing or 4)
-    nc:SetFlowLayoutMaximumLineSize(math.max(1, (cfg.perRow or 10) - (c.numShown or 0)) * step)
+    local sz = cfg.size or 30
+    local sp = cfg.spacing or 4
+    local colsAvail = math.max(1, (cfg.perRow or 10) - (c.numShown or 0))
+    nc:SetFlowLayoutMaximumLineSize(colsAvail * sz + (colsAvail - 1) * sp + 1)
     -- re-estiliza o tamanho dos botões já criados
     local kids = { nc:GetChildren() }
     for i = 1, #kids do
         if kids[i].azStyled then kids[i]:SetSize(cfg.size, cfg.size) end
     end
     -- força o AuraContainer a recalcular o FlowLayout apenas quando a geometria/configuração mudar
-    local cfgSig = format("%s:%s:%s:%s:%s:%s:%s:%s:%s",
-        tostring(cfg.size), tostring(cfg.spacing), tostring(cfg.perRow),
+    local cfgSig = format("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s",
+        tostring(cfg.size), tostring(cfg.spacing), tostring(cfg.perRow), tostring(cfg.perCol),
         tostring(c.point), tostring(c.growX), tostring(c.growY),
         tostring(c.centered), tostring(c.centeredDown), tostring(c.onlyMine))
     if c._nativeCfgSig ~= cfgSig then
@@ -470,7 +479,8 @@ local function PositionNative(c)
     if sig == c.nativeSig then return end
     c.nativeSig = sig
 
-    nc:SetFlowLayoutMaximumLineSize(math.max(1, perRow - own) * step)
+    local colsAvail = math.max(1, perRow - own)
+    nc:SetFlowLayoutMaximumLineSize(colsAvail * size + (colsAvail - 1) * spacing + 1)
     nc:ClearAllPoints()
     if c.centered then
         local vert = c.centeredDown and "TOP" or "BOTTOM"
@@ -548,9 +558,45 @@ local PREVIEW_ICONS = {
     "Interface\\Icons\\Ability_Warrior_BattleShout",
 }
 
+local filterCache = { allowRaw = nil, blockRaw = nil, allow = {}, block = {} }
+local function ParseAuraFilter(raw, out)
+    wipe(out)
+    if type(raw) ~= "string" or raw == "" then return out end
+    for token in raw:gmatch("[^,;]+") do
+        local s = token:gsub("^%s+", ""):gsub("%s+$", "")
+        if s ~= "" then
+            local num = tonumber(s)
+            if num then out[num] = true else out[s:lower()] = true end
+        end
+    end
+    return out
+end
+local function AuraFilterSets()
+    local f = M.db and M.db.filters
+    local aRaw = (f and f.allow) or ""
+    local bRaw = (f and f.block) or ""
+    if filterCache.allowRaw ~= aRaw then
+        filterCache.allowRaw = aRaw
+        ParseAuraFilter(aRaw, filterCache.allow)
+    end
+    if filterCache.blockRaw ~= bRaw then
+        filterCache.blockRaw = bRaw
+        ParseAuraFilter(bRaw, filterCache.block)
+    end
+    return filterCache.allow, filterCache.block
+end
+local function MatchAuraSet(set, name, spellId)
+    if not next(set) then return false end
+    if spellId and set[spellId] then return true end
+    if type(name) == "string" and set[name:lower()] then return true end
+    return false
+end
+
 local function UpdateContainer(c)
-    local n, maxIcons = 0, c.cfg.max
+    local gridMax = (c.cfg.perRow or 10) * (c.cfg.perCol or 4)
+    local n, maxIcons = 0, math.min(c.cfg.max or gridMax, gridMax)
     local unit = c.unit
+    local allowSet, blockSet = AuraFilterSets()
 
     if UnitExists(unit) then
         if c.weapon then
@@ -565,10 +611,12 @@ local function UpdateContainer(c)
             local filter = c.filters[f]
             local i = 1
             while n < maxIcons do
-                local name, texture, count, debuffType, duration, expiration, caster, stealable =
+                local name, texture, count, debuffType, duration, expiration, caster, stealable, spellId =
                     Azaath.API.UnitAura(unit, i, filter)
                 if not name then break end
-                if not (c.onlyMine and filter == "HARMFUL" and not PLAYER_CASTERS[caster or ""]) then
+                local blocked = MatchAuraSet(blockSet, name, spellId)
+                local allowed = MatchAuraSet(allowSet, name, spellId)
+                if not blocked and (allowed or not (c.onlyMine and filter == "HARMFUL" and not PLAYER_CASTERS[caster or ""])) then
                     -- uma aura problemática (valor secreto inesperado) não pode
                     -- interromper a lista inteira: pula só ela e anota o erro
                     local ok, err = pcall(SetAura, c, GetIcon(c, n + 1), i, filter, texture, count,
@@ -584,17 +632,29 @@ local function UpdateContainer(c)
         end
     end
 
-    if n == 0 and M.editing then
-        local sampleCount = math.min(4, c.cfg.perRow or 4, maxIcons or 4)
+    local hasNativeAuras = false
+    if c.native and UnitExists(unit) then
+        for f = 1, #c.filters do
+            if Azaath.API.UnitAura(unit, 1, c.filters[f]) then
+                hasNativeAuras = true
+                break
+            end
+        end
+    end
+    local sampleCount = math.min(4, math.max(1, maxIcons or 4))
+    local padPreview = M.editing and not hasNativeAuras
+        and (not c.native or n == 0)
+        and (n == 0 or c.key == "playerBuffs" or c.key == "playerDebuffs")
+    if padPreview and n < sampleCount then
         local isHarm = (c.filters[1] == "HARMFUL")
-        for i = 1, sampleCount do
+        while n < sampleCount do
             n = n + 1
             local b = GetIcon(c, n)
             b.index, b.filter, b.slot = nil, nil, nil
-            b.icon:SetTexture(PREVIEW_ICONS[((i - 1) % #PREVIEW_ICONS) + 1])
+            b.icon:SetTexture(PREVIEW_ICONS[((n - 1) % #PREVIEW_ICONS) + 1])
             b.icon:SetDesaturated(false)
             b:SetAlpha(0.85)
-            b.count:SetText(i > 1 and tostring(i) or "")
+            b.count:SetText(n > 1 and tostring(n) or "")
             b.expiration = 0
             b.time:SetText("12s")
             if b.timePlate then b.timePlate:Show() end
@@ -777,16 +837,28 @@ local function RefreshContainerGeometry(c)
     local size = cfg.size or 30
     local spacing = cfg.spacing or 4
     local perRow = cfg.perRow or 10
+    local perCol = cfg.perCol or 1
     local scale = (cfg.scale and cfg.scale > 0) and cfg.scale or 1
     c:SetScale(scale)
+    local rowH = size + spacing + (c.timeBelow and TIME_ROW or 0)
     c:SetWidth(perRow * (size + spacing) - spacing)
-    c:SetHeight(size)
+    c:SetHeight(perCol * rowH - spacing)
     for i = 1, #c.icons do
         local b = c.icons[i]
         b:SetWidth(size)
         b:SetHeight(size)
     end
     c.laidOut = nil
+end
+
+local function ApplyDirection(c, cfg, defaultDir, growY)
+    local ltr = ((cfg.growDir or defaultDir) == "ltr")
+    c.growX = ltr and 1 or -1
+    c.growY = growY
+    local vert = (growY > 0) and "BOTTOM" or "TOP"
+    c.point = vert .. (ltr and "LEFT" or "RIGHT")
+    c.centered = nil
+    c.centeredDown = nil
 end
 
 function M:ApplyLayout()
@@ -826,15 +898,15 @@ function M:ApplyLayout()
             c:ClearAllPoints()
             local minimap = _G.AzaathUIMinimap
             local pf = _G.AzaathUIPlayer
-            local hudAnchor = Azaath.IsHudLayout and Azaath.IsHudLayout() and pf and pf:IsShown() and pf
-            c.centered = hudAnchor and true or nil
+            local hudAnchor = (not cfg.customPos) and Azaath.IsHudLayout and Azaath.IsHudLayout() and pf and pf:IsShown() and pf
+            ApplyDirection(c, cfg, "rtl", hudAnchor and 1 or -1)
             c.laidOut = nil
-            if hudAnchor then
-                -- HUD Azaath: fileira centralizada logo acima da placa de vida/recurso
+            if cfg.customPos then
+                c:SetPoint("BOTTOM", Azaath.root, "BOTTOM", cfg.offsetX or 0, cfg.offsetY or 0)
+            elseif hudAnchor then
+                -- HUD Azaath: fileira logo acima da placa de vida/recurso
                 c:SetPoint("BOTTOM", hudAnchor, "TOP", cfg.offsetX or 0, 10 + TIME_ROW + (cfg.offsetY or 0))
             elseif Azaath.IsBDO and Azaath.IsBDO() then
-                -- Black Desert: mesma caixa na tela, mas os ícones enchem da esquerda para a direita
-                c.point, c.growX, c.growY = "TOPLEFT", 1, -1
                 local w = c:GetWidth()
                 if minimap then
                     c:SetPoint("TOPLEFT", minimap, "TOPLEFT", -(minimap.leftPad or 24) - w + (cfg.offsetX or 0), cfg.offsetY or 0)
@@ -881,11 +953,13 @@ function M:ApplyLayout()
             c:ClearAllPoints()
             local pf = _G.AzaathUIPlayer
             local anchor = _G.AzaathUICastBarPlayer or (pf and pf:IsShown() and pf)
-            local hudAnchor = Azaath.IsHudLayout and Azaath.IsHudLayout() and pf and pf:IsShown() and pf
-            c.centeredDown = hudAnchor and true or nil
+            local hudAnchor = (not cfg.customPos) and Azaath.IsHudLayout and Azaath.IsHudLayout() and pf and pf:IsShown() and pf
+            ApplyDirection(c, cfg, "ltr", hudAnchor and -1 or 1)
             c.laidOut = nil
-            if hudAnchor then
-                -- HUD Azaath: fileira centralizada abaixo do losango de nível/XP, crescendo para baixo
+            if cfg.customPos then
+                c:SetPoint("BOTTOM", Azaath.root, "BOTTOM", cfg.offsetX or 0, cfg.offsetY or 0)
+            elseif hudAnchor then
+                -- HUD Azaath: fileira abaixo do losango de nível/XP, crescendo para baixo
                 c:SetPoint("TOP", hudAnchor, "BOTTOM", cfg.offsetX or 0, -40 + (cfg.offsetY or 0))
             elseif anchor then
                 c:SetPoint("BOTTOM", anchor, "TOP", cfg.offsetX or 0, (cfg.offsetY or 18) + TIME_ROW)
@@ -900,35 +974,34 @@ function M:ApplyLayout()
         end
     end
 
-    -- 3. Target Auras. Skin Zerker: buffs acima do quadro e debuffs abaixo das barras; os dois ficam
-    -- presos à tela (não ao quadro de alvo do Azaath, que nessa skin é invisível)
+    -- 3. Target Auras. Acompanham sempre o quadro de alvo em todas as skins (sem alça própria).
     local zerker = Azaath.IsBDO and Azaath.IsBDO() and true or false
-    -- skin Zerker: os grupos são filhos do quadro Zerker (aparecem e somem com o alvo, e o contêiner nativo recarrega)
-    local holder = zerker and _G.AzaathUIBDOTarget or nil
-    if zerker and db.target.enabled and not byKey.targetBuffs then
+    local targetFrame = (zerker and _G.AzaathUIBDOTarget) or _G.AzaathUITarget
+    local targetAllowed = Azaath.HideBlizzOn("targetFrame")
+    if zerker and db.target.enabled and targetAllowed and not byKey.targetBuffs then
         local cfg = db.target
         CreateContainer("targetBuffs", "AzaathUITargetBuffs", cfg, {
             unit = "target", filters = { "HELPFUL" },
-            parent = holder,
-            point = "BOTTOMLEFT", anchor = Azaath.root, relPoint = "TOP", x = -140, y = -110,
+            parent = targetFrame,
+            point = "BOTTOMLEFT", anchor = targetFrame or Azaath.root, relPoint = targetFrame and "TOPLEFT" or "TOP",
+            x = targetFrame and 0 or -140, y = targetFrame and 6 or -110,
             growX = 1, growY = 1, timeBelow = false, spiral = true,
             dimOthers = false, onlyMine = false,
             tooltipAnchor = "ANCHOR_TOPRIGHT",
         })
     end
     -- skin Blizzard: o quadro de alvo do jogo já mostra as auras dele
-    local targetOn = db.target.enabled and Azaath.HideBlizzOn("targetFrame")   -- (o da Blizzard já tem as auras dele)
+    local targetOn = db.target.enabled and targetAllowed
     if targetOn and not byKey.target then
         local cfg = db.target
-        local targetFrame = _G.AzaathUITarget
         CreateContainer("target", "AzaathUITargetAuras", cfg, {
             unit = "target", filters = zerker and { "HARMFUL" } or { "HARMFUL", "HELPFUL" },
-            parent = zerker and (holder or Azaath.root) or targetFrame,
+            parent = targetFrame,
             point = "TOPLEFT",
             anchor = targetFrame or Azaath.root,
             relPoint = targetFrame and "BOTTOMLEFT" or "TOP",
-            x = targetFrame and 0 or -140,
-            y = targetFrame and cfg.offsetY or -140,
+            x = 0,
+            y = targetFrame and -26 or -140,
             growX = 1, growY = -1, timeBelow = false, spiral = true,
             dimOthers = true, onlyMine = cfg.onlyMine,
             tooltipAnchor = "ANCHOR_BOTTOMRIGHT",
@@ -939,25 +1012,23 @@ function M:ApplyLayout()
         local cfg = db.target
         c.cfg = cfg
         c.onlyMine = cfg.onlyMine
-        if not cfg.enabled then
+        if not (cfg.enabled and targetAllowed) then
             c:Hide()
         else
             c:Show()
             RefreshContainerGeometry(c)
             c:ClearAllPoints()
-            if zerker then
-                local th = _G.AzaathUIBDOTarget
-                if th and c:GetParent() ~= th then c:SetParent(th) end
+            if targetFrame and c:GetParent() ~= targetFrame and not InCombatLockdown() then
+                c:SetParent(targetFrame)
             end
-            local targetFrame = (zerker and _G.AzaathUIBDOTarget) or _G.AzaathUITarget
             if targetFrame then
-                -- skin Zerker: sob as barras do quadro (à direita do losango), logo abaixo do recurso
-                local bz = Azaath.IsBDO and Azaath.IsBDO() and Azaath.BDOTargetBox
-                c:SetPoint("TOPLEFT", targetFrame, "BOTTOMLEFT", (cfg.offsetX or 0) + (bz and bz.barX or 0), (cfg.offsetY or -26) + (bz and bz.gap or 0))
+                local bz = zerker and Azaath.BDOTargetBox
+                local cb = Azaath.db and Azaath.db.castbar and Azaath.db.castbar.target
+                local baseY = (cb and cb.enabled) and -26 or -6
+                c:SetPoint("TOPLEFT", targetFrame, "BOTTOMLEFT", bz and bz.barX or 0, baseY + (bz and bz.gap or 0))
             else
-                c:SetPoint("TOP", Azaath.root, "TOP", cfg.offsetX or 0, -140 + (cfg.offsetY or 0))
+                c:SetPoint("TOP", Azaath.root, "TOP", 0, -166)
             end
-            if Azaath.ClampToScreen then Azaath.ClampToScreen(c, 2) end
             pcall(ConfigureNative, c)
             UpdateContainer(c)
         end
@@ -968,21 +1039,21 @@ function M:ApplyLayout()
         local cfg = db.target
         c.cfg = cfg
         c.onlyMine = false
-        if not (zerker and cfg.enabled) then
+        if not (zerker and cfg.enabled and targetAllowed) then
             c:Hide()
         else
             c:Show()
             RefreshContainerGeometry(c)
             c:ClearAllPoints()
-            local th = _G.AzaathUIBDOTarget
-            if th and c:GetParent() ~= th then c:SetParent(th) end
-            local tf, bz = th or _G.AzaathUITarget, Azaath.BDOTargetBox
+            local tf, bz = _G.AzaathUIBDOTarget, Azaath.BDOTargetBox
+            if tf and c:GetParent() ~= tf and not InCombatLockdown() then
+                c:SetParent(tf)
+            end
             if tf and bz then
                 c:SetPoint("BOTTOMLEFT", tf, "TOPLEFT", bz.barX, 6)
             else
                 c:SetPoint("BOTTOMLEFT", Azaath.root, "TOP", -140, -110)
             end
-            if Azaath.ClampToScreen then Azaath.ClampToScreen(c, 2) end
             pcall(ConfigureNative, c)
             UpdateContainer(c)
         end

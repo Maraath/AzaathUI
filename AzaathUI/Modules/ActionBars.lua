@@ -50,6 +50,8 @@ local BAR_DEFS = {
     { id = 2, binding = "MULTIACTIONBAR1BUTTON%d", page = 6, visibility = "[vehicleui] hide; show" },
     { id = 3, binding = "MULTIACTIONBAR2BUTTON%d", page = 5, visibility = "[vehicleui] hide; show" },
     { id = 4, binding = "MULTIACTIONBAR3BUTTON%d", page = 7, visibility = "[vehicleui] hide; show" },
+    { id = 5, binding = "MULTIACTIONBAR4BUTTON%d", page = 4, numButtons = 6, isUtil = true, visibility = "[vehicleui] hide; show" },
+    { id = 6, binding = "MULTIACTIONBAR5BUTTON%d", page = 3, numButtons = 6, isUtil = true, visibility = "[vehicleui] hide; show" },
 }
 
 -- Botões da Blizzard que ficam inúteis (e gastando CPU com eventos) quando
@@ -121,13 +123,37 @@ local function GetSlotBorder(b)
     return tex
 end
 
+local function GetBarStyle(db)
+    db = db or (Azaath.db and Azaath.db.actionbars) or M.db
+    return Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(db) or (db and db.style) or "azaath"
+end
+
+local function IsElegancyBars(db)
+    return GetBarStyle(db) == "elegancy"
+end
+
+local elegButtonDecor = setmetatable({}, { __mode = "k" })
+
 -- Some com a moldura Azaath de um botão (skin Black Desert: pet, StancePetBars.lua)
 function Azaath.HideSlotBorder(b)
     GetSlotBorder(b):SetAlpha(0)
+    if elegButtonDecor[b] then elegButtonDecor[b]:Hide() end
 end
 
 -- Cor da moldura (branca = arte original; verde = item equipado)
 local function SetSlotBorderColor(b, r, g, bl)
+    if IsElegancyBars() then
+        local tex = slotBorders[b]
+        if tex then tex:SetAlpha(0) end
+        if b.SetBackdropBorderColor then
+            if r < 0.8 and g > 0.8 then
+                b:SetBackdropBorderColor(0.25, 0.85, 0.35, 1)
+            else
+                b:SetBackdropBorderColor(0, 0, 0, 1)
+            end
+        end
+        return
+    end
     GetSlotBorder(b):SetVertexColor(r, g, bl)
 end
 
@@ -145,13 +171,59 @@ end
 -- botão, então é seguro para botões da Blizzard (sem taint).
 function Azaath.StyleButton(b, icon)
     local c, blank = Azaath.colors, Azaath.media.blank
-    Azaath.SetBackdrop(b, GetSlotBackdrop())
-    b:SetBackdropColor(1, 1, 1, 1)
-    SetSlotBorderColor(b, 1, 1, 1)
+    if IsElegancyBars() then
+        Azaath.SetBackdrop(b, {
+            bgFile = blank, edgeFile = blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        b:SetBackdropColor(0.07, 0.07, 0.09, 0.94)
+        b:SetBackdropBorderColor(0, 0, 0, 1)
+        local tex = slotBorders[b]
+        if tex then tex:SetAlpha(0) end
+        icon:ClearAllPoints()
+        icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+        icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+        if not elegButtonDecor[b] then
+            local frame = CreateFrame("Frame", nil, b)
+            frame:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+            frame:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+            frame:SetFrameLevel(b:GetFrameLevel() + 1)
+            Azaath.SetBackdrop(frame, { edgeFile = blank, edgeSize = 1 })
+            frame:SetBackdropBorderColor(0.22, 0.22, 0.26, 0.48)
+            local gloss = frame:CreateTexture(nil, "ARTWORK")
+            gloss:SetTexture(blank)
+            gloss:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+            gloss:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+            gloss:SetHeight(math.max(6, math.floor((b:GetHeight() or 32) * 0.45)))
+            if Azaath.Gradient then
+                Azaath.Gradient(gloss, "VERTICAL", 1, 1, 1, 0.00, 1, 1, 1, 0.12)
+            else
+                gloss:SetVertexColor(1, 1, 1, 0.05)
+            end
+            elegButtonDecor[b] = frame
+            b:HookScript("OnEnter", function(self)
+                if not IsElegancyBars() then return end
+                local ar, ag, ab = (Azaath.GetAccentColor and Azaath:GetAccentColor()) or 0.90, 0.78, 0.45
+                if self.SetBackdropBorderColor then self:SetBackdropBorderColor(ar, ag, ab, 1) end
+            end)
+            b:HookScript("OnLeave", function(self)
+                if not IsElegancyBars() then return end
+                if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0, 0, 0, 1) end
+            end)
+        else
+            elegButtonDecor[b]:Show()
+        end
+    else
+        if elegButtonDecor[b] then elegButtonDecor[b]:Hide() end
+        Azaath.SetBackdrop(b, GetSlotBackdrop())
+        b:SetBackdropColor(1, 1, 1, 1)
+        GetSlotBorder(b):SetAlpha(1)
+        SetSlotBorderColor(b, 1, 1, 1)
 
-    icon:ClearAllPoints()
-    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
-    icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        icon:ClearAllPoints()
+        icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+        icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    end
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- corta a moldura embutida dos ícones
 
     b:SetHighlightTexture(blank)
@@ -221,6 +293,8 @@ function Azaath.SetHotkeyText(b, text)
         box:Show()
     end
 end
+
+local UpdateUsable
 
 -- Estilo de recarga (overlay translúcido + espiral suave + timer nítido)
 function Azaath.StyleCooldown(b, size)
@@ -318,10 +392,15 @@ function Azaath.SkinButton(b, name, opts)
             if b.cdBinding then pcall(b.cdBinding.SetEnabled, b.cdBinding, false) end
             if b.cdText then b.cdText:Hide() end
         end
+        if b.icon and b.icon.SetDesaturated then
+            b.icon:SetDesaturated(false)
+        end
+        if UpdateUsable then UpdateUsable(b) end
     end)
 
     local hotkey
-    if opts and opts.keyBox then
+    local isEleg = IsElegancyBars()
+    if opts and opts.keyBox and not isEleg then
         local box = Azaath.CreateKeyBox(b)
         box:SetPoint("TOP", b, "BOTTOM", 0, -3)
         hotkey = box:CreateFontString(nil, "OVERLAY")
@@ -332,9 +411,14 @@ function Azaath.SkinButton(b, name, opts)
         b.keyBox = box
     else
         hotkey = textLayer:CreateFontString(nil, "OVERLAY")
-        hotkey:SetFont(Azaath.media.font, small and 10 or 11, "OUTLINE")
-        hotkey:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
-        hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+        hotkey:SetFont(Azaath.media.font, small and 9 or (isEleg and 10 or 11), "OUTLINE")
+        if isEleg then
+            hotkey:SetTextColor(0.92, 0.92, 0.96)
+            hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -2)
+        else
+            hotkey:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
+            hotkey:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+        end
         hotkey:SetJustifyH("RIGHT")
     end
     b.hotkey = hotkey
@@ -360,13 +444,23 @@ local function UpdateBorder(b)
     end
 end
 
-local function UpdateUsable(b)
+local function ColorTriplet(t, r, g, b)
+    if type(t) == "table" and t[1] then return t[1], t[2] or g, t[3] or b end
+    return r, g, b
+end
+
+UpdateUsable = function(b)
     local a = b.action
     if not (a and HasAction(a)) then return end
     local icon = b.icon
     if not icon then return end
+    local colors = M.db and M.db.colors
+    if icon.SetDesaturated then
+        local onCD = (colors and colors.desaturateCooldown) and ((b.cdExpiration and b.cdExpiration > GetTime()) or b.cdSecret)
+        icon:SetDesaturated(onCD and true or false)
+    end
     if b.outOfRange then
-        icon:SetVertexColor(0.85, 0.25, 0.20)
+        icon:SetVertexColor(ColorTriplet(colors and colors.noRange, 0.85, 0.25, 0.20))
         return
     end
 
@@ -385,13 +479,13 @@ local function UpdateUsable(b)
     end
 
     if usable then
-        icon:SetVertexColor(1, 1, 1)
+        icon:SetVertexColor(ColorTriplet(colors and colors.usable, 1, 1, 1))
     elseif noMana then
         -- Recurso insuficiente (mana/fúria/energia): escurecida com tom azul
-        icon:SetVertexColor(0.5, 0.5, 0.85)
+        icon:SetVertexColor(ColorTriplet(colors and colors.noPower, 0.5, 0.5, 0.85))
     else
         -- Não utilizável (condição não atendida, ex: Sobrepujar sem esquiva, postura errada): apagada
-        icon:SetVertexColor(0.4, 0.4, 0.4)
+        icon:SetVertexColor(ColorTriplet(colors and colors.notUsable, 0.4, 0.4, 0.4))
     end
 end
 
@@ -827,8 +921,10 @@ local function UpdateCooldown(b)
     if not (a and HasAction(a)) then
         b.cooldown:Hide()
         b.cdExpiration = nil
+        b.cdSecret = nil
         if b.cdOverlay then b.cdOverlay:Hide() end
         if b.cdText then b.cdText:Hide() end
+        if b.icon and b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
         return
     end
 
@@ -867,6 +963,10 @@ local function UpdateCooldown(b)
             if b.cdOverlay then b.cdOverlay:Hide() end
             if b.cdText then b.cdText:Hide() end
         end
+        if b.icon and b.icon.SetDesaturated then
+            local desat = (M.db and M.db.colors and M.db.colors.desaturateCooldown) and (b.cdExpiration ~= nil)
+            b.icon:SetDesaturated(desat and true or false)
+        end
     else
         -- Valores secretos (combate, cliente 12.x): o jogo entrega um objeto de
         -- duração que o frame nativo e um texto ligado a ele sabem usar sem o
@@ -898,6 +998,10 @@ local function UpdateCooldown(b)
                 UnbindCooldownText(b)
                 if b.cdText then b.cdText:Hide() end
             end
+        end
+        if b.icon and b.icon.SetDesaturated then
+            local desat = (M.db and M.db.colors and M.db.colors.desaturateCooldown) and (b.cdSecret and true or false)
+            b.icon:SetDesaturated(desat and true or false)
         end
     end
 end
@@ -1072,6 +1176,20 @@ local function UpdateButton(b)
     UpdateState(b)
     UpdateCount(b)
     UpdateBorder(b)
+    if b.macroName then
+        local showMacro = M.db and M.db.text and M.db.text.showMacroText
+        if showMacro and hasAction and GetActionText then
+            local txt = GetActionText(a)
+            if txt and not Azaath.IsSecret(txt) and txt ~= "" then
+                b.macroName:SetText(txt)
+                b.macroName:Show()
+            else
+                b.macroName:Hide()
+            end
+        else
+            b.macroName:Hide()
+        end
+    end
 end
 
 local function ForEachButton(fn)
@@ -1564,10 +1682,11 @@ local function BarMetrics(id, db)
         cols = perLine                    -- botões por linha
         rows = math.ceil(NUM_BUTTONS / cols)
     end
-    local cellW, cellH = size + spacing, size + spacing + KEY_STEP
+    local keyStep = IsElegancyBars(db) and 0 or KEY_STEP
+    local cellW, cellH = size + spacing, size + spacing + keyStep
     return {
         size = size, perLine = perLine, spacing = spacing, vertical = vertical,
-        cols = cols, rows = rows, cellW = cellW, cellH = cellH, keyH = KEY_STEP,
+        cols = cols, rows = rows, cellW = cellW, cellH = cellH, keyH = keyStep,
         width = cols * cellW - spacing,
         height = rows * cellH - spacing,
     }
@@ -1577,6 +1696,10 @@ end
 local function BarBase(id, db, m1, m2)
     local y = db.offsetY or 34
     local ox = db.offsetX or 0
+    if IsElegancyBars(db) and (db.bars or 3) <= 2 and not Azaath.IsSplitLayout(db.layout) then
+        if id == 1 then return "BOTTOM", Azaath.root, "BOTTOM", ox, y end
+        if id == 2 then return "BOTTOM", Azaath.root, "BOTTOM", ox, y + m1.height + 6 end
+    end
     if Azaath.IsSplitLayout(db.layout) then
         if id == 1 then return "BOTTOMRIGHT", Azaath.root, "BOTTOMRIGHT", -SPLIT_MARGIN + ox, y end
         if id == 2 then return "BOTTOMLEFT", Azaath.root, "BOTTOMLEFT", SPLIT_MARGIN + ox, y end
@@ -1605,6 +1728,10 @@ local function LayoutBar(bar, id, db)
     local point, rel, relPoint, x, y = BarBase(id, db, m1, m2)
     bar:ClearAllPoints()
     bar:SetPoint(point, rel, relPoint, x + (bcfg.offsetX or 0), y + (bcfg.offsetY or 0))
+    local barStyle = GetBarStyle(db)
+    local isSplit = Azaath.IsSplitLayout(db.layout)
+    local restyle = (not isSplit) and (bar._azStyledMode ~= nil and bar._azStyledMode ~= barStyle)
+    if isSplit then bar._azStyledMode = nil else bar._azStyledMode = barStyle end
     for i, b in ipairs(bar.buttons or {}) do
         local r, c
         if m.vertical then
@@ -1616,10 +1743,16 @@ local function LayoutBar(bar, id, db)
         b:SetHeight(m.size)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * m.cellW, -r * m.cellH)
-        if Azaath.IsSplitLayout(db.layout) then
+        if isSplit then
             SplitSkinButton(b, m.size)
-        elseif Azaath.StyleCooldown then
-            Azaath.StyleCooldown(b, m.size)
+        else
+            if restyle and b.icon then
+                Azaath.StyleButton(b, b.icon)
+                UpdateButton(b)
+            end
+            if Azaath.StyleCooldown then
+                Azaath.StyleCooldown(b, m.size)
+            end
         end
         b:Show()
     end
@@ -1633,6 +1766,19 @@ local function LayoutBar(bar, id, db)
         end
     elseif bar.splitDeco then
         bar.splitDeco:Hide()
+    end
+    if IsElegancyBars(db) then
+        if not bar.elegancyBg then
+            local bg = CreateFrame("Frame", nil, bar)
+            bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 2)
+            bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -2)
+            bg:SetFrameLevel(math.max(0, bar:GetFrameLevel() - 1))
+            if Azaath.SkinElegancyBox then Azaath.SkinElegancyBox(bg, 0.88, 0, 0, 0, 1, true) end
+            bar.elegancyBg = bg
+        end
+        bar.elegancyBg:Show()
+    elseif bar.elegancyBg then
+        bar.elegancyBg:Hide()
     end
     if Azaath.ClampToScreen then Azaath.ClampToScreen(bar) end
     return m
@@ -1654,7 +1800,8 @@ local function CreateBar(def, db, count)
     local point, rel, relPoint, x, y = BarBase(def.id, db, BarMetrics(1, db), BarMetrics(2, db))
     bar:SetPoint(point, rel, relPoint, x, y)
 
-    for i = 1, NUM_BUTTONS do
+    local nBtn = def.numButtons or NUM_BUTTONS
+    for i = 1, nBtn do
         local b = CreateButton(bar, i, m.size, true)
         bar.buttons[i] = b
         local baseLevel = bar:GetFrameLevel() + 2
@@ -1905,7 +2052,10 @@ end
 local events = CreateFrame("Frame")
 
 local function UpdateAllCooldowns()
-    ForEachButton(UpdateCooldown)
+    ForEachButton(function(b)
+        UpdateCooldown(b)
+        UpdateUsable(b)
+    end)
 end
 
 local function OnCooldownEvent()
@@ -2096,6 +2246,12 @@ local function MainTick(self, elapsed)
                 UpdateCooldown(b)
                 UpdateUsable(b)
             end
+        elseif b.cdSecret and b.cooldown and not b.cooldown:IsShown() then
+            b.cdSecret = nil
+            if b.cdOverlay then b.cdOverlay:Hide() end
+            if b.cdBinding then pcall(b.cdBinding.SetEnabled, b.cdBinding, false) end
+            if b.cdText then b.cdText:Hide() end
+            UpdateUsable(b)
         end
     end
 
@@ -2103,6 +2259,39 @@ local function MainTick(self, elapsed)
     if self.elapsed < (self.interval or 0.2) then return end
     self.elapsed = 0
     UpdateLeaveButton()
+
+    local fade = M.db and M.db.fade
+    if fade and (not M.editing) and ((fade.oocAlpha or 1) < 0.99 or fade.mouseover) then
+        local inCombat = (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))
+        local targetAlpha = 1
+        if not inCombat then
+            local hover = false
+            if fade.mouseover then
+                for _, bar in pairs(bars) do
+                    if bar:IsShown() and bar:IsMouseOver() then hover = true; break end
+                end
+                if not hover then
+                    for i = 1, #buttons do
+                        local b = buttons[i]
+                        if b:IsVisible() and b:IsMouseOver() then hover = true; break end
+                    end
+                end
+            end
+            targetAlpha = hover and 1 or (fade.oocAlpha or 1)
+        end
+        for _, bar in pairs(bars) do
+            if bar:IsShown() then
+                local cur = bar:GetAlpha()
+                if math.abs(cur - targetAlpha) > 0.02 then
+                    bar:SetAlpha(targetAlpha)
+                end
+            end
+        end
+    elseif M.editing then
+        for _, bar in pairs(bars) do
+            if bar:IsShown() and bar:GetAlpha() < 1 then bar:SetAlpha(1) end
+        end
+    end
     for i = 1, #buttons do
         local b = buttons[i]
         local a = b.action
@@ -2168,10 +2357,16 @@ function M:Build()
     if self.built then return self:ApplyLayout() end
     self.built = true
     local db = self.db
-    local count = math.max(1, math.min(#BAR_DEFS, db.bars or 3))
+    local count = math.max(1, math.min(4, db.bars or 3))
 
     for i = 1, count do
         CreateBar(BAR_DEFS[i], db, count)
+    end
+    if IsBlizz() then
+        local utilCount = math.max(0, math.min(2, db.blizzUtilBars or 0))
+        for i = 5, 4 + utilCount do
+            CreateBar(BAR_DEFS[i], db, count)
+        end
     end
     -- Âncora das barras de postura/pet: a fileira mais alta da pilha (barra 3,
     -- que fica acima da barra 2; sem ela, a 2 e depois a 1).
@@ -2229,7 +2424,7 @@ function M:ApplyLayout()
         self.applyingLayout = false
         local db = self.db
         if not db then return end
-        local count = math.max(1, math.min(#BAR_DEFS, db.bars or 3))
+        local count = math.max(1, math.min(4, db.bars or 3))
 
         for id = 1, count do
             if not bars[id] then
@@ -2241,7 +2436,7 @@ function M:ApplyLayout()
             Azaath.BlizzBar.Hide()
         end
 
-        for id = 1, #BAR_DEFS do
+        for id = 1, 4 do
             local bar = bars[id]
             if bar then
                 if not db.enabled or id > count then
@@ -2263,6 +2458,29 @@ function M:ApplyLayout()
                         end
                         LayoutBar(bar, id, db)
                     end
+                end
+            end
+        end
+
+        local utilCount = (db.enabled and IsBlizz()) and math.max(0, math.min(2, db.blizzUtilBars or 0)) or 0
+        for id = 5, #BAR_DEFS do
+            local def = BAR_DEFS[id]
+            local utilOn = (id - 4) <= utilCount
+            if utilOn and not bars[id] then
+                CreateBar(def, db, count)
+            end
+            local bar = bars[id]
+            if bar then
+                if not utilOn then
+                    UnregisterStateDriver(bar, "visibility")
+                    bar:Hide()
+                else
+                    if def.visibility then
+                        RegisterStateDriver(bar, "visibility", def.visibility)
+                    else
+                        bar:Show()
+                    end
+                    Azaath.BlizzBar.PlaceBar(bar, id, db)
                 end
             end
         end
@@ -2303,7 +2521,41 @@ function M:ApplyLayout()
             bagButton:Hide()
         end
 
+        local tcfg = db.text or {}
+        local hkPos = tcfg.hotkeyPos or "TOPRIGHT"
+        local hkSz = tcfg.hotkeyFontSize or 10
+        local ctSz = tcfg.countFontSize or 11
+        local hkPts = {
+            TOPRIGHT    = { "TOPRIGHT", -2, -3, "RIGHT" },
+            TOPLEFT     = { "TOPLEFT", 2, -3, "LEFT" },
+            BOTTOMRIGHT = { "BOTTOMRIGHT", -2, 3, "RIGHT" },
+        }
+        local pt = hkPts[hkPos] or hkPts.TOPRIGHT
+        for _, b in ipairs(buttons) do
+            if b.hotkey and not b.keyBox then
+                pcall(b.hotkey.SetFont, b.hotkey, Azaath.media.font, hkSz, "OUTLINE")
+                b.hotkey:ClearAllPoints()
+                b.hotkey:SetPoint(pt[1], b, pt[1], pt[2], pt[3])
+                b.hotkey:SetJustifyH(pt[4])
+            end
+            if b.count then
+                pcall(b.count.SetFont, b.count, Azaath.media.fontTitleB, ctSz, "OUTLINE")
+            end
+            if tcfg.showMacroText and not b.macroName and b.textLayer then
+                local mn = b.textLayer:CreateFontString(nil, "OVERLAY")
+                pcall(mn.SetFont, mn, Azaath.media.font, 9, "OUTLINE")
+                mn:SetTextColor(0.90, 0.90, 0.90)
+                mn:SetPoint("BOTTOM", b, "BOTTOM", 0, 2)
+                mn:SetWidth(b:GetWidth() or 40)
+                mn:SetWordWrap(false)
+                b.macroName = mn
+            end
+        end
+
         ForEachButton(UpdateButton)
+        if not (db.fade and ((db.fade.oocAlpha or 1) < 0.99 or db.fade.mouseover)) then
+            for _, bar in pairs(bars) do bar:SetAlpha(1) end
+        end
 
         lastBindingSignature = nil
         self:UpdateBindings()

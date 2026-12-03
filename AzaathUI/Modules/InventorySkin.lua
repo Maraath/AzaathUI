@@ -43,7 +43,8 @@ local function T(name) return Azaath.media.path .. "Inventory\\" .. name end
 
 function IS.Active()
     local inv = Azaath.db and Azaath.db.inventory
-    return inv and inv.style == "azaath" or false
+    local s = (Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(inv)) or (inv and inv.style)
+    return s == "azaath"
 end
 
 local function Line(f, layer, r, g, b, a)

@@ -110,6 +110,11 @@ local function PartyTex(name)
     return Azaath.media.path .. "Party\\" .. name
 end
 
+local function UseElegancyParty()
+    local s = Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(M.db) or (M.db and M.db.style)
+    return s == "elegancy"
+end
+
 local function BarHeight()
     local h = M.db and tonumber(M.db.barHeight) or 9
     if h < 4 then h = 4 elseif h > 20 then h = 20 end
@@ -518,6 +523,28 @@ end
 
 local function SkinBar(f, bar, h, w)
     local blank = Azaath.media.blank
+    if UseElegancyParty() then
+        bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+        bar.bg:SetTexture(blank)
+        bar.bg:SetVertexColor(0.06, 0.06, 0.075, 0.92)
+        bar.bg:SetAllPoints(bar)
+
+        bar:SetStatusBarTexture(blank)
+        bar:SetMinMaxValues(0, 1)
+        bar:SetValue(1)
+        bar:SetHeight(h)
+
+        local bevel = CreateFrame("Frame", nil, bar)
+        bevel:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+        bevel:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+        bevel:SetFrameLevel(bar:GetFrameLevel() + 2)
+        if Azaath.SetBackdrop then
+            Azaath.SetBackdrop(bevel, { edgeFile = blank, edgeSize = 1 })
+            bevel:SetBackdropBorderColor(0, 0, 0, 1)
+        end
+        bar.bevel = bevel
+        return
+    end
     local emptyPath = PartyTex("BarEmpty")
 
     -- Trilho vazio: obsidiana com hachura diagonal "/" em ladrilho
@@ -736,6 +763,24 @@ local function CreateMember(i)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:HookScript("OnShow", UpdateAll)
 
+    if UseElegancyParty() then
+        gemFrame:Hide()
+        f.level:SetParent(f)
+        f.level:ClearAllPoints()
+        f.level:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -1)
+        f.level:SetJustifyH("RIGHT")
+        f.name:ClearAllPoints()
+        f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -1)
+        f.name:SetWidth(max(40, w - 34))
+        f.health:ClearAllPoints()
+        f.health:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -NAME_ROW)
+        f.health:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -NAME_ROW)
+        f.power:ClearAllPoints()
+        f.power:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -(NAME_ROW + hH + 2))
+        f.power:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -(NAME_ROW + hH + 2))
+        if Azaath.SkinElegancyBox then Azaath.SkinElegancyBox(f, 0.86, 0, 0, 0, 1, false) end
+    end
+
     frames[i] = f
     byUnit[unit] = f
 end
@@ -868,23 +913,36 @@ function M:ApplyLayout()
                 f:ClearAllPoints()
                 f:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -(i - 1) * sp)
 
-                f.name:SetWidth(max(40, w - NAME_LEFT - 18))
+                if UseElegancyParty() then
+                    f.name:SetWidth(max(40, w - 34))
+                    f.health:ClearAllPoints()
+                    f.health:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -NAME_ROW)
+                    f.health:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -NAME_ROW)
+                    f.health:SetHeight(hH)
+                    local py = -(NAME_ROW + hH + 2)
+                    f.power:ClearAllPoints()
+                    f.power:SetPoint("TOPLEFT", f, "TOPLEFT", 3, py)
+                    f.power:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, py)
+                    f.power:SetHeight(POWER_H)
+                else
+                    f.name:SetWidth(max(40, w - NAME_LEFT - 18))
 
-                f.gemFrame:ClearAllPoints()
-                f.gemFrame:SetPoint("CENTER", f, "TOPLEFT", BAR_LEFT, GemCenterY(hH))
+                    f.gemFrame:ClearAllPoints()
+                    f.gemFrame:SetPoint("CENTER", f, "TOPLEFT", BAR_LEFT, GemCenterY(hH))
 
-                f.health:ClearAllPoints()
-                f.health:SetPoint("TOPLEFT", f, "TOPLEFT", BAR_LEFT, -NAME_ROW)
-                f.health:SetPoint("TOPRIGHT", f, "TOPRIGHT", -BAR_RIGHT, -NAME_ROW)
-                f.health:SetHeight(hH)
-                UpdateEmptyTile(f.health, w, hH)
+                    f.health:ClearAllPoints()
+                    f.health:SetPoint("TOPLEFT", f, "TOPLEFT", BAR_LEFT, -NAME_ROW)
+                    f.health:SetPoint("TOPRIGHT", f, "TOPRIGHT", -BAR_RIGHT, -NAME_ROW)
+                    f.health:SetHeight(hH)
+                    UpdateEmptyTile(f.health, w, hH)
 
-                local py = -(NAME_ROW + hH + GAP)
-                f.power:ClearAllPoints()
-                f.power:SetPoint("TOPLEFT", f, "TOPLEFT", BAR_LEFT, py)
-                f.power:SetPoint("TOPRIGHT", f, "TOPRIGHT", -BAR_RIGHT, py)
-                f.power:SetHeight(POWER_H)
-                UpdateEmptyTile(f.power, w, POWER_H)
+                    local py = -(NAME_ROW + hH + GAP)
+                    f.power:ClearAllPoints()
+                    f.power:SetPoint("TOPLEFT", f, "TOPLEFT", BAR_LEFT, py)
+                    f.power:SetPoint("TOPRIGHT", f, "TOPRIGHT", -BAR_RIGHT, py)
+                    f.power:SetHeight(POWER_H)
+                    UpdateEmptyTile(f.power, w, POWER_H)
+                end
 
                 if self.editing and not UnitExists(f.unit) then
                     UnregisterUnitWatch(f)

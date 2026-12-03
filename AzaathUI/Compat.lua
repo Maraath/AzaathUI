@@ -218,12 +218,13 @@ end
 -- Em combate (motor 12.x) nome/tipo/origem podem vir secretos: testar ou usar
 -- como chave de tabela gera erro e a lista de buffs parava no meio. O nome só
 -- serve para saber se a aura existe; tipo/origem secretos viram nil.
-local function CleanAura(name, icon, count, dtype, duration, expiration, caster, stealable)
+local function CleanAura(name, icon, count, dtype, duration, expiration, caster, stealable, spellId)
     if name == nil then return nil end
     if Azaath.IsSecret(name) then name = true end
     if Azaath.IsSecret(dtype) then dtype = nil end
     if Azaath.IsSecret(caster) then caster = nil end
-    return name, icon, count, dtype, duration, expiration, caster, stealable
+    if Azaath.IsSecret(spellId) then spellId = nil end
+    return name, icon, count, dtype, duration, expiration, caster, stealable, spellId
 end
 
 function API.UnitAura(unit, index, filter)
@@ -231,16 +232,16 @@ function API.UnitAura(unit, index, filter)
         local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, index, filter)
         if not ok or type(a) ~= "table" then return nil end
         return CleanAura(a.name or a.auraInstanceID or true, a.icon, a.applications, a.dispelName,
-            a.duration, a.expirationTime, a.sourceUnit, a.isStealable)
+            a.duration, a.expirationTime, a.sourceUnit, a.isStealable, a.spellId)
     end
     if Azaath.IS_MODERN then
-        local ok, name, icon, count, dtype, duration, expiration, caster, stealable = pcall(UnitAura, unit, index, filter)
+        local ok, name, icon, count, dtype, duration, expiration, caster, stealable, _, spellId = pcall(UnitAura, unit, index, filter)
         if not ok then return nil end
-        return CleanAura(name, icon, count, dtype, duration, expiration, caster, stealable)
+        return CleanAura(name, icon, count, dtype, duration, expiration, caster, stealable, spellId)
     end
-    local ok, name, _, icon, count, dtype, duration, expiration, caster, stealable = pcall(UnitAura, unit, index, filter)
+    local ok, name, _, icon, count, dtype, duration, expiration, caster, stealable, _, spellId = pcall(UnitAura, unit, index, filter)
     if not ok then return nil end
-    return name, icon, count, dtype, duration, expiration, caster, stealable
+    return name, icon, count, dtype, duration, expiration, caster, stealable, spellId
 end
 
 -- Normalizado: hasMain, mainExpMS, mainCharges, hasOff, offExpMS, offCharges

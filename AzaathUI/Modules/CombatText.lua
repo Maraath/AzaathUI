@@ -379,18 +379,20 @@ local function InspectSpell(spellID)
         return spellMetaCache[spellID]
     end
 
-    local name, maxRange
+    local name, maxRange, castTime
     if _G.C_Spell and C_Spell.GetSpellInfo then
         local ok, info = pcall(C_Spell.GetSpellInfo, spellID)
         if ok and type(info) == "table" and not IsSec(info) then
             name = ReadableStr(info.name)
             maxRange = Readable(info.maxRange) and info.maxRange or nil
+            castTime = Readable(info.castTime) and info.castTime or nil
         end
     end
     if not name and _G.GetSpellInfo then
-        local ok, n, _, _, _, _, rMax = pcall(GetSpellInfo, spellID)
+        local ok, n, _, _, ct, _, rMax = pcall(GetSpellInfo, spellID)
         if ok then
             name = ReadableStr(n)
+            if castTime == nil and Readable(ct) then castTime = ct end
             if maxRange == nil and Readable(rMax) then maxRange = rMax end
         end
     end
@@ -453,7 +455,7 @@ local function InspectSpell(spellID)
     local hasDamageWord = false
     local ldesc = desc and desc:lower() or ""
     if desc then
-        if ldesc:find("dano", 1, true) or ldesc:find("damage", 1, true) then
+        if ldesc:find("dano", 1, true) or ldesc:find("damage", 1, true) or ldesc:find("sangr", 1, true) or ldesc:find("bleed", 1, true) then
             hasDamageWord = true
         end
         for _, entry in ipairs(DESC_SCHOOL_MASKS) do
@@ -472,22 +474,33 @@ local function InspectSpell(spellID)
         end
     end
 
+    -- Debuffs/utilitários sem dano (Provocar, Falsa Provocação, Fenda na Armadura, Marca do Caçador, etc.)
+    -- não devem gerar token curinga que rouba hits de aliados.
+    if desc ~= nil and not hasDamageWord and not isNextMelee and not isAutoRepeat then
+        harmful = false
+    end
+
+    -- Se causa dano físico/arma/sangramento mas a descrição não disse "dano físico", fixa escola 1
+    if schoolMask == nil and desc ~= nil and (iconKey == "bleed" or ContainsAny(ldesc, { "arma", "weapon", "corpo a corpo", "melee" })) then
+        schoolMask = 1
+    end
+
     -- Só permite janela de projétil (CAST_TTL) se for ofensivo, de longo alcance (> 8m)
-    -- e causar dano (evita que gritos, buffs, provocações ou golpes corpo a corpo
-    -- deixem um token aberto por >1s para aliados consumirem).
+    -- e for realmente um projétil ou magia com tempo de lançamento (evita que instantâneos
+    -- como Palavra Sombria: Dor, Fogo Lunar ou Provocar deixem token aberto para aliados).
     local isProjectile = false
     if harmful and not isNextMelee and not isAutoRepeat then
         if maxRange and maxRange > 8 then
             local lname = name and name:lower() or ""
-            local isThrowLike = ContainsAny(lname, { "arremess", "throw", "faca", "knife", "adaga", "dagger", "disparo", "tiro", "shot", "flecha", "arrow" })
-            if desc == nil or hasDamageWord or isThrowLike then
+            local isThrowLike = ContainsAny(lname, { "arremess", "throw", "faca", "knife", "adaga", "dagger", "disparo", "tiro", "shot", "flecha", "arrow", "seta", "bolt", "lança", "lanca", "lance", "coil", "espiral", "glaive", "shuriken", "míssil", "missil", "missile" })
+            if (hasDamageWord or isThrowLike or desc == nil) and ((castTime and castTime > 0) or isThrowLike) then
                 isProjectile = true
             end
         end
     end
 
     -- Dano periódico: "ao longo de 15 s", "durante 21 s", "over 15 sec", "a cada 3 s"
-    local dotDuration
+    local dotDuration, dotInterval
     if harmful and hasDamageWord and not isAutoRepeat then
         local periodic = iconKey == "bleed"
             or ContainsAny(ldesc, { "ao longo de", "a cada", "por segundo", "over ", "every ", "per second", "periodic" })
@@ -497,11 +510,15 @@ local function InspectSpell(spellID)
                 or ldesc:match("over%s+(%d+[,.]?%d*)%s*sec")
                 or ldesc:match("por%s+(%d+[,.]?%d*)%s*s")
             dotDuration = secs and tonumber((secs:gsub(",", "."))) or 21
+            local intv = ldesc:match("a cada%s+(%d+[,.]?%d*)%s*s")
+                or ldesc:match("every%s+(%d+[,.]?%d*)%s*sec")
+            dotInterval = intv and tonumber((intv:gsub(",", "."))) or 3.0
         end
     end
 
     local meta = {
         dotDuration  = dotDuration,
+        dotInterval  = dotInterval,
         harmful      = harmful,
         isAutoRepeat = isAutoRepeat,
         isNextMelee  = isNextMelee,
@@ -530,9 +547,13 @@ local function RecordMyCast(spellID, isPet)
     end
 
     if (not isPet) and meta.dotDuration then
-        myDots[spellID] = {
+        local tGuid = UnitGUID("target")
+        if IsSec(tGuid) then tGuid = nil end
+        local dotKey = (tGuid or "any") .. ":" .. tostring(spellID)
+        myDots[dotKey] = {
+            destGUID   = tGuid,
             untilT     = now + meta.dotDuration + 0.6,
-            interval   = 2.0,
+            interval   = meta.dotInterval or 3.0,
             lastTick   = now,
             schoolMask = meta.schoolMask,
             iconKey    = meta.iconKey or (((meta.schoolMask or 1) == 1) and "bleed" or nil),
@@ -602,21 +623,52 @@ local function IsAutoAttackActive(now)
     local isCur = (_G.C_Spell and C_Spell.IsCurrentSpell) or _G.IsCurrentSpell
     if isCur then
         local ok, on = pcall(isCur, 6603)
-        if ok and not IsSec(on) and on then
-            autoAttacking = true
+        if ok and not IsSec(on) and on ~= nil then
+            autoAttacking = (on and true or false)
         end
     end
     if autoAttacking then return true end
-    return ((now or GetTime()) - lastAutoAttackEndAt) <= 0.8
+    return ((now or GetTime()) - lastAutoAttackEndAt) <= 0.05
+end
+
+local function IsInMeleeRange()
+    if _G.CheckInteractDistance then
+        local ok, inRange = pcall(CheckInteractDistance, "target", 3)
+        if ok and not IsSec(inRange) and inRange ~= nil then
+            return inRange and true or false
+        end
+    end
+    return true
+end
+
+local function InPartyOrRaid()
+    if _G.IsInGroup then
+        local ok, g = pcall(IsInGroup)
+        if ok and not IsSec(g) then return g and true or false end
+    end
+    return false
+end
+
+local function RageIsCapped()
+    if not _G.UnitPower or not _G.UnitPowerMax then return true end
+    local okC, cur = pcall(UnitPower, "player", 1)
+    local okM, mx  = pcall(UnitPowerMax, "player", 1)
+    if okC and okM and Readable(cur) and Readable(mx) and mx > 0 then
+        return cur >= (mx - 2)
+    end
+    return true
 end
 
 -- Consome o ganho de Raiva mais antigo ainda livre que precedeu o instante h
+-- (prioriza ganhos que não coincidiram com dano recebido pelo jogador)
 local function ClaimPowerTick(h)
-    for _, p in ipairs(powerTicks) do
-        local d = h - p.t
-        if not p.used and d >= -0.15 and d <= RAGE_LEAD then
-            p.used = true
-            return true
+    for _, passWound in ipairs({ false, true }) do
+        for _, p in ipairs(powerTicks) do
+            local d = h - p.t
+            if not p.used and (p.fromWound == passWound) and d >= -0.15 and d <= RAGE_LEAD then
+                p.used = true
+                return true
+            end
         end
     end
     return false
@@ -634,20 +686,20 @@ local function KnowsDeepWounds()
     return false
 end
 
--- Tick de um DoT meu que já "venceu" (intervalo mínimo desde o tick anterior)
-local function MatchDot(h, school)
-    local best, bestKey
+-- Tick de um DoT meu que já "venceu" (intervalo mínimo desde o tick anterior, no mesmo alvo)
+local function MatchDot(h, school, destGUID)
+    if not (cfg and cfg.showPeriodic) then return nil end
+    local best
     for key, d in pairs(myDots) do
         if h > d.untilT then
             myDots[key] = nil
-        elseif (h - d.lastTick) >= d.interval * 0.8 and SchoolMatches(d.schoolMask, school) then
-            if not best or d.lastTick < best.lastTick then best, bestKey = d, key end
+        elseif (not d.destGUID or not destGUID or d.destGUID == destGUID)
+            and (h - d.lastTick) >= d.interval * 0.85
+            and SchoolMatches(d.schoolMask, school) then
+            if not best or d.lastTick < best.lastTick then best = d end
         end
     end
     if best then
-        -- aprende a cadência real (Dilacerar 3 s, Ferimentos Profundos 1 s...)
-        local gap = h - best.lastTick
-        if gap >= 0.9 and gap <= 3.6 then best.interval = gap end
         best.lastTick = h
         return best
     end
@@ -662,73 +714,109 @@ local function HasFreePowerTick(h)
     return false
 end
 
--- Decide se o golpe registrado no instante h foi causado pelo jogador (ou pet).
--- Devolve motivo ("cast", "canal", "auto", "projetil"), petFlag, nextMeleeFlag, iconKey, isOffHand, isRangedAuto.
-local function IsMyHit(h, school, isMiss)
-    -- 1. Lançamento no mesmo instante (golpes instantâneos / corpo a corpo)
-    for _, c in ipairs(myCasts) do
-        if not c.used and math.abs(c.t - h) <= TIGHT then
-            if isMiss or SchoolMatches(c.schoolMask, school) then
-                c.used = true
-                c.matchedAt = h
-                return "cast", c.isPet, c.isNextMelee, c.iconKey, false, false
+-- Atribui um hit ao jogador conforme a fase ("cast", "auto", "projetil", "dot").
+-- Devolve motivo, petFlag, nextMeleeFlag, iconKey, isOffHand, isRangedAuto.
+local function MatchHitPhase(phase, h, school, isMiss, destGUID, requireRageTick)
+    if phase == "cast" then
+        -- 1. Lançamento no mesmo instante (golpes instantâneos / corpo a corpo)
+        local bestCast, bestDist
+        for _, c in ipairs(myCasts) do
+            if not c.used and h >= (c.t - 0.03) and (h - c.t) <= TIGHT then
+                if isMiss or SchoolMatches(c.schoolMask, school) then
+                    local dist = math.abs(h - c.t)
+                    if not bestCast or dist < bestDist then
+                        bestCast, bestDist = c, dist
+                    end
+                end
             end
         end
-    end
-
-    -- 2. Canal ofensivo ativo (ou recém-terminado: o último tick chega junto do fim)
-    if h <= channelUntil and (isMiss or SchoolMatches(channelSchoolMask, school)) then
-        return "canal", false, false, channelIconKey, false, false
-    end
-
-    -- 3. Tick de DoT meu (sangramento, veneno, Corrupção...) já vencido
-    -- (DoT não gera Raiva: com ganho de Raiva pendente, o pacote é o swing)
-    if not isMiss and not (school == 1 and UsesRage() and HasFreePowerTick(h)) then
-        local dot = MatchDot(h, school)
-        if dot then
-            return "dot", false, false, dot.iconKey, false, false
+        if bestCast then
+            bestCast.used = true
+            bestCast.matchedAt = h
+            return "cast", bestCast.isPet, bestCast.isNextMelee, bestCast.iconKey, false, false
         end
+
+        -- 2. Canal ofensivo ativo (ou recém-terminado: o último tick chega junto do fim)
+        if h <= channelUntil and (isMiss or SchoolMatches(channelSchoolMask, school)) then
+            return "canal", false, false, channelIconKey, false, false
+        end
+        return nil
     end
 
-    -- 4a. Arremesso / tiro lançado (avulso ou automático), mesmo com o corpo a corpo ligado
-    if seenAutoRepeatCast and (isMiss or school == 1 or school == "?") then
-        for _, s in ipairs(myShotCasts) do
-            if not s.used and h >= s.t - 0.06 and (h - s.t) <= CAST_TTL then
-                s.used = true
-                lastSwingShown["ranged"] = h
-                if UsesRage() then ClaimPowerTick(h) end
-                return "auto", false, false, nil, false, true
+    if phase == "auto" then
+        -- 3a. Arremesso / tiro lançado (avulso ou automático)
+        if not requireRageTick and seenAutoRepeatCast and (isMiss or school == 1 or school == "?") then
+            for _, s in ipairs(myShotCasts) do
+                if not s.used and h >= (s.t - 0.03) and (h - s.t) <= 1.4 then
+                    s.used = true
+                    lastSwingShown["ranged"] = h
+                    if UsesRage() then ClaimPowerTick(h) end
+                    return "auto", false, false, nil, false, true
+                end
             end
         end
-    end
 
-    -- 4. Ataque automático / tiro automático
-    local meleeOn = IsAutoAttackActive(h)
-    if meleeOn or autoRepeating then
-        if isMiss then
-            local minInt = (autoRepeating and (cachedRanged * 0.65) or (cachedMain * 0.45))
-            local lastPhys = max(lastSwingShown[1] or -10, lastSwingShown["miss"] or -10)
-            if (h - lastPhys) >= minInt then
-                lastSwingShown["miss"] = h
-                return "auto", false, false, nil, false, autoRepeating
-            end
-        elseif autoRepeating and not meleeOn then
-            if seenAutoRepeatCast then
+        -- 3b. Ataque automático / tiro automático
+        local meleeOn = IsAutoAttackActive(h)
+        if (not requireRageTick) and autoRepeating and not meleeOn then
+            if isMiss then
+                local minInt = cachedRanged * 0.70
+                local lastPhys = max(lastSwingShown["ranged"] or -10, lastSwingShown["miss"] or -10)
+                if (h - lastPhys) >= minInt then
+                    lastSwingShown["miss"] = h
+                    return "auto", false, false, nil, false, true
+                end
+            elseif seenAutoRepeatCast then
                 for _, s in ipairs(myShotCasts) do
-                    if not s.used and h >= s.t and (h - s.t) <= CAST_TTL then
+                    if not s.used and h >= (s.t - 0.03) and (h - s.t) <= 1.4 then
                         s.used = true
                         lastSwingShown["ranged"] = h
                         return "auto", false, false, nil, false, true
                     end
                 end
-            elseif (h - (lastSwingShown["ranged"] or -10)) >= (cachedRanged * 0.65) then
+            elseif (h - (lastSwingShown["ranged"] or -10)) >= (cachedRanged * 0.75) then
                 lastSwingShown["ranged"] = h
                 return "auto", false, false, nil, false, true
             end
-        elseif meleeOn and (school == 1 or school == "?") then
+        elseif meleeOn and (isMiss or school == 1 or school == "?") and IsInMeleeRange() then
+            if isMiss then
+                if not requireRageTick then
+                    local minInt = cachedMain * 0.70
+                    local lastPhys = max(lastSwingShown[1] or -10, lastSwingShown["miss"] or -10)
+                    if (h - lastPhys) >= minInt then
+                        lastSwingShown["miss"] = h
+                        return "auto", false, false, nil, false, false
+                    end
+                end
+                return nil
+            end
+
             RefreshSpeeds()
             local rageUser = UsesRage()
-            local factor = 0.35
+            if requireRageTick then
+                if rageUser and ClaimPowerTick(h) then
+                    if (h - (lastSwingShown[1] or -10)) >= (cachedMain * 0.45) then
+                        lastSwingShown[1] = h
+                        return "auto", false, false, nil, false, false
+                    elseif cachedOff and (h - (lastSwingShown["off"] or -10)) >= (cachedOff * 0.45) then
+                        lastSwingShown["off"] = h
+                        return "auto", false, false, nil, true, false
+                    else
+                        -- Ataque extra (Windfury, Espada, Mão da Justiça) com ganho próprio de Raiva
+                        lastSwingShown[1] = h
+                        return "auto", false, false, nil, false, false
+                    end
+                end
+                return nil
+            end
+
+            -- Sem tick de Raiva livre: em grupo, usuário de Raiva com Raiva abaixo do máximo
+            -- não gera swing físico sem ganho de Raiva (evita roubar hits de aliados).
+            if rageUser and InPartyOrRaid() and not RageIsCapped() then
+                return nil
+            end
+
+            local factor = 0.78
             if (h - (lastSwingShown[1] or -10)) >= (cachedMain * factor) then
                 if rageUser then ClaimPowerTick(h) end
                 lastSwingShown[1] = h
@@ -737,25 +825,50 @@ local function IsMyHit(h, school, isMiss)
                 if rageUser then ClaimPowerTick(h) end
                 lastSwingShown["off"] = h
                 return "auto", false, false, nil, true, false
-            elseif rageUser and ClaimPowerTick(h) then
-                -- Ataque extra (Windfury, Espada, Mão da Justiça) com ganho próprio de Raiva
-                lastSwingShown[1] = h
-                return "auto", false, false, nil, false, false
             end
+        end
+        return nil
+    end
+
+    if phase == "projetil" then
+        for _, c in ipairs(myCasts) do
+            if not c.used and c.isProjectile and c.harmful and h >= c.t and (h - c.t) <= 1.4 then
+                if isMiss or SchoolMatches(c.schoolMask, school) then
+                    c.used = true
+                    return "projetil", c.isPet, false, c.iconKey, false, false
+                end
+            end
+        end
+        return nil
+    end
+
+    if phase == "dot" and not isMiss then
+        local dot = MatchDot(h, school, destGUID)
+        if dot then
+            return "dot", false, false, dot.iconKey, false, false
         end
     end
 
-    -- 4. Projétil de um lançamento ofensivo à distância recente ainda não "pago"
-    for _, c in ipairs(myCasts) do
-        if not c.used and c.isProjectile and c.harmful and h >= c.t and (h - c.t) <= CAST_TTL then
-            if isMiss or SchoolMatches(c.schoolMask, school) then
-                c.used = true
-                return "projetil", c.isPet, false, c.iconKey, false, false
-            end
-        end
-    end
+    return nil
+end
 
-    return nil, false, false, nil, false, false
+local function ApplyMatchToHit(hitData, reason, isPet, isNextMelee, iconKey, isOffHand, isRangedAuto)
+    hitData.mineReason   = reason
+    hitData.iconKey      = iconKey
+    hitData.isOffHand    = isOffHand
+    hitData.isRangedAuto = isRangedAuto
+    if isPet then hitData.pet = true end
+    if reason == "dot" then hitData.periodic = true end
+    -- Crítico corpo a corpo meu abre o sangramento de Ferimentos Profundos neste alvo
+    if hitData.critical and hitData.school == 1 and not isPet and not hitData.miss
+        and (reason == "auto" or reason == "cast") and not isRangedAuto and KnowsDeepWounds() then
+        local dwKey = (hitData.destGUID or "any") .. ":deepWounds"
+        myDots[dwKey] = {
+            destGUID = hitData.destGUID,
+            untilT = hitData.time + 6.6, interval = 1.0, lastTick = hitData.time,
+            schoolMask = 1, iconKey = "bleed",
+        }
+    end
 end
 
 local function FlushPendingHits()
@@ -764,35 +877,41 @@ local function FlushPendingHits()
         local nextMeleeMatchedAt = nil
         local nextMeleeIconKey = nil
         local nextMeleeCoalesced = false
-        -- 1. Autoria de cada pacote
+
+        -- 1. Autoria em passes por prioridade (evita que hit de aliado no mesmo lote roube cast/raiva)
         for _, hitData in ipairs(list) do
             if nextMeleeMatchedAt and (not nextMeleeCoalesced) and hitData.school == 1 and math.abs(hitData.time - nextMeleeMatchedAt) <= 0.015 then
-                -- Segundo pacote do mesmo Golpe Heroico / Fissurar (substitui o swing 0)
                 hitData.mineReason  = "cast_coalesce"
                 hitData.isNextMelee = true
                 hitData.iconKey     = nextMeleeIconKey
                 nextMeleeCoalesced  = true
-            else
-                local reason, isPet, isNextMelee, iconKey, isOffHand, isRangedAuto = IsMyHit(hitData.time, hitData.school, hitData.miss)
-                hitData.mineReason   = reason
-                hitData.iconKey      = iconKey
-                hitData.isOffHand    = isOffHand
-                hitData.isRangedAuto = isRangedAuto
-                if isPet then hitData.pet = true end
-                if reason == "dot" then hitData.periodic = true end
-                -- Crítico corpo a corpo meu abre o sangramento de Ferimentos Profundos
-                if hitData.critical and hitData.school == 1 and not isPet and not hitData.miss
-                    and (reason == "auto" or reason == "cast") and not isRangedAuto and KnowsDeepWounds() then
-                    myDots.deepWounds = {
-                        untilT = hitData.time + 6.6, interval = 1.0, lastTick = hitData.time,
-                        schoolMask = 1, iconKey = "bleed",
-                    }
+            elseif not hitData.mineReason then
+                local reason, isPet, isNextMelee, iconKey, isOffHand, isRangedAuto = MatchHitPhase("cast", hitData.time, hitData.school, hitData.miss, hitData.destGUID, false)
+                if reason then
+                    ApplyMatchToHit(hitData, reason, isPet, isNextMelee, iconKey, isOffHand, isRangedAuto)
+                    if reason == "cast" and isNextMelee then
+                        hitData.isNextMelee = true
+                        nextMeleeMatchedAt  = hitData.time
+                        nextMeleeIconKey    = iconKey
+                        lastSwingShown[1]   = hitData.time
+                    end
                 end
-                if reason == "cast" and isNextMelee then
-                    hitData.isNextMelee = true
-                    nextMeleeMatchedAt  = hitData.time
-                    nextMeleeIconKey    = iconKey
-                    lastSwingShown[1]   = hitData.time
+            end
+        end
+
+        -- 1b. Auto-ataque com ganho de Raiva comprovado primeiro, depois auto-ataque padrão, projétil e DoT
+        for _, step in ipairs({
+            { phase = "auto",     rageOnly = true },
+            { phase = "auto",     rageOnly = false },
+            { phase = "projetil", rageOnly = false },
+            { phase = "dot",      rageOnly = false },
+        }) do
+            for _, hitData in ipairs(list) do
+                if not hitData.mineReason then
+                    local reason, isPet, isNextMelee, iconKey, isOffHand, isRangedAuto = MatchHitPhase(step.phase, hitData.time, hitData.school, hitData.miss, hitData.destGUID, step.rageOnly)
+                    if reason then
+                        ApplyMatchToHit(hitData, reason, isPet, isNextMelee, iconKey, isOffHand, isRangedAuto)
+                    end
                 end
             end
         end
@@ -1677,7 +1796,7 @@ function M:OnEnable()
     for _, ev in ipairs({
         "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE",
         "UNIT_SPELLCAST_CHANNEL_STOP", "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT",
-        "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "UNIT_POWER_FREQUENT", "UNIT_RAGE",
+        "PLAYER_REGEN_ENABLED", "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "UNIT_POWER_FREQUENT", "UNIT_RAGE",
         "UNIT_ATTACK_SPEED", "PLAYER_TARGET_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_SHAPESHIFT_FORM",
     }) do
         pcall(eventFrame.RegisterEvent, eventFrame, ev)
@@ -1751,6 +1870,14 @@ function M:OnEnable()
         elseif event == "PLAYER_LEAVE_COMBAT" then
             autoAttacking = false
             lastAutoAttackEndAt = GetTime()
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            autoAttacking = false
+            autoRepeating = false
+            lastRageVal = nil
+            wipe(myDots)
+            wipe(myCasts)
+            wipe(myShotCasts)
+            wipe(powerTicks)
         elseif event == "START_AUTOREPEAT_SPELL" then
             autoRepeating = true
         elseif event == "STOP_AUTOREPEAT_SPELL" then
@@ -1772,7 +1899,8 @@ function M:OnEnable()
                         lastRageVal = cur
                     end
                     if gain then
-                        powerTicks[#powerTicks + 1] = { t = now, used = false }
+                        local fromWound = (now - lastPlayerWoundedAt) <= 0.06
+                        powerTicks[#powerTicks + 1] = { t = now, used = false, fromWound = fromWound }
                         while powerTicks[1] and (now - powerTicks[1].t) > 2 do
                             table.remove(powerTicks, 1)
                         end

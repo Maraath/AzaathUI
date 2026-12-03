@@ -791,30 +791,36 @@ end
 -- Construção (réplica fiel do minimapa Blizzard + modo quadrado opcional)
 --------------------------------------------------------------------------------
 local function IsRound(db)
+    if Azaath.IsElegancy and Azaath.IsElegancy() then return false end
     return (db and db.shape ~= "square")
 end
 
 local function BuildHeader(size)
     local c, blank = Azaath.colors, Azaath.media.blank
+    local isEleg = Azaath.IsElegancy and Azaath.IsElegancy()
 
     local header = CreateFrame("Frame", "AzaathUIMinimapHeader", holder)
     header:SetFrameLevel(holder.overlay:GetFrameLevel())
-    header:SetSize(size + 14, HEADER_H)
-    header:SetPoint("BOTTOM", holder, "TOP", 0, HEADER_GAP)
+    header:SetSize(isEleg and (size + 2) or (size + 14), HEADER_H)
+    header:SetPoint("BOTTOM", holder, "TOP", 0, isEleg and 2 or HEADER_GAP)
 
     local bg = header:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(header)
-    local hasBgAtlas = (blizzAssets.headerBg and ApplyTexInfo(bg, blizzAssets.headerBg, false))
+    local hasBgAtlas = not isEleg and ((blizzAssets.headerBg and ApplyTexInfo(bg, blizzAssets.headerBg, false))
                     or TryAtlas(bg, "ui-hud-minimap-bg", false)
-                    or TryAtlas(bg, "UI-HUD-Minimap-Border-Top", false)
+                    or TryAtlas(bg, "UI-HUD-Minimap-Border-Top", false))
     if not hasBgAtlas then
         bg:Hide()
-        Azaath.SetBackdrop(header, {
-            bgFile = blank, edgeFile = blank, edgeSize = 1,
-            insets = { left = 1, right = 1, top = 1, bottom = 1 },
-        })
-        header:SetBackdropColor(0.09, 0.08, 0.06, 0.92)
-        header:SetBackdropBorderColor(0.55, 0.43, 0.22, 0.85)
+        if isEleg and Azaath.SkinElegancyBox then
+            Azaath.SkinElegancyBox(header, 0.90, 0, 0, 0, 1, false)
+        else
+            Azaath.SetBackdrop(header, {
+                bgFile = blank, edgeFile = blank, edgeSize = 1,
+                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            })
+            header:SetBackdropColor(0.09, 0.08, 0.06, 0.92)
+            header:SetBackdropBorderColor(0.55, 0.43, 0.22, 0.85)
+        end
     end
     holder.header = header
 
@@ -824,7 +830,10 @@ local function BuildHeader(size)
     trackBtn:SetPoint("LEFT", header, "LEFT", 3, 0)
     local tBg = trackBtn:CreateTexture(nil, "BACKGROUND")
     tBg:SetAllPoints(trackBtn)
-    if not ((blizzAssets.trackBg and ApplyTexInfo(tBg, blizzAssets.trackBg, false))
+    if isEleg then
+        tBg:SetTexture(blank)
+        tBg:SetVertexColor(0.08, 0.08, 0.10, 0.85)
+    elseif not ((blizzAssets.trackBg and ApplyTexInfo(tBg, blizzAssets.trackBg, false))
          or TryAtlas(tBg, "ui-hud-minimap-button-bg", false)) then
         tBg:SetTexture(blank)
         tBg:SetVertexColor(0.12, 0.10, 0.08, 0.7)
@@ -1006,23 +1015,34 @@ local function BuildDecor(size)
     ring:SetPoint("CENTER", holder, "CENTER")
     holder.ring = ring
 
-    -- Moldura do modo quadrado (combina com a barra superior de bronze da Blizzard)
+    -- Moldura do modo quadrado
+    local isEleg = Azaath.IsElegancy and Azaath.IsElegancy()
     local border = CreateFrame("Frame", nil, decor)
-    border:SetPoint("TOPLEFT", holder, "TOPLEFT", -3, 3)
-    border:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 3, -3)
-    Azaath.SetBackdrop(border, {
-        bgFile = nil, edgeFile = blank, edgeSize = 2,
-        insets = { left = 2, right = 2, top = 2, bottom = 2 },
-    })
-    border:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.95)
-    local innerBorder = CreateFrame("Frame", nil, border)
-    innerBorder:SetPoint("TOPLEFT", border, "TOPLEFT", 2, -2)
-    innerBorder:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -2, 2)
-    Azaath.SetBackdrop(innerBorder, {
-        bgFile = nil, edgeFile = blank, edgeSize = 1,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 },
-    })
-    innerBorder:SetBackdropBorderColor(0.08, 0.07, 0.05, 0.9)
+    if isEleg then
+        border:SetPoint("TOPLEFT", holder, "TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 1, -1)
+        Azaath.SetBackdrop(border, {
+            bgFile = nil, edgeFile = blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        border:SetBackdropBorderColor(0, 0, 0, 1)
+    else
+        border:SetPoint("TOPLEFT", holder, "TOPLEFT", -3, 3)
+        border:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 3, -3)
+        Azaath.SetBackdrop(border, {
+            bgFile = nil, edgeFile = blank, edgeSize = 2,
+            insets = { left = 2, right = 2, top = 2, bottom = 2 },
+        })
+        border:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.95)
+        local innerBorder = CreateFrame("Frame", nil, border)
+        innerBorder:SetPoint("TOPLEFT", border, "TOPLEFT", 2, -2)
+        innerBorder:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", -2, 2)
+        Azaath.SetBackdrop(innerBorder, {
+            bgFile = nil, edgeFile = blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        innerBorder:SetBackdropBorderColor(0.08, 0.07, 0.05, 0.9)
+    end
     holder.border = border
 
     -- Botão de hora do dia (sol/lua azul na borda superior direita do modo redondo)
@@ -1053,12 +1073,21 @@ local function BuildDecor(size)
         bgFile = blank, edgeFile = blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 },
     })
-    zoomIn:SetBackdropColor(0.10, 0.09, 0.07, 0.85)
-    zoomIn:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.85)
+    if isEleg then
+        zoomIn:SetBackdropColor(0.06, 0.06, 0.075, 0.90)
+        zoomIn:SetBackdropBorderColor(0, 0, 0, 1)
+    else
+        zoomIn:SetBackdropColor(0.10, 0.09, 0.07, 0.85)
+        zoomIn:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.85)
+    end
     local tIn = CreateText(zoomIn, 12)
     tIn:SetPoint("CENTER", zoomIn, "CENTER", 0, 0)
     tIn:SetText("+")
-    tIn:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
+    if isEleg then
+        tIn:SetTextColor(1, 1, 1)
+    else
+        tIn:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
+    end
     zoomIn:SetScript("OnClick", function()
         local z = Minimap:GetZoom()
         if z < Minimap:GetZoomLevels() - 1 then
@@ -1075,12 +1104,21 @@ local function BuildDecor(size)
         bgFile = blank, edgeFile = blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 },
     })
-    zoomOut:SetBackdropColor(0.10, 0.09, 0.07, 0.85)
-    zoomOut:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.85)
+    if isEleg then
+        zoomOut:SetBackdropColor(0.06, 0.06, 0.075, 0.90)
+        zoomOut:SetBackdropBorderColor(0, 0, 0, 1)
+    else
+        zoomOut:SetBackdropColor(0.10, 0.09, 0.07, 0.85)
+        zoomOut:SetBackdropBorderColor(0.58, 0.45, 0.24, 0.85)
+    end
     local tOut = CreateText(zoomOut, 12)
     tOut:SetPoint("CENTER", zoomOut, "CENTER", 0, 0)
     tOut:SetText("−")
-    tOut:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
+    if isEleg then
+        tOut:SetTextColor(1, 1, 1)
+    else
+        tOut:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
+    end
     zoomOut:SetScript("OnClick", function()
         local z = Minimap:GetZoom()
         if z > 0 then
@@ -1120,10 +1158,11 @@ local function LayoutDecor(size, db)
     holder:SetPoint("TOPRIGHT", Azaath.root, "TOPRIGHT", db.offsetX or -24, (db.offsetY or -24) - overT)
     if Azaath.ClampToScreen then Azaath.ClampToScreen(holder) end
 
+    local isEleg = Azaath.IsElegancy and Azaath.IsElegancy()
     if holder.header then
-        holder.header:SetWidth(size + 14)
+        holder.header:SetWidth(isEleg and (size + 2) or (size + 14))
         holder.header:ClearAllPoints()
-        holder.header:SetPoint("BOTTOM", holder, "TOP", 0, HEADER_GAP)
+        holder.header:SetPoint("BOTTOM", holder, "TOP", 0, isEleg and 2 or HEADER_GAP)
     end
 
     if round then

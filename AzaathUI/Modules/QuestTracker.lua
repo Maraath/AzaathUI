@@ -55,18 +55,42 @@ local TYPE_COLORS = {
 local READY_COLOR = { 0.38, 0.92, 0.58 }
 
 local tracker, header, headerCount, headerArrow, listBg, content, moreText
+local blizzSubToggle, blizzTopMinus
 local blocks, itemButtons = {}, {}
 local signatures, flashUntil = {}, {}
 local dirty, pendingItemSync = true, false
 
+local function GetStyle()
+    return Azaath.ResolveModuleStyle(M.db)
+end
+
+local function HeaderHeight()
+    return (GetStyle() == "blizzard") and 44 or HEADER_H
+end
+
+local function TryAtlas(tex, atlas, useSize)
+    if tex and tex.SetAtlas and atlas then
+        local ok = pcall(tex.SetAtlas, tex, atlas, useSize and true or false)
+        if ok and tex:GetAtlas() then return true end
+    end
+    return false
+end
+
 --------------------------------------------------------------------------------
 -- Coleta de dados
 --------------------------------------------------------------------------------
--- "Elites derrotados: 2/5" -> "2 / 5 - Elites derrotados" (formato do Azaath)
+-- "Elites derrotados: 2/5" -> "2 / 5 - Elites derrotados" (Azaath) ou "- 2/5 Elites derrotados" (Blizzard)
 local function FormatObjective(text)
+    local blizz = (GetStyle() == "blizzard")
     local desc, have, need = text:match("^(.-):%s*(%d+)%s*/%s*(%d+)%s*$")
     if desc then
+        if blizz then
+            return format("- %s/%s %s", have, need, desc)
+        end
         return format("|cffffffff%s / %s|r - %s", have, need, desc)
+    end
+    if blizz and not text:match("^%-") then
+        return "- " .. text
     end
     return text
 end
@@ -102,7 +126,14 @@ local function CollectQuests(list)
                 end
                 if isComplete == 1 then
                     e.ready = true
-                    e.objectives[#e.objectives + 1] = { text = "Pronta para entregar", ready = true }
+                    local doneTxt = "Pronta para entregar"
+                    if GetStyle() == "blizzard" and _G.GetQuestLogCompletionText then
+                        local okC, ct = pcall(_G.GetQuestLogCompletionText, index)
+                        if okC and type(ct) == "string" and ct ~= "" then
+                            doneTxt = ct
+                        end
+                    end
+                    e.objectives[#e.objectives + 1] = { text = doneTxt, ready = true }
                 elseif isComplete ~= -1 then
                     for _, o in ipairs(API.QuestObjectives(index, questID)) do
                         e.objectives[#e.objectives + 1] = { text = FormatObjective(o.text), done = o.finished }
@@ -194,7 +225,14 @@ local function OpenAchievement(id)
 end
 
 local function SetHighlight(b, on)
+    local st = GetStyle()
     if on then
+        if st == "blizzard" then
+            b.hlBg:SetColorTexture(0.22, 0.16, 0.06, 0.28)
+            b.hlBg:Show()
+            b.hlBar:Hide()
+            return
+        end
         local col = (b.entry and b.entry.objectives and b.entry.objectives[1] and b.entry.objectives[1].failed)
             and TYPE_COLORS.failed or { 0.37, 0.89, 0.90 }
         if M.db and M.db.transparentBg then
@@ -217,7 +255,9 @@ local function Block_OnClick(self, button)
         if button == "RightButton" then
             Azaath.API.RemoveQuestWatch(e.index, e.questID)
             dirty = true
-        elseif IsShiftKeyDown and IsShiftKeyDown() then
+        elseif (_G.IsModifiedClick and _G.IsModifiedClick("CHATLINK")) or (IsShiftKeyDown and IsShiftKeyDown()) then
+            local mq = Azaath:GetModule("MapQuests")
+            if mq and mq.ShareOrLink and mq:ShareOrLink(e) then return end
             OpenQuest(e.index, e.questID)
         else
             local qn = Azaath:GetModule("QuestNav")
@@ -252,7 +292,7 @@ local function Block_OnEnter(self)
         local extra = (e.tag and e.tag ~= "") and (" · " .. e.tag) or ""
         GameTooltip:AddLine(format("Nível %d%s", e.level or 0, extra), 1, 1, 1)
         GameTooltip:AddLine("Clique: focar no marcador 3D (ou abrir se já focada)", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Shift + Clique: abrir no registro de missões", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("Shift + Clique: compartilhar ou linkar no chat", 0.8, 0.8, 0.8)
     else
         GameTooltip:AddLine("Clique: abrir a conquista", 0.8, 0.8, 0.8)
     end
@@ -296,15 +336,29 @@ local function GetBlock(i)
     b:SetScript("OnEnter", Block_OnEnter)
     b:SetScript("OnLeave", Block_OnLeave)
 
+    local st = GetStyle()
+    local isEleg = (st == "elegancy")
+    local isBlizz = (st == "blizzard")
+    local ar, ag, ab = 0.37, 0.89, 0.90
+    if isEleg and Azaath.GetAccentColor then
+        ar, ag, ab = Azaath:GetAccentColor()
+    end
+
     -- destaque exatamente igual ao passo #1 do card superior (só aparece em foco/hover/progresso)
     b.hlBg = b:CreateTexture(nil, "BACKGROUND")
-    b.hlBg:SetColorTexture(0.06, 0.10, 0.13, 0.85)
+    if isEleg then
+        b.hlBg:SetColorTexture(0.10, 0.10, 0.13, 0.85)
+    elseif isBlizz then
+        b.hlBg:SetColorTexture(0.22, 0.16, 0.06, 0.28)
+    else
+        b.hlBg:SetColorTexture(0.06, 0.10, 0.13, 0.85)
+    end
     b.hlBg:SetPoint("TOPLEFT", b, "TOPLEFT", -PAD_X, 4)
     b.hlBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", PAD_X, -4)
 
     b.hlBar = b:CreateTexture(nil, "ARTWORK")
-    b.hlBar:SetWidth(3)
-    b.hlBar:SetColorTexture(0.37, 0.89, 0.90, 0.95)
+    b.hlBar:SetWidth(isEleg and 2 or 3)
+    b.hlBar:SetColorTexture(ar, ag, ab, 0.95)
     b.hlBar:SetPoint("TOPLEFT", b.hlBg, "TOPLEFT", 0, 0)
     b.hlBar:SetPoint("BOTTOMLEFT", b.hlBg, "BOTTOMLEFT", 0, 0)
     SetHighlight(b, false)
@@ -322,7 +376,63 @@ local function GetBlock(i)
     b.diamondInner:SetHeight(14)
     b.diamondInner:SetPoint("CENTER", b.diamondOuter, "CENTER", 0, 0)
 
-    b.number = CreateText(b, 9, media.fontTitleB)
+    if isEleg then
+        local eb = CreateFrame("Frame", nil, b)
+        eb:SetSize(15, 15)
+        eb:SetPoint("CENTER", b.diamondOuter, "CENTER", 0, 0)
+        eb:SetFrameLevel(b:GetFrameLevel() + 1)
+        Azaath.SetBackdrop(eb, {
+            bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        eb:SetBackdropColor(0.09, 0.09, 0.11, 0.95)
+        eb:SetBackdropBorderColor(0, 0, 0, 1)
+        b.elegBadge = eb
+    elseif isBlizz then
+        local bb = CreateFrame("Frame", nil, b)
+        bb:SetSize(20, 20)
+        bb:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 2)
+        local glow = bb:CreateTexture(nil, "BACKGROUND")
+        glow:SetSize(34, 34)
+        glow:SetPoint("CENTER", bb, "CENTER", 0, 0)
+        glow:SetTexture(media.path .. "QuestTracker\\BlizzQuestGlow")
+        glow:SetBlendMode("ADD")
+        glow:Hide()
+        bb.glow = glow
+        local icon = bb:CreateTexture(nil, "OVERLAY")
+        icon:SetAllPoints()
+        icon:SetTexture(media.path .. "QuestTracker\\BlizzQuestBadges")
+        bb.icon = icon
+        b.blizzBadge = bb
+
+        local fb = CreateFrame("Button", nil, b)
+        fb:SetSize(14, 14)
+        fb:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, 0)
+        fb:SetFrameLevel(b:GetFrameLevel() + 3)
+        Azaath.SetBackdrop(fb, {
+            bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        fb:SetBackdropColor(0.08, 0.06, 0.04, 0.88)
+        fb:SetBackdropBorderColor(0.55, 0.44, 0.22, 0.95)
+        local arr = fb:CreateTexture(nil, "OVERLAY")
+        arr:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+        arr:SetTexCoord(0.24, 0.76, 0.24, 0.76)
+        arr:SetPoint("TOPLEFT", 2, -2); arr:SetPoint("BOTTOMRIGHT", -2, 2)
+        fb.arr = arr
+        fb:SetScript("OnClick", function(self)
+            local ent = b.entry
+            if not (ent and ent.questID) then return end
+            local qn = Azaath:GetModule("QuestNav")
+            if qn and qn.SetFocusedQuest then
+                qn:SetFocusedQuest(ent.questID)
+                dirty = true
+            end
+        end)
+        b.blizzFocus = fb
+    end
+
+    b.number = CreateText(b, 9, isEleg and (media.fontBold or media.font) or media.fontTitleB)
     b.number:SetJustifyH("CENTER")
     b.number:SetPoint("CENTER", b.diamondOuter, "CENTER", 0, 0)
 
@@ -333,13 +443,21 @@ local function GetBlock(i)
     b.pinDone:SetPoint("CENTER", b.diamondOuter, "CENTER", 0, -2)
     b.pinDone:Hide()
 
-    b.title = CreateText(b, 12, media.fontTitle)
-    b.title:SetPoint("TOPLEFT", b, "TOPLEFT", INDENT + 2, 0)
+    local blizzFont = (_G.GameFontNormal and select(1, _G.GameFontNormal:GetFont())) or "Fonts\\FRIZQT__.TTF"
+    b.title = CreateText(b, isBlizz and 12 or 12, isEleg and (media.fontBold or media.font) or (isBlizz and blizzFont or media.fontTitle))
+    b.title:SetPoint("TOPLEFT", b, "TOPLEFT", isBlizz and 22 or (INDENT + 2), 0)
 
-    b.navBadge = CreateText(b, 10, media.font)
-    b.navBadge:SetJustifyH("RIGHT")
-    b.navBadge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, -2)
-    b.navBadge:SetTextColor(0.88, 0.92, 0.94, 0.90)
+    if isBlizz then
+        b.navBadge = CreateText(b, 10.5, blizzFont)
+        b.navBadge:SetJustifyH("LEFT")
+        b.navBadge:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 22, 13)
+        b.navBadge:SetTextColor(0.95, 0.82, 0.40, 0.95)
+    else
+        b.navBadge = CreateText(b, 10, media.font)
+        b.navBadge:SetJustifyH("RIGHT")
+        b.navBadge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, -2)
+        b.navBadge:SetTextColor(0.88, 0.92, 0.94, 0.90)
+    end
     b.navBadge:Hide()
 
     b.lines = {}
@@ -372,50 +490,147 @@ local function GetLine(b, j)
 end
 
 local function RenderBlock(b, e, number, width)
+    local st = GetStyle()
+    local isBlizz = (st == "blizzard")
     local col = e.color
-    b.diamondOuter:SetVertexColor(col[1], col[2], col[3])
     local ready = e.kind == "quest" and e.ready
-    b.diamondOuter:SetShown(not ready)
-    b.diamondInner:SetShown(not ready)
-    b.pinDone:SetShown(ready and true or false)
-    b.number:SetText((e.kind == "quest" and not ready) and number or "")
-    b.number:SetTextColor(col[1], col[2], col[3])
-
-    b.title:SetWidth(width - INDENT - (IsFocusedEntry(e) and 96 or 0))
-    b.title:SetText(e.title)
-    if col == TYPE_COLORS.failed then
-        b.title:SetTextColor(1.00, 0.42, 0.38, 0.96)
+    if isBlizz and b.blizzBadge then
+        b.diamondOuter:Hide()
+        b.diamondInner:Hide()
+        b.pinDone:Hide()
+        b.number:SetText("")
+        b.blizzBadge:Show()
+        local icon = b.blizzBadge.icon
+        local focused = IsFocusedEntry(e)
+        if b.blizzBadge.glow then b.blizzBadge.glow:SetShown(focused and true or false) end
+        if e.kind == "achievement" then
+            icon:SetTexture("Interface\\AchievementFrame\\UI-Achievement-TinyShield")
+            icon:SetTexCoord(0, 1, 0, 1)
+        else
+            icon:SetTexture(Azaath.media.path .. "QuestTracker\\BlizzQuestBadges")
+            local u0 = ready and 0 or 0.5
+            local v0 = focused and 0.5 or 0
+            icon:SetTexCoord(u0, u0 + 0.5, v0, v0 + 0.5)
+        end
+        icon:Show()
+        if b.blizzFocus then
+            if e.kind == "quest" then
+                b.blizzFocus:Show()
+                local foc = IsFocusedEntry(e)
+                b.blizzFocus:SetBackdropBorderColor(foc and 1.0 or 0.55, foc and 0.85 or 0.44, foc and 0.15 or 0.22, 0.95)
+            else
+                b.blizzFocus:Hide()
+            end
+        end
+    elseif b.elegBadge then
+        b.diamondOuter:Hide()
+        b.diamondInner:Hide()
+        if not ready then
+            b.elegBadge:SetBackdropBorderColor(col[1], col[2], col[3], 0.90)
+            b.elegBadge:Show()
+            b.number:SetParent(b.elegBadge)
+            b.number:ClearAllPoints()
+            b.number:SetPoint("CENTER", b.elegBadge, "CENTER", 0, 0)
+        else
+            b.elegBadge:Hide()
+        end
+        b.pinDone:SetShown(ready and true or false)
+        b.number:SetText((e.kind == "quest" and not ready) and number or "")
+        b.number:SetTextColor(col[1], col[2], col[3])
     else
-        b.title:SetTextColor(1, 1, 1, 0.96)
+        b.diamondOuter:SetVertexColor(col[1], col[2], col[3])
+        b.diamondOuter:SetShown(not ready)
+        b.diamondInner:SetShown(not ready)
+        b.pinDone:SetShown(ready and true or false)
+        b.number:SetText((e.kind == "quest" and not ready) and number or "")
+        b.number:SetTextColor(col[1], col[2], col[3])
     end
 
-    local y = -(b.title:GetStringHeight() + 4)
+    if isBlizz then
+        local lvlPrefix = ""
+        if e.kind == "quest" and e.level and e.level > 0 then
+            local plus = (e.groupType == "Elite" or (e.tag and e.tag ~= "")) and "+" or ""
+            lvlPrefix = format("[%d%s] ", e.level, plus)
+        end
+        local tagSuf = (e.tag and type(e.tag) == "string" and e.tag ~= "") and format(" (%s)", e.tag) or ""
+        b.title:SetWidth(width - 42)
+        b.title:SetText(lvlPrefix .. (e.title or "") .. tagSuf)
+        if col == TYPE_COLORS.failed then
+            b.title:SetTextColor(1.00, 0.35, 0.30, 0.98)
+        elseif e.kind == "quest" and e.level and _G.GetQuestDifficultyColor then
+            local dc = _G.GetQuestDifficultyColor(e.level)
+            if dc then b.title:SetTextColor(dc.r, dc.g, dc.b, 1) else b.title:SetTextColor(1, 0.82, 0, 1) end
+        else
+            b.title:SetTextColor(1, 0.82, 0, 1)
+        end
+    else
+        b.title:SetWidth(width - INDENT - (IsFocusedEntry(e) and 96 or 0))
+        b.title:SetText(e.title)
+        if col == TYPE_COLORS.failed then
+            b.title:SetTextColor(1.00, 0.42, 0.38, 0.96)
+        else
+            b.title:SetTextColor(1, 1, 1, 0.96)
+        end
+    end
+
+    local y = -(b.title:GetStringHeight() + (isBlizz and 3 or 4))
     for j, o in ipairs(e.objectives) do
         local line = GetLine(b, j)
-        local tc = (o.groupLabel and TYPE_COLORS.group) or (o.done and { 0.45, 0.54, 0.58 }) or (o.ready and READY_COLOR) or (o.failed and TYPE_COLORS.failed) or { 0.72, 0.82, 0.86 }
-        line.text:SetWidth(width - INDENT - BOX_INDENT)
-        line.text:SetText(o.text)
-        line.text:SetTextColor(tc[1], tc[2], tc[3])
-        line.text:ClearAllPoints()
-        line.text:SetPoint("TOPLEFT", b, "TOPLEFT", INDENT + BOX_INDENT, y)
-        line.text:Show()
-
-        line.box:ClearAllPoints()
-        line.box:SetPoint("TOPLEFT", b, "TOPLEFT", INDENT + 1, y - 4)
-        line.check:ClearAllPoints()
-        line.check:SetPoint("TOPLEFT", b, "TOPLEFT", INDENT - 3, y + 1)
-        if o.done or o.ready then
-            line.box:Hide()
-            line.check:SetVertexColor(tc[1], tc[2], tc[3])
-            line.check:Show()
-        elseif o.failed then
-            line.box:Hide()
-            line.check:Hide()
+        local tc
+        if isBlizz then
+            if o.groupLabel then
+                -- No Blizzard já mostramos no sufixo do título ([11+] ... (Elite)); pula linha redundante
+                line.text:Hide(); line.box:Hide(); line.check:Hide()
+                tc = nil
+            else
+                tc = (o.done and { 0.55, 0.82, 0.55 })
+                    or (o.failed and TYPE_COLORS.failed)
+                    or { 0.90, 0.90, 0.90 }
+            end
         else
-            line.box:Show()
-            line.check:Hide()
+            tc = (o.groupLabel and TYPE_COLORS.group) or (o.done and { 0.45, 0.54, 0.58 }) or (o.ready and READY_COLOR) or (o.failed and TYPE_COLORS.failed) or { 0.72, 0.82, 0.86 }
         end
-        y = y - line.text:GetStringHeight() - LINE_GAP
+        if tc then
+            local objX = isBlizz and 22 or (INDENT + BOX_INDENT)
+            local objFont = isBlizz and ((_G.GameFontNormal and select(1, _G.GameFontNormal:GetFont())) or "Fonts\\FRIZQT__.TTF") or Azaath.media.font
+            line.text:SetFont(objFont, isBlizz and 11.5 or 13, "")
+            line.text:SetWidth(width - objX - (isBlizz and 14 or 0))
+            local objTxt = (isBlizz and o.done and type(o.text) == "string") and o.text:gsub("^%-%s*", "") or o.text
+            line.text:SetText(objTxt)
+            line.text:SetTextColor(tc[1], tc[2], tc[3])
+            line.text:ClearAllPoints()
+            line.text:SetPoint("TOPLEFT", b, "TOPLEFT", objX, y)
+            line.text:Show()
+
+            if isBlizz then
+                line.box:Hide()
+                if o.done then
+                    line.check:ClearAllPoints()
+                    line.check:SetPoint("TOPLEFT", b, "TOPLEFT", objX - 15, y + 1)
+                    line.check:SetVertexColor(0.15, 0.95, 0.15)
+                    line.check:Show()
+                else
+                    line.check:Hide()
+                end
+            else
+                line.box:ClearAllPoints()
+                line.box:SetPoint("TOPLEFT", b, "TOPLEFT", INDENT + 1, y - 4)
+                line.check:ClearAllPoints()
+                line.check:SetPoint("TOPLEFT", b, "TOPLEFT", INDENT - 3, y + 1)
+                if o.done or o.ready then
+                    line.box:Hide()
+                    line.check:SetVertexColor(tc[1], tc[2], tc[3])
+                    line.check:Show()
+                elseif o.failed then
+                    line.box:Hide()
+                    line.check:Hide()
+                else
+                    line.box:Show()
+                    line.check:Hide()
+                end
+            end
+            y = y - line.text:GetStringHeight() - LINE_GAP
+        end
     end
     for j = #e.objectives + 1, #b.lines do
         local line = b.lines[j]
@@ -424,7 +639,8 @@ local function RenderBlock(b, e, number, width)
         line.check:Hide()
     end
 
-    local height = -y
+    local height = -y + ((isBlizz and IsFocusedEntry(e)) and 15 or 0)
+    if isBlizz and b.navBadge then b.navBadge:SetWidth(max(80, width - 26)) end
     b:SetWidth(width)
     b:SetHeight(height)
     return height
@@ -435,6 +651,19 @@ end
 -- Botões de item de missão (SecureActionButton ancorado no root)
 --------------------------------------------------------------------------------
 local function PaintItemBorder(btn, hover)
+    local st = GetStyle()
+    if st == "elegancy" then
+        if hover then
+            local ar, ag, ab = (Azaath.GetAccentColor and Azaath:GetAccentColor()) or 0.90, 0.78, 0.45
+            btn:SetBackdropBorderColor(ar, ag, ab, 1.00)
+        else
+            btn:SetBackdropBorderColor(0, 0, 0, 1.00)
+        end
+        return
+    elseif st == "blizzard" then
+        btn:SetBackdropBorderColor(hover and 1.00 or 0.65, hover and 0.85 or 0.52, hover and 0.25 or 0.28, 1.00)
+        return
+    end
     if hover then
         btn:SetBackdropBorderColor(0.37, 0.89, 0.90, 1.00)
     else
@@ -497,7 +726,11 @@ local function GetItemButton(k)
         bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 },
     })
-    btn:SetBackdropColor(0.04, 0.06, 0.08, 0.92)
+    if GetStyle() == "elegancy" then
+        btn:SetBackdropColor(0.06, 0.06, 0.075, 0.92)
+    else
+        btn:SetBackdropColor(0.04, 0.06, 0.08, 0.92)
+    end
     PaintItemBorder(btn, false)
 
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
@@ -625,7 +858,7 @@ local function SyncItemButtons()
 
             btn:ClearAllPoints()
             if tx and ty then
-                local btnTopY = ty - (guideH + HEADER_H + 6) + b.blockY + 1
+                local btnTopY = ty - (guideH + HeaderHeight() + 6) + b.blockY + 1
                 if placeRight then
                     btn:SetPoint("TOPLEFT", Azaath.root, "TOPRIGHT", tx + ITEM_BTN_GAP, btnTopY)
                 else
@@ -681,16 +914,28 @@ local function Update()
         signatures[e.key] = e.signature
     end
 
+    local hh = HeaderHeight()
+    local st = GetStyle()
+    local isBlizz = (st == "blizzard")
+    local isEleg = (st == "elegancy")
+
     local qr = Azaath:GetModule("QuestRoute")
     local guideH = (qr and qr.GetHeight and qr:GetHeight()) or 0
+    header:SetHeight(hh)
     header:ClearAllPoints()
     header:SetPoint("TOPLEFT", tracker, "TOPLEFT", 0, -guideH)
     header:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", 0, -guideH)
     content:ClearAllPoints()
-    content:SetPoint("TOPLEFT", tracker, "TOPLEFT", PAD_X, -(guideH + HEADER_H + 6))
+    content:SetPoint("TOPLEFT", tracker, "TOPLEFT", PAD_X, -(guideH + hh + 6))
 
     headerCount:SetText(#list > 0 and #list or "")
     if headerArrow then headerArrow:SetRotation(db.collapsed and 0 or (-math.pi / 2)) end
+    if blizzTopMinus then
+        blizzTopMinus.txt:SetText(db.collapsed and "+" or "-")
+    end
+    if blizzSubToggle then
+        blizzSubToggle:SetText(db.collapsed and "+" or "-")
+    end
     if #list == 0 and guideH == 0 then
         tracker:Hide()
         if listBg then listBg:Hide() end
@@ -702,19 +947,26 @@ local function Update()
         header:Hide()
         content:Hide()
         if listBg then listBg:Hide() end
+        if tracker.listBorder then tracker.listBorder:Hide() end
         tracker:SetHeight(guideH)
         RequestItemSync()
         return
     end
     header:Show()
-    local bgAlpha = db.transparentBg and 0 or 1
+    local bgAlpha = (isBlizz or db.transparentBg) and 0 or 1
     if listBg then listBg:SetAlpha(bgAlpha); listBg:Show() end
-    if header.hbg then header.hbg:SetAlpha(bgAlpha) end
-    if header.hTop then header.hTop:SetAlpha(bgAlpha) end
-    if header.hBot then header.hBot:SetAlpha(bgAlpha) end
+    if tracker.listBorder then tracker.listBorder:SetAlpha(bgAlpha); tracker.listBorder:Show() end
+    if not isBlizz then
+        if header.hbg then header.hbg:SetAlpha(bgAlpha) end
+        if header.hTop then header.hTop:SetAlpha(bgAlpha) end
+        if header.hBot then header.hBot:SetAlpha(bgAlpha) end
+    end
     if header.bgBtn and header.bgBtn.eye then
         if db.transparentBg then
             header.bgBtn.eye:SetVertexColor(0.48, 0.58, 0.65, 0.70)
+        elseif isEleg then
+            local ar, ag, ab = (Azaath.GetAccentColor and Azaath:GetAccentColor()) or 0.90, 0.78, 0.45
+            header.bgBtn.eye:SetVertexColor(ar, ag, ab, 0.95)
         else
             header.bgBtn.eye:SetVertexColor(0.37, 0.89, 0.90, 0.95)
         end
@@ -722,7 +974,7 @@ local function Update()
 
     if db.collapsed then
         content:Hide()
-        tracker:SetHeight(guideH + HEADER_H)
+        tracker:SetHeight(guideH + hh)
         RequestItemSync()
         return
     end
@@ -768,7 +1020,7 @@ local function Update()
     end
 
     content:SetHeight(max(1, -y))
-    tracker:SetHeight(guideH + HEADER_H + 6 - y + 4)
+    tracker:SetHeight(guideH + HeaderHeight() + 6 - y + 4)
     M:UpdateNavBadge()
     RequestItemSync()
 end
@@ -864,118 +1116,242 @@ end
 --------------------------------------------------------------------------------
 local function BuildTracker()
     local db, c, media = M.db, Azaath.colors, Azaath.media
+    local st = GetStyle()
+    local isEleg = (st == "elegancy")
+    local isBlizz = (st == "blizzard")
+    local hh = HeaderHeight()
+    local ar, ag, ab = 0.37, 0.89, 0.90
+    if isEleg and Azaath.GetAccentColor then
+        ar, ag, ab = Azaath:GetAccentColor()
+    elseif isBlizz then
+        ar, ag, ab = 1.00, 0.82, 0.00
+    end
 
     tracker = CreateFrame("Frame", "AzaathUIQuestTracker", Azaath.root)
     tracker:SetFrameStrata("LOW")
     tracker:SetScale((db.scale and db.scale > 0) and db.scale or 1)
     tracker:SetWidth(db.width)
-    tracker:SetHeight(HEADER_H)
+    tracker:SetHeight(hh)
 
-    -- Fundo moderno contínuo (mesma linguagem visual escura do painel de guia acima)
     listBg = tracker:CreateTexture(nil, "BACKGROUND")
-    listBg:SetColorTexture(0.04, 0.06, 0.08, 0.86)
+    if isEleg then
+        listBg:SetColorTexture(0.06, 0.06, 0.075, 0.88)
+    elseif isBlizz then
+        listBg:SetColorTexture(0, 0, 0, 0)
+    else
+        listBg:SetColorTexture(0.04, 0.06, 0.08, 0.86)
+    end
 
-    -- Cabeçalho moderno: "M I S S Õ E S" + contagem + seta; clique recolhe/expande
     header = CreateFrame("Button", nil, tracker)
-    header:SetHeight(HEADER_H)
+    header:SetHeight(hh)
     header:SetPoint("TOPLEFT", tracker, "TOPLEFT", 0, 0)
     header:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", 0, 0)
-    local hbg = header:CreateTexture(nil, "BACKGROUND")
-    hbg:SetAllPoints()
-    hbg:SetColorTexture(0.07, 0.11, 0.14, 0.96)
-    header.hbg = hbg
-    local hTop = header:CreateTexture(nil, "ARTWORK")
-    hTop:SetHeight(1)
-    hTop:SetPoint("TOPLEFT"); hTop:SetPoint("TOPRIGHT")
-    hTop:SetColorTexture(0.14, 0.22, 0.27, 0.70)
-    header.hTop = hTop
-    local hBot = header:CreateTexture(nil, "ARTWORK")
-    hBot:SetHeight(1)
-    hBot:SetPoint("BOTTOMLEFT"); hBot:SetPoint("BOTTOMRIGHT")
-    hBot:SetColorTexture(0.14, 0.22, 0.27, 0.50)
-    header.hBot = hBot
 
-    listBg:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
-    listBg:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", 0, 0)
-
-    local title = CreateText(header, 10, media.fontTitleB)
-    title:SetPoint("LEFT", header, "LEFT", PAD_X, 0)
-    title:SetText(Azaath.Tracked("Missões"))
-    title:SetTextColor(0.75, 0.82, 0.88)
-    headerCount = CreateText(header, 10)
-    headerCount:SetPoint("LEFT", title, "RIGHT", 6, 0)
-    headerCount:SetTextColor(0.37, 0.89, 0.90)
-    headerArrow = header:CreateTexture(nil, "OVERLAY")
-    headerArrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
-    headerArrow:SetSize(11, 11)
-    headerArrow:SetPoint("RIGHT", header, "RIGHT", -PAD_X, 0)
-    headerArrow:SetRotation(-math.pi / 2)
-    headerArrow:SetVertexColor(0.55, 0.75, 0.82)
-
-    local bgBtn = CreateFrame("Button", nil, header)
-    bgBtn:SetSize(16, 16)
-    bgBtn:SetPoint("RIGHT", header, "RIGHT", -PAD_X - 18, 0)
-    bgBtn.eye = bgBtn:CreateTexture(nil, "OVERLAY")
-    bgBtn.eye:SetTexture(media.path .. "MapUI\\Eye.tga")
-    bgBtn.eye:SetSize(14, 14)
-    bgBtn.eye:SetPoint("CENTER")
-    bgBtn:SetScript("OnClick", function()
-        db.transparentBg = not db.transparentBg
-        Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
-        M:ApplyLayout()
-    end)
-    bgBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Fundo do rastreador: " .. (db.transparentBg and "Transparente" or "Escuro"), 1, 1, 1)
-        GameTooltip:AddLine("Clique para alternar", 0.75, 0.85, 0.90)
-        GameTooltip:Show()
-    end)
-    bgBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    header.bgBtn = bgBtn
-
-    local loreBtn = CreateFrame("Button", nil, header)
-    loreBtn:SetSize(16, 16)
-    loreBtn:SetPoint("RIGHT", bgBtn, "LEFT", -4, 0)
-    loreBtn.icon = loreBtn:CreateTexture(nil, "OVERLAY")
-    loreBtn.icon:SetTexture(media.path .. "MapUI\\Book.tga")
-    loreBtn.icon:SetSize(14, 14)
-    loreBtn.icon:SetPoint("CENTER")
-    loreBtn.icon:SetVertexColor(0.37, 0.89, 0.90, 0.85)
-    loreBtn:SetScript("OnClick", function()
-        local qgm = Azaath:GetModule("QuestGuideMenu")
-        if qgm and qgm.Toggle then
-            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
-            qgm:Toggle()
+    if isBlizz then
+        local blizzFont = (_G.GameFontNormal and select(1, _G.GameFontNormal:GetFont())) or "Fonts\\FRIZQT__.TTF"
+        local hTopBar = header:CreateTexture(nil, "BACKGROUND")
+        hTopBar:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
+        hTopBar:SetPoint("TOPRIGHT", header, "TOPRIGHT", 0, 0)
+        hTopBar:SetHeight(22)
+        if hTopBar.SetGradient and _G.CreateColor then
+            hTopBar:SetColorTexture(1, 1, 1, 1)
+            hTopBar:SetGradient("HORIZONTAL", _G.CreateColor(0.24, 0.16, 0.06, 0.56), _G.CreateColor(0.05, 0.03, 0.01, 0.06))
+        else
+            hTopBar:SetColorTexture(0.16, 0.11, 0.05, 0.42)
         end
-    end)
-    loreBtn:SetScript("OnEnter", function(self)
-        self.icon:SetVertexColor(1, 0.82, 0.36, 1)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Painel Loremaster", 1, 1, 1)
-        GameTooltip:AddLine("Clique para abrir o guia de missões", 0.75, 0.85, 0.90)
-        GameTooltip:Show()
-    end)
-    loreBtn:SetScript("OnLeave", function(self)
-        self.icon:SetVertexColor(0.37, 0.89, 0.90, 0.85)
-        GameTooltip:Hide()
-    end)
-    header.loreBtn = loreBtn
-    header:SetScript("OnEnter", function()
-        hbg:SetColorTexture(0.09, 0.15, 0.19, 0.96)
-        headerArrow:SetVertexColor(0.37, 0.89, 0.90)
-    end)
-    header:SetScript("OnLeave", function()
-        hbg:SetColorTexture(0.07, 0.11, 0.14, 0.96)
-        headerArrow:SetVertexColor(0.55, 0.75, 0.82)
-    end)
-    header:SetScript("OnClick", function()
-        db.collapsed = not db.collapsed
-        Azaath.PlaySound(db.collapsed and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
-        Update()
-    end)
+        header.hbg = hTopBar
+
+        local hTop = header:CreateTexture(nil, "ARTWORK")
+        hTop:SetHeight(1); hTop:SetPoint("TOPLEFT"); hTop:SetPoint("TOPRIGHT")
+        hTop:SetColorTexture(0.74, 0.54, 0.20, 0.45)
+        header.hTop = hTop
+
+        local hMid = header:CreateTexture(nil, "ARTWORK")
+        hMid:SetHeight(1); hMid:SetPoint("TOPLEFT", 0, -22); hMid:SetPoint("TOPRIGHT", 0, -22)
+        hMid:SetColorTexture(0.70, 0.50, 0.18, 0.42)
+        header.hBot = hMid
+
+        local topTitle = CreateText(header, 12.5, blizzFont)
+        topTitle:SetPoint("LEFT", header, "TOPLEFT", 12, -11)
+        topTitle:SetText("Todos os objetivos")
+        topTitle:SetTextColor(1.0, 0.82, 0.0)
+
+        local mBtn = CreateFrame("Frame", nil, header)
+        mBtn:SetSize(15, 15)
+        mBtn:SetPoint("RIGHT", header, "TOPRIGHT", -3, -11)
+        Azaath.SetBackdrop(mBtn, {
+            bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        mBtn:SetBackdropColor(0.56, 0.08, 0.06, 0.96)
+        mBtn:SetBackdropBorderColor(0.86, 0.66, 0.24, 0.95)
+        local mBar = mBtn:CreateTexture(nil, "OVERLAY")
+        mBar:SetTexture(media.blank)
+        mBar:SetSize(7, 2)
+        mBar:SetPoint("CENTER", mBtn, "CENTER", 0, 0)
+        mBar:SetVertexColor(1.0, 0.85, 0.25)
+        mBtn.txt = CreateText(mBtn, 11, blizzFont)
+        mBtn.txt:Hide()
+        blizzTopMinus = mBtn
+
+        local subTitle = CreateText(header, 12.5, blizzFont)
+        subTitle:SetPoint("LEFT", header, "TOPLEFT", 12, -33)
+        subTitle:SetText("Missões")
+        subTitle:SetTextColor(1.0, 0.82, 0.0)
+
+        local subLine = header:CreateTexture(nil, "ARTWORK")
+        subLine:SetHeight(1)
+        subLine:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+        subLine:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+        subLine:SetColorTexture(0.62, 0.46, 0.20, 0.38)
+
+        blizzSubToggle = CreateText(header, 14, blizzFont)
+        blizzSubToggle:SetJustifyH("CENTER")
+        blizzSubToggle:SetPoint("RIGHT", header, "TOPLEFT", (db.width or 270) - 6, -33)
+        blizzSubToggle:SetText("-")
+        blizzSubToggle:SetTextColor(1.0, 0.82, 0.0)
+
+        -- FontStrings ocultos para manter contrato interno do header
+        headerCount = CreateText(header, 10)
+        headerCount:Hide()
+        headerArrow = header:CreateTexture(nil, "OVERLAY")
+        headerArrow:Hide()
+
+        listBg:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
+        listBg:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", 0, 0)
+
+        header:SetScript("OnClick", function()
+            db.collapsed = not db.collapsed
+            Azaath.PlaySound(db.collapsed and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
+            Update()
+        end)
+    else
+        local hbg = header:CreateTexture(nil, "BACKGROUND")
+        hbg:SetAllPoints()
+        hbg:SetColorTexture(isEleg and 0.09 or 0.07, isEleg and 0.09 or 0.11, isEleg and 0.11 or 0.14, 0.96)
+        header.hbg = hbg
+        local hTop = header:CreateTexture(nil, "ARTWORK")
+        hTop:SetHeight(1)
+        hTop:SetPoint("TOPLEFT"); hTop:SetPoint("TOPRIGHT")
+        if isEleg then
+            hTop:SetColorTexture(0, 0, 0, 1)
+        else
+            hTop:SetColorTexture(0.14, 0.22, 0.27, 0.70)
+        end
+        header.hTop = hTop
+        local hBot = header:CreateTexture(nil, "ARTWORK")
+        hBot:SetHeight(1)
+        hBot:SetPoint("BOTTOMLEFT"); hBot:SetPoint("BOTTOMRIGHT")
+        if isEleg then
+            hBot:SetColorTexture(0.22, 0.22, 0.26, 0.90)
+        else
+            hBot:SetColorTexture(0.14, 0.22, 0.27, 0.50)
+        end
+        header.hBot = hBot
+
+        listBg:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
+        listBg:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", 0, 0)
+        if isEleg then
+            local lb = CreateFrame("Frame", nil, tracker)
+            lb:SetPoint("TOPLEFT", listBg, "TOPLEFT", -1, 1)
+            lb:SetPoint("BOTTOMRIGHT", listBg, "BOTTOMRIGHT", 1, -1)
+            lb:SetFrameLevel(math.max(0, tracker:GetFrameLevel()))
+            Azaath.SetBackdrop(lb, { edgeFile = media.blank, edgeSize = 1 })
+            lb:SetBackdropBorderColor(0, 0, 0, 1)
+            tracker.listBorder = lb
+        end
+
+        local title = CreateText(header, 10, isEleg and (media.fontBold or media.font) or media.fontTitleB)
+        title:SetPoint("LEFT", header, "LEFT", PAD_X, 0)
+        title:SetText(Azaath.Tracked("Missões"))
+        if isEleg then
+            title:SetTextColor(1, 1, 1)
+        else
+            title:SetTextColor(0.75, 0.82, 0.88)
+        end
+        headerCount = CreateText(header, 10)
+        headerCount:SetPoint("LEFT", title, "RIGHT", 6, 0)
+        headerCount:SetTextColor(ar, ag, ab)
+        headerArrow = header:CreateTexture(nil, "OVERLAY")
+        headerArrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+        headerArrow:SetSize(11, 11)
+        headerArrow:SetPoint("RIGHT", header, "RIGHT", -PAD_X, 0)
+        headerArrow:SetRotation(-math.pi / 2)
+        if isEleg then
+            headerArrow:SetVertexColor(0.80, 0.80, 0.86)
+        else
+            headerArrow:SetVertexColor(0.55, 0.75, 0.82)
+        end
+
+        local bgBtn = CreateFrame("Button", nil, header)
+        bgBtn:SetSize(16, 16)
+        bgBtn:SetPoint("RIGHT", header, "RIGHT", -PAD_X - 18, 0)
+        bgBtn.eye = bgBtn:CreateTexture(nil, "OVERLAY")
+        bgBtn.eye:SetTexture(media.path .. "MapUI\\Eye.tga")
+        bgBtn.eye:SetSize(14, 14)
+        bgBtn.eye:SetPoint("CENTER")
+        bgBtn:SetScript("OnClick", function()
+            db.transparentBg = not db.transparentBg
+            Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+            M:ApplyLayout()
+        end)
+        bgBtn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Fundo do rastreador: " .. (db.transparentBg and "Transparente" or "Escuro"), 1, 1, 1)
+            GameTooltip:AddLine("Clique para alternar", 0.75, 0.85, 0.90)
+            GameTooltip:Show()
+        end)
+        bgBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        header.bgBtn = bgBtn
+
+        local loreBtn = CreateFrame("Button", nil, header)
+        loreBtn:SetSize(16, 16)
+        loreBtn:SetPoint("RIGHT", bgBtn, "LEFT", -4, 0)
+        loreBtn.icon = loreBtn:CreateTexture(nil, "OVERLAY")
+        loreBtn.icon:SetTexture(media.path .. "MapUI\\Book.tga")
+        loreBtn.icon:SetSize(14, 14)
+        loreBtn.icon:SetPoint("CENTER")
+        loreBtn.icon:SetVertexColor(isEleg and 0.85 or 0.37, isEleg and 0.85 or 0.89, isEleg and 0.90 or 0.90, 0.85)
+        loreBtn:SetScript("OnClick", function()
+            local qgm = Azaath:GetModule("QuestGuideMenu")
+            if qgm and qgm.Toggle then
+                Azaath.PlaySound("igMainMenuOptionCheckBoxOn")
+                qgm:Toggle()
+            end
+        end)
+        loreBtn:SetScript("OnEnter", function(self)
+            self.icon:SetVertexColor(ar, ag, ab, 1)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:AddLine("Painel Loremaster", 1, 1, 1)
+            GameTooltip:AddLine("Clique para abrir o guia de missões", 0.75, 0.85, 0.90)
+            GameTooltip:Show()
+        end)
+        loreBtn:SetScript("OnLeave", function(self)
+            self.icon:SetVertexColor(isEleg and 0.85 or 0.37, isEleg and 0.85 or 0.89, isEleg and 0.90 or 0.90, 0.85)
+            GameTooltip:Hide()
+        end)
+        header.loreBtn = loreBtn
+        header:SetScript("OnEnter", function()
+            hbg:SetColorTexture(isEleg and 0.13 or 0.09, isEleg and 0.13 or 0.15, isEleg and 0.16 or 0.19, 0.96)
+            headerArrow:SetVertexColor(ar, ag, ab)
+        end)
+        header:SetScript("OnLeave", function()
+            hbg:SetColorTexture(isEleg and 0.09 or 0.07, isEleg and 0.09 or 0.11, isEleg and 0.11 or 0.14, 0.96)
+            if isEleg then
+                headerArrow:SetVertexColor(0.80, 0.80, 0.86)
+            else
+                headerArrow:SetVertexColor(0.55, 0.75, 0.82)
+            end
+        end)
+        header:SetScript("OnClick", function()
+            db.collapsed = not db.collapsed
+            Azaath.PlaySound(db.collapsed and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
+            Update()
+        end)
+    end
 
     content = CreateFrame("Frame", nil, tracker)
-    content:SetPoint("TOPLEFT", tracker, "TOPLEFT", PAD_X, -(HEADER_H + 6))
+    content:SetPoint("TOPLEFT", tracker, "TOPLEFT", PAD_X, -(hh + 6))
     content:SetWidth((db.width or 270) - PAD_X * 2)
     content:SetHeight(1)
 

@@ -18,11 +18,28 @@ local _G = _G
 local floor, cos, sin, rad, max, min = math.floor, math.cos, math.sin, math.rad, math.max, math.min
 
 local S = {
-    scale = 0.8, -- painel menor que a mochila (pedido do usuário)
-    w = 300, h = 566, header = 72, slot = 34, small = 24, weapon = 38,
+    scale = 0.8, -- painel menor que a mochila (outras skins)
+    blizzScale = 1.0, -- escala cheia 1:1 na skin Blizzard para maior legibilidade
+    w = 300, h = 566, blizzW = 352, header = 72, slot = 34, small = 24, weapon = 38,
     rx = 112, ry = 118, astro = 196, cy = -227, label = -382, weapons = -396,
     stats = -446, statH = 42, integ = -498, integH = 30,
 }
+
+local function IsBlizzInv()
+    if Azaath.ResolveModuleStyle then
+        return Azaath.ResolveModuleStyle("inventory", "classic") == "blizzard"
+    end
+    local s = Azaath.db and Azaath.db.inventory and Azaath.db.inventory.style
+    return s == "blizzard"
+end
+
+local function PanelScale()
+    return IsBlizzInv() and S.blizzScale or S.scale
+end
+
+local function BlizzFont()
+    return (_G.GameFontNormal and select(1, _G.GameFontNormal:GetFont())) or "Fonts\\FRIZQT__.TTF"
+end
 local COL = {
     title = { 0.88, 0.85, 0.77 }, gold = { 0.89, 0.78, 0.55 }, text = { 0.90, 0.88, 0.82 },
     dim = { 0.58, 0.60, 0.60 }, sep = { 0.27, 0.285, 0.28 }, box = { 0.02, 0.055, 0.09 },
@@ -61,8 +78,13 @@ end
 local function Box(f, alpha)
     local media = Azaath.media
     Azaath.SetBackdrop(f, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
-    f:SetBackdropColor(COL.box[1], COL.box[2], COL.box[3], alpha or 0.85)
-    f:SetBackdropBorderColor(COL.boxBd[1], COL.boxBd[2], COL.boxBd[3], 0.9)
+    if IsBlizzInv() then
+        f:SetBackdropColor(0.04, 0.035, 0.03, alpha or 0.72)
+        f:SetBackdropBorderColor(0.46, 0.36, 0.22, 0.90)
+    else
+        f:SetBackdropColor(COL.box[1], COL.box[2], COL.box[3], alpha or 0.85)
+        f:SetBackdropBorderColor(COL.boxBd[1], COL.boxBd[2], COL.boxBd[3], 0.9)
+    end
 end
 
 local function CharMod() return Azaath:GetModule("Character") end
@@ -71,6 +93,8 @@ local function AddSlot(parent, name, size, x, y, side)
     local cm = CharMod()
     local b = cm and cm.CreateEquipSlot and cm.CreateEquipSlot(parent, name, size, side, "AzaathUIEquip")
     if not b then return nil end
+    b:SetFrameLevel(parent:GetFrameLevel() + 5)
+    b:ClearAllPoints()
     b:SetPoint("CENTER", parent, "TOPLEFT", x, y)
     slots[#slots + 1] = b
     return b
@@ -80,6 +104,68 @@ end
 -- Construção
 --------------------------------------------------------------------------------
 local function BuildChrome(f)
+    if IsBlizzInv() then
+        local hasTpl = _G.C_XMLUtil and _G.C_XMLUtil.GetTemplateInfo and pcall(_G.C_XMLUtil.GetTemplateInfo, "PortraitFrameTemplate")
+        local pf
+        if hasTpl then
+            pf = CreateFrame("Frame", "AzaathUIBlizzEquipChrome", f, "PortraitFrameTemplate")
+            pf:SetAllPoints(f)
+            pf:SetFrameLevel(max(1, f:GetFrameLevel()))
+            pf:EnableMouse(false)
+            local port = (pf.PortraitContainer and pf.PortraitContainer.portrait) or pf.portrait
+            if port then
+                ui.portrait = port
+                SetPortraitTexture(port, "player")
+            end
+            local ttl = (pf.TitleContainer and pf.TitleContainer.TitleText) or pf.TitleText
+            if ttl then
+                ttl:SetText("Equipado")
+                ttl:SetTextColor(1.0, 0.82, 0.0)
+            end
+            local cb = pf.CloseButton or _G.AzaathUIBlizzEquipChromeCloseButton
+            if cb then
+                cb:EnableMouse(true)
+                cb:SetScript("OnClick", function()
+                    Azaath.db.inventory.equipHidden = true
+                    local inv = Azaath:GetModule("Inventory")
+                    if inv and inv.SyncEquipPanel then inv:SyncEquipPanel() end
+                    Azaath.PlaySound("igCharacterInfoClose")
+                end)
+            end
+        else
+            pf = CreateFrame("Frame", nil, f)
+            pf:SetAllPoints(f)
+            pf:SetFrameLevel(max(1, f:GetFrameLevel()))
+            Azaath.SetBackdrop(pf, {
+                bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+                tile = true, tileSize = 32, edgeSize = 24,
+                insets = { left = 6, right = 6, top = 6, bottom = 6 },
+            })
+            local ttl = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            ttl:SetPoint("TOP", 0, -10)
+            ttl:SetText("Equipado")
+            local cb = CreateFrame("Button", nil, pf, "UIPanelCloseButton")
+            cb:SetPoint("TOPRIGHT", -2, -2)
+            cb:SetScript("OnClick", function()
+                Azaath.db.inventory.equipHidden = true
+                local inv = Azaath:GetModule("Inventory")
+                if inv and inv.SyncEquipPanel then inv:SyncEquipPanel() end
+            end)
+        end
+
+        local inner = CreateFrame("Frame", nil, f)
+        inner:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -58)
+        inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 10)
+        inner:SetFrameLevel(f:GetFrameLevel() + 1)
+        Azaath.SetBackdrop(inner, {
+            bgFile = Azaath.media.blank, edgeFile = Azaath.media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        inner:SetBackdropColor(0.02, 0.02, 0.02, 0.40)
+        inner:SetBackdropBorderColor(0.38, 0.30, 0.20, 0.82)
+        return
+    end
     local skin = Azaath.InventorySkin
     if skin and skin.Active() then -- mesma moldura da mochila na skin Azaath
         skin.Chrome(f, S.header)
@@ -112,6 +198,49 @@ end
 
 local function BuildHeader(f)
     local media = Azaath.media
+    local blizz = IsBlizzInv()
+    local bf = blizz and BlizzFont() or nil
+    if blizz then
+        local ring = f:CreateTexture(nil, "OVERLAY")
+        ring:SetTexture(media.path .. "Ring.tga")
+        ring:SetSize(26, 26)
+        ring:SetPoint("TOPLEFT", 58, -28)
+        ring:SetVertexColor(0.86, 0.66, 0.24, 0.95)
+        local disc = f:CreateTexture(nil, "ARTWORK")
+        disc:SetTexture(media.path .. "Disc.tga")
+        disc:SetSize(22, 22)
+        disc:SetPoint("CENTER", ring)
+        disc:SetVertexColor(0.14, 0.09, 0.04, 0.95)
+        ui.level = Text(f, bf, 11, { 1.0, 0.85, 0.25 })
+        ui.level:SetPoint("CENTER", ring, "CENTER", 0, 0)
+
+        ui.subTop = Text(f, bf, 11, { 1.0, 0.85, 0.25 })
+        ui.subTop:SetPoint("TOPLEFT", ring, "TOPRIGHT", 8, -1)
+        ui.sub = Text(f, bf, 10, { 0.90, 0.86, 0.76 })
+        ui.sub:SetPoint("TOPLEFT", ui.subTop, "BOTTOMLEFT", 0, -2)
+
+        local btn = CreateFrame("Button", nil, f)
+        btn:SetSize(68, 20)
+        btn:SetPoint("TOPRIGHT", -14, -31)
+        btn:SetFrameLevel(f:GetFrameLevel() + 4)
+        Azaath.SetBackdrop(btn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
+        btn:SetBackdropColor(0.42, 0.08, 0.06, 0.95)
+        btn:SetBackdropBorderColor(0.76, 0.58, 0.22, 0.95)
+        local bt = Text(btn, bf, 10.5, { 1.0, 0.84, 0.12 })
+        bt:SetPoint("CENTER")
+        bt:SetText("Ficha (C)")
+        btn:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(1.0, 0.86, 0.30, 1) end)
+        btn:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.76, 0.58, 0.22, 0.95) end)
+        btn:SetScript("OnClick", function()
+            local sheet = Azaath:GetModule("Sheet")
+            if sheet and sheet.Toggle and Azaath.db.sheet and Azaath.db.sheet.enabled then
+                sheet:Toggle()
+            elseif _G.ToggleCharacter then
+                pcall(_G.ToggleCharacter, "PaperDollFrame")
+            end
+        end)
+        return
+    end
     local ring = f:CreateTexture(nil, "ARTWORK")
     ring:SetTexture(media.path .. "Ring.tga")
     ring:SetSize(44, 44)
@@ -151,7 +280,62 @@ local function BuildHeader(f)
     end)
 end
 
+local BLIZZ_LEFT  = { "HeadSlot", "NeckSlot", "ShoulderSlot", "BackSlot", "ChestSlot", "ShirtSlot", "TabardSlot", "WristSlot" }
+local BLIZZ_RIGHT = { "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot", "Finger0Slot", "Finger1Slot", "Trinket0Slot", "Trinket1Slot" }
+
+local function BuildBlizzPaperDoll(f)
+    local media, w = Azaath.media, S.blizzW
+    -- Palco 3D central do personagem com moldura discreta Blizzard
+    local stage = CreateFrame("Frame", nil, f)
+    stage:SetSize(w - 132, 286)
+    stage:SetPoint("TOP", f, "TOP", 0, -68)
+    stage:SetFrameLevel(f:GetFrameLevel() + 2)
+    Box(stage, 0.52)
+
+    local vig = stage:CreateTexture(nil, "ARTWORK")
+    vig:SetTexture(media.path .. "Disc.tga")
+    vig:SetSize(200, 200)
+    vig:SetPoint("CENTER", stage, "CENTER", 0, -6)
+    vig:SetVertexColor(0.32, 0.24, 0.12, 0.28)
+
+    local m = CreateFrame("PlayerModel", nil, stage)
+    m:SetPoint("TOPLEFT", 3, -3)
+    m:SetPoint("BOTTOMRIGHT", -3, 3)
+    m:SetFrameLevel(stage:GetFrameLevel() + 1)
+    m.facing = 0.22
+    m:EnableMouse(true)
+    m:SetScript("OnMouseDown", function(self, btn)
+        if btn ~= "LeftButton" then return end
+        local cx = GetCursorPosition()
+        self.dragging = true
+        self.dragX = cx
+        self.startFacing = self.facing or 0.22
+    end)
+    m:SetScript("OnMouseUp", function(self) self.dragging = nil end)
+    m:SetScript("OnHide", function(self) self.dragging = nil end)
+    m:SetScript("OnUpdate", function(self)
+        if not self.dragging then return end
+        local cx = GetCursorPosition()
+        self.facing = (self.startFacing or 0) + (cx - (self.dragX or cx)) * 0.012
+        pcall(self.SetFacing, self, self.facing)
+    end)
+    ui.model = m
+
+    -- 8 slots à esquerda e 8 à direita (36x36 px)
+    local startY, pitch = -88, 42
+    for i, name in ipairs(BLIZZ_LEFT) do
+        AddSlot(f, name, 36, 36, startY - (i - 1) * pitch, "LEFT")
+    end
+    for i, name in ipairs(BLIZZ_RIGHT) do
+        AddSlot(f, name, 36, w - 36, startY - (i - 1) * pitch, "RIGHT")
+    end
+end
+
 local function BuildAstrolabe(f)
+    if IsBlizzInv() then
+        BuildBlizzPaperDoll(f)
+        return
+    end
     local media, cx, cy = Azaath.media, S.w / 2, S.cy
     local g = COL.gold
     local function Circle(size, a, layer, file)
@@ -171,19 +355,31 @@ local function BuildAstrolabe(f)
         t:SetVertexColor(1, 1, 1, a)
         return t
     end
+    local blizz = IsBlizzInv()
     ui.astroBase = Layer("AstroBase", 0, 0.95)
     ui.astroGlow = Layer("AstroGlow", 1, 0.16)
-    ui.astroGlow:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3], 1)
+    if blizz then
+        ui.astroGlow:SetVertexColor(0.95, 0.75, 0.25, 1)
+    else
+        ui.astroGlow:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3], 1)
+    end
     ui.astroGlow:SetBlendMode("ADD")
     ui.astroRete = Layer("AstroRete", 2, 0.85)
     ui.astroInner = Layer("AstroInner", 3, 0.9)
     ui.astroRunes = Layer("AstroRunes", 4, 0.95)
     local disc = Circle(50, 0.95, "ARTWORK", "Disc.tga")
-    disc:SetVertexColor(0.02, 0.05, 0.08, 0.95)
+    if blizz then
+        disc:SetVertexColor(0.08, 0.05, 0.03, 0.95)
+    else
+        disc:SetVertexColor(0.02, 0.05, 0.08, 0.95)
+    end
     Circle(52, 0.8, "ARTWORK")
     local gem = Circle(14, 0.95, "OVERLAY", "Diamond.tga")
-    gem:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3], 0.95)
-    gem:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3], 1)
+    if blizz then
+        gem:SetVertexColor(0.96, 0.78, 0.24, 1)
+    else
+        gem:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3], 1)
+    end
     ui.astroGem = gem
 
     -- filetes curtos: da faixa de runas até cada espaço
@@ -206,50 +402,68 @@ local function BuildAstrolabe(f)
 end
 
 local function BuildArsenal(f)
-    local media, cx = Azaath.media, S.w / 2
-    local lbl = Text(f, media.fontTitleB, 10, COL.dim)
-    lbl:SetPoint("CENTER", f, "TOPLEFT", cx, S.label)
-    lbl:SetText("ARSENAL ATIVO")
+    local media = Azaath.media
+    local blizz = IsBlizzInv()
+    local cx = (blizz and S.blizzW or S.w) / 2
+    local lblY = blizz and -368 or S.label
+    local weapY = blizz and -382 or S.weapons
+    local weapSz = blizz and 40 or S.weapon
+    local lbl = Text(f, blizz and BlizzFont() or media.fontTitleB, blizz and 11 or 10, blizz and { 1.0, 0.82, 0.0 } or COL.dim)
+    lbl:SetPoint("CENTER", f, "TOPLEFT", cx, lblY)
+    lbl:SetText(blizz and "Arsenal ativo" or "ARSENAL ATIVO")
     for side = -1, 1, 2 do
         local l = f:CreateTexture(nil, "BORDER")
         l:SetTexture(media.blank)
-        l:SetVertexColor(COL.sep[1], COL.sep[2], COL.sep[3], 0.9)
+        if blizz then
+            l:SetVertexColor(0.55, 0.44, 0.22, 0.75)
+        else
+            l:SetVertexColor(COL.sep[1], COL.sep[2], COL.sep[3], 0.9)
+        end
         l:SetSize(60, 1)
         l:SetPoint(side < 0 and "RIGHT" or "LEFT", lbl, side < 0 and "LEFT" or "RIGHT", side * 10, 0)
     end
-    local step = S.weapon + 10
+    local step = weapSz + 10
     for i, name in ipairs(WEAPONS) do
-        AddSlot(f, name, S.weapon, cx + (i - 2) * step, S.weapons - S.weapon / 2, i == 1 and "LEFT" or "RIGHT")
+        AddSlot(f, name, weapSz, cx + (i - 2) * step, weapY - weapSz / 2, i == 1 and "LEFT" or "RIGHT")
     end
 end
 
 local function BuildStats(f)
     local media = Azaath.media
-    local gap, inner = 6, S.w - 44
+    local blizz = IsBlizzInv()
+    local bf = blizz and BlizzFont() or nil
+    local pw = blizz and S.blizzW or S.w
+    local gap, inner = 6, pw - 44
     local bw = floor((inner - gap * 2) / 3)
+    local statsY = blizz and -442 or S.stats
+    local statH  = blizz and 46 or S.statH
+    local integY = blizz and -498 or S.integ
+    local integH = blizz and 34 or S.integH
     ui.stats = {}
     for i, label in ipairs({ "PODER ATQ", "ARMADURA", "CRÍTICO" }) do
         local b = CreateFrame("Frame", nil, f)
-        b:SetSize(bw, S.statH)
-        b:SetPoint("TOPLEFT", 22 + (i - 1) * (bw + gap), S.stats)
-        Box(b, 0.8)
-        local t = Text(b, media.fontTitleB, 8, COL.dim)
+        b:SetSize(bw, statH)
+        b:SetPoint("TOPLEFT", 22 + (i - 1) * (bw + gap), statsY)
+        b:SetFrameLevel(f:GetFrameLevel() + 3)
+        Box(b, blizz and 0.72 or 0.8)
+        local t = Text(b, bf or media.fontTitleB, blizz and 9.5 or 8, blizz and { 0.88, 0.74, 0.36 } or COL.dim)
         t:SetPoint("TOP", 0, -6)
         t:SetText(label)
-        local v = Text(b, media.fontBold, 14, COL.text)
+        local v = Text(b, bf or media.fontBold, blizz and 15 or 14, blizz and { 1, 1, 1 } or COL.text)
         v:SetPoint("BOTTOM", 0, 6)
         ui.stats[i] = v
     end
 
     -- Integridade (durabilidade média), largura toda
     local row = CreateFrame("Frame", nil, f)
-    row:SetSize(inner, S.integH)
-    row:SetPoint("TOPLEFT", 22, S.integ)
-    Box(row, 0.8)
-    local t = Text(row, media.fontTitleB, 8, COL.dim)
+    row:SetSize(inner, integH)
+    row:SetPoint("TOPLEFT", 22, integY)
+    row:SetFrameLevel(f:GetFrameLevel() + 3)
+    Box(row, blizz and 0.72 or 0.8)
+    local t = Text(row, bf or media.fontTitleB, blizz and 9 or 8, blizz and { 0.88, 0.74, 0.36 } or COL.dim)
     t:SetPoint("TOPLEFT", 8, -5)
-    t:SetText("INTEGRIDADE")
-    ui.integPct = Text(row, media.fontBold, 10, COL.teal)
+    t:SetText(blizz and "Integridade" or "INTEGRIDADE")
+    ui.integPct = Text(row, bf or media.fontBold, 10, blizz and { 1.0, 0.84, 0.25 } or COL.teal)
     ui.integPct:SetPoint("TOPRIGHT", -8, -4)
     local bg = row:CreateTexture(nil, "ARTWORK")
     bg:SetTexture(media.blank)
@@ -273,12 +487,25 @@ local function Refresh()
     if cm and cm.UpdateSlot then
         for _, b in ipairs(slots) do pcall(cm.UpdateSlot, b) end
     end
-    ui.level:SetText(Num(UnitLevel("player")) or "")
+    local lvl = Num(UnitLevel("player")) or 0
+    ui.level:SetText(lvl > 0 and lvl or "")
 
     local ilvl = cm and cm.AverageItemLevel and Call(cm.AverageItemLevel) or 0
     local dura = cm and cm.Durability and Call(cm.Durability) or 1
     local pct = floor((Num(dura) or 1) * 100 + 0.5)
-    ui.sub:SetText(string.format("Nível de item %d  -  %d%% íntegro", Num(ilvl) or 0, pct))
+    if IsBlizzInv() and ui.subTop then
+        local clsName, clsToken = UnitClass("player")
+        local cc = clsToken and (_G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS) and (_G.CUSTOM_CLASS_COLORS or _G.RAID_CLASS_COLORS)[clsToken]
+        if cc then
+            ui.subTop:SetTextColor(cc.r, cc.g, cc.b)
+        else
+            ui.subTop:SetTextColor(1.0, 0.85, 0.25)
+        end
+        ui.subTop:SetText(string.format("%s · Nível %d", clsName or "", lvl))
+        ui.sub:SetText(string.format("Nível de item %d", Num(ilvl) or 0))
+    else
+        ui.sub:SetText(string.format("Nível de item %d  -  %d%% íntegro", Num(ilvl) or 0, pct))
+    end
 
     local base, pos, neg = Call(UnitAttackPower, "player")
     base, pos, neg = Num(base), Num(pos), Num(neg)
@@ -300,16 +527,23 @@ local function Refresh()
         ui.integBar:SetVertexColor(0.85, 0.22, 0.18)
     elseif r <= 0.6 then
         ui.integBar:SetVertexColor(0.95, 0.75, 0.2)
+    elseif IsBlizzInv() then
+        ui.integBar:SetVertexColor(0.25, 0.82, 0.25)
     else
         ui.integBar:SetVertexColor(COL.teal[1], COL.teal[2], COL.teal[3])
+    end
+    if ui.portrait then SetPortraitTexture(ui.portrait, "player") end
+    if ui.model and ui.model:IsVisible() then
+        pcall(ui.model.SetUnit, ui.model, "player")
+        pcall(ui.model.SetFacing, ui.model, ui.model.facing or 0.22)
     end
 
 end
 
 local function Build(invFrame)
     panel = CreateFrame("Frame", "AzaathUIInventoryEquip", invFrame)
-    panel:SetSize(S.w, S.h)
-    panel:SetScale(S.scale)
+    panel:SetSize(IsBlizzInv() and S.blizzW or S.w, S.h)
+    panel:SetScale(PanelScale())
     panel:EnableMouse(true)
     panel:Hide()
     BuildChrome(panel)
@@ -343,11 +577,13 @@ local function Build(invFrame)
         ag:Play()
         ui.anims[#ui.anims + 1] = ag
     end
-    Spin(ui.astroRunes, -360, 40)
-    Spin(ui.astroRete, 360, 60)
-    Spin(ui.astroInner, -360, 24)
-    Pulse(ui.astroGlow, 0.10, 0.30, 2)
-    Pulse(ui.astroGem, 0.65, 1, 2)
+    if ui.astroRunes then
+        Spin(ui.astroRunes, -360, 40)
+        Spin(ui.astroRete, 360, 60)
+        Spin(ui.astroInner, -360, 24)
+        Pulse(ui.astroGlow, 0.10, 0.30, 2)
+        Pulse(ui.astroGem, 0.65, 1, 2)
+    end
 
     -- atualização dos dados fora do quadro a quadro: no máximo 5x por segundo
     local wait = 0
@@ -381,8 +617,10 @@ end
 function EP.Show(invFrame, radial)
     if not invFrame then return end
     if not panel then Build(invFrame) end
+    local sc = PanelScale()
+    panel:SetScale(sc)
     panel:ClearAllPoints()
-    panel:SetPoint("TOPRIGHT", invFrame, "TOPLEFT", -18 / S.scale, 0) -- a aba de esconder fica no vão
+    panel:SetPoint("TOPRIGHT", invFrame, "TOPLEFT", -18 / sc, 0) -- a aba de esconder fica no vão
     dirty = true
     panel:Show()
     if radial then

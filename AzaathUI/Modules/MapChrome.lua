@@ -66,6 +66,15 @@ end
 M.Nine = Nine
 M.Font = Font
 
+local function DB() return Azaath.db.worldmap end
+
+local function GetStyle()
+    local s = Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(DB()) or "azaath"
+    if s == "bdo" then return "azaath" end
+    return s
+end
+M.GetStyle = GetStyle
+
 -- um pixel da tela em unidades de interface do quadro (linhas nítidas em qualquer escala)
 local function Pixel(frame)
     local f = (PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor()) or 1
@@ -80,6 +89,31 @@ M.Pixel = Pixel
 -- fill, edge: { r, g, b, a }
 function M.RoundBox(parent, radius, fill, edge, layer)
     local p = Pixel(parent)
+    local st = GetStyle()
+    if st == "elegancy" or st == "blizzard" then
+        local box = { edge = {} }
+        local bgCol = fill or (st == "blizzard" and { 0.085, 0.078, 0.070, 0.96 } or { 0.06, 0.06, 0.075, 0.94 })
+        local edCol = st == "blizzard" and (edge or { 0.42, 0.34, 0.22, 1 }) or { 0, 0, 0, 1 }
+        box.fill = parent:CreateTexture(nil, layer or "BACKGROUND", nil, -4)
+        box.fill:SetAllPoints(parent)
+        box.fill:SetColorTexture(bgCol[1], bgCol[2], bgCol[3], bgCol[4] or 0.94)
+        local function Edge(a1, a2, w, h)
+            local t = parent:CreateTexture(nil, "BORDER", nil, 1)
+            t:SetColorTexture(1, 1, 1, 1)
+            t:SetPoint(a1); t:SetPoint(a2)
+            if w then t:SetWidth(w) else t:SetHeight(h) end
+            box.edge[#box.edge + 1] = t
+        end
+        Edge("TOPLEFT", "TOPRIGHT", nil, p)
+        Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, p)
+        Edge("TOPLEFT", "BOTTOMLEFT", p, nil)
+        Edge("TOPRIGHT", "BOTTOMRIGHT", p, nil)
+        function box:SetEdgeColor(r, g, b, a) for _, t in ipairs(self.edge) do t:SetVertexColor(r, g, b, a or 1) end end
+        function box:SetEdgeAlpha(a) for _, t in ipairs(self.edge) do t:SetAlpha(a) end end
+        box:SetEdgeColor(edCol[1], edCol[2], edCol[3], edCol[4] or 1)
+        box.R, box.p = 0, p
+        return box
+    end
     local R = radius * p
     local big = radius >= 9
     local box = { edge = {} }
@@ -113,12 +147,138 @@ function M.RoundBox(parent, radius, fill, edge, layer)
 end
 
 -- as janelas (missões, detalhes, menus, busca): ardósia translúcida e filete verde-acinzentado
+local function HasTemplate(name)
+    return _G.C_XMLUtil and _G.C_XMLUtil.GetTemplateInfo and _G.C_XMLUtil.GetTemplateInfo(name) ~= nil
+end
+M.HasTemplate = HasTemplate
+
+local function TryAtlas(tex, atlas, useSize)
+    if tex and tex.SetAtlas and atlas then
+        local ok = pcall(tex.SetAtlas, tex, atlas, useSize and true or false)
+        if ok and tex:GetAtlas() then return true end
+    end
+    return false
+end
+M.TryAtlas = TryAtlas
+
+local function ReadTexInfo(tex)
+    if not tex then return nil end
+    local info = {}
+    if tex.GetAtlas then
+        local ok, atlas = pcall(tex.GetAtlas, tex)
+        if ok and atlas and atlas ~= "" then info.atlas = atlas end
+    end
+    if not info.atlas and tex.GetTexture then
+        local ok, path = pcall(tex.GetTexture, tex)
+        if ok and path and path ~= "" then
+            info.texture = path
+            if tex.GetTexCoord then
+                local cok, l, r, t, b = pcall(tex.GetTexCoord, tex)
+                if cok and l then info.coords = { l, r, t, b } end
+            end
+        end
+    end
+    if not info.atlas and not info.texture then return nil end
+    return info
+end
+
+local function ApplyTexInfo(dst, info, useSize)
+    if not (dst and info) then return false end
+    if info.atlas and TryAtlas(dst, info.atlas, useSize) then return true end
+    if info.texture then
+        dst:SetTexture(info.texture)
+        if info.coords then
+            dst:SetTexCoord(info.coords[1], info.coords[2], info.coords[3], info.coords[4])
+        else
+            dst:SetTexCoord(0, 1, 0, 1)
+        end
+        return true
+    end
+    return false
+end
+
+local blizzMapAssets
+function M.GetBlizzAssets()
+    if blizzMapAssets then return blizzMapAssets end
+    local a = {}
+    local qmf = _G.QuestMapFrame
+    if qmf then
+        if qmf.QuestsFrame and qmf.QuestsFrame.Background then
+            a.questBg = ReadTexInfo(qmf.QuestsFrame.Background)
+        end
+        local df = qmf.DetailsFrame
+        if df then
+            if df.ScrollFrame and df.ScrollFrame.GetRegions then
+                for _, reg in ipairs({ df.ScrollFrame:GetRegions() }) do
+                    if reg and reg.IsObjectType and reg:IsObjectType("Texture") then
+                        local info = ReadTexInfo(reg)
+                        if info then a.parchment = a.parchment or info end
+                    end
+                end
+            end
+            if df.Bg then a.parchment = a.parchment or ReadTexInfo(df.Bg) end
+            if df.RewardsFrame then
+                if df.RewardsFrame.Background then a.rewardsBg = ReadTexInfo(df.RewardsFrame.Background) end
+                if df.RewardsFrame.Header and df.RewardsFrame.Header.GetRegions then
+                    for _, reg in ipairs({ df.RewardsFrame.Header:GetRegions() }) do
+                        if reg and reg.IsObjectType and reg:IsObjectType("Texture") then
+                            a.rewardsDiv = a.rewardsDiv or ReadTexInfo(reg)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local wmf = _G.WorldMapFrame
+    if wmf and wmf.NavBar then
+        if wmf.NavBar.overlay and wmf.NavBar.overlay.GetRegions then
+            for _, reg in ipairs({ wmf.NavBar.overlay:GetRegions() }) do
+                if reg and reg.IsObjectType and reg:IsObjectType("Texture") then
+                    a.navBg = a.navBg or ReadTexInfo(reg)
+                end
+            end
+        end
+    end
+    blizzMapAssets = a
+    return a
+end
+M.ReadTexInfo = ReadTexInfo
+M.ApplyTexInfo = ApplyTexInfo
+
 local PANEL_FILL, PANEL_EDGE = { 0.055, 0.078, 0.092, 0.95 }, { 0.27, 0.40, 0.43, 1 }
 function M.PanelBox(parent)
-    local box = M.RoundBox(parent, 9, PANEL_FILL, PANEL_EDGE)
+    local st = GetStyle()
+    if st == "blizzard" then
+        local a = M.GetBlizzAssets()
+        local bg = parent:CreateTexture(nil, "BACKGROUND", nil, -4)
+        bg:SetAllPoints(parent)
+        if not (a.questBg and ApplyTexInfo(bg, a.questBg, false))
+            and not TryAtlas(bg, "QuestLog-main-background", false)
+            and not TryAtlas(bg, "UI-Background-Rock", false) then
+            bg:SetColorTexture(0.08, 0.072, 0.065, 0.97)
+        end
+        if HasTemplate("InsetFrameTemplate") then
+            local inset = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+            inset:SetAllPoints(parent)
+            inset:SetFrameLevel(parent:GetFrameLevel() + 1)
+            if inset.Bg then inset.Bg:Hide() end
+            return { fill = bg, inset = inset, R = 0, p = Pixel(parent), SetEdgeColor = function() end, SetEdgeAlpha = function() end }
+        end
+    end
+    local fill = st == "elegancy" and { 0.06, 0.06, 0.075, 0.95 }
+        or (st == "blizzard" and { 0.08, 0.072, 0.065, 0.96 } or PANEL_FILL)
+    local edge = st == "elegancy" and { 0, 0, 0, 1 }
+        or (st == "blizzard" and { 0.42, 0.34, 0.22, 1 } or PANEL_EDGE)
+    local box = M.RoundBox(parent, 9, fill, edge)
     -- luz fina no alto, por dentro
     local hi = parent:CreateTexture(nil, "BORDER", nil, 0)
-    hi:SetColorTexture(1, 1, 1, 0.04)
+    if st == "elegancy" then
+        hi:SetColorTexture(0.22, 0.22, 0.26, 0.75)
+    elseif st == "blizzard" then
+        hi:SetColorTexture(0.75, 0.62, 0.36, 0.22)
+    else
+        hi:SetColorTexture(1, 1, 1, 0.04)
+    end
     hi:SetPoint("TOPLEFT", box.R, -2 * box.p); hi:SetPoint("TOPRIGHT", -box.R, -2 * box.p); hi:SetHeight(box.p)
     return box
 end
@@ -145,7 +305,7 @@ function M.PanelClose(panel)
     return b
 end
 
-local function DB() return Azaath.db.worldmap end
+-- local DB já definido acima
 
 -- faixa de nível de um mapa: tenta a do jogo (C_Map.GetMapLevels; no Forever devolve 0)
 -- e, senão, a das missões que começam na zona (QuestDB:ZoneLevelRange).
@@ -202,6 +362,37 @@ end
 
 local function TitleFit()
     local fs, k = U.title, U.k or 0.6
+    local st = GetStyle()
+    if st == "blizzard" then
+        U.titleBtn:Hide()
+        return
+    end
+    U.titleBtn:Show()
+    if st == "elegancy" then
+        local file = Azaath.media and Azaath.media.fontBold or Azaath.media and Azaath.media.font or STANDARD_TEXT_FONT
+        local size = 14
+        repeat
+            fs:SetFont(file, size, "OUTLINE")
+            fs:SetText(U.titleText or "")
+            if fs:GetStringWidth() <= 260 or size <= 10 then break end
+            size = size - 1
+        until false
+        fs:SetShadowOffset(1, -1)
+        fs:SetTextColor(1, 1, 1)
+        local lv = U.titleLv
+        if lv then
+            local lf = Azaath.media and Azaath.media.font or STANDARD_TEXT_FONT
+            if not pcall(lv.SetFont, lv, lf, 11, "OUTLINE") then lv:SetFontObject(GameFontNormal) end
+            lv:SetShadowOffset(1, -1)
+            lv:ClearAllPoints()
+            lv:SetPoint("LEFT", fs, "RIGHT", 10, 0)
+            lv:SetText(U.titleLvText or "")
+            local c = U.titleLvColor
+            if c then lv:SetTextColor(c[1], c[2], c[3]) end
+        end
+        U.titleBtn:SetSize(max(fs:GetStringWidth() + (U.titleLvText and 80 or 0), 60) + 16, 28)
+        return
+    end
     local file = Azaath.media and Azaath.media.fontTitleB or STANDARD_TEXT_FONT
     local size = floor(TITLE_SIZE * k + 0.5)
     repeat
@@ -239,6 +430,237 @@ local function BuildFrame(f)
     P.ExpFlag:SetTexCoord(1, 0, 0, 1)
     U.P = P
 
+    local st = GetStyle()
+    if st == "elegancy" then
+        if Azaath.SkinElegancyBox then
+            Azaath.SkinElegancyBox(f, 0.94, 0, 0, 0, 1, false)
+        end
+        local eh = CreateFrame("Frame", nil, fr)
+        eh:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+        eh:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+        eh:SetHeight(32)
+        eh:SetFrameLevel(fr:GetFrameLevel())
+        local ehBg = eh:CreateTexture(nil, "BACKGROUND")
+        ehBg:SetAllPoints(eh)
+        ehBg:SetColorTexture(0.09, 0.09, 0.11, 0.97)
+        local ehLine = eh:CreateTexture(nil, "BORDER")
+        ehLine:SetPoint("BOTTOMLEFT", eh, "BOTTOMLEFT", 0, 0)
+        ehLine:SetPoint("BOTTOMRIGHT", eh, "BOTTOMRIGHT", 0, 0)
+        ehLine:SetHeight(Pixel(eh))
+        ehLine:SetColorTexture(0.22, 0.22, 0.26, 0.95)
+        U.elegHeader = eh
+    elseif st == "blizzard" then
+        local p = Pixel(f)
+        local a = M.GetBlizzAssets()
+
+        -- Fundo escuro sob toda a janela (evita vazamento nas bordas)
+        local winBg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+        winBg:SetAllPoints(f)
+        if not TryAtlas(winBg, "UI-Background-Rock", false) then
+            winBg:SetColorTexture(0.075, 0.068, 0.060, 0.98)
+        end
+        U.blizzBg = winBg
+
+        if HasTemplate("PortraitFrameTemplate") then
+            local bf = CreateFrame("Frame", nil, fr, "PortraitFrameTemplate")
+            bf:SetAllPoints(f)
+            bf:SetFrameLevel(fr:GetFrameLevel() + 1)
+            if bf.Bg then bf.Bg:Hide() end
+            local portTex = (bf.PortraitContainer and bf.PortraitContainer.portrait) or bf.portrait
+            if portTex then
+                if _G.SetPortraitToTexture then
+                    pcall(_G.SetPortraitToTexture, portTex, "Interface\\Icons\\INV_Misc_Book_09")
+                else
+                    portTex:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+                end
+            end
+            local titleTxt = (bf.TitleContainer and bf.TitleContainer.TitleText) or bf.TitleText
+            if titleTxt then
+                titleTxt:SetText("Mapa e Registro de Missões")
+            end
+            if bf.CloseButton then
+                bf.CloseButton:SetScript("OnClick", function() if api and api.Close then api.Close() end end)
+            end
+            if HasTemplate("MaximizeMinimizeButtonFrameTemplate") and bf.CloseButton then
+                local mm = CreateFrame("Frame", nil, bf, "MaximizeMinimizeButtonFrameTemplate")
+                mm:SetSize(22, 22)
+                mm:SetPoint("RIGHT", bf.CloseButton, "LEFT", -1, 0)
+                if mm.MaximizeButton then
+                    mm.MaximizeButton:SetScript("OnClick", function() if api and api.SetMaximized then api.SetMaximized(true) end end)
+                end
+                if mm.MinimizeButton then
+                    mm.MinimizeButton:SetScript("OnClick", function() if api and api.SetMaximized then api.SetMaximized(false) end end)
+                end
+                U.blizzMaxMin = mm
+            end
+            U.blizzPortraitFrame = bf
+        else
+            Azaath.SetBackdrop(f, {
+                bgFile = Azaath.media.blank, edgeFile = Azaath.media.blank, edgeSize = 1,
+                insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            })
+            f:SetBackdropColor(0.085, 0.075, 0.068, 0.97)
+            f:SetBackdropBorderColor(0, 0, 0, 1)
+        end
+
+        -- Barra de navegação (Mundo | Continente ▼ | Zona ▼ | Nível | ⌖ | X)
+        local nav = CreateFrame("Frame", nil, fr, HasTemplate("InsetFrameTemplate") and "InsetFrameTemplate" or nil)
+        nav:SetHeight(28)
+        nav:SetFrameLevel(fr:GetFrameLevel() + 3)
+        if nav.Bg then
+            if not (a.navBg and ApplyTexInfo(nav.Bg, a.navBg, false))
+                and not TryAtlas(nav.Bg, "UI-Frame-InnerTop", false) then
+                nav.Bg:SetColorTexture(0.07, 0.062, 0.055, 0.96)
+            end
+        else
+            local navBg = nav:CreateTexture(nil, "BACKGROUND")
+            navBg:SetAllPoints(nav)
+            navBg:SetColorTexture(0.07, 0.062, 0.055, 0.96)
+        end
+
+        local drop = CreateFrame("Frame", nil, fr, HasTemplate("InsetFrameTemplate") and "InsetFrameTemplate" or nil)
+        drop:SetFrameLevel(fr:GetFrameLevel() + 30)
+        drop:EnableMouse(true)
+        if drop.Bg then drop.Bg:SetColorTexture(0.07, 0.065, 0.058, 0.98) end
+        drop.rows = {}
+        drop:Hide()
+        U.blizzDrop = drop
+
+        local function ShowDrop(anchor, list, curID)
+            if drop:IsShown() and drop.owner == anchor then drop:Hide(); return end
+            drop.owner = anchor
+            for _, r in ipairs(drop.rows) do r:Hide() end
+            local maxW, y = 155, 6
+            for idx, item in ipairs(list) do
+                local r = drop.rows[idx]
+                if not r then
+                    r = CreateFrame("Button", nil, drop)
+                    r:SetHeight(20)
+                    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetAllPoints()
+                    hl:SetColorTexture(0.85, 0.70, 0.30, 0.25)
+                    r.fs = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                    r.fs:SetPoint("LEFT", 8, 0)
+                    r.fs:SetJustifyH("LEFT")
+                    drop.rows[idx] = r
+                end
+                r.fs:SetText(item.name or "")
+                r.fs:SetTextColor(item.id == curID and 1.0 or 0.95, item.id == curID and 0.82 or 0.92, item.id == curID and 0.0 or 0.84)
+                maxW = max(maxW, (r.fs:GetStringWidth() or 120) + 22)
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", drop, "TOPLEFT", 5, -y)
+                r:SetPoint("TOPRIGHT", drop, "TOPRIGHT", -5, -y)
+                r:SetScript("OnClick", function()
+                    drop:Hide()
+                    if api and api.ShowMap then api.ShowMap(item.id) end
+                end)
+                r:Show()
+                y = y + 20
+            end
+            drop:SetSize(maxW, max(28, y + 6))
+            drop:ClearAllPoints()
+            drop:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+            drop:Show()
+        end
+
+        local function MakeNavPill(parent, withArrow, isHome)
+            local b = CreateFrame("Button", nil, parent)
+            b:SetHeight(22)
+            local bg = b:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            if isHome then
+                if not TryAtlas(bg, "NavBar-HomeButton", false) then
+                    bg:SetColorTexture(0.28, 0.06, 0.05, 0.90)
+                end
+            else
+                if not TryAtlas(bg, "NavBar-Button-Background", false) then
+                    bg:SetColorTexture(0.11, 0.095, 0.08, 0.92)
+                end
+            end
+            local edge = b:CreateTexture(nil, "BORDER")
+            edge:SetPoint("TOPRIGHT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetWidth(p)
+            edge:SetColorTexture(0.45, 0.35, 0.18, 0.85)
+            local hl = b:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints()
+            if not TryAtlas(hl, "NavBar-Button-Highlight", false) then
+                hl:SetColorTexture(1, 0.82, 0.2, 0.18)
+            end
+            b.fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            b.fs:SetPoint("LEFT", 10, 0)
+            b.fs:SetTextColor(1.0, isHome and 0.92 or 0.82, isHome and 0.72 or 0.0)
+            if withArrow then
+                b.arr = b:CreateTexture(nil, "ARTWORK")
+                b.arr:SetSize(12, 12)
+                b.arr:SetPoint("RIGHT", -6, 0)
+                b.arr:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+                b.arr:SetVertexColor(1.0, 0.84, 0.18)
+            end
+            return b
+        end
+
+        local bWorld = MakeNavPill(nav, false, true)
+        bWorld:SetPoint("LEFT", nav, "LEFT", 6, 0)
+        bWorld.fs:SetText("Mundo")
+        bWorld:SetWidth(66)
+        bWorld:SetScript("OnClick", function() drop:Hide(); if api and api.ShowMap then api.ShowMap(api.WORLD) end end)
+
+        local bCont = MakeNavPill(nav, true, false)
+        bCont:SetPoint("LEFT", bWorld, "RIGHT", 2, 0)
+        bCont:SetWidth(152)
+        bCont:SetScript("OnClick", function(self)
+            local conts = api and api.Conts and api.Conts() or {}
+            local list = {}
+            for _, c in ipairs(conts) do list[#list + 1] = { id = c.id, name = c.name } end
+            table.sort(list, function(a, b) return (a.name or "") < (b.name or "") end)
+            ShowDrop(self, list, nav.contID)
+        end)
+
+        local bZone = MakeNavPill(nav, true, false)
+        bZone:SetPoint("LEFT", bCont, "RIGHT", 2, 0)
+        bZone:SetWidth(180)
+        bZone:SetScript("OnClick", function(self)
+            local zones = api and api.Zones and api.Zones() or {}
+            local list = {}
+            for _, z in ipairs(zones) do
+                if not nav.contID or (z.cont and z.cont.id == nav.contID) then
+                    list[#list + 1] = { id = z.id, name = z.name }
+                end
+            end
+            table.sort(list, function(a, b) return (a.name or "") < (b.name or "") end)
+            ShowDrop(self, list, nav.zoneID)
+        end)
+
+        local bUp = CreateFrame("Button", nil, nav)
+        bUp:SetSize(18, 18)
+        bUp:SetPoint("RIGHT", nav, "RIGHT", -6, 0)
+        bUp:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+        bUp:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+        bUp:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+        bUp:SetScript("OnClick", function() drop:Hide(); if api and api.GoUp then api.GoUp() end end)
+        bUp:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Subir um nível"); GameTooltip:Show()
+        end)
+        bUp:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        local bMe = CreateFrame("Button", nil, nav)
+        bMe:SetSize(20, 20)
+        bMe:SetPoint("RIGHT", bUp, "LEFT", -3, 0)
+        bMe:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+        bMe:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Down")
+        bMe:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+        bMe:SetScript("OnClick", function() drop:Hide(); if api and api.FocusPlayer then api.FocusPlayer() end end)
+        bMe:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Centralizar em mim"); GameTooltip:Show()
+        end)
+        bMe:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        local lvTxt = nav:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        lvTxt:SetPoint("RIGHT", bMe, "LEFT", -8, 0)
+
+        nav.bWorld, nav.bCont, nav.bZone, nav.lvTxt = bWorld, bCont, bZone, lvTxt
+        U.blizzNav = nav
+    end
+
     -- gaveta lateral direita (Missões / Loremaster), lado a lado com o mapa
     local dock = CreateFrame("Frame", nil, f)
     dock:SetFrameLevel(f:GetFrameLevel() + 25)
@@ -247,19 +669,48 @@ local function BuildFrame(f)
     dock:Hide()
     U.sideDock = dock
 
-    -- botão de recolher/expandir no canto inferior direito do mapa (estilo Blizzard)
+    -- botão de recolher/expandir no canto inferior direito do mapa (estilo Blizzard: [◀ ?])
     local db = CreateFrame("Button", nil, fr)
-    db:SetSize(32, 32)
+    db:SetSize(st == "blizzard" and 34 or 32, st == "blizzard" and 26 or 32)
     db:SetFrameLevel(fr:GetFrameLevel() + 6)
-    M.RoundBox(db, 6, { 0.08, 0.11, 0.13, 0.96 }, { 0.72, 0.60, 0.36 })
-    local dhl = db:CreateTexture(nil, "HIGHLIGHT")
-    dhl:SetAllPoints()
-    dhl:SetColorTexture(0.95, 0.82, 0.45, 0.18)
-    db.ico = db:CreateTexture(nil, "OVERLAY")
-    db.ico:SetSize(16, 16)
-    db.ico:SetPoint("CENTER")
-    db.ico:SetTexture((Azaath.media.path .. "MapUI\\") .. "ChevronRight.tga")
-    db.ico:SetVertexColor(0.95, 0.82, 0.42)
+    if st == "blizzard" then
+        local dbg = db:CreateTexture(nil, "BACKGROUND")
+        dbg:SetAllPoints()
+        if not TryAtlas(dbg, "QuestLog-tab", false) then
+            dbg:SetColorTexture(0.14, 0.11, 0.08, 0.96)
+        end
+        if HasTemplate("InsetFrameTemplate") then
+            local ins = CreateFrame("Frame", nil, db, "InsetFrameTemplate")
+            ins:SetAllPoints(); ins:SetFrameLevel(db:GetFrameLevel())
+            if ins.Bg then ins.Bg:Hide() end
+        else
+            M.RoundBox(db, 4, { 0.14, 0.11, 0.08, 0.96 }, { 0.65, 0.52, 0.24 })
+        end
+        local dhl = db:CreateTexture(nil, "HIGHLIGHT")
+        dhl:SetAllPoints()
+        dhl:SetColorTexture(1, 0.82, 0.25, 0.18)
+        db.ico = db:CreateTexture(nil, "OVERLAY")
+        db.ico:SetSize(11, 11)
+        db.ico:SetPoint("LEFT", 4, 0)
+        db.ico:SetTexture((Azaath.media.path .. "MapUI\\") .. "ChevronRight.tga")
+        db.ico:SetVertexColor(1, 0.82, 0.15)
+        db.qico = db:CreateTexture(nil, "OVERLAY")
+        db.qico:SetSize(15, 15)
+        db.qico:SetPoint("RIGHT", -3, 0)
+        if not TryAtlas(db.qico, "QuestTurnin", false) then
+            db.qico:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon")
+        end
+    else
+        M.RoundBox(db, 6, { 0.08, 0.11, 0.13, 0.96 }, { 0.72, 0.60, 0.36 })
+        local dhl = db:CreateTexture(nil, "HIGHLIGHT")
+        dhl:SetAllPoints()
+        dhl:SetColorTexture(0.95, 0.82, 0.45, 0.18)
+        db.ico = db:CreateTexture(nil, "OVERLAY")
+        db.ico:SetSize(16, 16)
+        db.ico:SetPoint("CENTER")
+        db.ico:SetTexture((Azaath.media.path .. "MapUI\\") .. "ChevronRight.tga")
+        db.ico:SetVertexColor(0.95, 0.82, 0.42)
+    end
     db:SetScript("OnClick", function()
         M:SetActive(SideOpen() and nil or "quests")
     end)
@@ -441,6 +892,31 @@ function M:SetBreadcrumb(chain)
         U.titleLvColor = M.LevelColor(lo, hi)
     else
         U.titleLvText, U.titleLvColor = nil, nil
+    end
+    if U.blizzNav then
+        local nav = U.blizzNav
+        local cont = U.chain[2]
+        local zone = U.chain[3]
+        nav.contID = cont and cont.mapID or nil
+        nav.zoneID = zone and zone.mapID or nil
+        nav.bCont.fs:SetText(cont and cont.name or "Continente")
+        nav.bCont:SetWidth(max(120, min(190, (nav.bCont.fs:GetStringWidth() or 80) + 32)))
+        if cont then
+            nav.bZone:Show()
+            nav.bZone.fs:SetText(zone and zone.name or "Todas as zonas")
+            nav.bZone:SetWidth(max(130, min(220, (nav.bZone.fs:GetStringWidth() or 90) + 32)))
+        else
+            nav.bZone:Hide()
+        end
+        if lo then
+            local c = U.titleLvColor
+            nav.lvTxt:SetText("Nível " .. (lo == hi and lo or (lo .. " - " .. hi)))
+            if c then nav.lvTxt:SetTextColor(c[1], c[2], c[3]) end
+            nav.lvTxt:Show()
+        else
+            nav.lvTxt:Hide()
+        end
+        if U.blizzDrop then U.blizzDrop:Hide() end
     end
     TitleFit()
 end
@@ -677,7 +1153,12 @@ end
 function M.PanelAnchor(p)
     p:ClearAllPoints()
     local s = p:GetScale() or 1
-    if U.flagEdge then
+    local st = GetStyle()
+    if st == "blizzard" then
+        p:SetPoint("TOPLEFT", U.v, "TOPLEFT", 48 / s, -10 / s)
+    elseif st == "elegancy" then
+        p:SetPoint("TOPRIGHT", U.v, "TOPRIGHT", -6 / s, -6 / s)
+    elseif U.flagEdge then
         p:SetPoint("TOPRIGHT", U.flagEdge, "TOPLEFT", -4 / s, -10 / s)
     else
         p:SetPoint("TOPRIGHT", U.P.ExpFlag, "TOPLEFT", 0, -10 / s)
@@ -687,7 +1168,16 @@ end
 ---------------------------------------------------------------------------
 -- Botões (só o ícone): menu no pano do estandarte da esquerda; janela no canto de cima à direita
 ---------------------------------------------------------------------------
+local BLIZZ_TOOL_ICONS = {
+    filters  = "Interface\\Icons\\INV_Misc_Spyglass_03",
+    gather   = "Interface\\Icons\\Trade_Herbalism",
+    loremaster = "Interface\\Icons\\INV_Misc_Book_08",
+    settings = "Interface\\Icons\\INV_Misc_Gear_01",
+    center   = "Interface\\Icons\\Ability_Spy",
+}
+
 local function BuildButtons(f)
+    local st = GetStyle()
     local function Toggle(key) M:SetActive(U.active == key and nil or key) end
     local list = {
         { key = "quests", icon = "ExpBtnQuests", tip = "Missões ativas" },
@@ -695,7 +1185,7 @@ local function BuildButtons(f)
         { key = "gather", icon = "ExpBtnGather", tip = "Coleta: ervas e minérios" },
         { key = "filters", icon = "ExpBtnFilter", tip = "Filtros do mapa" },
         { key = "settings", icon = "ExpBtnSettings", tip = "Configurações do mapa" },
-        { icon = "ExpBtnCenter", tip = "Centralizar em mim", click = function() api.FocusPlayer() end },
+        { key = "center", icon = "ExpBtnCenter", tip = "Centralizar em mim", click = function() api.FocusPlayer() end },
         { win = true, icon = "ExpWinMax", tip = function() return api.IsMaximized() and "Janela" or "Tela cheia" end,
           click = function() api.SetMaximized(not api.IsMaximized()) end },
         { win = true, icon = "ExpWinClose", tip = "Fechar", click = function() api.Close() end },
@@ -705,48 +1195,119 @@ local function BuildButtons(f)
         local b = CreateFrame("Button", nil, U.fr)
         b:SetFrameLevel(U.fr:GetFrameLevel() + 6)
         b.win = it.win
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetTexture(TEX .. it.icon)
-        b.icon:SetAllPoints()
-        b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-        b.hl:SetTexture(TEX .. it.icon)
-        b.hl:SetAllPoints()
-        b.hl:SetBlendMode("ADD")
-        b.hl:SetAlpha(0.35)
-        -- ativo: o próprio ícone somado em azul azaath, respirando
-        b.glow = b:CreateTexture(nil, "OVERLAY")
-        b.glow:SetTexture(TEX .. it.icon)
-        b.glow:SetAllPoints()
-        b.glow:SetBlendMode("ADD")
-        b.glow:SetVertexColor(CYAN[1], CYAN[2], CYAN[3])
-        b.glow:Hide()
+        b.key = it.key
+        b.iconName = it.icon
+
+        if st == "blizzard" and it.win then
+            if it.icon == "ExpWinClose" then
+                b:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+                b:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+                b:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+                b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:Hide()
+            else
+                b:SetNormalTexture("Interface\\Buttons\\UI-Panel-BiggerButton-Up")
+                b:SetPushedTexture("Interface\\Buttons\\UI-Panel-BiggerButton-Down")
+                b:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+                b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:Hide()
+            end
+            b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:Hide()
+            b.glow = b:CreateTexture(nil, "OVERLAY"); b.glow:Hide()
+        elseif st == "blizzard" and not it.win then
+            b.icon = b:CreateTexture(nil, "ARTWORK")
+            local icoPath = BLIZZ_TOOL_ICONS[it.key] or (TEX .. it.icon)
+            if _G.SetPortraitToTexture then
+                pcall(_G.SetPortraitToTexture, b.icon, icoPath)
+            else
+                b.icon:SetTexture(icoPath)
+                b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            end
+            b.icon:SetPoint("TOPLEFT", 3, -3)
+            b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+            if b.CreateMaskTexture and b.icon.AddMaskTexture then
+                local msk = b:CreateMaskTexture()
+                msk:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                msk:SetAllPoints(b.icon)
+                b.icon:AddMaskTexture(msk)
+            end
+            local ring = b:CreateTexture(nil, "OVERLAY")
+            ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+            ring:SetTexCoord(0, 0.5625, 0, 0.5625)
+            ring:SetPoint("TOPLEFT", -4, 4)
+            ring:SetPoint("BOTTOMRIGHT", 4, -4)
+            b.blizzRing = ring
+
+            b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+            b.hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+            b.hl:SetBlendMode("ADD")
+            b.hl:SetAllPoints(b)
+
+            b.glow = b:CreateTexture(nil, "OVERLAY", nil, 2)
+            b.glow:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+            b.glow:SetAllPoints(b)
+            b.glow:SetBlendMode("ADD")
+            b.glow:SetVertexColor(1, 0.82, 0.25)
+            b.glow:Hide()
+        else
+            b.icon = b:CreateTexture(nil, "ARTWORK")
+            b.icon:SetTexture(TEX .. it.icon)
+            b.icon:SetAllPoints()
+            b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+            b.hl:SetTexture(TEX .. it.icon)
+            b.hl:SetAllPoints()
+            b.hl:SetBlendMode("ADD")
+            b.hl:SetAlpha(0.35)
+            -- ativo: o próprio ícone somado em azul azaath, respirando
+            b.glow = b:CreateTexture(nil, "OVERLAY")
+            b.glow:SetTexture(TEX .. it.icon)
+            b.glow:SetAllPoints()
+            b.glow:SetBlendMode("ADD")
+            b.glow:SetVertexColor(CYAN[1], CYAN[2], CYAN[3])
+            b.glow:Hide()
+        end
+
         b:SetScript("OnClick", it.click or function() Toggle(it.key) end)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, it.win and "ANCHOR_BOTTOMLEFT" or "ANCHOR_LEFT")
+            GameTooltip:SetOwner(self, it.win and "ANCHOR_BOTTOMLEFT" or (st == "blizzard" and "ANCHOR_RIGHT" or "ANCHOR_LEFT"))
             GameTooltip:SetText(type(it.tip) == "function" and it.tip() or it.tip)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        b:SetScript("OnMouseDown", function(self) self.icon:SetAlpha(0.8) end)
-        b:SetScript("OnMouseUp", function(self) self.icon:SetAlpha(1) end)
+        b:SetScript("OnMouseDown", function(self) if self.icon then self.icon:SetAlpha(0.8) end end)
+        b:SetScript("OnMouseUp", function(self) if self.icon then self.icon:SetAlpha(1) end end)
         U.buttons[i] = b
-        if it.key then U.btnByKey[it.key] = b end
+        if it.key and it.key ~= "center" then U.btnByKey[it.key] = b end
         if it.icon == "ExpWinMax" then U.maxBtn = b end
     end
 
-    -- o painel dos menus (abre ao lado do estandarte)
+    -- o painel dos menus (abre ao lado do estandarte ou dos botões circulares)
     local menu = CreateFrame("Frame", nil, f)
     menu:SetFrameLevel(f:GetFrameLevel() + 32)
     menu:EnableMouse(true)
     M.PanelBox(menu)
     local gem = Tex(menu, "PanelGem", 20, 12, "OVERLAY")
     gem:SetPoint("CENTER", menu, "TOP", 0, 0)
+    if st ~= "azaath" then gem:Hide() end
     menu.title = menu:CreateFontString(nil, "OVERLAY"); Font(menu.title, 16)
     menu.title:SetPoint("TOPLEFT", 16, -14)
-    menu.title:SetTextColor(0.88, 0.9, 0.9)
+    if st == "blizzard" then
+        menu.title:SetTextColor(1.0, 0.82, 0.0)
+    else
+        menu.title:SetTextColor(st == "elegancy" and 1 or 0.88, st == "elegancy" and 1 or 0.9, st == "elegancy" and 1 or 0.9)
+    end
     local rule = Tex(menu, "Rule", nil, 10, "OVERLAY")
+    if st == "elegancy" or st == "blizzard" then
+        rule:SetTexture(Azaath.media and Azaath.media.blank or "Interface\\Buttons\\WHITE8X8")
+        rule:SetHeight(1)
+        if st == "blizzard" then
+            rule:SetVertexColor(0.45, 0.36, 0.22, 0.85)
+        else
+            rule:SetVertexColor(0.22, 0.22, 0.26, 0.90)
+        end
+        rule:SetBlendMode("BLEND")
+    else
+        rule:SetBlendMode("ADD")
+    end
     rule:SetPoint("TOPLEFT", 10, -36); rule:SetPoint("TOPRIGHT", -10, -36)
-    rule:SetBlendMode("ADD")
     menu.rows = {}
     M.PanelClose(menu)
     menu:Hide()
@@ -763,12 +1324,150 @@ local function Layout()
     local sideW = M:GetSideWidth(f:GetHeight())
     local maxed = api and api.IsMaximized and api.IsMaximized()
     if U.resizeGrip then U.resizeGrip:SetShown(not maxed) end
+    local st = GetStyle()
     local k = maxed and (w / ART_W) or ((w - sideW) / ART_W)
     U.k = k
+    local rightPad = sideW > 0 and (sideW + SIDE_GAP) or 0
+
+    if st == "blizzard" then
+        for _, t in pairs(P) do t:Hide() end
+        if U.elegHeader then U.elegHeader:Hide() end
+        if U.blizzBg then U.blizzBg:Show() end
+        if U.blizzPortraitFrame then U.blizzPortraitFrame:Show() end
+        if U.blizzMaxMin then
+            if U.blizzMaxMin.MaximizeButton then U.blizzMaxMin.MaximizeButton:SetShown(not maxed) end
+            if U.blizzMaxMin.MinimizeButton then U.blizzMaxMin.MinimizeButton:SetShown(maxed) end
+        end
+        if U.blizzNav then
+            U.blizzNav:ClearAllPoints()
+            U.blizzNav:SetPoint("TOPLEFT", f, "TOPLEFT", 58, -25)
+            U.blizzNav:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(6 + rightPad), -25)
+            U.blizzNav:Show()
+        end
+        if U.dockBtn and U.dockBtn.ico then U.dockBtn.ico:SetVertexColor(1.0, 0.82, 0.15) end
+        if U.zoomIn and U.zoomIn.ico then U.zoomIn.ico:SetVertexColor(1.0, 0.82, 0.15) end
+        if U.zoomOut and U.zoomOut.ico then U.zoomOut.ico:SetVertexColor(1.0, 0.82, 0.15) end
+
+        v:ClearAllPoints()
+        v:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -55)
+        v:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(6 + rightPad), 6)
+        U.drag:SetHeight(24)
+
+        if U.sideDock then
+            if sideW > 0 then
+                U.sideDock:ClearAllPoints()
+                U.sideDock:SetPoint("TOPLEFT", f, "TOPRIGHT", -(sideW + 6), -25)
+                U.sideDock:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
+                U.sideDock:Show()
+            else
+                U.sideDock:Hide()
+            end
+        end
+
+        if U.dockBtn then
+            U.dockBtn:ClearAllPoints()
+            U.dockBtn:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -10, 10)
+        end
+        if U.zoomBox then U.zoomBox:Hide() end
+
+        TitleFit()
+
+        local yTool = -10
+        for _, b in ipairs(U.buttons) do
+            b:ClearAllPoints()
+            if b.win then
+                if U.blizzPortraitFrame then
+                    b:Hide()
+                else
+                    b:Show()
+                    b:SetSize(22, 22)
+                    b:SetPoint("RIGHT", f, "TOPRIGHT", b.iconName == "ExpWinClose" and -5 or -29, -14)
+                    if b == U.maxBtn then
+                        b:SetNormalTexture(maxed and "Interface\\Buttons\\UI-Panel-SmallerButton-Up" or "Interface\\Buttons\\UI-Panel-BiggerButton-Up")
+                        b:SetPushedTexture(maxed and "Interface\\Buttons\\UI-Panel-SmallerButton-Down" or "Interface\\Buttons\\UI-Panel-BiggerButton-Down")
+                    end
+                end
+            elseif b.key == "quests" or b.key == "center" then
+                b:Hide()
+            else
+                b:Show()
+                b:SetSize(26, 26)
+                b:SetPoint("TOPLEFT", v, "TOPLEFT", 10, yTool)
+                yTool = yTool - 32
+            end
+        end
+        return
+    end
+
+    if U.blizzBg then U.blizzBg:Hide() end
+    if U.blizzPortraitFrame then U.blizzPortraitFrame:Hide() end
+    if U.blizzNav then U.blizzNav:Hide() end
+    if U.blizzDrop then U.blizzDrop:Hide() end
+
+    if st == "elegancy" then
+        for _, t in pairs(P) do t:Hide() end
+        if U.elegHeader then U.elegHeader:Show() end
+        if U.dockBtn and U.dockBtn.ico then U.dockBtn.ico:SetVertexColor(0.92, 0.92, 0.96) end
+        if U.zoomIn and U.zoomIn.ico then U.zoomIn.ico:SetVertexColor(0.92, 0.92, 0.96) end
+        if U.zoomOut and U.zoomOut.ico then U.zoomOut.ico:SetVertexColor(0.92, 0.92, 0.96) end
+
+        v:ClearAllPoints()
+        v:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -38)
+        v:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(6 + rightPad), 6)
+        U.drag:SetHeight(34)
+
+        if U.sideDock then
+            if sideW > 0 then
+                U.sideDock:ClearAllPoints()
+                U.sideDock:SetPoint("TOPLEFT", v, "TOPRIGHT", SIDE_GAP, 0)
+                U.sideDock:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
+                U.sideDock:Show()
+            else
+                U.sideDock:Hide()
+            end
+        end
+
+        if U.dockBtn then
+            U.dockBtn:ClearAllPoints()
+            U.dockBtn:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -10, 10)
+        end
+        if U.zoomBox then U.zoomBox:Hide() end
+
+        U.titleBtn:ClearAllPoints()
+        U.titleBtn:SetPoint("LEFT", f, "TOPLEFT", 10, -17)
+        TitleFit()
+
+        if U.maxBtn then
+            local ico = TEX .. (maxed and "ExpWinRestore" or "ExpWinMax")
+            U.maxBtn.icon:SetTexture(ico); U.maxBtn.hl:SetTexture(ico); U.maxBtn.glow:SetTexture(ico)
+        end
+        local tools, wins = {}, {}
+        for _, b in ipairs(U.buttons) do
+            if b.win then wins[#wins + 1] = b else tools[#tools + 1] = b end
+        end
+        local xCursor = -8
+        for idx = #wins, 1, -1 do
+            local b = wins[idx]
+            b:ClearAllPoints()
+            b:SetSize(24, 24)
+            b:SetPoint("RIGHT", f, "TOPRIGHT", xCursor, -17)
+            xCursor = xCursor - 28
+        end
+        xCursor = xCursor - 6
+        for idx = #tools, 1, -1 do
+            local b = tools[idx]
+            b:ClearAllPoints()
+            b:SetSize(24, 24)
+            b:SetPoint("RIGHT", f, "TOPRIGHT", xCursor, -17)
+            xCursor = xCursor - 28
+        end
+        return
+    end
+    for _, t in pairs(P) do t:Show() end
+    if U.elegHeader then U.elegHeader:Hide() end
     local function Size(t, pw, ph) t:SetSize(pw * k, ph * k) end
     for _, t in pairs(P) do t:ClearAllPoints() end
 
-    local rightPad = sideW > 0 and (sideW + SIDE_GAP) or 0
     local mapW = max(200, w - PAPER_L * k - PAPER_R * k - rightPad)
     local mapCenterX = PAPER_L * k + mapW / 2
 

@@ -193,6 +193,16 @@ local function IsColor(r, g, b, R, G, B)
     return r and math.abs(r - R) < 0.06 and math.abs(g - G) < 0.06 and math.abs(b - B) < 0.06
 end
 
+local function IsRed(r, g, b)
+    return r and r > 0.80 and (g or 1) < 0.35 and (b or 1) < 0.35
+end
+
+local function HasRedCode(s)
+    return type(s) == "string" and (s:find("|cnRED_FONT_COLOR:", 1, true) ~= nil
+        or s:find("|cffff2020", 1, true) ~= nil
+        or s:find("|cffff0000", 1, true) ~= nil)
+end
+
 --------------------------------------------------------------------------------
 -- Leitura da tooltip
 --------------------------------------------------------------------------------
@@ -344,7 +354,11 @@ local function ReadTooltip(tt, forceLink)
         if rs == "" then rs = nil end
         if s and s ~= "" then
             local r, g, b = L:GetTextColor()
+            local rr, rg, rb
+            if rs and R and R.GetTextColor then rr, rg, rb = R:GetTextColor() end
             local plain = CleanText(s)
+            local rsPlain = rs and CleanText(rs) or nil
+            if rsPlain == "" then rsPlain = nil end
             local exact = EXACT[plain]
 
             if plain == "" and not rs then
@@ -373,11 +387,13 @@ local function ReadTooltip(tt, forceLink)
                 d.duraLow = a and tonumber(a) and tonumber(z) and tonumber(a) / max(1, tonumber(z)) < 0.25
             elseif Match(PAT.req, plain) then
                 d.req[#d.req + 1] = { plain, r, g, b }
-            elseif slotName and (plain == slotName) or (rs and itemSub and rs == itemSub) then
-                d.slot, d.sub = plain, rs                         -- "Duas Mãos" | "Espada"
+            elseif (slotName and plain == slotName) or (rsPlain and itemSub and rsPlain == itemSub) then
+                d.slot, d.sub = plain, rsPlain                     -- "Duas Mãos" | "Espada"
+                if IsRed(r, g, b) or HasRedCode(s) then d.slotColor = { 1, 0.20, 0.20 } end
+                if rsPlain and (IsRed(rr, rg, rb) or HasRedCode(rs)) then d.subColor = { 1, 0.20, 0.20 } end
             elseif Match(PAT.base, plain) or Match(PAT.bag, plain) then
                 d.base[#d.base + 1] = plain
-                if rs then d.base[#d.base + 1] = rs end            -- "Velocidade 2.60"
+                if rsPlain then d.base[#d.base + 1] = rsPlain end  -- "Velocidade 2.60"
             elseif Match(PAT.setName, plain) then
                 afterSet = true
                 d.perks[#d.perks + 1] = { header = plain }
@@ -411,8 +427,9 @@ local function ReadTooltip(tt, forceLink)
                     end
                 end
                 local gray = IsColor(r, g, b, 0.5, 0.5, 0.5)
+                local red = IsRed(r, g, b) or HasRedCode(s)
                 d.perks[#d.perks + 1] = { icon = ico or ICON_EQUIP, prefix = prefix, body = body,
-                    color = gray and C_GRAY or C_PERK }
+                    color = red and { 1, 0.20, 0.20 } or (gray and C_GRAY or C_PERK) }
             elseif afterSet and (plain:sub(1, 1) ~= "+" ) and not IsColor(r, g, b, 1, 1, 1) and
                    not IsColor(r, g, b, 0, 1, 0) and i > 2 and (IsColor(r, g, b, 0.5, 0.5, 0.5) or IsColor(r, g, b, 1, 1, 0.6)) then
                 d.perks[#d.perks + 1] = { sub = plain, color = IsColor(r, g, b, 0.5, 0.5, 0.5) and C_GRAY or C_GOLD }
@@ -426,8 +443,8 @@ local function ReadTooltip(tt, forceLink)
                 local body = plain
                 if Match(PAT.enchant, plain) then body = plain:match(PAT.enchant[1]) or plain end
                 d.perks[#d.perks + 1] = { icon = texOf[L] or ICON_ENCHANT, body = body, color = C_PERK }
-            elseif IsColor(r, g, b, 1, 0.125, 0.125) then
-                d.req[#d.req + 1] = { plain, r, g, b }               -- requisito não atendido
+            elseif IsRed(r, g, b) or HasRedCode(s) then
+                d.req[#d.req + 1] = { plain, 1, 0.20, 0.20 }         -- requisito não atendido
             elseif IsColor(r, g, b, 1, 1, 1) and i <= 6 and not d.slot and not rs
                    and equipLoc ~= "INVTYPE_BAG" and #d.base == 0 and #d.attrs == 0 and #d.perks == 0
                    and not s:find("|c", 1, true) then
@@ -789,6 +806,10 @@ local function Layout(c, d)
     c.rarFS:SetWidth(W - K.ICON - 30)
     c.typeFS:SetText(d.sub or (d.slot and d.itemType) or d.itemSub or d.itemType or "")
     c.slotFS:SetText(d.sub and d.slot or "")
+    local sc = d.slotColor or C_WHITE
+    local tc = d.subColor or (not d.sub and d.slotColor) or C_WHITE
+    c.typeFS:SetTextColor(tc[1], tc[2], tc[3])
+    c.slotFS:SetTextColor(sc[1], sc[2], sc[3])
     c.eqText:SetText(d.equipped or "")
     c.eqTab:SetWidth((c.eqText:GetStringWidth() or 40) + 22)
     c.eqTab:SetShown(d.equipped ~= nil)

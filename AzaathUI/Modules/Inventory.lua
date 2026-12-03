@@ -67,6 +67,55 @@ local SPACING      = 4
 local THROTTLE     = 0.1
 local FIRST_BAG, LAST_BAG = 0, 4
 
+local function GetInvStyle()
+    local inv = M.db or (Azaath.db and Azaath.db.inventory)
+    if inv and inv.style == ("elv" .. "ui") then return "elegancy" end
+    local s = Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(inv) or (inv and inv.style)
+    if s == "elegancy" or s == "azaath" or s == "blizzard" then return s end
+    return "classic"
+end
+
+local function IsElegancyInv()
+    return GetInvStyle() == "elegancy"
+end
+
+local function IsBlizzInv()
+    return GetInvStyle() == "blizzard"
+end
+
+local function InvPad() return IsBlizzInv() and 12 or PAD end
+local function InvHeaderH() return IsBlizzInv() and 86 or HEADER_H end
+local function InvFooterH() return IsBlizzInv() and 36 or FOOTER_H end
+local function InvBodyTop() return IsBlizzInv() and 6 or BODY_TOP end
+
+local function TryAtlas(tex, atlas)
+    if not (tex and atlas and _G.C_Texture and _G.C_Texture.GetAtlasInfo) then return false end
+    local ok = pcall(function() return _G.C_Texture.GetAtlasInfo(atlas) end)
+    if ok then
+        local okSet = pcall(tex.SetAtlas, tex, atlas, false)
+        if okSet then return true end
+    end
+    return false
+end
+
+local function HasTemplate(name)
+    if not (_G.C_XMLUtil and _G.C_XMLUtil.GetTemplateInfo) then return false end
+    local ok, info = pcall(_G.C_XMLUtil.GetTemplateInfo, name)
+    return ok and info ~= nil
+end
+
+local function BagSilTex(bag)
+    if bag and bag >= 1 and bag <= 4 then
+        local invID = (_G.C_Container and _G.C_Container.ContainerIDToInventoryID and _G.C_Container.ContainerIDToInventoryID(bag))
+            or (_G.ContainerIDToInventoryID and _G.ContainerIDToInventoryID(bag))
+        local tex = invID and _G.GetInventoryItemTexture and _G.GetInventoryItemTexture("player", invID)
+        if tex then return tex end
+    elseif bag == 0 then
+        return "Interface\\Buttons\\Button-Backpack-Up"
+    end
+    return "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+end
+
 -- Cores amostradas da referência
 local COL = {
     title    = { 0.88, 0.85, 0.77 },
@@ -313,6 +362,38 @@ end
 
 -- Aplica a forma do espaço: "slot" (quadrado escuro), "gear" ou "round"
 local function SetSlotKind(b, kind)
+    if IsBlizzInv() then
+        if b.azKind == "blizzard" then return end
+        b.azKind = "blizzard"
+        b.azBg:SetTexture(Azaath.media.blank)
+        b.icon:ClearAllPoints()
+        b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+        b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        if b.azInnerBg then b.azInnerBg:Show() end
+        if b.azMask and b.azMasked then
+            b.icon:RemoveMaskTexture(b.azMask)
+            b.azHL:RemoveMaskTexture(b.azMask)
+            b.azMasked = false
+        end
+        b.azDur:Hide()
+        return
+    end
+    if IsElegancyInv() then
+        if b.azKind == "elegancy" then return end
+        b.azKind = "elegancy"
+        b.azBg:SetTexture(Azaath.media.blank)
+        b.icon:ClearAllPoints()
+        b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+        b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        if b.azInnerBg then b.azInnerBg:Show() end
+        if b.azMask and b.azMasked then
+            b.icon:RemoveMaskTexture(b.azMask)
+            b.azHL:RemoveMaskTexture(b.azMask)
+            b.azMasked = false
+        end
+        b.azDur:Hide()
+        return
+    end
     if kind == "round" and not ROUND_OK then kind = "slot" end
     if b.azKind == kind then return end
     b.azKind = kind
@@ -352,6 +433,25 @@ local function StyleItemButton(b)
     -- fundo do espaço (textura Azaath, tingida pela raridade)
     b.azBg = b:CreateTexture(nil, "BACKGROUND")
     b.azBg:SetAllPoints(b)
+
+    local innerBg = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+    innerBg:SetTexture(media.blank)
+    innerBg:SetVertexColor(0.08, 0.08, 0.10, 0.94)
+    innerBg:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    innerBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    if not IsElegancyInv() and not IsBlizzInv() then innerBg:Hide() end
+    b.azInnerBg = innerBg
+
+    if IsBlizzInv() then
+        local sil = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+        sil:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+        sil:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        sil:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        sil:SetDesaturated(true)
+        sil:SetVertexColor(0.45, 0.43, 0.40, 0.72)
+        sil:Hide()
+        b.azEmptySil = sil
+    end
 
     -- ícone
     local icon = b.icon or _G[name .. "IconTexture"]
@@ -436,6 +536,15 @@ local function StyleItemButton(b)
     b.azLock:SetSize(floor(size * 0.34), floor(size * 0.34))
     b.azLock:SetPoint("TOPRIGHT", b, "TOPRIGHT", -3, -3)
     b.azLock:Hide()
+
+    -- seta de melhoria (iLvl maior que o equipado)
+    b.azUpgrade = top:CreateTexture(nil, "OVERLAY", nil, 4)
+    b.azUpgrade:SetTexture(Azaath.media.path .. "MapUI\\ChevronDown")
+    b.azUpgrade:SetTexCoord(0, 1, 1, 0)
+    b.azUpgrade:SetSize(10, 10)
+    b.azUpgrade:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -4)
+    b.azUpgrade:SetVertexColor(0.28, 0.95, 0.45)
+    b.azUpgrade:Hide()
 
     -- "!" sobre o ícone: item que inicia missão (igual à mochila da Blizzard)
     b.azQuestBang = top:CreateTexture(nil, "OVERLAY", nil, 2)
@@ -848,6 +957,7 @@ local function UpdateCombatSlots()
                         b.azBadge:Hide()
                         b.azQuestBang:Hide()
                         b.azLevel:SetText("")
+                        if b.azUpgrade then b.azUpgrade:Hide() end
                     end
                 end
             end
@@ -856,8 +966,34 @@ local function UpdateCombatSlots()
 end
 
 -- Raridade: tinge o fundo (forte no equipamento, suave no resto)
-local function SetQualityLook(b, quality)
+local function SetQualityLook(b, quality, isQuest)
     local q = SafeNumber(quality, nil)
+    if IsBlizzInv() then
+        if isQuest then
+            b.azBg:SetVertexColor(0.95, 0.78, 0.16, 1)
+        elseif q and q >= 2 then
+            local r, g, bl = Azaath.API.GetItemQualityColor(q)
+            b.azBg:SetVertexColor(r or 1, g or 1, bl or 1, 1)
+        elseif q == 1 then
+            b.azBg:SetVertexColor(0.66, 0.66, 0.70, 0.95)
+        elseif q == 0 then
+            b.azBg:SetVertexColor(0.40, 0.40, 0.42, 0.95)
+        else
+            b.azBg:SetVertexColor(0.28, 0.28, 0.30, 0.95)
+        end
+        return
+    end
+    if IsElegancyInv() then
+        if q and q >= 2 then
+            local r, g, bl = Azaath.API.GetItemQualityColor(q)
+            b.azBg:SetVertexColor(r or 1, g or 1, bl or 1, 1)
+        elseif q == 0 then
+            b.azBg:SetVertexColor(0.35, 0.35, 0.35, 1)
+        else
+            b.azBg:SetVertexColor(0.02, 0.02, 0.03, 1)
+        end
+        return
+    end
     if q and q >= 2 then
         local r, g, bl = Azaath.API.GetItemQualityColor(q)
         r, g, bl = r or 1, g or 1, bl or 1
@@ -891,6 +1027,36 @@ local function UpdateDurability(b, bag, slot)
     b.azDur:Show()
 end
 
+local EQUIP_SLOTS_MAP = {
+    INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 },
+    INVTYPE_BODY = { 4 }, INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 },
+    INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 },
+    INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
+    INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
+    INVTYPE_CLOAK = { 15 },
+    INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+    INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_WEAPONOFFHAND = { 17 },
+    INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
+}
+
+local function IsBagItemUpgrade(equipLoc, itemLvl)
+    if not (equipLoc and itemLvl and itemLvl > 1) then return false end
+    local slots = EQUIP_SLOTS_MAP[equipLoc]
+    if not slots then return false end
+    local minEquipped = 999999
+    for _, s in ipairs(slots) do
+        local eqLink = GetInventoryItemLink and GetInventoryItemLink("player", s)
+        if eqLink then
+            local _, _, _, eqLvl = Azaath.API.GetItemInfo(eqLink)
+            eqLvl = SafeNumber(eqLvl, 0)
+            if eqLvl < minEquipped then minEquipped = eqLvl end
+        else
+            minEquipped = 0
+        end
+    end
+    return itemLvl > minEquipped
+end
+
 -- Preenche um botão com o item do espaço (bag, slot) de forma segura contra
 -- nil child regions e secret values.
 local function FillButton(b, bag, slot, info)
@@ -914,13 +1080,18 @@ local function FillButton(b, bag, slot, info)
         b.Count:Hide()
     end
 
-    SetQualityLook(b, info.quality)
+    if b.azEmptySil then b.azEmptySil:Hide() end
+    SetQualityLook(b, info.quality, info.cat == "quest" or info.questStart)
     UpdateDurability(b, bag, slot)
 
     local lvl = SafeNumber(info.level, 0)
-    local showLevel = M.db.showItemLevel and lvl > 1
-        and (info.cat == "weapons" or info.cat == "armor")
+    local isGear = (info.cat == "weapons" or info.cat == "armor")
+    local showLevel = M.db.showItemLevel and lvl > 1 and isGear
     b.azLevel:SetText(showLevel and lvl or "")
+    if b.azUpgrade then
+        local up = M.db.showUpgrade and isGear and IsBagItemUpgrade(info.equipLoc, lvl)
+        b.azUpgrade:SetShown(up and true or false)
+    end
     b.azFree:SetText("")
     if info.questStart then
         b.azQuestBang:Show(); b.azBadge:Hide()
@@ -1299,6 +1470,30 @@ local function UpdateMoney()
         (g > 0 or s > 0) and tostring(s) or nil,
         tostring(c),
     }
+    if IsBlizzInv() then
+        local prevText
+        for i = 3, 1, -1 do
+            local coin = moneyBox.coins[i]
+            if values[i] then
+                coin.icon:ClearAllPoints()
+                coin.text:ClearAllPoints()
+                if prevText then
+                    coin.icon:SetPoint("RIGHT", prevText, "LEFT", -8, 0)
+                else
+                    coin.icon:SetPoint("RIGHT", moneyBox, "RIGHT", -6, 0)
+                end
+                coin.text:SetPoint("RIGHT", coin.icon, "LEFT", -3, 0)
+                coin.text:SetText(values[i])
+                coin.icon:Show()
+                coin.text:Show()
+                prevText = coin.text
+            else
+                coin.icon:Hide()
+                coin.text:Hide()
+            end
+        end
+        return
+    end
     local prev
     for i = 1, 3 do
         local coin = moneyBox.coins[i]
@@ -1438,13 +1633,26 @@ Rebuild = function()
 
     local function ClearEmptyButton(b)
         SetSlotKind(b, "slot")
-        b.azBg:SetVertexColor(1, 1, 1)
+        if IsBlizzInv() then
+            b.azBg:SetVertexColor(0.26, 0.25, 0.24, 0.95)
+            if b.azEmptySil then
+                b.azEmptySil:SetTexture(BagSilTex(b.bag))
+                b.azEmptySil:Show()
+            end
+        elseif IsElegancyInv() then
+            b.azBg:SetVertexColor(0.02, 0.02, 0.03, 1)
+            if b.azEmptySil then b.azEmptySil:Hide() end
+        else
+            b.azBg:SetVertexColor(1, 1, 1)
+            if b.azEmptySil then b.azEmptySil:Hide() end
+        end
         b.azLevel:SetText("")
         b.azBadge:Hide()
         b.azLock:Hide()
         b.azCat = nil
         b.azQuestBang:Hide()
         b.azDur:Hide()
+        if b.azUpgrade then b.azUpgrade:Hide() end
         b.azFree:SetText("")
         b.azName = ""
         if b.icon then
@@ -1459,7 +1667,7 @@ Rebuild = function()
         local texture, count, locked, quality = GetContainerItemInfo(bag, slot)
         if not texture then return nil end
         local link = GetContainerItemLink(bag, slot)
-        local name, _, q, level, _, itemType = Azaath.API.GetItemInfo(link or "")
+        local name, _, q, level, _, itemType, _, _, equipLoc = Azaath.API.GetItemInfo(link or "")
         if Azaath.IsSecret(quality) or not quality or quality < 0 then
             quality = q
         end
@@ -1467,6 +1675,7 @@ Rebuild = function()
         local info = {
             bag = bag, slot = slot, button = b, texture = texture, count = count,
             locked = locked, quality = quality, level = level, name = name,
+            equipLoc = equipLoc,
             new = IsNewItem(bag, slot),
             cat = Categorize(quality, itemType, classID),
         }
@@ -1652,13 +1861,18 @@ Rebuild = function()
                         Finish(col, top - 6, 0)
                     else
                         SetSlotKind(firstFree, "slot")
-                        firstFree.azBg:SetVertexColor(1, 1, 1)
+                        if IsElegancyInv() then
+                            firstFree.azBg:SetVertexColor(0.02, 0.02, 0.03, 1)
+                        else
+                            firstFree.azBg:SetVertexColor(1, 1, 1)
+                        end
                         firstFree.azLevel:SetText("")
                         firstFree.azBadge:Hide()
                         firstFree.azLock:Hide()
                         firstFree.azCat = nil
                         firstFree.azQuestBang:Hide()
                         firstFree.azDur:Hide()
+                        if firstFree.azUpgrade then firstFree.azUpgrade:Hide() end
                         firstFree.azFree:SetText(freeCount)
                         firstFree.azName = nil
                         if firstFree.icon then firstFree.icon:SetTexture(nil) end
@@ -1694,8 +1908,9 @@ Rebuild = function()
     local contentH = max(1, max(colY[1], colY[2]) - SECTION_GAP)
     child:SetWidth(innerW)
     child:SetHeight(contentH)
+    local pad, footH, bodyTop = InvPad(), InvFooterH(), InvBodyTop()
     local bodyH = min(contentH, db.maxHeight)
-    local chrome = (M.bodyTop or (HEADER_H + (M.bagBarH or 0))) + BODY_TOP + 10 + FOOTER_H
+    local chrome = (M.bodyTop or (InvHeaderH() + (M.bagBarH or 0))) + bodyTop + 10 + footH
     if docked and dockHeight then
         -- encaixado ao personagem: painel de altura fixa, como no Azaath
         bodyH = max(160, dockHeight - chrome, bodyH)
@@ -1709,11 +1924,12 @@ Rebuild = function()
         scroll:SetVerticalScroll(scroll:GetVerticalScrollRange())
     end
 
-    local width = innerW + PAD * 2
+    local width = innerW + pad * 2
     frame:SetWidth(width)
     frame:SetHeight(chrome + bodyH)
-    -- o rodapé mantém a proporção da textura (512x64) para a moldura casar
-    footerTex:SetHeight(floor(width / 8 + 0.5))
+    if footerTex and footerTex:IsShown() then
+        footerTex:SetHeight(floor(width / 8 + 0.5))
+    end
 
     if M.SkinUpdate then M.SkinUpdate() end
     UpdateMoney()
@@ -1773,6 +1989,117 @@ local function LoadFonts()
 end
 
 local function BuildPanelTextures()
+    if IsBlizzInv() then
+        headerTex = frame:CreateTexture(nil, "BACKGROUND"); headerTex:Hide()
+        footerTex = frame:CreateTexture(nil, "BACKGROUND"); footerTex:Hide()
+        bodyTex   = frame:CreateTexture(nil, "BACKGROUND"); bodyTex:Hide()
+
+        local pf
+        if HasTemplate("PortraitFrameTemplate") then
+            pf = CreateFrame("Frame", "AzaathUIBlizzBagChrome", frame, "PortraitFrameTemplate")
+            pf:SetAllPoints(frame)
+            pf:SetFrameLevel(max(1, frame:GetFrameLevel()))
+            pf:EnableMouse(false)
+            local port = (pf.PortraitContainer and pf.PortraitContainer.portrait) or pf.portrait
+            if port then
+                if _G.SetPortraitToTexture then
+                    pcall(_G.SetPortraitToTexture, port, "Interface\\Icons\\INV_Misc_Bag_08")
+                else
+                    port:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+                end
+            end
+            local ttl = (pf.TitleContainer and pf.TitleContainer.TitleText) or pf.TitleText
+            if ttl then
+                ttl:SetText("Mochila combinada")
+                ttl:SetTextColor(1.0, 0.82, 0.0)
+            end
+            local cb = pf.CloseButton or _G.AzaathUIBlizzBagChromeCloseButton
+            if cb then
+                cb:EnableMouse(true)
+                cb:SetScript("OnClick", function() M:Close() end)
+            end
+        else
+            pf = CreateFrame("Frame", nil, frame)
+            pf:SetAllPoints(frame)
+            pf:SetFrameLevel(max(1, frame:GetFrameLevel()))
+            Azaath.SetBackdrop(pf, {
+                bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+                tile = true, tileSize = 32, edgeSize = 24,
+                insets = { left = 6, right = 6, top = 6, bottom = 6 },
+            })
+            local ttl = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            ttl:SetPoint("TOP", 0, -10)
+            ttl:SetText("Mochila combinada")
+            local cb = CreateFrame("Button", nil, pf, "UIPanelCloseButton")
+            cb:SetPoint("TOPRIGHT", -2, -2)
+            cb:SetScript("OnClick", function() M:Close() end)
+        end
+
+        -- Fundo recuado translúcido (deixa a textura do PortraitFrameTemplate aparecer) e faixa inferior para moedas
+        local gridBg = CreateFrame("Frame", nil, frame)
+        gridBg:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -58)
+        gridBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 34)
+        gridBg:SetFrameLevel(frame:GetFrameLevel() + 1)
+        Azaath.SetBackdrop(gridBg, {
+            bgFile = Azaath.media.blank, edgeFile = Azaath.media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        gridBg:SetBackdropColor(0.02, 0.02, 0.02, 0.40)
+        gridBg:SetBackdropBorderColor(0.38, 0.30, 0.20, 0.82)
+
+        local moneyBg = CreateFrame("Frame", nil, frame)
+        moneyBg:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 10, 8)
+        moneyBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 8)
+        moneyBg:SetHeight(22)
+        moneyBg:SetFrameLevel(frame:GetFrameLevel() + 1)
+        Azaath.SetBackdrop(moneyBg, {
+            bgFile = Azaath.media.blank, edgeFile = Azaath.media.blank, edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+        moneyBg:SetBackdropColor(0.04, 0.035, 0.03, 0.68)
+        moneyBg:SetBackdropBorderColor(0.42, 0.34, 0.22, 0.88)
+        M.blizzChrome = pf
+        M.blizzGridBg = gridBg
+        M.chromeExtra = { gridBg, moneyBg }
+        return
+    end
+    if IsElegancyInv() then
+        COL.sepHead  = { 0.22, 0.22, 0.26 }
+        COL.sepFoot  = { 0.22, 0.22, 0.26 }
+        COL.line1    = { 0.26, 0.26, 0.30 }
+        COL.line2    = { 0.12, 0.12, 0.14 }
+        COL.searchBg = { 0.04, 0.04, 0.055 }
+        COL.searchBd = { 0.22, 0.22, 0.26 }
+        COL.btn      = { 0.14, 0.14, 0.17 }
+        COL.btnHov   = { 0.24, 0.24, 0.28 }
+        if Azaath.SkinElegancyBox then
+            Azaath.SkinElegancyBox(frame, 0.92, 0, 0, 0, 1, true)
+        end
+        headerTex = frame:CreateTexture(nil, "BACKGROUND")
+        headerTex:Hide()
+        footerTex = frame:CreateTexture(nil, "BACKGROUND")
+        footerTex:Hide()
+        bodyTex = frame:CreateTexture(nil, "BACKGROUND")
+        bodyTex:Hide()
+
+        local sep = frame:CreateTexture(nil, "BORDER")
+        sep:SetTexture(Azaath.media.blank)
+        SetColor(sep, COL.sepHead)
+        sep:SetHeight(1)
+        sep:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -HEADER_H)
+        sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -HEADER_H)
+        M.chromeExtra = { sep }
+
+        local foot = frame:CreateTexture(nil, "BORDER")
+        foot:SetTexture(Azaath.media.blank)
+        SetColor(foot, COL.sepFoot)
+        foot:SetHeight(1)
+        foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD - 10, FOOTER_H)
+        foot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(PAD - 10), FOOTER_H)
+        M.chromeExtra[2] = foot
+        return
+    end
     -- cabeçalho azul (borda rasgada no topo e nas laterais)
     headerTex = frame:CreateTexture(nil, "BACKGROUND")
     headerTex:SetTexture(TEX .. "Header")
@@ -1827,8 +2154,8 @@ local function BuildSort(header)
         if prev then
             sb:SetPoint("RIGHT", prev, "LEFT", -GAP, 0)
         else
-            -- alinhado verticalmente com a busca (y -68, altura 20)
-            sb:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(PAD + 2), -70.5)
+            -- alinhado verticalmente com a busca (ou linha de abas na skin Blizzard)
+            sb:SetPoint("TOPRIGHT", header, "TOPRIGHT", -(IsBlizzInv() and 14 or (PAD + 2)), IsBlizzInv() and -62.5 or -70.5)
         end
         sb.icon = sb:CreateTexture(nil, "ARTWORK")
         sb.icon:SetTexture(TEX .. s.tex)
@@ -1903,11 +2230,11 @@ local function BuildViewTabs(header)
         local t = CreateFrame("Button", nil, header)
         t.key = def.key
         t:SetHeight(20)
-        t.text = Text(t, fontSection, 11, COL.tabOff)
+        t.text = Text(t, IsBlizzInv() and media.fontBold or fontSection, 11, COL.tabOff)
         t.text:SetPoint("CENTER", t, "CENTER", 0, 1)
-        t.text:SetText(Azaath.Tracked(def.label))
+        t.text:SetText(IsBlizzInv() and def.label or Azaath.Tracked(def.label))
         local tw = t.text:GetStringWidth() or 50
-        t:SetWidth(tw + 12)
+        t:SetWidth(tw + (IsBlizzInv() and 10 or 12))
 
         t.under = t:CreateTexture(nil, "ARTWORK")
         t.under:SetTexture(media.blank)
@@ -1917,9 +2244,9 @@ local function BuildViewTabs(header)
         t.under:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -2, -1)
 
         if prev then
-            t:SetPoint("LEFT", prev, "RIGHT", 10, 0)
+            t:SetPoint("LEFT", prev, "RIGHT", IsBlizzInv() and 8 or 10, 0)
         else
-            t:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -40)
+            t:SetPoint("TOPLEFT", header, "TOPLEFT", IsBlizzInv() and 54 or PAD, IsBlizzInv() and -60 or -40)
         end
 
         t:SetScript("OnClick", function(self)
@@ -1959,7 +2286,10 @@ local function Build()
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
-    frame:SetWidth(ColumnWidth() * 2 + COL_GAP + PAD * 2)
+    local blizzInv = IsBlizzInv()
+    local pad, headH, footH, bodyTop = InvPad(), InvHeaderH(), InvFooterH(), InvBodyTop()
+
+    frame:SetWidth(ColumnWidth() * 2 + COL_GAP + pad * 2)
     frame:SetHeight(400)
     frame:Hide()
     SetEscCloses(true)
@@ -1970,7 +2300,7 @@ local function Build()
     local header = CreateFrame("Frame", nil, frame)
     header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    header:SetHeight(HEADER_H)
+    header:SetHeight(headH)
     header:EnableMouse(true)
     -- arrastar pelo cabeçalho ou por qualquer parte vazia da janela (os botões de item têm o próprio arrasto).
     -- Junto do personagem (encaixada) também move: a posição fica salva à parte (db.dockPos), mantendo a
@@ -2002,24 +2332,42 @@ local function Build()
     end
 
     local title = Text(header, fontSection, 19, COL.title)
-    title:SetPoint("TOPLEFT", header, "TOPLEFT", PAD + 2, -15)
+    title:SetPoint("TOPLEFT", header, "TOPLEFT", pad + 2, -15)
     title:SetText(Azaath.Tracked("Inventário"))
+    if blizzInv then title:Hide() end
 
-    -- Botão "Organizar tudo" (API nativa da Blizzard para ordenar os itens nas bolsas)
+    -- Botão "Organizar tudo"
     local sortBagsBtn = CreateFrame("Button", nil, header)
-    sortBagsBtn:SetSize(108, 22)
-    sortBagsBtn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -PAD, -14)
-    Azaath.SetBackdrop(sortBagsBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
-    sortBagsBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
-    sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+    if blizzInv then
+        sortBagsBtn:SetSize(22, 22)
+        sortBagsBtn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -pad, -32)
+        Azaath.SetBackdrop(sortBagsBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
+        sortBagsBtn:SetBackdropColor(0.14, 0.12, 0.09, 0.95)
+        sortBagsBtn:SetBackdropBorderColor(0.55, 0.45, 0.25, 0.95)
+    else
+        sortBagsBtn:SetSize(108, 22)
+        sortBagsBtn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -PAD, -14)
+        Azaath.SetBackdrop(sortBagsBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
+        sortBagsBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
+        sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+    end
     local sbIcon = sortBagsBtn:CreateTexture(nil, "ARTWORK")
-    sbIcon:SetSize(13, 13)
-    sbIcon:SetPoint("LEFT", 7, 0)
-    sbIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
-    sbIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if blizzInv then
+        sbIcon:SetPoint("TOPLEFT", 2, -2); sbIcon:SetPoint("BOTTOMRIGHT", -2, 2)
+        if not TryAtlas(sbIcon, "bags-button-autosort-up") then
+            sbIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+            sbIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+    else
+        sbIcon:SetSize(13, 13)
+        sbIcon:SetPoint("LEFT", 7, 0)
+        sbIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+        sbIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
     local sbText = Text(sortBagsBtn, media.fontBold, 11, COL.title)
     sbText:SetPoint("LEFT", sbIcon, "RIGHT", 5, 0)
     sbText:SetText("Organizar tudo")
+    if blizzInv then sbText:Hide() end
     sortBagsBtn:SetScript("OnClick", function()
         if InCombatLockdown() then
             UIErrorsFrame:AddMessage("Não é possível organizar as bolsas em combate.", 1.0, 0.2, 0.2)
@@ -2038,7 +2386,11 @@ local function Build()
         GameTooltip:Show()
     end)
     sortBagsBtn:SetScript("OnLeave", function()
-        sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+        if blizzInv then
+            sortBagsBtn:SetBackdropBorderColor(0.55, 0.45, 0.25, 0.95)
+        else
+            sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+        end
         GameTooltip:Hide()
     end)
 
@@ -2048,23 +2400,39 @@ local function Build()
     searchBox = CreateFrame("EditBox", "AzaathUIInventorySearch", header)
     searchBox:SetHeight(20)
     searchBox:SetAutoFocus(false)
-    searchBox:SetFont(media.font, 13, "")
-    searchBox:SetTextColor(0.90, 0.90, 0.88)
-    searchBox:SetTextInsets(8, 24, 0, 0)
+    searchBox:SetFont(media.font, 12.5, "")
+    searchBox:SetTextColor(0.92, 0.92, 0.90)
+    searchBox:SetTextInsets(blizzInv and 22 or 8, 22, 0, 0)
     Azaath.SetBackdrop(searchBox, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-    searchBox:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.96)
-    searchBox:SetBackdropBorderColor(COL.searchBd[1], COL.searchBd[2], COL.searchBd[3], 1)
+    if blizzInv then
+        searchBox:SetBackdropColor(0.03, 0.03, 0.04, 0.95)
+        searchBox:SetBackdropBorderColor(0.40, 0.36, 0.28, 0.95)
+        local mag = searchBox:CreateTexture(nil, "OVERLAY")
+        mag:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+        mag:SetSize(13, 13)
+        mag:SetPoint("LEFT", searchBox, "LEFT", 6, -1)
+        mag:SetVertexColor(0.70, 0.70, 0.68)
+    else
+        searchBox:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.96)
+        searchBox:SetBackdropBorderColor(COL.searchBd[1], COL.searchBd[2], COL.searchBd[3], 1)
+    end
 
     local sortLabel = BuildSort(header)
-    searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -68)
-    searchBox:SetPoint("RIGHT", sortLabel, "LEFT", -22, 0)
+    if blizzInv then
+        sortLabel:Hide()
+        searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", 54, -32)
+        searchBox:SetPoint("RIGHT", sortBagsBtn, "LEFT", -8, 0)
+    else
+        searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -68)
+        searchBox:SetPoint("RIGHT", sortLabel, "LEFT", -22, 0)
+    end
 
     local placeholder = searchBox:CreateFontString(nil, "OVERLAY")
-    placeholder:SetFont(media.font, 13, "")
-    placeholder:SetTextColor(0.46, 0.49, 0.53)
-    placeholder:SetPoint("LEFT", searchBox, "LEFT", 9, 0)
-    placeholder:SetText("Buscar")
+    placeholder:SetFont(media.font, blizzInv and 12 or 13, "")
+    placeholder:SetTextColor(0.55, 0.56, 0.58)
+    placeholder:SetPoint("LEFT", searchBox, "LEFT", blizzInv and 22 or 9, 0)
+    placeholder:SetText(blizzInv and "Procurar" or "Buscar")
 
     -- "?" dourado
     local help = CreateFrame("Frame", nil, searchBox)
@@ -2103,16 +2471,24 @@ local function Build()
     local IB = Azaath.InventoryBags
     if IB then
         M.bagBarH = IB.HEIGHT
-        IB.Build(frame, PAD, HEADER_H + 8, ColumnWidth() * 2 + COL_GAP, FIRST_BAG, LAST_BAG, function()
+        IB.Build(frame, pad, headH + (blizzInv and 4 or 8), ColumnWidth() * 2 + COL_GAP, FIRST_BAG, LAST_BAG, function()
             DetachSecure()
             scroll:SetVerticalScroll(0)
             dirty = true
         end)
+    else
+        M.bagBarH = 0
+    end
+    if blizzInv and M.blizzGridBg then
+        M.blizzGridBg:ClearAllPoints()
+        M.blizzGridBg:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -(headH + (M.bagBarH or 0) + 4))
+        M.blizzGridBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 34)
     end
 
     -- Corpo rolável
     scroll = CreateFrame("ScrollFrame", nil, frame)
-    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -((M.bodyTop or (HEADER_H + (M.bagBarH or 0))) + BODY_TOP))
+    scroll:SetFrameLevel(frame:GetFrameLevel() + 4)
+    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -((M.bodyTop or (headH + (M.bagBarH or 0))) + bodyTop))
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", function(self, delta)
         DetachSecure() -- o item sob o mouse muda ao rolar
@@ -2126,19 +2502,24 @@ local function Build()
     scroll:SetScrollChild(child)
 
     -- Rodapé: dinheiro
-    local footY = floor(FOOTER_H / 2 + 5) -- centro vertical entre o filete e a moldura
+    local footY = blizzInv and 19 or floor(FOOTER_H / 2 + 5)
 
     moneyBox = CreateFrame("Frame", nil, frame)
+    moneyBox:SetFrameLevel(frame:GetFrameLevel() + 5)
     moneyBox:SetWidth(200)
     moneyBox:SetHeight(20)
-    moneyBox:SetPoint("LEFT", frame, "BOTTOMLEFT", PAD + 2, footY)
+    if blizzInv then
+        moneyBox:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -12, footY)
+    else
+        moneyBox:SetPoint("LEFT", frame, "BOTTOMLEFT", PAD + 2, footY)
+    end
     moneyBox.coins = {}
     for i = 1, 3 do
         local icon = moneyBox:CreateTexture(nil, "ARTWORK")
         icon:SetTexture(COIN_TEX[i])
-        icon:SetWidth(14)
-        icon:SetHeight(14)
-        local text = Text(moneyBox, media.fontTitleB, 17, COL.number)
+        icon:SetWidth(blizzInv and 12 or 14)
+        icon:SetHeight(blizzInv and 12 or 14)
+        local text = Text(moneyBox, blizzInv and media.fontBold or media.fontTitleB, blizzInv and 13 or 17, blizzInv and { 1, 1, 1 } or COL.number)
         text:SetPoint("LEFT", icon, "RIGHT", 4, 0)
         moneyBox.coins[i] = { icon = icon, text = text }
     end
@@ -2151,41 +2532,61 @@ local function Build()
     end)
     moneyBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Mini Menu Radial de Consumíveis (arrastar da mochila para configurar o menu G)
+    -- Mini Menu Radial de Consumíveis
     local miniRadialBtn = CreateFrame("Button", nil, frame)
-    miniRadialBtn:SetSize(96, 22)
-    miniRadialBtn:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -PAD, footY)
+    miniRadialBtn:SetFrameLevel(frame:GetFrameLevel() + 5)
+    if blizzInv then
+        miniRadialBtn:SetSize(20, 20)
+        miniRadialBtn:SetPoint("LEFT", frame, "BOTTOMLEFT", 14, footY)
+    else
+        miniRadialBtn:SetSize(96, 22)
+        miniRadialBtn:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -PAD, footY)
+    end
     Azaath.SetBackdrop(miniRadialBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
-    miniRadialBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
-    miniRadialBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+    if blizzInv then
+        miniRadialBtn:SetBackdropColor(0.10, 0.08, 0.06, 0.92)
+        miniRadialBtn:SetBackdropBorderColor(0.50, 0.40, 0.24, 0.90)
+    else
+        miniRadialBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
+        miniRadialBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
+    end
 
     local mrBtnIcon = miniRadialBtn:CreateTexture(nil, "ARTWORK")
     mrBtnIcon:SetSize(13, 13)
-    mrBtnIcon:SetPoint("LEFT", 7, 0)
+    if blizzInv then mrBtnIcon:SetPoint("CENTER", 0, 0) else mrBtnIcon:SetPoint("LEFT", 7, 0) end
     mrBtnIcon:SetTexture(media.path .. "Ring.tga")
     mrBtnIcon:SetVertexColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.9)
 
     local mrBtnText = Text(miniRadialBtn, media.fontBold, 11, COL.title)
     mrBtnText:SetPoint("LEFT", mrBtnIcon, "RIGHT", 5, 0)
     mrBtnText:SetText("Radial (G)")
+    if blizzInv then mrBtnText:Hide() end
 
-    -- "Trancar item" (Modules/InventoryLock.lua): liga o modo em que o clique tranca/destrava
+    -- "Trancar item"
     local IL = Azaath.InventoryLock
     if IL then
         local lockBtn = CreateFrame("Button", nil, frame)
-        lockBtn:SetSize(104, 22)
-        lockBtn:SetPoint("RIGHT", miniRadialBtn, "LEFT", -8, 0)
+        lockBtn:SetFrameLevel(frame:GetFrameLevel() + 5)
+        if blizzInv then
+            lockBtn:SetSize(20, 20)
+            lockBtn:SetPoint("LEFT", miniRadialBtn, "RIGHT", 4, 0)
+        else
+            lockBtn:SetSize(104, 22)
+            lockBtn:SetPoint("RIGHT", miniRadialBtn, "LEFT", -8, 0)
+        end
         Azaath.SetBackdrop(lockBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
         local lkIcon = lockBtn:CreateTexture(nil, "ARTWORK")
         lkIcon:SetSize(12, 12)
-        lkIcon:SetPoint("LEFT", 7, 0)
+        if blizzInv then lkIcon:SetPoint("CENTER", 0, 0) else lkIcon:SetPoint("LEFT", 7, 0) end
         lkIcon:SetTexture(media.path .. IL.ICON)
         local lkText = Text(lockBtn, media.fontBold, 11, COL.title)
         lkText:SetPoint("LEFT", lkIcon, "RIGHT", 5, 0)
         lkText:SetText("Trancar item")
+        if blizzInv then lkText:Hide() end
         local function Paint(on)
-            local bd = on and COL.gold or COL.sepHead
-            lockBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
+            local bd = on and COL.gold or (blizzInv and { 0.50, 0.40, 0.24 } or COL.sepHead)
+            local bg = blizzInv and { 0.10, 0.08, 0.06 } or COL.searchBg
+            lockBtn:SetBackdropColor(bg[1], bg[2], bg[3], 0.92)
             lockBtn:SetBackdropBorderColor(bd[1], bd[2], bd[3], on and 1 or 0.9)
             lkIcon:SetVertexColor(on and 1 or 0.8, on and 0.92 or 0.8, on and 0.7 or 0.8)
             lkText:SetTextColor((on and COL.gold or COL.title)[1], (on and COL.gold or COL.title)[2],
@@ -2805,6 +3206,14 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         end
     elseif event == "UPDATE_BINDINGS" then
         UpdateCombatBinding()
+    elseif event == "MERCHANT_SHOW" or event == "BANKFRAME_OPENED" or event == "MAIL_SHOW" or event == "AUCTION_HOUSE_SHOW" then
+        if M.db and M.db.autoOpen and not (InCombatLockdown and InCombatLockdown()) and not M:IsOpen() then
+            M:Open()
+        end
+    elseif event == "MERCHANT_CLOSED" or event == "BANKFRAME_CLOSED" or event == "MAIL_CLOSED" or event == "AUCTION_HOUSE_CLOSED" then
+        if M.db and M.db.autoOpen and M:IsOpen() and not (InCombatLockdown and InCombatLockdown()) then
+            M:Close()
+        end
     else
         dirty = true -- BAG_UPDATE, PLAYER_ENTERING_WORLD, UPDATE_INVENTORY_DURABILITY
         if event == "PLAYER_ENTERING_WORLD" then
@@ -2873,7 +3282,9 @@ function M:OnEnable()
 
     for _, e in ipairs({ "BAG_UPDATE", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY",
                          "PLAYER_ENTERING_WORLD", "UPDATE_INVENTORY_DURABILITY", "QUEST_ACCEPTED", "QUEST_REMOVED",
-                         "PLAYER_STARTED_MOVING", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS" }) do
+                         "PLAYER_STARTED_MOVING", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS",
+                         "MERCHANT_SHOW", "MERCHANT_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+                         "MAIL_SHOW", "MAIL_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
         Azaath.SafeRegister(events, e)
     end
 end

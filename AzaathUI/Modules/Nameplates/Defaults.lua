@@ -800,6 +800,9 @@ function NP.InitDatabase()
         end
     end
 
+    if NP.db.style and NP.db.style.barStyle == ("elv" .. "ui") then
+        NP.db.style.barStyle = "elegancy"
+    end
     NP.InvalidateUnitProfiles()
     NP.SyncLegacyFromProfile()
 end
@@ -822,12 +825,14 @@ end
 -- Predefinições de estilo de barra (integra as skins existentes do AzaathUI às novas regras)
 NP.BAR_STYLES = {
     modern     = "Moderno (Padrão)",
+    blizzard   = "Blizzard (Clássica)",
     azaath     = "Azaath Clássico (Moldura + Losango)",
     azaath_ink = "Azaath Tinta (Pincel + Losango)",
     bdo        = "Zerker (Paralelogramo BDO)",
     bdo_pill   = "Minimalista (Pílula BDO)",
+    elegancy   = "Elegancy (Minimalista 1px)",
 }
-NP.BAR_STYLE_ORDER = { "modern", "azaath", "azaath_ink", "bdo", "bdo_pill" }
+NP.BAR_STYLE_ORDER = { "modern", "blizzard", "elegancy", "azaath", "azaath_ink", "bdo", "bdo_pill" }
 
 function NP.ApplyBarStylePreset(styleKey, silent)
     if not NP.db then return end
@@ -941,12 +946,119 @@ function NP.ApplyBarStylePreset(styleKey, silent)
             cr.colors.comboPoints = { 0.96, 0.72, 0.20, 1 }
             cr.colors.comboPointsDruid = { 1, 0.45, 0.14, 1 }
         end
+    elseif styleKey == "blizzard" then
+        st.barStyle = "blizzard"
+        st.healthTexture = "AzNP Smooth"
+        st.healthBgTexture = "AzNP Solid"
+        st.healthBgColor = { 0.08, 0.06, 0.05, 0.92 }
+        st.borderStyle = "classic"
+        st.borderSize = 3
+        st.borderColor = { 0.90, 0.88, 0.86, 1 }
+        st.corners.health = "off"
+        st.gradient.enabled = true
+        st.gradient.alpha = 0.25
+        st.font = "Noto Sans SemiBold"
+        ind.targetBorder.enabled = false
+        ind.targetGlow.enabled = true
+        ind.targetGlow.glowOn = true
+        ind.targetGlow.glowShape = "square"
+        ind.targetGlow.glowSize = 3
+        ind.targetGlow.glowColor = { 0.98, 0.92, 0.18, 1 }
+        ind.targetGlow.alpha = 0.90
+        ind.targetGlow.marksOn = false
+        if ind.targetEmbers then ind.targetEmbers.enabled = false end
+        en.healthWidth = 132
+        en.healthHeight = 12
+        en.name.font = "Noto Sans SemiBold"
+        en.name.size = 12
+        en.name.tracked = false
+        en.name.anchor = { side = 8, x = 0, y = 4 }
+        en.name.color = { 1, 1, 1, 1 }
+        en.healthText.enabled = false
+        en.level.enabled = true
+        en.level.box = true
+        en.level.boxShape = "square"
+        en.level.boxColors = "own"
+        en.level.boxBgColor = { 0.09, 0.08, 0.07, 0.96 }
+        en.level.boxBorderColor = { 0.90, 0.88, 0.86, 1 }
+        en.level.boxBorderSize = 3
+        en.level.boxWidth = 26
+        en.level.boxHeight = 12
+        en.level.anchor = { side = 6, x = 8, y = 0 }
+        en.level.size = 11
+        en.level.colorStyle = "diff"
+        ep.name.font = "Noto Sans SemiBold"
+        ep.name.size = 12
+        ep.name.tracked = false
+        ep.name.anchor = { side = 8, x = 0, y = 4 }
+        ep.healthWidth = 132
+        ep.healthHeight = 12
+        ep.level.enabled = true
+        ep.level.box = true
+        ep.level.boxShape = "square"
+        ep.level.boxColors = "own"
+        ep.level.boxBgColor = { 0.09, 0.08, 0.07, 0.96 }
+        ep.level.boxBorderColor = { 0.90, 0.88, 0.86, 1 }
+        ep.level.boxBorderSize = 3
+        ep.level.boxWidth = 26
+        ep.level.boxHeight = 12
+        ep.level.anchor = { side = 6, x = 8, y = 0 }
+        ep.level.size = 11
+        ep.level.colorStyle = "diff"
+        if NP.db.classResources then
+            local cr = NP.db.classResources
+            cr.style = "bars"
+            cr.width = 20
+            cr.height = 5
+            cr.spacing = 2
+            cr.matchHealthWidth = true
+            cr.anchor = { side = 4, x = 0, y = -9 }
+            cr.colors.comboPoints = { 0.92, 0.24, 0.18, 1 }
+            cr.colors.comboPointsDruid = { 1, 0.48, 0.14, 1 }
+        end
+    elseif styleKey == "elegancy" or styleKey == ("elv" .. "ui") then
+        st.barStyle = "elegancy"
+        st.healthTexture = "AzNP Smooth"
+        st.healthBgTexture = "AzNP Solid"
+        st.healthBgColor = { 0.06, 0.06, 0.08, 0.92 }
+        st.borderStyle = "pixel"
+        st.borderSize = 1
+        st.borderColor = { 0, 0, 0, 1 }
+        st.corners.health = "off"
+        st.gradient.enabled = false
+        st.font = "PT Sans Bold"
+        ind.targetBorder.enabled = true
+        ind.targetGlow.glowOn = false
+        ind.targetGlow.marksOn = false
+        if ind.targetEmbers then ind.targetEmbers.enabled = false end
+        en.healthWidth = 148
+        en.healthHeight = 11
+        en.name.font = "PT Sans Bold"
+        en.name.size = 10
+        en.name.tracked = false
+        en.name.anchor = { side = 10, x = 0, y = 2 }
+        en.healthText.enabled = true
+        en.level.enabled = true
+        en.level.box = false
+        ep.name.tracked = false
+        if NP.db.classResources then
+            local cr = NP.db.classResources
+            cr.style = "bars"
+            cr.width = 20
+            cr.height = 5
+            cr.spacing = 2
+            cr.matchHealthWidth = true
+            cr.anchor = { side = 4, x = 0, y = -9 }
+            cr.colors.comboPoints = { 0.92, 0.24, 0.18, 1 }
+            cr.colors.comboPointsDruid = { 1, 0.48, 0.14, 1 }
+        end
     else -- "modern"
         st.healthTexture = "AzNP Smooth"
         st.healthBgTexture = "AzNP Solid"
         st.healthBgColor = { 0.14, 0.14, 0.16, 0.90 }
         st.borderStyle = "pixel"
         st.borderSize = 1.5
+        st.borderColor = { 0, 0, 0, 1 }
         st.corners.health = "off"
         st.gradient.enabled = true
         st.font = "Noto Sans SemiBold"
@@ -983,6 +1095,9 @@ function NP.ApplyBarStylePreset(styleKey, silent)
     local hw = en.healthWidth
     if type(hw) ~= "number" or hw <= 0 then hw = 160 end
     en.castWidth = hw + 4
+    if NP.db.style and NP.db.style.barStyle == ("elv" .. "ui") then
+        NP.db.style.barStyle = "elegancy"
+    end
     NP.InvalidateUnitProfiles()
     if not silent and NP.RefreshAll then
         NP.RefreshAll()

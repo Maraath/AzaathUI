@@ -135,10 +135,40 @@ local STYLES = {
         glowTex   = "Glow.tga",
         badgeTex  = "WowBadge.tga",
     },
+    elegancy = {
+        prefix    = "",
+        accentHex = "e5c478",
+        dockBg    = { 0.06, 0.06, 0.075, 0.88 },
+        dockRim   = { 0.00, 0.00, 0.00, 1.00 },
+        plBg      = { 0.06, 0.06, 0.075, 0.94 },
+        plBorder  = { 0.00, 0.00, 0.00, 1.00 },
+        plTop     = { 0.22, 0.22, 0.26 },
+        plTitle   = { 1.00, 1.00, 1.00 },
+        plKey     = { 0.88, 0.88, 0.92 },
+        plDesc    = { 0.72, 0.72, 0.78 },
+        plHint    = { 0.56, 0.56, 0.62 },
+        badgeCol  = { 0.14, 0.14, 0.17, 0.95 },
+        badgeTxt  = { 1.00, 1.00, 1.00 },
+        iconIdle  = { 0.85, 0.85, 0.90, 0.90 },
+        iconHover = { 1.00, 1.00, 1.00, 1.00 },
+        iconOpen  = { 1.00, 1.00, 1.00, 1.00 },
+        glowCol   = { 1.00, 1.00, 1.00 },
+        discTex   = "Disc.tga",
+        toggleTex = "ToggleClose.tga",
+        glowTex   = "Glow.tga",
+        badgeTex  = "Badge.tga",
+    },
+}
+
+local SKIN_DEFAULT_STYLE = {
+    modern   = "azaath",
+    elegancy = "elegancy",
+    bdo      = "bdo",
+    blizzard = "tabletop",
 }
 
 local function GetStyle()
-    local s = M.db and M.db.style
+    local s = Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(M.db, "style", SKIN_DEFAULT_STYLE) or (M.db and M.db.style)
     return STYLES[s] and s or "bdo"
 end
 
@@ -611,6 +641,7 @@ local function ApplyPlacardTheme(f, style, cfg)
     f.appliedStyle = style
     local isTable = style == "tabletop"
     local isBDO = style == "bdo"
+    local isEleg = style == "elegancy"
 
     if isTable then
         f:SetBackdropColor(0, 0, 0, 0)
@@ -625,9 +656,9 @@ local function ApplyPlacardTheme(f, style, cfg)
     f.sealTex:SetShown(isTable)
     f.medalTex:SetShown(isTable)
 
-    f.topGlow:SetShown(not isTable)
-    f.headerBg:SetShown(not isTable)
-    if not isTable and cfg.plTop then
+    f.topGlow:SetShown(not isTable and not isEleg)
+    f.headerBg:SetShown(not isTable and not isEleg)
+    if not isTable and not isEleg and cfg.plTop then
         Azaath.Gradient(f.topGlow, "HORIZONTAL",
             cfg.plTop[1], cfg.plTop[2], cfg.plTop[3], 0.95,
             cfg.plTop[1], cfg.plTop[2], cfg.plTop[3], 0.15)
@@ -687,7 +718,11 @@ local function ApplyPlacardTheme(f, style, cfg)
         f.extra:SetShadowColor(0, 0, 0, 0)
     else
         local dc = cfg.plTop or { 0.30, 0.85, 0.95 }
-        Azaath.Gradient(f.div, "HORIZONTAL", dc[1], dc[2], dc[3], 0.55, dc[1], dc[2], dc[3], 0.05)
+        if isEleg then
+            f.div:SetVertexColor(dc[1], dc[2], dc[3], 0.90)
+        else
+            Azaath.Gradient(f.div, "HORIZONTAL", dc[1], dc[2], dc[3], 0.55, dc[1], dc[2], dc[3], 0.05)
+        end
         f.icon:ClearAllPoints()
         f.icon:SetSize(15, 15)
         f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 11, -9)
@@ -708,7 +743,11 @@ local function ApplyPlacardTheme(f, style, cfg)
 
     f.keyBox:SetShown(not isBDO and not isTable)
     if not isBDO and not isTable then
-        f.keyBox:SetBackdropBorderColor(cfg.plBorder[1], cfg.plBorder[2], cfg.plBorder[3], 0.85)
+        if isEleg then
+            f.keyBox:SetBackdropBorderColor(0.22, 0.22, 0.26, 0.95)
+        else
+            f.keyBox:SetBackdropBorderColor(cfg.plBorder[1], cfg.plBorder[2], cfg.plBorder[3], 0.85)
+        end
     end
 
     f.title:SetTextColor(cfg.plTitle[1], cfg.plTitle[2], cfg.plTitle[3])
@@ -1015,6 +1054,55 @@ local function UpdateButtonVisual(b)
     local icoPath, rot = ResolveIconTex(def, style, cfg)
     b.icon:SetTexture(icoPath)
     if b.icon.SetRotation then b.icon:SetRotation(rot and math.pi or 0) end
+
+    if style == "elegancy" then
+        b.diamondBorder:Hide()
+        b.disc:Hide()
+        b.glow:Hide()
+        b.activeDot:Hide()
+        if b.activeGem then b.activeGem:Hide() end
+        if b.sysW then b.sysW:Hide() end
+        if not b.elegBox then
+            local box = CreateFrame("Frame", nil, b)
+            box:SetAllPoints(b)
+            box:SetFrameLevel(b:GetFrameLevel())
+            if Azaath.SkinElegancyBox then
+                Azaath.SkinElegancyBox(box, 0.90, 0, 0, 0, 1, false)
+            end
+            b.elegBox = box
+        end
+        b.elegBox:Show()
+        local ar, ag, ab = (Azaath.GetAccentColor and Azaath:GetAccentColor()) or 0.90, 0.78, 0.45
+        if open then
+            b.elegBox:SetBackdropColor(0.14, 0.14, 0.18, 0.95)
+            b.elegBox:SetBackdropBorderColor(ar, ag, ab, 1)
+            b.icon:SetVertexColor(ar, ag, ab, 1)
+        elseif hovered then
+            b.elegBox:SetBackdropColor(0.13, 0.13, 0.16, 0.95)
+            b.elegBox:SetBackdropBorderColor(ar, ag, ab, 0.90)
+            b.icon:SetVertexColor(1, 1, 1, 1)
+        else
+            b.elegBox:SetBackdropColor(0.08, 0.08, 0.10, 0.92)
+            b.elegBox:SetBackdropBorderColor(0, 0, 0, 1)
+            b.icon:SetVertexColor(cfg.iconIdle[1], cfg.iconIdle[2], cfg.iconIdle[3], cfg.iconIdle[4])
+        end
+        if b.badgeFrame and def.badge then
+            b.badgeBg:SetTexture(Azaath.media.blank)
+            b.badgeBg:SetVertexColor(ar, ag, ab, 0.95)
+            b.badgeText:SetTextColor(0.04, 0.04, 0.05)
+            local count = def.badge()
+            if count and count > 0 then
+                b.badgeText:SetText(count > 99 and "99+" or tostring(count))
+                b.badgeFrame:Show()
+            else
+                b.badgeFrame:Hide()
+            end
+        end
+        return
+    elseif b.elegBox then
+        b.elegBox:Hide()
+        b.disc:Show()
+    end
 
     if def.isToggle then
         b.disc:SetTexture(MEDIA_DIR .. cfg.toggleTex)
@@ -1463,8 +1551,8 @@ local function ApplyDockChrome(style, cfg, totalW, barH)
         return
     end
 
-    local padX = (style == "tabletop") and 6 or 8
-    local padY = (style == "tabletop") and 4 or 4
+    local padX = (style == "elegancy") and 4 or ((style == "tabletop") and 6 or 8)
+    local padY = 4
     cf:ClearAllPoints()
     cf:SetPoint("TOPLEFT", bar, "TOPLEFT", -padX, padY)
     cf:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", padX, -padY)
@@ -1493,19 +1581,24 @@ local function ApplyDockChrome(style, cfg, totalW, barH)
         cf.botTrim:Hide()
     end
 
-    local wingH = (style == "tabletop") and (barH + 10) or (barH + 8)
-    local wingW = cfg.wingW or 32
-    cf.wingL:SetTexture(MEDIA_DIR .. cfg.wingL)
-    cf.wingL:SetSize(wingW, wingH)
-    cf.wingL:ClearAllPoints()
-    cf.wingL:SetPoint("RIGHT", cf, "LEFT", style == "tabletop" and 8 or 2, 0)
-    cf.wingL:Show()
+    if cfg.wingL and cfg.wingR then
+        local wingH = (style == "tabletop") and (barH + 10) or (barH + 8)
+        local wingW = cfg.wingW or 32
+        cf.wingL:SetTexture(MEDIA_DIR .. cfg.wingL)
+        cf.wingL:SetSize(wingW, wingH)
+        cf.wingL:ClearAllPoints()
+        cf.wingL:SetPoint("RIGHT", cf, "LEFT", style == "tabletop" and 8 or 2, 0)
+        cf.wingL:Show()
 
-    cf.wingR:SetTexture(MEDIA_DIR .. cfg.wingR)
-    cf.wingR:SetSize(wingW, wingH)
-    cf.wingR:ClearAllPoints()
-    cf.wingR:SetPoint("LEFT", cf, "RIGHT", style == "tabletop" and -8 or -2, 0)
-    cf.wingR:Show()
+        cf.wingR:SetTexture(MEDIA_DIR .. cfg.wingR)
+        cf.wingR:SetSize(wingW, wingH)
+        cf.wingR:ClearAllPoints()
+        cf.wingR:SetPoint("LEFT", cf, "RIGHT", style == "tabletop" and -8 or -2, 0)
+        cf.wingR:Show()
+    else
+        cf.wingL:Hide()
+        cf.wingR:Hide()
+    end
 
     if style == "tabletop" then
         bar.latencyFrame:SetSize(7, max(18, barH - 4))
@@ -1522,7 +1615,7 @@ local function PositionBarAndButtons()
     local style = GetStyle()
     local cfg = STYLES[style]
     local size = db.buttonSize or 26
-    local spacing = (style == "tabletop") and max(2, min(4, db.spacing or 3)) or (db.spacing or 5)
+    local spacing = (style == "tabletop" or style == "elegancy") and max(2, min(4, db.spacing or 3)) or (db.spacing or 5)
     local collapsed = db.collapsed and true or false
     local scale = (db.scale and db.scale > 0) and db.scale or 1
     local anchor = db.anchor or "BOTTOMRIGHT"

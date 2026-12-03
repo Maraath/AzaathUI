@@ -4,16 +4,22 @@
 ## Title: |cffe3c78bAzaath|rUI
 ## Notes: Interface completa de RPG de ação: bússola superior, unit frames e barras de ação centralizadas.
 ## Author: ProjectAzaath
-## Version: 0.1.6
+## Version: 0.1.7
 ## X-Curse-Project-ID: 1827002
-## SavedVariables: AzaathUIDB, AzaathUIGatherDB, AzaathUIAuctionDB
-## SavedVariablesPerCharacter: AzaathUICharDB
+## SavedVariables: AzaathUIDB, AzaathUIGatherDB, AzaathUIAuctionDB, AzaathUIProfilesDB
+## SavedVariablesPerCharacter: AzaathUICharDB, AzaathUICharPrivateDB
 ## X-Category: Interface Enhancements
 ## DefaultState: enabled
 
 # --- Núcleo (precisa vir primeiro: cria o namespace, o root frame e o sistema de módulos)
 Compat.lua
 Core.lua
+Modules\Media.lua
+Modules\Theme.lua
+Modules\Profile.lua
+Modules\Tags.lua
+Modules\TagsCatalog.lua
+Modules\Movers.lua
 Modules\BDOLayoutData.lua
 Modules\BDOBarData.lua
 
@@ -153,7 +159,11 @@ Modules\MapQuests.lua
 Modules\MapLoremaster.lua
 Modules\MapTaxi.lua
 Modules\MicroMenu.lua
-Modules\Chat.lua
+Modules\Chat\Core.lua
+Modules\Chat\PlayerInfo.lua
+Modules\Chat\Menu.lua
+Modules\Chat\Whisper.lua
+Modules\Chat\Window.lua
 Modules\ActionCam\CVarManager.lua
 Modules\ActionCam\CameraDirector.lua
 Modules\ActionCam\Situations.lua
@@ -164,6 +174,10 @@ Modules\ActionCam\ClickCasting.lua
 Modules\ActionCam\AllyCycle.lua
 Modules\ActionCam\RadialMenu.lua
 Modules\ActionCam\Core.lua
+Data\AuraWatch.lua
+Modules\AuraWatch.lua
+Modules\DataTexts.lua
+Modules\Tooltip.lua
 Modules\Config\Locale.lua
 Modules\Config\Options.lua
 Modules\Config\Widgets.lua

@@ -1078,20 +1078,43 @@ local function PoiGet()
     e.icon:SetVertexColor(1, 1, 1, 1)
     e.icon:SetBlendMode("BLEND")
     e.questID = nil
+    e.isQuest = nil
     return e
+end
+
+local function QuestPinScale()
+    local bx
+    if S.place then
+        bx = S.place.bx or (S.place.cont and S.place.cont.bx)
+    end
+    if not bx and S.P and S.P.conts and S.P.conts[1] then
+        bx = S.P.conts[1].bx
+    end
+    if not bx then return 1 end
+    local ppy = S.zoom * abs(bx)
+    return max(0.62, min(1, (ppy / 0.55) ^ 0.5))
 end
 
 local function PlacePOI()
     local p = S.poi
     if not p then return end
     local z = S.zoom
+    local qs = QuestPinScale()
     for i = 1, p.used do
         local e = p.list[i]
         local sx, sy = S.ox + e._x * z, S.oy - e._y * z
+        if e.isQuest then
+            local w, h = e.baseW * qs, e.baseH * qs
+            e.icon:SetSize(w, h)
+            e.lift = e.baseLift * qs
+            e.hw, e.hh = w / 2, h / 2
+        end
         e.rim:ClearAllPoints(); e.rim:SetPoint("CENTER", S.view, "TOPLEFT", sx, sy + (e.haloOff or 0))
         e.icon:ClearAllPoints(); e.icon:SetPoint("CENTER", S.view, "TOPLEFT", sx, sy + (e.lift or 0))
         if e.blizz and e.blizz:IsShown() then
-            e.blizz:ClearAllPoints(); e.blizz:SetPoint("CENTER", S.view, "TOPLEFT", sx, sy)
+            local bs = e.isQuest and qs or 1
+            e.blizz:SetScale(bs)
+            e.blizz:ClearAllPoints(); e.blizz:SetPoint("CENTER", S.view, "TOPLEFT", sx / bs, sy / bs)
         end
     end
 end
@@ -1361,8 +1384,10 @@ local function LayoutPOI()
             if qp.poi and BlizzPOI(e, questID, kind == "questDone") then e.icon:SetAlpha(0) end
             if qp[3] then e.icon:SetVertexColor(qp[3][1], qp[3][2], qp[3][3], 1)
             else e.icon:SetVertexColor(1, 1, 1, 1) end
-            e.lift = qp[5] or 0
-            e.hw, e.hh = qp[2] / 2, (qp[4] or qp[2]) / 2       -- área clicável = o desenho inteiro (não só a ponta)
+            e.isQuest = (kind == "questProg" or kind == "questDone" or kind == "questNew" or kind == "questRep")
+            e.baseW, e.baseH, e.baseLift = qp[2], qp[4] or qp[2], qp[5] or 0
+            e.lift = e.baseLift
+            e.hw, e.hh = e.baseW / 2, e.baseH / 2       -- área clicável = o desenho inteiro (não só a ponta)
             e._x, e._y, e.title, e.lines = x, y, title, lines
             e.rare = nil
             return e

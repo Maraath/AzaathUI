@@ -141,6 +141,7 @@ local mode            -- "gossip" | "quest" | nil
 local currentView     -- função da tela atual (para QUEST_ITEM_UPDATE)
 local selectedChoice  -- recompensa escolhida na entrega
 local closingByEvent = false
+local refreshToken = 0
 
 --------------------------------------------------------------------------------
 -- Janelas da Blizzard (conversa e missão)
@@ -695,7 +696,8 @@ local function SetHeader(name, subtitle)
     if cy == 46 then subText:Show() else subText:Hide() end
 end
 
-local function Begin(newMode, fallbackName)
+local function Begin(newMode, fallbackName, keepRefresh)
+    if not keepRefresh then refreshToken = refreshToken + 1 end
     mode = newMode
     for i = 1, fsUsed do if fsPool[i] then fsPool[i]:Hide() end end
     for i = 1, itemUsed do if itemPool[i] then itemPool[i]:Hide() end end
@@ -770,8 +772,20 @@ local function IsActiveQuestDone(i, title)
     return false
 end
 
-local function ShowGossip()
-    Begin("gossip")
+local function ScheduleEmptyRefresh(expectedMode, fn)
+    if not (_G.C_Timer and _G.C_Timer.After) then return end
+    local tok = refreshToken
+    for _, delay in ipairs({ 0.08, 0.25, 0.5 }) do
+        _G.C_Timer.After(delay, function()
+            if tok ~= refreshToken then return end
+            if not (frame and frame:IsShown() and mode == expectedMode and currentView == fn) then return end
+            fn(true)
+        end)
+    end
+end
+
+local function ShowGossip(isRetry)
+    Begin("gossip", nil, isRetry)
     -- Compat: C_GossipInfo no cliente moderno, funções globais na 3.3.5
     local API = Azaath.API
     AddParagraph(API.GossipText())
@@ -803,10 +817,15 @@ local function ShowGossip()
     entries[#entries + 1] = LeaveEntry()
     currentView = ShowGossip
     Finish(entries)
+    if #entries > 1 then
+        refreshToken = refreshToken + 1
+    elseif not isRetry then
+        ScheduleEmptyRefresh("gossip", ShowGossip)
+    end
 end
 
-local function ShowGreeting()
-    Begin("quest")
+local function ShowGreeting(isRetry)
+    Begin("quest", nil, isRetry)
     AddParagraph(Call(GetGreetingText))
     local entries = {}
     for i = 1, Safe(Call(GetNumActiveQuests)) or 0 do
@@ -826,6 +845,11 @@ local function ShowGreeting()
     entries[#entries + 1] = LeaveEntry()
     currentView = ShowGreeting
     Finish(entries)
+    if #entries > 1 then
+        refreshToken = refreshToken + 1
+    elseif not isRetry then
+        ScheduleEmptyRefresh("quest", ShowGreeting)
+    end
 end
 
 local function ShowDetail()
@@ -1029,6 +1053,7 @@ local function Build()
     Layout()
 
     frame:SetScript("OnHide", function()
+        refreshToken = refreshToken + 1
         UnbindKeys()
         if not closingByEvent then
             if mode == "gossip" then

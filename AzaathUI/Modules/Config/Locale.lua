@@ -74,6 +74,9 @@ P["ui.legendHelp"]   = "Passe o mouse sobre qualquer opção para ver a explica�
 P["ui.resetSection"] = "Restaurar seção"
 P["ui.resetSectionTip"] = { "Restaurar seção", "Volta todas as opções desta seção para o valor padrão. Pede confirmação antes." }
 P["ui.default"]      = "Padrão: %s"
+P["ui.rangeTip"]     = "Faixa: %s a %s · passo %s"
+P["ui.resetRowTip"]  = "Voltar esta opção ao padrão"
+P["ui.searchUnavailable"] = "indisponível agora"
 P["ui.on"]           = "Ligado"
 P["ui.off"]          = "Desligado"
 P["ui.reloadTip"]    = "Só vale depois de recarregar a interface."
@@ -102,6 +105,9 @@ P["pop.bars"]      = "A disposição das barras muda a forma dos botões e só f
 P["pop.reset"]     = "Restaurar TODAS as configurações do AzaathUI deste personagem para o padrão?\nA interface será recarregada."
 P["pop.resetElements"] = "Voltar a posição e o tamanho de todos os elementos para o padrão?"
 P["pop.section"]   = "Restaurar os padrões da seção \"%s\"?"
+P["pop.profileReset"]  = "Voltar o perfil atual para as configurações de fábrica?"
+P["pop.profileCopy"]   = "Substituir todas as configurações do perfil atual pelas de \"%s\"?"
+P["pop.profileDelete"] = "Apagar permanentemente o perfil \"%s\"?"
 P["pop.reloadNow"] = "Recarregar"
 P["pop.later"]     = "Depois"
 P["pop.yes"]       = "Sim"
@@ -127,6 +133,7 @@ P["domain.social"] = { "Mochila, Loot & Chat", "Mochila, personagem 3D, leilão,
 -- Abas (2º nível: módulos por domínio; 3º item = subtítulo curto do cartão)
 P["page.general"]      = { "Geral & Módulos", "Edição visual, assistente inicial, escala global, idioma e central de módulos Azaath/Blizzard.", "Escala e módulos Azaath/Blizzard" }
 P["page.appearance"]   = { "Visual & Tema", "Skin principal da HUD, ajustes exclusivos do tema ativo, tooltips e Card de Item.", "Skin da HUD, tooltips e Card" }
+P["page.profiles"]     = { "Perfis", "Escolha qual perfil usar, crie novos perfis e copie ajustes entre personagens.", "Trocar, criar e copiar perfis" }
 P["page.nameplates"]   = { "Placas de Nome", "Designer Visual (/azplates), estilos de placa, barra de conjuração, combos e NPCs.", "Designer /azplates, estilos e aura" }
 P["page.actionbars"]   = { "Barras & Micro Menu", "Disposição das barras de ação, postura, pet, atalhos e micro menu de utilidades.", "Barras de ação, pet e micro menu" }
 P["page.unitframes"]   = { "Jogador, Alvo & Grupo", "Quadros de vida, buffs/debuffs do jogador, pet, alvo, grupo, XP e munições.", "Quadros, auras, pet, grupo e XP" }
@@ -199,10 +206,15 @@ P["btn.factoryReset"] = { "Restaurar padrões de fábrica", "Apaga TODAS as conf
 
 -- Personagem -------------------------------------------------------------------
 P["sec.skin"]        = { "Skin", "Visual da barra de tarefas e do quadro do personagem." }
-P["skin"]            = { "Skin da Azaath UI", "Muda só as barras de ação e o quadro do personagem (vida, recurso e XP); o resto da interface fica igual. Recarrega ao trocar." }
+P["skin"]            = { "Skin da Azaath UI", "Alterna o visual entre Azaath, Elegancy (skin completa minimalista), Zerker ou Blizzard. Recarrega ao trocar." }
 P["o.skin=modern"]   = { "Azaath", "Recurso e vida no centro inferior, losango de nível e XP sob a vida." }
+P["o.skin=elegancy"] = { "Elegancy", "Skin completa minimalista escura (bordas 1px, barras retas e limpas em toda a interface: barras, quadros de vida, bolsa, chat, placas, minimapa, mapa e rastreador)." }
 P["o.skin=blizzard"] = { "Blizzard", "Cópia fiel do quadro de jogador da Blizzard (com borda de Paladino) e alvo padrão do jogo." }
 P["o.skin=bdo"]      = { "Zerker", "Quadro no canto superior esquerdo: losango com nível e XP pela borda, vida vermelha e recurso em seta. Barras e buffs ficam livres." }
+P["unitframes.style"] = { "Estilo dos quadros de vida", "Permite usar o visual de jogador/alvo Azaath ou Elegancy independente da skin principal. Recarrega ao trocar." }
+P["o.unitframes.style=auto"]     = { "Seguir a skin", "Usa o visual de quadros que combina com a skin ativa." }
+P["o.unitframes.style=azaath"]   = { "Azaath", "Barras centrais com losango de nível e XP." }
+P["o.unitframes.style=elegancy"] = { "Elegancy", "Caixas minimalistas 1px com retrato 3D sutil e tags limpas." }
 P["sec.zerker"]      = { "Quadro Zerker", "Ajustes do quadro da skin Zerker." }
 P["bdo.scale"]       = { "Escala do quadro", "Tamanho do quadro Zerker no canto superior esquerdo." }
 P["bdo.offsetX"]     = { "Distância da borda esquerda", "Afasta o quadro da borda esquerda da tela." }
@@ -215,6 +227,9 @@ P["o.unitframes.blizzPlayer.border=none"]    = { "Clássica", "Mantém o anel ci
 P["unitframes.blizzPlayer.scale"]   = { "Escala do quadro", "Tamanho do quadro Blizzard do jogador." }
 P["unitframes.blizzPlayer.offsetX"] = { "Distância da borda esquerda", "Afasta o quadro da borda esquerda da tela." }
 P["unitframes.blizzPlayer.offsetY"] = { "Distância do topo", "Afasta o quadro do topo da tela." }
+P["unitframes.blizzTarget.scale"]   = { "Escala do alvo (Blizzard)", "Tamanho do quadro Blizzard do alvo." }
+P["unitframes.blizzTarget.offsetX"] = { "Distância horizontal do alvo", "Afasta o quadro do alvo da borda esquerda." }
+P["unitframes.blizzTarget.offsetY"] = { "Distância do topo do alvo", "Afasta o quadro do alvo do topo da tela." }
 P["sec.player"]      = { "Vida e recurso do jogador", "Barra de vida e de mana/energia/fúria." }
 P["unitframes.player.enabled"] = { "Ativar barras do jogador", "Substitui o quadro do jogador da Blizzard pelas barras no estilo Azaath." }
 P["unitframes.player.fadeOutOfCombat"] = { "Transparente fora de combate", "A barra fica discreta enquanto você não está lutando e volta ao normal no combate. Não vale na skin Black Desert." }
@@ -261,13 +276,21 @@ P["auras.playerBuffs.weaponEnchants"] = { "Encantamentos de arma", "Inclui venen
 P["auras.playerBuffs.scale"]   = { "Escala", "Tamanho do grupo de buffs." }
 P["auras.playerBuffs.size"]    = { "Tamanho dos ícones", "Tamanho de cada ícone em pixels." }
 P["auras.playerBuffs.spacing"] = { "Espaçamento", "Espaço entre os ícones." }
-P["auras.playerBuffs.perRow"]  = { "Ícones por linha", "Quantos ícones antes de quebrar para a linha de baixo." }
+P["auras.playerBuffs.perRow"]  = { "Ícones por linha", "Quantos ícones antes de quebrar para a linha de baixo (1 = coluna vertical)." }
+P["auras.playerBuffs.perCol"]  = { "Ícones por coluna", "Quantas linhas/ícones verticais podem ser exibidos." }
+P["auras.playerBuffs.growDir"] = { "Crescimento (Buffs)", "Direção em que os ícones de buff são preenchidos na linha." }
+P["o.auras.playerBuffs.growDir=ltr"] = { "Esquerda > Direita", "O primeiro buff aparece à esquerda e os seguintes crescem para a direita." }
+P["o.auras.playerBuffs.growDir=rtl"] = { "Direita > Esquerda", "O primeiro buff aparece à direita e os seguintes crescem para a esquerda." }
 P["sec.debuffs"]     = { "Debuffs do jogador", "Efeitos negativos ativos em você." }
 P["auras.playerDebuffs.enabled"] = { "Ativar debuffs", "Mostra os debuffs que estão em você, com a borda colorida pelo tipo (magia, veneno, doença...)." }
 P["auras.playerDebuffs.scale"]   = { "Escala", "Tamanho do grupo de debuffs." }
 P["auras.playerDebuffs.size"]    = { "Tamanho dos ícones", "Tamanho de cada ícone em pixels." }
 P["auras.playerDebuffs.spacing"] = { "Espaçamento", "Espaço entre os ícones." }
-P["auras.playerDebuffs.perRow"]  = { "Ícones por linha", "Quantos ícones antes de quebrar para a linha de baixo." }
+P["auras.playerDebuffs.perRow"]  = { "Ícones por linha", "Quantos ícones antes de quebrar para a linha de baixo (1 = coluna vertical)." }
+P["auras.playerDebuffs.perCol"]  = { "Ícones por coluna", "Quantas linhas/ícones verticais podem ser exibidos." }
+P["auras.playerDebuffs.growDir"] = { "Crescimento (Debuffs)", "Direção em que os ícones de debuff são preenchidos na linha." }
+P["o.auras.playerDebuffs.growDir=ltr"] = { "Esquerda > Direita", "O primeiro debuff aparece à esquerda e os seguintes crescem para a direita." }
+P["o.auras.playerDebuffs.growDir=rtl"] = { "Direita > Esquerda", "O primeiro debuff aparece à direita e os seguintes crescem para a esquerda." }
 
 -- Barras de ação ---------------------------------------------------------------
 P["sec.barLayout"]   = { "Disposição", "Formato e posição das barras de ação." }
@@ -275,10 +298,17 @@ P["actionbars.layout"] = { "Disposição das barras", "Escolhe o desenho das bar
 P["o.actionbars.layout=split"] = { "NextGen", "Duas barras de 12 teclas, uma em cada borda, em octógonos com faixa de vidro." }
 P["o.actionbars.layout=az"]    = { "Minimalist", "Barra 1 à direita e barra 2 à esquerda da vida, como no Azaath." }
 P["o.actionbars.layout=blizzard"] = { "Blizzard", "Cópia fiel da barra clássica da Blizzard feita pelo Azaath, com grifos, XP, micromenu e bolsas — e funcionalidade completa Azaath." }
+P["actionbars.style"]  = { "Estilo visual dos botões", "Escolhe a arte dos botões e da moldura das barras (independente da disposição). Recarrega ao trocar." }
+P["o.actionbars.style=auto"]     = { "Seguir a skin", "Usa o visual padrão da skin ativa." }
+P["o.actionbars.style=azaath"]   = { "Azaath", "Botões e moldura no estilo cristal/metálico do AzaathUI." }
+P["o.actionbars.style=elegancy"] = { "Elegancy", "Botões limpos com borda de 1px e caixa escura minimalista." }
+P["o.actionbars.style=bdo"]      = { "Zerker (BDO)", "Visual discreto combinando com a HUD Zerker." }
 P["actionbars.blizzEndCap"] = { "Ornamento dos cantos", "Substitui os grifos nas pontas da barra Blizzard pelos símbolos esculpidos." }
 P["o.actionbars.blizzEndCap=paladin"] = { "Paladino", "Asa blindada, escudo do Punho de Prata, martelo rúnico e libram na mesma pedra e bronze da barra." }
 P["o.actionbars.blizzEndCap=auto"]    = { "Por classe", "Mostra os ornamentos de Paladino quando jogar de Paladino e os grifos nas demais classes." }
 P["o.actionbars.blizzEndCap=gryphon"] = { "Grifos clássicos", "Mantém os grifos tradicionais nas duas pontas da barra." }
+P["o.actionbars.blizzEndCap=none"]    = { "Sem ornamento", "Oculta os grifos e emblemas das pontas." }
+P["actionbars.blizzShowXP"]           = { "Mostrar barra de XP", "Exibe a barra clássica de experiência (20 segmentos) na barra Blizzard." }
 P["sec.rotation"] = { "Assistente de rotação", "Só para Guerreiro por enquanto. Acende na barra o Brado de Batalha e as habilidades situacionais." }
 P["actionbars.rotation.enabled"] = { "Ligar assistente", "Faz brilhar Executar, Sobrepujar, Revanche, Ímpeto da Vitória, procs (Golpe, Batida com Escudo) e interrupções quando ficam disponíveis." }
 P["actionbars.rotation.shout"] = { "Lembrar do Brado de Batalha", "O botão do Brado brilha em vermelho enquanto você está sem o efeito." }
@@ -323,10 +353,12 @@ P["actionbars.pet.scale"]         = { "Escala da barra de pet", "Tamanho do conj
 P["sec.micromenu"]   = { "Menu de utilidades", "Botões de personagem, feitiços, talentos, missões, menu etc." }
 P["micromenu.enabled"]    = { "Ativar menu de utilidades", "Mostra a barra com os atalhos para as janelas do jogo." }
 P["micromenu.style"]      = { "Estilo do menu de utilidades", "Visual da barra de atalhos e dos placares de informação." }
+P["o.micromenu.style=auto"]     = { "Seguir a skin", "Usa automaticamente o estilo que combina com a skin ativa." }
 P["o.micromenu.style=bdo"]      = { "Minimalista", "Visual atual discreto: discos translúcidos, glifos limpos e losango central." }
 P["o.micromenu.style=azaath"]   = { "Azaath Arcano", "Doca de obsidiana e ouro velho com ponteiras em cristal ciano e placar arcano." }
 P["o.micromenu.style=numenor"]  = { "Forja de Númenor", "Ardósia negra, bronze oxidado, ícones gravados a buril e brilho de brasa." }
 P["o.micromenu.style=tabletop"] = { "Mesa de RPG (WoW)", "Pedra cinzelada, slots retrato 3D, ícones coloridos, barra de latência e pergaminho." }
+P["o.micromenu.style=elegancy"] = { "Elegancy (Minimalista)", "Doca escura reta com borda de 1px e ícones limpos." }
 P["micromenu.buttonSize"] = { "Tamanho dos botões", "Tamanho de cada atalho." }
 P["micromenu.spacing"]    = { "Espaçamento", "Espaço entre os atalhos." }
 P["micromenu.scale"]      = { "Escala", "Tamanho de toda a barra." }
@@ -356,7 +388,8 @@ P["nameplates.style"]             = { "Estilo das placas", "Visual das placas de
 P["o.nameplates.style=auto"]   = { "Conforme a skin", "Zerker usa a minimalista; as demais skins usam a Azaath." }
 P["o.nameplates.style=azaath"] = { "Azaath", "Nome espaçado, barra em pincel e tinta, losango de nível e asas nas elites." }
 P["o.nameplates.style=zerker"] = { "Zerker", "Barra em paralelogramo com a mesma arte líquida da vida do quadro." }
-P["o.nameplates.style=blizzard"] = { "Blizzard", "Placas de nome padrão do jogo, sem os marcadores, molduras e efeitos do Azaath." }
+P["o.nameplates.style=blizzard"] = { "Blizzard (Original)", "Réplica fiel da placa clássica com moldura metálica chanfrada, caixinha de nível à direita e brilho dourado no alvo." }
+P["o.nameplates.style=native"]   = { "Blizzard (Nativa do Jogo)", "Placas de nome padrão sem o sistema do AzaathUI." }
 P["o.nameplates.style=minimal"] = { "Minimalista", "Como no Black Desert: nome pequeno e barra fina arredondada." }
 P["nameplates.castBar"]           = { "Conjuração nos inimigos", "Barra de conjuração sob a placa do inimigo, para saber o que interromper." }
 P["nameplates.comboPoints"]       = { "Pontos de combo na placa", "Mostra os pontos de combo (Ladino e Druida Felino) na placa do alvo, estilizados conforme o visual da placa." }
@@ -419,6 +452,10 @@ P["btn.testDamage"]  = { "Testar dano", "Mostra um acerto normal (65) e um crít
 P["sec.party"]       = { "Quadros de grupo", "Vida dos membros do seu grupo." }
 P["note.party"]      = "Clique: seleciona. Clique do meio: foco. Clique direito: menu (sussurrar, inspecionar, negociar e, se você for o líder, promover ou remover)."
 P["party.enabled"]    = { "Ativar quadros de grupo AzaathUI", "Substitui os quadros de grupo da Blizzard." }
+P["party.style"]      = { "Estilo do grupo", "Escolhe entre seguir a skin, o quadro clássico do AzaathUI ou o retângulo da Elegancy." }
+P["o.party.style=auto"]     = { "Seguir a skin", "Usa o visual de grupo que combina com a skin ativa." }
+P["o.party.style=azaath"]   = { "Azaath (Losango)", "Quadro original do AzaathUI com losango de nível e barras metálicas." }
+P["o.party.style=elegancy"] = { "Elegancy (Minimalista)", "Caixa simples com borda de 1 px no estilo da skin Elegancy." }
 P["party.classColor"] = { "Vida na cor da classe", "Pinta a barra de cada membro com a cor da classe dele." }
 P["party.showInRaid"] = { "Mostrar também em raides", "Mantém os quadros visíveis dentro de raides (mostra o seu subgrupo)." }
 P["party.scale"]      = { "Escala", "Tamanho dos quadros." }
@@ -450,6 +487,11 @@ P["minimap.offsetX"]    = { "Posição horizontal", "Desloca a partir do canto s
 P["minimap.offsetY"]    = { "Posição vertical", "Desloca a partir do canto superior direito." }
 P["sec.worldmap"]    = { "Mapa-múndi", "Mapa grande (tecla M) e visão de terreno." }
 P["worldmap.enabled"] = { "Mapa-múndi da AzaathUI", "Usa o mapa próprio da AzaathUI na tecla do mapa. Desligado, abre o mapa da Blizzard." }
+P["worldmap.style"]   = { "Moldura e painel do mapa", "Escolhe o visual da janela do mapa e da lista de missões. Recarrega ao trocar." }
+P["o.worldmap.style=auto"]     = { "Seguir a skin", "Usa a moldura que combina com a skin ativa." }
+P["o.worldmap.style=azaath"]   = { "Azaath (Expedição)", "Moldura de pedra com runas, estandarte e painéis em ardósia." }
+P["o.worldmap.style=elegancy"] = { "Elegancy", "Janela reta escura com borda de 1px e cabeçalho minimalista." }
+P["o.worldmap.style=blizzard"] = { "Blizzard", "Moldura clássica com ícone redondo no canto, barra de navegação (Mundo / Continente / Zona) e Registro de Missões." }
 P["worldmap.taxiMap"] = { "Mapa Azaath nos Mestres de Voo", "Ao falar com um mestre de voo, usa o mapa-múndi Azaath com rotas no lugar da janela padrão." }
 P["worldmap.terrain"] = { "Visão de terreno por padrão", "Mostra o mapa detalhado de terreno (estilo minimapa) no lugar da arte pintada." }
 P["worldmap.showNames"] = { "Nomes das zonas e sub-regiões", "Exibe os nomes dos locais sobre o mapa na visão de terreno." }
@@ -466,6 +508,11 @@ P["btn.openLore"]           = { "Guia de Missões (Loremaster)", "Abre o painel 
 P["sec.questTracker"] = { "Rastreador de missões", "Lista de missões acompanhadas na lateral." }
 P["note.questTracker"] = "Clique numa missão para abri-la no registro; clique direito para parar de acompanhar. Clique no título MISSÕES para recolher."
 P["questtracker.enabled"]          = { "Ativar rastreador AzaathUI", "Substitui o rastreador de missões da Blizzard." }
+P["questtracker.style"]            = { "Estilo do rastreador", "Visual do rastreador de missões (independente da skin). Recarrega ao trocar." }
+P["o.questtracker.style=auto"]     = { "Seguir a skin", "Usa o visual padrão da skin ativa." }
+P["o.questtracker.style=azaath"]   = { "Azaath", "Painel escuro com losangos ciano." }
+P["o.questtracker.style=elegancy"] = { "Elegancy", "Minimalista com borda de 1px." }
+P["o.questtracker.style=blizzard"] = { "Blizzard (Original)", "Rastreador clássico transparente igual ao do jogo." }
 P["questtracker.showAchievements"] = { "Conquistas acompanhadas", "Inclui as conquistas que você está acompanhando." }
 P["questtracker.customPos"]        = { "Posição livre", "Solta o rastreador do minimapa para posicioná-lo onde quiser." }
 P["questtracker.transparentBg"]    = { "Fundo transparente", "Remove o painel escuro atrás da lista." }
@@ -580,8 +627,11 @@ P["auction.cardPrice"]    = { "Preço do leilão no card", "Mostra no card de it
 P["sec.inventory"]   = { "Inventário", "Bolsas e itens." }
 P["inventory.enabled"]       = { "Inventário unificado", "Junta todas as bolsas em uma janela no estilo Azaath." }
 P["inventory.style"]         = { "Visual da mochila", "Moldura e estilo da janela do inventário. Vale após /reload." }
+P["o.inventory.style=auto"]     = { "Seguir a skin", "Usa o visual de mochila que combina com a skin ativa." }
 P["o.inventory.style=classic"] = { "Padrão", "Cabeçalho azul escovado e corpo escuro (visual atual)." }
 P["o.inventory.style=azaath"]  = { "Azaath", "Moldura azul-petróleo com ouro, brasão de cristal, chips de categoria e aros por raridade." }
+P["o.inventory.style=elegancy"] = { "Elegancy", "Janela reta escura com borda 1px, espaços quadrados limpos e raridade na borda." }
+P["o.inventory.style=blizzard"] = { "Blizzard (Mochila Combinada)", "Réplica fiel da mochila combinada original com retrato, busca e moeda na base." }
 P["inventory.viewMode"]      = { "Modo de exibição", "Como os itens são agrupados na janela." }
 P["o.inventory.viewMode=az"]   = { "Categorias", "Armas, equipamentos, consumíveis, materiais etc., como no Azaath." }
 P["o.inventory.viewMode=bags"] = { "Bolsas separadas", "Cada bolsa em uma seção própria." }
@@ -615,6 +665,11 @@ P["chat.cleanTabs"]    = { "Barra lateral de canais", "Troca as abas do chat por
 P["chat.cleanEditBox"] = { "Barra de digitação nova", "Caixa de texto com a pílula do canal e contador de caracteres." }
 P["chat.hideButtons"]  = { "Esconder botões extras", "Remove os botões de menu, voz e setas laterais." }
 P["chat.mouseScroll"]  = { "Rolagem suave", "Rola com a roda do mouse e mostra um botão para voltar às mensagens recentes." }
+P["chat.hoverLinks"]     = { "Card ao passar em links", "Exibe o card de informações ao passar o mouse sobre links do chat (itens, missões, feitiços, conquistas etc.)." }
+P["chat.showTimestamps"] = { "Hora nas mensagens", "Mostra o horário [HH:MM] à esquerda de cada mensagem." }
+P["chat.showClassLevel"] = { "Ícone de classe e nível", "Exibe ícone de classe e nível antes do nome do jogador." }
+P["chat.whisperToast"]   = { "Notificação de sussurro", "Mostra um aviso discreto acima do chat ao receber novo sussurro." }
+P["chat.whisperSound"]   = { "Som de sussurro", "Toca um alerta sonoro discreto quando chega um sussurro." }
 P["sec.chatLook"]    = { "Aparência", "Opacidade e fonte." }
 P["chat.activeAlpha"] = { "Opacidade em uso", "Quão visível o chat fica com o mouse em cima ou digitando." }
 P["chat.idleAlpha"]   = { "Opacidade em repouso", "Quão visível o chat fica parado. 0 esconde o fundo por completo." }
@@ -755,6 +810,63 @@ P["hideBlizzard.buffs"]        = { "Esconder buffs", "Buffs, debuffs e encantame
 P["hideBlizzard.questTracker"] = { "Esconder rastreador de missões", "Lista de missões da Blizzard." }
 P["hideBlizzard.partyFrames"]  = { "Esconder quadros de grupo", "Quadros de grupo da Blizzard." }
 P["sec.skins"]       = { "Tooltips, Caixas & Card de Item", "Card de item no estilo New World e visual AzaathUI em tooltips e janelas." }
+P["sec.themeAccent"] = { "Cor de Destaque (Accent)", "Define a cor de destaque usada em controles ativos, realces, seletores e Modo de Edição." }
+P["theme.useClassAccent"] = { "Usar cor da classe como destaque", "Usa automaticamente a cor da classe do personagem atual no lugar da cor personalizada." }
+P["theme.accent"]         = { "Cor de destaque personalizada", "Clique na amostra para escolher a cor de destaque do painel e do editor." }
+P["theme.font"]           = { "Fonte global da interface", "Fonte usada pelos painéis e textos registrados do addon." }
+P["theme.fontSize"]       = { "Tamanho base da fonte", "Tamanho padrão usado ao aplicar a fonte global." }
+P["theme.fontOutline"]    = { "Contorno dos textos", "Estilo de contorno/sombra aplicado pelos registros globais de texto." }
+P["o.theme.fontOutline=NONE"]         = { "Sem contorno", "Texto limpo apenas com sombra leve." }
+P["o.theme.fontOutline=OUTLINE"]      = { "Fino (Outline)", "Contorno fino de 1px para máxima leitura." }
+P["o.theme.fontOutline=THICKOUTLINE"] = { "Grosso", "Contorno reforçado para números e títulos." }
+P["o.theme.fontOutline=SHADOW"]       = { "Sombra", "Sem contorno, com sombra projetada." }
+P["theme.statusbar"]      = { "Textura padrão de barras", "Textura aplicada às barras registradas pelo tema global." }
+P["theme.panelHairline"]  = { "Borda dupla nítida (Hairline)", "Desenha uma linha interna preta de 1px nos painéis modernos para contraste máximo." }
+P["btn.applyFontAll"]     = { "Aplicar fonte a tudo", "Propaga fonte, tamanho e contorno atuais para o chat, painéis e textos registrados.", "Aplicar agora" }
+P["sec.skinPresets"]     = { "Predefinições de Skin (Conjunto Completo)", "Aplica um conjunto coordenado (quadros, barras, mochila, menu de utilidades, grupo, placas e tema) em um perfil próprio, sem apagar suas outras configurações. Depois você pode ajustar qualquer elemento individualmente." }
+P["btn.presetModern"]     = { "Conjunto Azaath", "Cria e ativa o perfil 'Azaath' com HUD central, losango de XP, anel de conjuração, mochila Azaath, menu arcano e placas Azaath.", "Aplicar conjunto" }
+P["btn.presetElegancy"]   = { "Conjunto Elegancy", "Cria e ativa o perfil 'Elegancy' com textura lisa, bordas 1px, cor de classe, barras alinhadas, tags limpas, mochila Elegancy e barra de conjuração horizontal.", "Aplicar conjunto" }
+P["btn.presetBdo"]        = { "Conjunto Zerker (BDO)", "Cria e ativa o perfil 'Zerker' com HUD no canto superior esquerdo, placas Zerker, menu minimalista e mochila Azaath.", "Aplicar conjunto" }
+P["btn.presetBlizzard"]   = { "Conjunto Blizzard", "Cria e ativa o perfil 'Blizzard' com barras clássicas, quadro estilo Blizzard, minimapa redondo e placas padrão do jogo.", "Aplicar conjunto" }
+
+P["layoutContext"]            = { "Contexto de posições", "Permite guardar posições separadas no Modo de Edição para Solo, Grupo, Raide e PvP." }
+P["o.layoutContext=auto"]     = { "Automático", "Alterna automaticamente entre Solo, Grupo, Raide e PvP." }
+P["o.layoutContext=solo"]     = { "Solo", "Usa o conjunto de posições solo." }
+P["o.layoutContext=party"]    = { "Grupo", "Usa o conjunto de posições para grupo de 5." }
+P["o.layoutContext=raid"]     = { "Raide", "Usa o conjunto de posições para raide." }
+P["o.layoutContext=pvp"]      = { "PvP", "Usa o conjunto de posições para campos de batalha/arena." }
+
+P["sec.profileActive"]      = { "Seu Perfil", "Tudo o que você configura na tela fica salvo automaticamente no perfil em uso." }
+P["note.profiles"]          = "Cada personagem usa o perfil escolhido abaixo. Sempre que você trocar de perfil, toda a interface volta exatamente para o jeito em que ele estava salvo da última vez."
+P["profile.active"]         = { "Perfil em uso", "Escolha qual perfil carregar neste personagem." }
+P["profile.new"]            = { "Criar um perfil novo", "Digite um nome (ex.: Tank, PvP, Alts) e clique em Criar. Ele começa copiando seu visual atual." }
+P["btn.createProfile"]      = "Criar"
+P["btn.profileReset"]       = { "Restaurar perfil atual ao padrão", "Devolve o perfil em uso para as configurações de fábrica.", "Resetar perfil" }
+
+P["sec.profileCopy"]        = { "Copiar ou Apagar Outro Perfil", "Puxe ajustes de outro perfil salvo ou apague perfis que você não usa mais." }
+P["note.profileCopy"]       = "Escolha de qual perfil copiar, se quer puxar tudo ou só uma área (ex.: apenas as barras) e clique em Aplicar cópia."
+P["profile.modSource"]      = { "Copiar de qual perfil?", "Perfil de onde vêm as configurações." }
+P["profile.modGroup"]       = { "O que copiar?", "Tudo de uma vez, ou apenas uma parte específica." }
+P["btn.copyModule"]         = { "Aplicar cópia no perfil atual", "Traz o que foi selecionado acima para o perfil que você está usando agora.", "Aplicar cópia" }
+P["profile.deleteSelect"]   = { "Apagar um perfil antigo", "Só é possível apagar perfis que não estão em uso agora." }
+P["btn.profileDelete"]      = { "Apagar perfil selecionado", "Remove permanentemente o perfil escolhido acima.", "Apagar" }
+P["o.profile.group=__all__"]    = "Tudo (perfil inteiro)"
+P["o.profile.group=theme"]      = "Tema & Cores"
+P["o.profile.group=unitframes"] = "Quadros & Castbar"
+P["o.profile.group=actionbars"] = "Barras & Micro Menu"
+P["o.profile.group=auras"]      = "Auras (Buffs/Debuffs)"
+P["o.profile.group=nameplates"] = "Placas de Nome"
+P["o.profile.group=chat"]       = "Chat"
+P["o.profile.group=inventory"]  = "Inventário & Comércio"
+P["o.profile.group=map"]        = "Mapa, Bússola & Missões"
+P["o.profile.group=loot"]       = "Saque & Celebrações"
+P["o.profile.group=movers"]     = "Posições da Tela"
+
+P["sec.unitTags"]                 = { "Textos Customizados (Tags)", "Substitua os textos padrão por expressões entre colchetes. Deixe vazio para manter o padrão da skin." }
+P["note.tags"]                    = "Tags principais: [name], [name:short], [name:medium], [classcolor], [health:cur], [health:current:short], [health:percent], [health:deficit], [health:current-percent], [healthcolor], [power:cur], [power:percent], [level], [smartlevel], [difficultycolor], [status], [target], [mouseover]. Ex.: [classcolor][name:medium] [difficultycolor][smartlevel]"
+P["unitframes.player.healthTag"]  = { "Tag de vida do jogador", "Ex.: [health:current:short] ([health:percent]) — vazio mantém o padrão." }
+P["unitframes.target.nameTag"]    = { "Tag de nome do alvo", "Ex.: [classcolor][name:medium] [difficultycolor][smartlevel] — vazio mantém o padrão." }
+P["unitframes.target.healthTag"]  = { "Tag de vida do alvo", "Ex.: [health:current-percent] — vazio mantém o padrão." }
 P["skins.tooltips"]  = { "Tooltips no estilo Azaath", "Tooltips escuras com a borda na cor da raridade do item." }
 P["skins.popups"]    = { "Caixas e menus no estilo Azaath", "Caixas de confirmação e menus suspensos com o visual AzaathUI." }
 P["skins.itemCard"]  = { "Card de item (New World)", "Ao passar o mouse num item: cabeçalho na cor da raridade, nível do item em destaque, efeitos com ícone e rodapé com vínculo, durabilidade e valor de venda." }
@@ -949,6 +1061,87 @@ P["setup.msg.combat"] = "o assistente abre assim que você sair do combate."
 P["setup.msg.done"]  = "assistente concluído! Reabra quando quiser com |cffe3c78b/azaath setup|r."
 P["setup.msg.hint"]  = "assistente de configuração completo em |cffe3c78b/azaath setup|r."
 
+-- Passo 3 (DataTexts, Tooltip, Comportamento das Barras, Filtros/AuraWatch, Conjuração, Mochila e Chat)
+P["sec.datatexts"]   = { "Faixa de Informações (DataTexts)", "Barra discreta e clicável com ouro, bolsas, durabilidade, nível de item, latência/FPS, relógio, amigos, guilda e coordenadas." }
+P["datatexts.enabled"]  = { "Ativar faixa de informações", "Exibe a faixa configurável de informações na tela (movível no Modo de Edição)." }
+P["datatexts.backdrop"] = { "Fundo e moldura", "Mostra painel escuro com borda hairline atrás dos indicadores." }
+P["datatexts.width"]    = { "Largura da faixa", "Largura total da faixa de informações em pixels." }
+P["datatexts.height"]   = { "Altura da faixa", "Altura da faixa de informações em pixels." }
+P["datatexts.scale"]    = { "Escala da faixa", "Multiplicador de tamanho da faixa de informações." }
+P["datatexts.slot1"]    = { "Espaço 1", "Informação exibida na 1ª posição da faixa." }
+P["datatexts.slot2"]    = { "Espaço 2", "Informação exibida na 2ª posição da faixa." }
+P["datatexts.slot3"]    = { "Espaço 3", "Informação exibida na 3ª posição da faixa." }
+P["datatexts.slot4"]    = { "Espaço 4", "Informação exibida na 4ª posição da faixa." }
+P["datatexts.slot5"]    = { "Espaço 5", "Informação exibida na 5ª posição da faixa." }
+P["datatexts.slot6"]    = { "Espaço 6", "Informação exibida na 6ª posição da faixa." }
+
+P["sec.tooltip"]     = { "Tooltip Inteligente", "Enriquece as dicas de unidades com cor de classe, guilda, função, montaria, alvo e posição configurável." }
+P["tooltip.enabled"]         = { "Ativar tooltip aprimorado", "Adiciona informações extras e controle de âncora ao GameTooltip." }
+P["tooltip.hideInCombat"]    = { "Ocultar em combate", "Esconde o tooltip durante o combate (segure Shift para mostrar temporariamente)." }
+P["tooltip.anchorMode"]      = { "Posição do tooltip", "Onde o tooltip aparece ao passar o mouse em unidades e objetos." }
+P["o.tooltip.anchorMode=default"] = { "Padrão do jogo", "Mantém o canto padrão da interface." }
+P["o.tooltip.anchorMode=cursor"]  = { "Seguir cursor", "Acompanha o ponteiro do mouse." }
+P["o.tooltip.anchorMode=mover"]   = { "Âncora livre", "Fixa na posição definida pelo Modo de Edição (/azaath edit)." }
+P["tooltip.classColorNames"] = { "Cor da classe no nome", "Colore o nome de jogadores pela classe e NPCs pela reação." }
+P["tooltip.targetInfo"]      = { "Mostrar alvo da unidade", "Exibe a linha 'Alvo: <Nome>' colorida dentro do tooltip." }
+P["tooltip.guildRanks"]      = { "Guilda e cargo", "Exibe nome da guilda e cargo do jogador." }
+P["tooltip.role"]            = { "Função no grupo", "Mostra Tanque, Curandeiro ou Dano quando atribuído." }
+P["tooltip.npcID"]           = { "Mostrar NPC ID", "Exibe o ID numérico da criatura ou veículo." }
+P["tooltip.mount"]           = { "Mostrar montaria", "Exibe em qual montaria o jogador inspecionado está." }
+P["tooltip.healthText"]      = { "Vida na barra do tooltip", "Mostra vida atual/máxima e porcentagem sobre a barra do tooltip." }
+P["tooltip.scale"]           = { "Escala do tooltip", "Tamanho geral da janela de dica do jogo." }
+
+P["sec.barBehavior"] = { "Cores de Estado, Fade & Textos das Barras", "Feedback visual estilo Elegancy para alcance, recurso, recarga, fade fora de combate e tipografia." }
+P["actionbars.colors.desaturateCooldown"] = { "Cinza em recarga", "Deixa o ícone em preto e branco enquanto a habilidade está em cooldown." }
+P["actionbars.fade.mouseover"]            = { "Mostrar ao passar o mouse", "Ao reduzir a opacidade fora de combate, revela as barras ao passar o cursor." }
+P["actionbars.text.showMacroText"]        = { "Mostrar nome de macros", "Exibe ou oculta o título das macros nos botões das barras." }
+P["actionbars.fade.oocAlpha"]             = { "Opacidade fora de combate", "Transparência das barras fora de combate (1.00 = sempre 100% visível)." }
+P["actionbars.colors.noRange"]            = { "Cor fora de alcance", "Tonalidade do botão quando o alvo está longe demais." }
+P["actionbars.colors.noPower"]            = { "Cor sem mana/raiva/energia", "Tonalidade do botão quando falta recurso para conjurar." }
+P["actionbars.colors.notUsable"]          = { "Cor indisponível", "Tonalidade do botão quando a habilidade não pode ser usada agora." }
+P["actionbars.text.hotkeyPos"]            = { "Posição do atalho", "Canto do botão onde a tecla de atalho é desenhada." }
+P["o.actionbars.text.hotkeyPos=TOPRIGHT"]    = { "Superior direito", "Posição clássica no topo à direita." }
+P["o.actionbars.text.hotkeyPos=TOPLEFT"]     = { "Superior esquerdo", "Posição no topo à esquerda." }
+P["o.actionbars.text.hotkeyPos=BOTTOMRIGHT"] = { "Inferior direito", "Posição na base à direita." }
+P["actionbars.text.hotkeyFontSize"]       = { "Fonte do atalho", "Tamanho da letra da tecla de atalho nos botões." }
+P["actionbars.text.countFontSize"]        = { "Fonte de cargas/itens", "Tamanho do contador de cargas ou munições nos botões." }
+
+P["auras.filters.allow"]  = { "Auras permitidas (lista)", "Nomes ou IDs separados por vírgula. Se preenchido, mostra apenas estes buffs/debuffs (além dos não filtrados)." }
+P["auras.filters.block"]  = { "Auras bloqueadas (lista)", "Nomes ou IDs separados por vírgula para ocultar sempre nos quadros de aura." }
+P["aurawatch.enabled"]    = { "Ativar AuraWatch da classe", "Exibe ícones compactos para buffs e defensivos importantes da sua classe." }
+P["aurawatch.showMissing"] = { "Avisar buff faltando", "Mostra em cinza pulsante quando um buff de manutenção da classe não está ativo." }
+P["aurawatch.size"]       = { "Tamanho dos ícones (AuraWatch)", "Lado de cada ícone do AuraWatch em pixels." }
+P["aurawatch.spacing"]    = { "Espaçamento (AuraWatch)", "Distância entre os ícones do AuraWatch." }
+P["aurawatch.scale"]      = { "Escala (AuraWatch)", "Multiplicador de tamanho do conjunto AuraWatch." }
+
+P["castbar.player.ticks"]    = { "Marcas de ticks (Jogador)", "Mostra divisórias de ticks nas magias canalizadas (só no estilo barra)." }
+P["castbar.player.showIcon"] = { "Ícone da magia (Jogador)", "Exibe ou oculta o ícone da magia conjurada." }
+P["castbar.player.hideName"] = { "Ocultar nome (Jogador)", "Esconde o nome da magia e deixa apenas barra/espiral e tempo." }
+P["castbar.player.format"]   = { "Formato do tempo (Jogador)", "Como o contador de tempo é exibido durante a conjuração." }
+P["o.castbar.player.format=REMAINING"]   = { "Restante", "Mostra quanto tempo falta (ex: 1.4)." }
+P["o.castbar.player.format=CURRENT"]     = { "Decorrido", "Mostra o tempo já conjurado (ex: 0.6)." }
+P["o.castbar.player.format=CURRENT_MAX"] = { "Atual / Total", "Mostra decorrido e duração total (ex: 0.6 / 2.0)." }
+P["o.castbar.player.format=PERCENT"]     = { "Porcentagem", "Mostra o progresso de 0% a 100%." }
+P["castbar.player.holdTime"] = { "Pausa ao concluir (Jogador)", "Tempo que a barra/espiral permanece visível após concluir ou interromper." }
+P["castbar.target.ticks"]    = { "Marcas de ticks (Alvo)", "Mostra divisórias de ticks nas canalizações do alvo." }
+P["castbar.target.showIcon"] = { "Ícone da magia (Alvo)", "Exibe ou oculta o ícone da magia do alvo." }
+P["castbar.target.hideName"] = { "Ocultar nome (Alvo)", "Esconde o nome da magia conjurada pelo alvo." }
+P["castbar.target.format"]   = { "Formato do tempo (Alvo)", "Como o contador de tempo da barra do alvo é exibido." }
+P["o.castbar.target.format=REMAINING"]   = { "Restante", "Mostra quanto tempo falta." }
+P["o.castbar.target.format=CURRENT"]     = { "Decorrido", "Mostra o tempo já conjurado." }
+P["o.castbar.target.format=CURRENT_MAX"] = { "Atual / Total", "Mostra decorrido e duração total." }
+P["o.castbar.target.format=PERCENT"]     = { "Porcentagem", "Mostra o progresso em porcentagem." }
+P["castbar.target.holdTime"] = { "Pausa ao concluir (Alvo)", "Tempo que a barra do alvo permanece após concluir ou falhar." }
+
+P["inventory.showUpgrade"]  = { "Seta de upgrade (ilvl)", "Exibe seta verde quando um item na bolsa tem ilvl maior que o equipado." }
+P["inventory.autoOpen"]     = { "Abrir/fechar com NPCs", "Abre e fecha a mochila automaticamente com mercador, banco, correio e leilão." }
+
+P["chat.urlLinks"]      = { "Links clicáveis (URL)", "Transforma endereços http/www no chat em links clicáveis para copiar." }
+P["chat.shortChannels"] = { "Canais abreviados", "Encurta nomes de canais no chat ([G], [P], [R], [1])." }
+P["chat.saveHistory"]   = { "Salvar histórico do chat", "Restaura as últimas mensagens do chat automaticamente após /reload." }
+P["chat.keywordSound"]  = { "Som em palavra-chave", "Toca um alerta discreto quando alguma palavra-chave configurada aparece." }
+P["chat.keywords"]      = { "Palavras-chave de alerta", "Palavras separadas por vírgula para destacar e alertar no chat (ex: seu nick, raid)." }
+
 --==============================================================================
 -- ENGLISH
 --==============================================================================
@@ -970,6 +1163,9 @@ E["ui.legendHelp"]   = "Hover any setting to read its full explanation"
 E["ui.resetSection"] = "Reset section"
 E["ui.resetSectionTip"] = { "Reset section", "Restores every setting in this section to its default value. Asks for confirmation first." }
 E["ui.default"]      = "Default: %s"
+E["ui.rangeTip"]     = "Range: %s to %s · step %s"
+E["ui.resetRowTip"]  = "Reset this setting to default"
+E["ui.searchUnavailable"] = "unavailable now"
 E["ui.on"]           = "On"
 E["ui.off"]          = "Off"
 E["ui.reloadTip"]    = "Takes effect after reloading the interface."
@@ -997,6 +1193,9 @@ E["pop.bars"]      = "The bar layout changes the button shapes and is only compl
 E["pop.reset"]     = "Restore ALL AzaathUI settings of this character to their defaults?\nThe interface will reload."
 E["pop.resetElements"] = "Restore the position and size of every element to the default?"
 E["pop.section"]   = "Restore the defaults of the \"%s\" section?"
+E["pop.profileReset"]  = "Reset the active profile to factory defaults?"
+E["pop.profileCopy"]   = "Replace all settings in the active profile with \"%s\"?"
+E["pop.profileDelete"] = "Permanently delete the profile \"%s\"?"
 E["pop.reloadNow"] = "Reload"
 E["pop.later"]     = "Later"
 E["pop.yes"]       = "Yes"
@@ -1021,6 +1220,7 @@ E["domain.social"] = { "Bags, Loot & Chat", "Bags, 3D character, auction, loot, 
 -- Tabs (2nd level: modules per domain; 3rd item = short card subtitle)
 E["page.general"]      = { "General & Modules", "Visual editor, setup wizard, global scale, language and Azaath/Blizzard module hub.", "Scale & Azaath/Blizzard modules" }
 E["page.appearance"]   = { "Visual & Theme", "Main HUD skin, active theme settings, tooltips and Item Card.", "HUD skin, tooltips & Item Card" }
+E["page.profiles"]     = { "Profiles", "Choose which profile to use, create new profiles and copy settings between characters.", "Switch, create & copy profiles" }
 E["page.nameplates"]   = { "Nameplates", "Visual Designer (/azplates), plate styles, cast bar, combo points and NPCs.", "Designer /azplates, styles & aura" }
 E["page.actionbars"]   = { "Bars & Micro Menu", "Action bar layout, stance, pet, keybinds and utility micro menu.", "Action bars, pet & micro menu" }
 E["page.unitframes"]   = { "Player, Target & Party", "Unit frames, player buffs/debuffs, pet, target, party, XP and ammo.", "Frames, auras, pet, party & XP" }
@@ -1090,8 +1290,13 @@ E["btn.reload"]      = { "Reload the interface", "Applies changes marked with th
 E["btn.factoryReset"] = { "Restore factory defaults", "Erases ALL AzaathUI settings and reloads. Use it if something looks wrong and you want a fresh start.", "Restore all" }
 
 E["sec.skin"]        = { "Skin", "Look of the action bars and the character frame." }
-E["skin"]            = { "Azaath UI skin", "Only changes the action bars and the character frame (health, resource and XP); the rest of the UI stays the same. Reloads on change." }
+E["skin"]            = { "Azaath UI skin", "Switches look between Azaath, Elegancy (full pixel-clean skin), Zerker or Blizzard. Reloads on change." }
 E["o.skin=modern"]   = { "Azaath", "Resource and health at the bottom center, level diamond and XP below health." }
+E["o.skin=elegancy"] = { "Elegancy", "Full dark pixel-clean skin (1px borders, flat bars across action bars, unit frames, bags, chat, nameplates, minimap, map and tracker)." }
+E["unitframes.style"] = { "Unit frame style", "Lets you pick Azaath or Elegancy player/target frames independently from the main skin. Reloads on change." }
+E["o.unitframes.style=auto"]     = { "Follow the skin", "Uses the frame style matching the active skin." }
+E["o.unitframes.style=azaath"]   = { "Azaath", "Central bars with level diamond and XP bar." }
+E["o.unitframes.style=elegancy"] = { "Elegancy", "Minimal 1px hairline boxes with subtle 3D portrait and clean tags." }
 E["o.skin=blizzard"] = { "Blizzard", "Azaath's faithful replica of Blizzard's player frame (with Paladin portrait border) and default target frame." }
 E["o.skin=bdo"]      = { "Zerker", "Frame at the top left: level diamond with XP around its edge, red health and arrow resource. Bars and buffs stay free." }
 E["sec.zerker"]      = { "Zerker frame", "Settings for the Zerker skin frame." }
@@ -1106,6 +1311,9 @@ E["o.unitframes.blizzPlayer.border=none"]    = { "Classic", "Keeps Blizzard's pl
 E["unitframes.blizzPlayer.scale"]   = { "Frame scale", "Size of the Blizzard player frame." }
 E["unitframes.blizzPlayer.offsetX"] = { "Distance from left edge", "Moves the frame away from the left edge of the screen." }
 E["unitframes.blizzPlayer.offsetY"] = { "Distance from top", "Moves the frame away from the top of the screen." }
+E["unitframes.blizzTarget.scale"]   = { "Target frame scale (Blizzard)", "Size of the Blizzard target frame." }
+E["unitframes.blizzTarget.offsetX"] = { "Target distance from left", "Moves the target frame away from the left edge." }
+E["unitframes.blizzTarget.offsetY"] = { "Target distance from top", "Moves the target frame away from the top of the screen." }
 E["sec.player"]      = { "Player health and resource", "Health bar and mana/energy/rage bar." }
 E["unitframes.player.enabled"] = { "Enable player bars", "Replaces Blizzard's player frame with Azaath style bars." }
 E["unitframes.player.fadeOutOfCombat"] = { "Transparent out of combat", "The bar stays subtle while you are not fighting and returns in combat. Not used by the Black Desert skin." }
@@ -1152,23 +1360,38 @@ E["auras.playerBuffs.weaponEnchants"] = { "Weapon enchants", "Includes poisons, 
 E["auras.playerBuffs.scale"]   = { "Scale", "Size of the buff group." }
 E["auras.playerBuffs.size"]    = { "Icon size", "Size of each icon in pixels." }
 E["auras.playerBuffs.spacing"] = { "Spacing", "Space between icons." }
-E["auras.playerBuffs.perRow"]  = { "Icons per row", "How many icons before wrapping to the next row." }
+E["auras.playerBuffs.perRow"]  = { "Icons per row", "How many icons before wrapping to the next row (1 = vertical column)." }
+E["auras.playerBuffs.perCol"]  = { "Icons per column", "How many vertical rows/icons can be displayed." }
+E["auras.playerBuffs.growDir"] = { "Growth (Buffs)", "Direction in which buff icons fill each row." }
+E["o.auras.playerBuffs.growDir=ltr"] = { "Left > Right", "First buff starts on the left and new ones grow to the right." }
+E["o.auras.playerBuffs.growDir=rtl"] = { "Right > Left", "First buff starts on the right and new ones grow to the left." }
 E["sec.debuffs"]     = { "Player debuffs", "Harmful effects active on you." }
 E["auras.playerDebuffs.enabled"] = { "Enable debuffs", "Shows debuffs on you, bordered by type (magic, poison, disease...)." }
 E["auras.playerDebuffs.scale"]   = { "Scale", "Size of the debuff group." }
 E["auras.playerDebuffs.size"]    = { "Icon size", "Size of each icon in pixels." }
 E["auras.playerDebuffs.spacing"] = { "Spacing", "Space between icons." }
-E["auras.playerDebuffs.perRow"]  = { "Icons per row", "How many icons before wrapping to the next row." }
+E["auras.playerDebuffs.perRow"]  = { "Icons per row", "How many icons before wrapping to the next row (1 = vertical column)." }
+E["auras.playerDebuffs.perCol"]  = { "Icons per column", "How many vertical rows/icons can be displayed." }
+E["auras.playerDebuffs.growDir"] = { "Growth (Debuffs)", "Direction in which debuff icons fill each row." }
+E["o.auras.playerDebuffs.growDir=ltr"] = { "Left > Right", "First debuff starts on the left and new ones grow to the right." }
+E["o.auras.playerDebuffs.growDir=rtl"] = { "Right > Left", "First debuff starts on the right and new ones grow to the left." }
 
 E["sec.barLayout"]   = { "Layout", "Shape and placement of the action bars." }
 E["actionbars.layout"] = { "Bar layout", "Picks the action bar design. Reloads on change." }
 E["o.actionbars.layout=split"] = { "NextGen", "Two 12-key bars, one on each edge, in octagons with a glass strip." }
 E["o.actionbars.layout=az"]    = { "Minimalist", "Bar 1 to the right and bar 2 to the left of health, like Azaath." }
 E["o.actionbars.layout=blizzard"] = { "Blizzard", "Azaath's faithful replica of the classic Blizzard bar, with gryphons, XP, micro menu and bags — with full Azaath functionality." }
+E["actionbars.style"]  = { "Button visual style", "Picks button and bar frame artwork independently from layout. Reloads on change." }
+E["o.actionbars.style=auto"]     = { "Follow the skin", "Uses the default look for the active skin." }
+E["o.actionbars.style=azaath"]   = { "Azaath", "Crystal and metallic framed buttons matching AzaathUI." }
+E["o.actionbars.style=elegancy"] = { "Elegancy", "Clean flat buttons with 1px borders and dark hairline backdrop." }
+E["o.actionbars.style=bdo"]      = { "Zerker (BDO)", "Sleek button look matching the Zerker HUD." }
 E["actionbars.blizzEndCap"] = { "Corner ornaments", "Replaces the gryphons at the ends of the Blizzard bar with sculpted emblems." }
 E["o.actionbars.blizzEndCap=paladin"] = { "Paladin", "Armored wing, Silver Hand shield, runic warhammer and libram in the same stone and bronze texture." }
 E["o.actionbars.blizzEndCap=auto"]    = { "By class", "Uses Paladin emblems on Paladin characters and classic gryphons on other classes." }
 E["o.actionbars.blizzEndCap=gryphon"] = { "Classic gryphons", "Keeps the traditional gryphons on both ends of the bar." }
+E["o.actionbars.blizzEndCap=none"]    = { "None", "Hides end-cap gryphons and emblems." }
+E["actionbars.blizzShowXP"]           = { "Show XP bar", "Shows the classic 20-segment experience bar on the Blizzard layout." }
 E["sec.rotation"] = { "Rotation helper", "Warrior only for now. Lights up Battle Shout and situational abilities on the bar." }
 E["actionbars.rotation.enabled"] = { "Enable helper", "Makes Execute, Overpower, Revenge, Victory Rush, procs (Slam, Shield Slam) and interrupts glow when available." }
 E["actionbars.rotation.shout"] = { "Battle Shout reminder", "The Battle Shout button glows red while you lack the buff." }
@@ -1213,10 +1436,12 @@ E["actionbars.pet.scale"]         = { "Pet bar scale", "Size of the pet group." 
 E["sec.micromenu"]   = { "Utility menu", "Character, spellbook, talents, quests, game menu buttons and more." }
 E["micromenu.enabled"]    = { "Enable utility menu", "Shows the bar with shortcuts to the game windows." }
 E["micromenu.style"]      = { "Utility menu style", "Visual theme of the utility bar and info placards." }
+E["o.micromenu.style=auto"]     = { "Follow the skin", "Automatically uses the utility bar style matching the active skin." }
 E["o.micromenu.style=bdo"]      = { "Minimalist", "Current sleek look: translucent discs, clean glyphs and central diamond." }
 E["o.micromenu.style=azaath"]   = { "Azaath Arcane", "Obsidian and antique gold dock with cyan crystal wings and arcane placard." }
 E["o.micromenu.style=numenor"]  = { "Forge of Númenor", "Dark slate, tarnished bronze, etched icons and forge ember glow." }
 E["o.micromenu.style=tabletop"] = { "Tabletop RPG (WoW)", "Chiseled stone rail, 3D portrait slots, painted icons, latency bar and parchment." }
+E["o.micromenu.style=elegancy"] = { "Elegancy (Minimal)", "Flat dark 1px hairline dock with clean icons." }
 E["micromenu.buttonSize"] = { "Button size", "Size of each shortcut." }
 E["micromenu.spacing"]    = { "Spacing", "Space between shortcuts." }
 E["micromenu.scale"]      = { "Scale", "Size of the whole bar." }
@@ -1245,7 +1470,8 @@ E["nameplates.style"]             = { "Nameplate style", "Look of enemy nameplat
 E["o.nameplates.style=auto"]   = { "Follow the skin", "Zerker uses Minimal; every other skin uses Azaath." }
 E["o.nameplates.style=azaath"] = { "Azaath", "Spaced name, ink-brush bar, level diamond and wings on elites." }
 E["o.nameplates.style=zerker"] = { "Zerker", "Parallelogram bar with the same liquid art as the health frame." }
-E["o.nameplates.style=blizzard"] = { "Blizzard", "The game's default nameplates, without the Azaath markers, frames and effects." }
+E["o.nameplates.style=blizzard"] = { "Blizzard (Original)", "Faithful classic metallic beveled frame, right level box and golden target glow." }
+E["o.nameplates.style=native"]   = { "Blizzard (Native)", "Untouched default client nameplates without AzaathUI features." }
 E["o.nameplates.style=minimal"] = { "Minimal", "Like Black Desert: small name and a thin rounded bar." }
 E["nameplates.castBar"]           = { "Enemy cast bars", "Cast bar under the enemy plate so you know what to interrupt." }
 E["nameplates.comboPoints"]       = { "Combo points on nameplate", "Shows combo points (Rogue and Feral Druid) on the target's nameplate, styled to match the nameplate look." }
@@ -1306,6 +1532,10 @@ E["btn.testDamage"]  = { "Test damage", "Shows a normal (65) and a critical (84)
 E["sec.party"]       = { "Party frames", "Health of your party members." }
 E["note.party"]      = "Click: target. Middle click: focus. Right click: menu (whisper, inspect, trade and, if you are the leader, promote or remove)."
 E["party.enabled"]    = { "Enable AzaathUI party frames", "Replaces Blizzard's party frames." }
+E["party.style"]      = { "Party style", "Choose between following the skin, the classic AzaathUI frame or the Elegancy minimal box." }
+E["o.party.style=auto"]     = { "Follow the skin", "Uses the party frame style matching the active skin." }
+E["o.party.style=azaath"]   = { "Azaath (Diamond)", "Original AzaathUI frame with level diamond and metallic beveled bars." }
+E["o.party.style=elegancy"] = { "Elegancy (Minimal)", "Flat 1px hairline box matching the Elegancy skin." }
 E["party.classColor"] = { "Class colored health", "Paints each member's bar with their class color." }
 E["party.showInRaid"] = { "Also show in raids", "Keeps the frames visible inside raids (shows your subgroup)." }
 E["party.scale"]      = { "Scale", "Size of the frames." }
@@ -1336,6 +1566,11 @@ E["minimap.offsetX"]    = { "Horizontal position", "Moves from the top right cor
 E["minimap.offsetY"]    = { "Vertical position", "Moves from the top right corner." }
 E["sec.worldmap"]    = { "World map", "Big map (M key) and terrain view." }
 E["worldmap.enabled"] = { "AzaathUI world map", "Uses AzaathUI's own map on the map key. Off opens Blizzard's map." }
+E["worldmap.style"]   = { "Map frame & quest panel style", "Picks the visual style for the world map frame and active quests panel. Reloads on change." }
+E["o.worldmap.style=auto"]     = { "Follow the skin", "Uses the map frame style matching the active skin." }
+E["o.worldmap.style=azaath"]   = { "Azaath (Expedition)", "Stone frame with runes, hanging banner and slate panels." }
+E["o.worldmap.style=elegancy"] = { "Elegancy", "Flat dark 1px window with minimal header." }
+E["o.worldmap.style=blizzard"] = { "Blizzard", "Classic Blizzard frame with corner portrait, breadcrumb dropdown bar and Quest Log panel." }
 E["worldmap.taxiMap"] = { "Azaath map at Flight Masters", "When talking to a flight master, uses the Azaath world map with flight routes instead of Blizzard's window." }
 E["worldmap.terrain"] = { "Terrain view by default", "Shows the detailed terrain map (minimap style) instead of painted zone art." }
 E["worldmap.showNames"] = { "Zone & sub-zone names", "Displays location labels over the map in terrain view." }
@@ -1352,6 +1587,11 @@ E["btn.openLore"]           = { "Quest Guide (Loremaster)", "Opens the full zone
 E["sec.questTracker"] = { "Quest tracker", "Side list of tracked quests." }
 E["note.questTracker"] = "Click a quest to open it in the log; right click to untrack. Click the QUESTS title to collapse."
 E["questtracker.enabled"]          = { "Enable AzaathUI tracker", "Replaces Blizzard's quest tracker." }
+E["questtracker.style"]            = { "Tracker style", "Visual theme of the quest tracker (independent from main skin). Reloads on change." }
+E["o.questtracker.style=auto"]     = { "Follow the skin", "Uses the default look for the active skin." }
+E["o.questtracker.style=azaath"]   = { "Azaath", "Dark slate panel with cyan diamonds." }
+E["o.questtracker.style=elegancy"] = { "Elegancy", "Minimalist 1px hairline style." }
+E["o.questtracker.style=blizzard"] = { "Blizzard (Original)", "Transparent classic objective tracker matching Blizzard." }
 E["questtracker.showAchievements"] = { "Tracked achievements", "Includes the achievements you are tracking." }
 E["questtracker.customPos"]        = { "Free position", "Detaches the tracker from the minimap so you can place it anywhere." }
 E["questtracker.transparentBg"]    = { "Transparent background", "Removes the dark panel behind the list." }
@@ -1463,8 +1703,11 @@ E["auction.cardPrice"]    = { "Auction price on card", "Shows the lowest price s
 E["sec.inventory"]   = { "Inventory", "Bags and items." }
 E["inventory.enabled"]       = { "Unified inventory", "Merges every bag into one Azaath style window." }
 E["inventory.style"]         = { "Bag look", "Frame and style of the inventory window. Applies after /reload." }
+E["o.inventory.style=auto"]     = { "Follow the skin", "Uses the bag style matching the active skin." }
 E["o.inventory.style=classic"] = { "Default", "Brushed blue header and dark body (current look)." }
 E["o.inventory.style=azaath"]  = { "Azaath", "Teal and gold frame, crystal crest, category chips and rarity rims." }
+E["o.inventory.style=elegancy"] = { "Elegancy", "Flat dark 1px pixel window with clean square slots and 1px rarity borders." }
+E["o.inventory.style=blizzard"] = { "Blizzard (Combined Bag)", "Faithful Blizzard combined bag replica with portrait header, search bar and coin tray." }
 E["inventory.viewMode"]      = { "View mode", "How items are grouped in the window." }
 E["o.inventory.viewMode=az"]   = { "Categories", "Weapons, gear, consumables, materials and so on, like Azaath." }
 E["o.inventory.viewMode=bags"] = { "Separate bags", "Each bag in its own section." }
@@ -1497,6 +1740,11 @@ E["chat.cleanTabs"]    = { "Channel sidebar", "Replaces chat tabs with a sidebar
 E["chat.cleanEditBox"] = { "New input bar", "Text box with channel pill and character counter." }
 E["chat.hideButtons"]  = { "Hide extra buttons", "Removes the menu, voice and side arrow buttons." }
 E["chat.mouseScroll"]  = { "Smooth scrolling", "Scrolls with the mouse wheel and shows a button to jump back to recent messages." }
+E["chat.hoverLinks"]     = { "Hover info cards on links", "Shows the info card when hovering chat links (items, quests, spells, achievements, etc.)." }
+E["chat.showTimestamps"] = { "Show timestamps", "Displays [HH:MM] before each message." }
+E["chat.showClassLevel"] = { "Class icon & level", "Shows the sender's class icon and level next to their name." }
+E["chat.whisperToast"]   = { "Whisper notification", "Shows a discrete alert above chat when a whisper arrives." }
+E["chat.whisperSound"]   = { "Whisper sound alert", "Plays a soft sound when a new whisper arrives." }
 E["sec.chatLook"]    = { "Appearance", "Opacity and font." }
 E["chat.activeAlpha"] = { "Active opacity", "How visible chat is while hovered or typing." }
 E["chat.idleAlpha"]   = { "Idle opacity", "How visible chat is when idle. 0 hides the background completely." }
@@ -1634,6 +1882,63 @@ E["hideBlizzard.buffs"]        = { "Hide buffs", "Blizzard's buffs, debuffs and 
 E["hideBlizzard.questTracker"] = { "Hide quest tracker", "Blizzard's quest list." }
 E["hideBlizzard.partyFrames"]  = { "Hide party frames", "Blizzard's party frames." }
 E["sec.skins"]       = { "Tooltips, Dialogs & Item Card", "New World style item card and AzaathUI look on tooltips and popups." }
+E["sec.themeAccent"] = { "Accent Color", "Sets the highlight color used on active controls, selections, indicators and Edit Mode." }
+E["theme.useClassAccent"] = { "Use class color as accent", "Automatically uses the current character's class color instead of a custom color." }
+E["theme.accent"]         = { "Custom accent color", "Click the swatch to pick the highlight color for the config panel and editor." }
+E["theme.font"]           = { "Global interface font", "Font used across registered addon panels and texts." }
+E["theme.fontSize"]       = { "Base font size", "Default font size applied by the global theme." }
+E["theme.fontOutline"]    = { "Text outline", "Outline/shadow flag applied by global text registries." }
+E["o.theme.fontOutline=NONE"]         = { "None", "Clean text with subtle drop shadow." }
+E["o.theme.fontOutline=OUTLINE"]      = { "Thin (Outline)", "Crisp 1px outline for maximum readability." }
+E["o.theme.fontOutline=THICKOUTLINE"] = { "Thick", "Heavy outline for numbers and titles." }
+E["o.theme.fontOutline=SHADOW"]       = { "Shadow", "No outline, drop shadow only." }
+E["theme.statusbar"]      = { "Default statusbar texture", "Texture applied to statusbars registered with the global theme." }
+E["theme.panelHairline"]  = { "Crisp hairline border", "Draws a 1px black inner border on modern panels for sharp contrast." }
+E["btn.applyFontAll"]     = { "Apply font to all", "Propagates font, size and outline to chat, panels and registered texts.", "Apply now" }
+E["sec.skinPresets"]     = { "Skin Presets (Full Set)", "Applies a coordinated set (frames, bars, bags, utility menu, party, nameplates and theme) into its own profile without overwriting your other setups. You can customize any part individually afterward." }
+E["btn.presetModern"]     = { "Azaath Set", "Creates and activates the 'Azaath' profile with central HUD, XP diamond, ring castbar, Azaath bags, arcane menu and Azaath plates.", "Apply set" }
+E["btn.presetElegancy"]   = { "Elegancy Set", "Creates and activates the 'Elegancy' profile with flat textures, 1px borders, class accent, aligned bars, clean tags, Elegancy bags and horizontal castbar.", "Apply set" }
+E["btn.presetBdo"]        = { "Zerker (BDO) Set", "Creates and activates the 'Zerker' profile with top-left HUD, Zerker plates, minimalist menu and Azaath bags.", "Apply set" }
+E["btn.presetBlizzard"]   = { "Blizzard Set", "Creates and activates the 'Blizzard' profile with classic bars, Blizzard player frame, round minimap and default game nameplates.", "Apply set" }
+
+E["layoutContext"]            = { "Layout position context", "Allows storing separate Edit Mode positions for Solo, Party, Raid and PvP." }
+E["o.layoutContext=auto"]     = { "Automatic", "Automatically switches between Solo, Party, Raid and PvP." }
+E["o.layoutContext=solo"]     = { "Solo", "Use solo position overrides." }
+E["o.layoutContext=party"]    = { "Party", "Use 5-man party position overrides." }
+E["o.layoutContext=raid"]     = { "Raid", "Use raid position overrides." }
+E["o.layoutContext=pvp"]      = { "PvP", "Use battleground/arena position overrides." }
+
+E["sec.profileActive"]      = { "Your Profile", "Everything you customize on screen is automatically saved to the active profile." }
+E["note.profiles"]          = "Each character uses the profile selected below. Whenever you switch profiles, the entire interface returns to exactly how it was last saved on that profile."
+E["profile.active"]         = { "Profile in use", "Pick which profile to load on this character." }
+E["profile.new"]            = { "Create a new profile", "Type a name (e.g. Tank, PvP, Alt) and click Create. It starts by copying your current setup." }
+E["btn.createProfile"]      = "Create"
+E["btn.profileReset"]       = { "Reset active profile to defaults", "Restores the current profile to factory defaults.", "Reset profile" }
+
+E["sec.profileCopy"]        = { "Copy or Delete Another Profile", "Pull settings from another saved profile or remove profiles you no longer need." }
+E["note.profileCopy"]       = "Choose which profile to copy from, pick all or just one area (e.g. only bars), and click Apply copy."
+E["profile.modSource"]      = { "Copy from profile", "Source profile to read settings from." }
+E["profile.modGroup"]       = { "What to copy", "Everything at once, or just one specific area." }
+E["btn.copyModule"]         = { "Apply copy to current profile", "Copies the chosen settings into the profile you are using right now.", "Apply copy" }
+E["profile.deleteSelect"]   = { "Delete an unused profile", "You can only delete profiles that are not currently active." }
+E["btn.profileDelete"]      = { "Delete selected profile", "Permanently deletes the profile chosen above.", "Delete" }
+E["o.profile.group=__all__"]    = "Everything (full profile)"
+E["o.profile.group=theme"]      = "Theme & Colors"
+E["o.profile.group=unitframes"] = "Unit Frames & Castbar"
+E["o.profile.group=actionbars"] = "Action Bars & Micro Menu"
+E["o.profile.group=auras"]      = "Auras (Buffs/Debuffs)"
+E["o.profile.group=nameplates"] = "Nameplates"
+E["o.profile.group=chat"]       = "Chat"
+E["o.profile.group=inventory"]  = "Inventory & Trade"
+E["o.profile.group=map"]        = "Map, Compass & Quests"
+E["o.profile.group=loot"]       = "Loot & Celebrations"
+E["o.profile.group=movers"]     = "Screen Positions"
+
+E["sec.unitTags"]                 = { "Custom Texts (Tags)", "Replace default unit texts with bracket expressions. Leave blank to keep the skin default." }
+E["note.tags"]                    = "Core tags: [name], [name:short], [name:medium], [classcolor], [health:cur], [health:current:short], [health:percent], [health:deficit], [health:current-percent], [healthcolor], [power:cur], [power:percent], [level], [smartlevel], [difficultycolor], [status], [target], [mouseover]. Ex.: [classcolor][name:medium] [difficultycolor][smartlevel]"
+E["unitframes.player.healthTag"]  = { "Player health tag", "Ex.: [health:current:short] ([health:percent]) — blank keeps default." }
+E["unitframes.target.nameTag"]    = { "Target name tag", "Ex.: [classcolor][name:medium] [difficultycolor][smartlevel] — blank keeps default." }
+E["unitframes.target.healthTag"]  = { "Target health tag", "Ex.: [health:current-percent] — blank keeps default." }
 E["skins.tooltips"]  = { "Azaath style tooltips", "Dark tooltips bordered by item rarity color." }
 E["skins.popups"]    = { "Azaath style dialogs and menus", "Confirmation boxes and dropdown menus with the AzaathUI look." }
 E["skins.itemCard"]  = { "Item card (New World)", "When hovering an item: rarity-colored header, highlighted item level, effects with icons and a footer with binding, durability and sell value." }
@@ -1844,6 +2149,11 @@ ED["Vida e Mana (Jogador)"] = "Health and Mana (Player)"
 ED["Altura da Vida"] = "Health Height"
 ED["Altura do Recurso (Mana)"] = "Resource Height (Mana)"
 ED["Quadro do Alvo"] = "Target Frame"
+ED["Quadro Blizzard (Jogador)"] = "Blizzard Frame (Player)"
+ED["Quadro Blizzard (Alvo)"] = "Blizzard Frame (Target)"
+ED["Utilidades (Esq.)"] = "Utility Bar (Left)"
+ED["Utilidades (Dir.)"] = "Utility Bar (Right)"
+ED["Utilidades"] = "Utility"
 ED["Quadro do Pet"] = "Pet Frame"
 ED["Altura do Recurso (Pet)"] = "Resource Height (Pet)"
 ED["Contador de Munições"] = "Ammo Counter"
@@ -1887,6 +2197,10 @@ ED["Buffs do Jogador"] = "Player Buffs"
 ED["Debuffs do Jogador"] = "Player Debuffs"
 ED["Tamanho dos Ícones"] = "Icon Size"
 ED["Ícones por Linha"] = "Icons per Row"
+ED["Ícones por Coluna"] = "Icons per Column"
+ED["Crescimento"] = "Growth"
+ED["Esq > Dir"] = "Left > Right"
+ED["Dir > Esq"] = "Right > Left"
 ED["Auras do Alvo"] = "Target Auras"
 ED["Quadros de Grupo"] = "Party Frames"
 ED["Altura da Barra de Vida"] = "Health Bar Height"
@@ -1915,10 +2229,20 @@ ED["Concluir"] = "Done"
 ED["Menu /azaath"] = "/azaath Menu"
 ED["Resetar Tudo"] = "Reset All"
 ED["Grade"] = "Grid"
-ED["\n• Posição fixa nesta skin\n• Canto ou Roda do mouse: Dimensionar HUD\n• Clique esquerdo: Editar no Inspetor\n• Clique direito: Resetar tamanho"] =
-    "\n• Fixed position in this skin\n• Corner or mouse wheel: Resize HUD\n• Left click: Edit in Inspector\n• Right click: Reset size"
-ED["\n• Arraste o botão ou quadro: Mover junto\n• Canto: Redimensionar\n• Roda do mouse: Escala\n• Clique esquerdo: Editar no Inspetor\n• Clique direito: Resetar elemento"] =
-    "\n• Drag the button or frame: Move\n• Corner: Resize\n• Mouse wheel: Scale\n• Left click: Edit in Inspector\n• Right click: Reset element"
+ED["Imã"] = "Snap"
+ED["Tudo"] = "All"
+ED["Unidades"] = "Units"
+ED["Mundo"] = "World"
+ED["Janelas"] = "Windows"
+ED["Contexto: Auto"] = "Context: Auto"
+ED["Contexto: Solo"] = "Context: Solo"
+ED["Contexto: Grupo"] = "Context: Party"
+ED["Contexto: Raide"] = "Context: Raid"
+ED["Contexto: PvP"] = "Context: PvP"
+ED["\n• Posição fixa nesta skin\n• Canto ou Roda: Dimensionar HUD\n• Clique esquerdo: Inspetor (setas movem 1 px)\n• Clique direito: Opções · Ctrl+Direito: Resetar\n• Shift+Direito: Ocultar alça"] =
+    "\n• Fixed position in this skin\n• Corner or Wheel: Resize HUD\n• Left click: Inspector (arrows nudge 1 px)\n• Right click: Settings · Ctrl+Right: Reset\n• Shift+Right: Hide handle"
+ED["\n• Arraste: Mover · Canto: Redimensionar\n• Roda do mouse: Escala\n• Clique esquerdo: Inspetor (setas movem 1 px)\n• Clique direito: Opções · Ctrl+Direito: Resetar\n• Shift+Direito: Ocultar alça"] =
+    "\n• Drag: Move · Corner: Resize\n• Mouse wheel: Scale\n• Left click: Inspector (arrows nudge 1 px)\n• Right click: Settings · Ctrl+Right: Reset\n• Shift+Right: Hide handle"
 ED["Arraste para redimensionar "] = "Drag to resize "
 
 
@@ -2606,3 +2930,84 @@ E["tut.sum.7d"] = "On or off in the tutorial"
 E["tut.msg.combat"] = "the tutorial opens as soon as you leave combat."
 E["tut.msg.done"]   = "tutorial complete! Reopen it any time with |cffe3c78b/azaath tutorial|r."
 E["tut.msg.hint"]   = "new illustrated tutorial at |cffe3c78b/azaath tutorial|r."
+
+-- Step 3 (DataTexts, Tooltip, ActionBar Behavior, Filters/AuraWatch, CastBar, Inventory & Chat)
+E["sec.datatexts"]   = { "DataTexts Strip", "Clean clickable strip displaying gold, bags, durability, item level, latency/FPS, clock, friends, guild and coordinates." }
+E["datatexts.enabled"]  = { "Enable DataTexts strip", "Shows the configurable info bar on screen (movable in Edit Mode)." }
+E["datatexts.backdrop"] = { "Background & frame", "Shows a dark panel with a hairline border behind the readouts." }
+E["datatexts.width"]    = { "Strip width", "Total width of the DataTexts strip in pixels." }
+E["datatexts.height"]   = { "Strip height", "Height of the DataTexts strip in pixels." }
+E["datatexts.scale"]    = { "Strip scale", "Overall size multiplier for the DataTexts strip." }
+E["datatexts.slot1"]    = { "Slot 1", "Information shown in the 1st position." }
+E["datatexts.slot2"]    = { "Slot 2", "Information shown in the 2nd position." }
+E["datatexts.slot3"]    = { "Slot 3", "Information shown in the 3rd position." }
+E["datatexts.slot4"]    = { "Slot 4", "Information shown in the 4th position." }
+E["datatexts.slot5"]    = { "Slot 5", "Information shown in the 5th position." }
+E["datatexts.slot6"]    = { "Slot 6", "Information shown in the 6th position." }
+
+E["sec.tooltip"]     = { "Smart Tooltip", "Enriches unit tooltips with class colors, guild ranks, group role, mount, target and configurable anchor." }
+E["tooltip.enabled"]         = { "Enable enhanced tooltip", "Adds extra details and anchor control to GameTooltip." }
+E["tooltip.hideInCombat"]    = { "Hide in combat", "Hides tooltips during combat (hold Shift to show temporarily)." }
+E["tooltip.anchorMode"]      = { "Tooltip position", "Where the tooltip appears when hovering units or objects." }
+E["o.tooltip.anchorMode=default"] = { "Game default", "Keeps the default screen corner." }
+E["o.tooltip.anchorMode=cursor"]  = { "Follow cursor", "Follows your mouse pointer." }
+E["o.tooltip.anchorMode=mover"]   = { "Custom anchor", "Locks to the position set in Edit Mode (/azaath edit)." }
+E["tooltip.classColorNames"] = { "Class colored names", "Colors player names by class and NPCs by reaction." }
+E["tooltip.targetInfo"]      = { "Show unit target", "Adds a colored 'Target: <Name>' line to unit tooltips." }
+E["tooltip.guildRanks"]      = { "Guild & rank", "Displays the player's guild name and rank." }
+E["tooltip.role"]            = { "Group role", "Shows Tank, Healer or Damager when assigned." }
+E["tooltip.npcID"]           = { "Show NPC ID", "Displays the numeric creature or vehicle ID." }
+E["tooltip.mount"]           = { "Show mount", "Displays the current mount of the inspected player." }
+E["tooltip.healthText"]      = { "Tooltip health text", "Shows current/max health and percentage on the tooltip bar." }
+E["tooltip.scale"]           = { "Tooltip scale", "Overall scale of the game tooltip." }
+
+E["sec.barBehavior"] = { "Bar State Colors, Fade & Texts", "Elegancy-style feedback for range, power, cooldown desaturation, OOC fade and button typography." }
+E["actionbars.colors.desaturateCooldown"] = { "Desaturate on cooldown", "Turns icons grayscale while abilities are on cooldown." }
+E["actionbars.fade.mouseover"]            = { "Show on mouseover", "When fading out of combat, reveals action bars on hover." }
+E["actionbars.text.showMacroText"]        = { "Show macro names", "Displays or hides macro titles on action buttons." }
+E["actionbars.fade.oocAlpha"]             = { "Out-of-combat opacity", "Bar opacity outside combat (1.00 = always fully visible)." }
+E["actionbars.colors.noRange"]            = { "Out-of-range tint", "Button tint when the target is too far away." }
+E["actionbars.colors.noPower"]            = { "Out-of-power tint", "Button tint when lacking mana, rage or energy." }
+E["actionbars.colors.notUsable"]          = { "Unusable tint", "Button tint when the ability cannot currently be used." }
+E["actionbars.text.hotkeyPos"]            = { "Hotkey position", "Corner of the button where keybind text is placed." }
+E["o.actionbars.text.hotkeyPos=TOPRIGHT"]    = { "Top right", "Classic upper-right placement." }
+E["o.actionbars.text.hotkeyPos=TOPLEFT"]     = { "Top left", "Upper-left placement." }
+E["o.actionbars.text.hotkeyPos=BOTTOMRIGHT"] = { "Bottom right", "Lower-right placement." }
+E["actionbars.text.hotkeyFontSize"]       = { "Hotkey font size", "Font size of keybind labels on buttons." }
+E["actionbars.text.countFontSize"]        = { "Count font size", "Font size of charge and stack counters on buttons." }
+
+E["auras.filters.allow"]  = { "Allowed auras (list)", "Comma-separated names or spell IDs to always allow in aura frames." }
+E["auras.filters.block"]  = { "Blocked auras (list)", "Comma-separated names or spell IDs to always hide from aura frames." }
+E["aurawatch.enabled"]    = { "Enable class AuraWatch", "Shows compact icons for your class's key buffs and defensives." }
+E["aurawatch.showMissing"] = { "Alert missing buff", "Shows a faded icon when an important self-buff is missing." }
+E["aurawatch.size"]       = { "Icon size (AuraWatch)", "Side length of each AuraWatch icon in pixels." }
+E["aurawatch.spacing"]    = { "Spacing (AuraWatch)", "Gap between AuraWatch icons." }
+E["aurawatch.scale"]      = { "Scale (AuraWatch)", "Overall size multiplier for AuraWatch." }
+
+E["castbar.player.ticks"]    = { "Channel ticks (Player)", "Shows tick dividers on channeled spells (bar style only)." }
+E["castbar.player.showIcon"] = { "Spell icon (Player)", "Shows or hides the cast spell icon." }
+E["castbar.player.hideName"] = { "Hide spell name (Player)", "Hides the spell name, leaving only the bar/ring and timer." }
+E["castbar.player.format"]   = { "Time format (Player)", "How the cast timer is formatted during casts." }
+E["o.castbar.player.format=REMAINING"]   = { "Remaining", "Shows time left (e.g. 1.4)." }
+E["o.castbar.player.format=CURRENT"]     = { "Elapsed", "Shows elapsed cast time (e.g. 0.6)." }
+E["o.castbar.player.format=CURRENT_MAX"] = { "Current / Total", "Shows elapsed and total duration (e.g. 0.6 / 2.0)." }
+E["o.castbar.player.format=PERCENT"]     = { "Percentage", "Shows progress from 0% to 100%." }
+E["castbar.player.holdTime"] = { "Finish hold time (Player)", "How long the castbar lingers after finishing or interrupting." }
+E["castbar.target.ticks"]    = { "Channel ticks (Target)", "Shows tick dividers on the target's channeled spells." }
+E["castbar.target.showIcon"] = { "Spell icon (Target)", "Shows or hides the target's cast spell icon." }
+E["castbar.target.hideName"] = { "Hide spell name (Target)", "Hides the spell name on the target castbar." }
+E["castbar.target.format"]   = { "Time format (Target)", "How the target castbar timer is formatted." }
+E["o.castbar.target.format=REMAINING"]   = { "Remaining", "Shows time left." }
+E["o.castbar.target.format=CURRENT"]     = { "Elapsed", "Shows elapsed cast time." }
+E["o.castbar.target.format=CURRENT_MAX"] = { "Current / Total", "Shows elapsed and total duration." }
+E["o.castbar.target.format=PERCENT"]     = { "Percentage", "Shows progress as percentage." }
+E["castbar.target.holdTime"] = { "Finish hold time (Target)", "How long the target castbar lingers after finishing or failing." }
+
+E["inventory.showUpgrade"]  = { "Upgrade arrow (ilvl)", "Shows a green arrow when a bagged item has higher ilvl than equipped." }
+E["inventory.autoOpen"]     = { "Auto open/close with NPCs", "Automatically opens and closes bags at merchant, bank, mail and auction house." }
+
+E["chat.urlLinks"]      = { "Clickable URLs", "Turns http/www URLs in chat into clickable links for easy copying." }
+E["chat.shortChannels"] = { "Short channel names", "Abbreviates chat channel tags ([G], [P], [R], [1])." }
+E["chat.saveHistory"]   = { "Save chat history", "Restores recent chat lines automatically after /reload." }
+E["chat.keywordSound"]  = { "Keyword alert sound", "Plays a subtle chime when a configured keyword appears in chat." }
+E["chat.keywords"]      = { "Alert keywords", "Comma-separated keywords to highlight and alert on (e.g. your name, raid)." }

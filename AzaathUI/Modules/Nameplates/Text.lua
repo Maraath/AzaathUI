@@ -699,7 +699,7 @@ function Text:Layout(f)
                 box.bg:SetTexture(NP.GetStatusBarTexture(st.healthBgTexture))
                 box.bg:SetVertexColor(r, g, b, a * k); box.bg:SetShown(k > 0)
                 box.bgFlat:SetVertexColor(r, g, b, a * (1 - k)); box.bgFlat:SetShown(k < 1)
-                box.border:SetBorderStyle(own and "pixel" or st.borderStyle)
+                box.border:SetBorderStyle((st.barStyle == "blizzard") and "classic" or (own and "pixel" or st.borderStyle))
                 box.border:SetBorderSize(bsz); box.border:SetBorderColor(NP.RGBA(bdc))
             else
                 box.bg:Hide(); box.bgFlat:Hide()

@@ -93,6 +93,7 @@ local VIGNETTE_ALPHA  = 0.52
 local isActive        = false
 local activeContexts  = {}
 local exitTimerToken  = 0
+local retryToken      = 0
 local savedViewStored = false
 local savedZoom       = nil
 local savedCVars      = nil
@@ -395,7 +396,22 @@ local function StartTransitionAnim(db, targetZoom)
     end)
 end
 
-local function EnterCinematic()
+local EnterCinematic
+
+local function ScheduleEnterRetry()
+    if not (C_Timer and C_Timer.After) then return end
+    retryToken = retryToken + 1
+    local tok = retryToken
+    for _, delay in ipairs({ 0.08, 0.25 }) do
+        C_Timer.After(delay, function()
+            if tok ~= retryToken then return end
+            if isActive or not HasAnyContext() then return end
+            EnterCinematic(true)
+        end)
+    end
+end
+
+EnterCinematic = function(isRetry)
     local db = M.db
     local targetZoom = (db and tonumber(db.zoomDistance)) or 4.5
     if isActive then
@@ -405,7 +421,17 @@ local function EnterCinematic()
         end
         return
     end
-    if not CanEnterCinematic() then return end
+    if not CanEnterCinematic() then
+        if not isRetry and db and db.enabled
+            and not (db.disableInCombat and InCombatLockdown())
+            and not (db.disableInInstances and IsInInstance and IsInInstance())
+            and not IsSkyriding()
+            and not HasValidNpcTarget() then
+            ScheduleEnterRetry()
+        end
+        return
+    end
+    retryToken = retryToken + 1
 
     isActive = true
     if Azaath.ActionCam then
@@ -442,6 +468,7 @@ local function EnterCinematic()
 end
 
 local function ExitCinematic(instant)
+    retryToken = retryToken + 1
     if not isActive then return end
     isActive = false
     RestoreCameraState(instant)
@@ -466,6 +493,7 @@ eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
         for k in pairs(activeContexts) do activeContexts[k] = nil end
         exitTimerToken = exitTimerToken + 1
+        retryToken = retryToken + 1
         if isActive and (not M.db or M.db.disableInCombat ~= false) then
             ExitCinematic(true)
         end
@@ -473,6 +501,7 @@ eventFrame:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "CINEMATIC_START" or event == "PLAY_MOVIE" then
         for k in pairs(activeContexts) do activeContexts[k] = nil end
         exitTimerToken = exitTimerToken + 1
+        retryToken = retryToken + 1
         if isActive then
             ExitCinematic(true)
         end

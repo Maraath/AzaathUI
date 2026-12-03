@@ -182,6 +182,12 @@ local function ApplyProfile(kind)
         for _, p in ipairs(CLASSIC_FEATURES) do Stage(p, true, true) end
         Stage("skin", "blizzard", true)
         Stage("actionbars.layout", "blizzard", true)
+        Stage("actionbars.style", "blizzard", true)
+        Stage("inventory.style", "classic", true)
+        Stage("micromenu.style", "tabletop", true)
+        Stage("nameplates.style", "blizzard", true)
+        Stage("minimap.shape", "round", true)
+        Stage("castbar.player.style", "bar", true)
         SetCamPreset("off", true)
     else
         for _, m in ipairs(MODULES) do SetModule(m, true, true) end
@@ -189,12 +195,18 @@ local function ApplyProfile(kind)
         if kind == "bdo" then
             Stage("skin", "bdo", true)
             Stage("actionbars.layout", "az", true)
+            Stage("actionbars.style", "bdo", true)
             Stage("inventory.style", "azaath", true)
+            Stage("micromenu.style", "bdo", true)
+            Stage("nameplates.style", "zerker", true)
             SetCamPreset("classic", true)
         else
             Stage("skin", "modern", true)
             Stage("actionbars.layout", "az", true)
+            Stage("actionbars.style", "azaath", true)
             Stage("inventory.style", "azaath", true)
+            Stage("micromenu.style", "azaath", true)
+            Stage("nameplates.style", "azaath", true)
             SetCamPreset("classic", true)
         end
     end
@@ -695,9 +707,14 @@ local function BuildStepDefs()
     end
 
     local s2 = {
-        D("choice", "skin", { options = { { v = "modern" }, { v = "bdo" }, { v = "blizzard" } } }),
+        D("choice", "skin", { options = { { v = "modern" }, { v = "elegancy" }, { v = "bdo" }, { v = "blizzard" } } }),
         D("choice", "actionbars.layout", { options = { { v = "az" }, { v = "split" }, { v = "blizzard" } } }),
-        D("choice", "inventory.style", { options = { { v = "azaath" }, { v = "classic" } }, needsReload = true }),
+        D("choice", "actionbars.style", {
+            options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "bdo" } },
+            needsReload = true,
+            when = function() return Get("actionbars.layout") ~= "blizzard" end,
+        }),
+        D("choice", "inventory.style", { options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "classic" } }, needsReload = true }),
         D("slider", "scale", { min = 0.6, max = 1.5, step = 0.05, fmt = "%.2fx" }),
         D("toggle", "experience.enabled", { half = true, onCommit = A.ExperienceEnabled }),
         D("toggle", "micromenu.enabled", { half = true, onCommit = A.MicroMenu }),

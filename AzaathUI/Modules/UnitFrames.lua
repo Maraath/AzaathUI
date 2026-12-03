@@ -135,10 +135,25 @@ Azaath.HUD = HUD
 
 -- HUD da skin Azaath Modern (losango/XP sob a vida); vale também com as
 -- barras Azaath Custom
+local function UnitFrameStyle()
+    local udb = Azaath.db and Azaath.db.unitframes
+    return Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(udb) or (udb and udb.style) or "azaath"
+end
+
 local function IsHud()
-    return Azaath.GetSkin and Azaath.GetSkin() == "modern"
+    if (Azaath.IsBDO and Azaath.IsBDO()) or (Azaath.IsBlizzSkin and Azaath.IsBlizzSkin()) then
+        return false
+    end
+    return UnitFrameStyle() == "azaath"
 end
 Azaath.IsHudLayout = IsHud
+
+local function IsElegancy()
+    if (Azaath.IsBDO and Azaath.IsBDO()) or (Azaath.IsBlizzSkin and Azaath.IsBlizzSkin()) then
+        return false
+    end
+    return UnitFrameStyle() == "elegancy"
+end
 
 --------------------------------------------------------------------------------
 -- Formatação
@@ -512,7 +527,7 @@ local function GetColorCurves()
     end
     local ok, bar, text, frame = pcall(function()
         return build(PlayerDamagedColor(), PlayerHealthColor()),
-               build(TEXT_LIGHT, IsHud() and TEXT_LIGHT or TEXT_DARK),
+               build(TEXT_LIGHT, (IsHud() or IsElegancy()) and TEXT_LIGHT or TEXT_DARK),
                build({ 0.50, 0.30, 0.28 }, { 0.35, 0.33, 0.30 })
     end)
     if ok and bar and text then
@@ -1258,6 +1273,16 @@ local function UpdateHealth(f, instant)
 
     -- Jogador (Azaath): valor centralizado
     if h.centerText then
+        if f.cfg and f.cfg.healthTag and f.cfg.healthTag ~= "" and Azaath.Tags and Azaath.Tags.UpdateFontString then
+            if f.key == "player" then UpdatePlayerFade(f, cur >= max) end
+            if f.elegancyStyled then
+                h.centerText:SetTextColor(1, 1, 1)
+                h.centerText:SetShadowOffset(1, -1)
+                h.centerText:SetShadowColor(0, 0, 0, 0.90)
+            end
+            Azaath.Tags.UpdateFontString(h.centerText)
+            return
+        end
         local text
         if UnitIsGhost(unit) then
             text = "Fantasma"
@@ -1273,7 +1298,7 @@ local function UpdateHealth(f, instant)
             h.secretStyled = nil
         end
         h.centerText:SetText(text)
-        if IsHud() then
+        if IsHud() or f.elegancyStyled then
             h.centerText:SetTextColor(1, 1, 1)
             h.centerText:SetShadowOffset(1, -1)
             h.centerText:SetShadowColor(0, 0, 0, 0.85)
@@ -1294,6 +1319,11 @@ local function UpdateHealth(f, instant)
     end
 
     if not h.leftText then return end
+    if f.cfg and f.cfg.healthTag and f.cfg.healthTag ~= "" and Azaath.Tags and Azaath.Tags.UpdateFontString then
+        h.rightText:SetText("")
+        Azaath.Tags.UpdateFontString(h.leftText)
+        return
+    end
     if not UnitIsConnected(unit) then
         h.leftText:SetText("Offline")
         h.rightText:SetText("")
@@ -1387,27 +1417,46 @@ local function UpdateInfo(f)
     if not f.nameText then return end
     local unit = f.displayUnit
 
-    local name = GetUnitDisplayName(unit)
-    f.nameText:SetText(name)
+    if f.cfg and f.cfg.nameTag and f.cfg.nameTag ~= "" and Azaath.Tags and Azaath.Tags.UpdateFontString then
+        f.nameText:SetTextColor(1, 1, 1)
+        Azaath.Tags.UpdateFontString(f.nameText)
+    else
+        local name = GetUnitDisplayName(unit)
+        f.nameText:SetText(name)
+
+        local r, g, b = 1, 1, 1
+        if UnitIsPlayer(unit) then
+            local _, class = UnitClass(unit)
+            local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+            if cc then
+                r, g, b = cc.r, cc.g, cc.b
+            else
+                local c = Azaath.colors.cream
+                r, g, b = c[1], c[2], c[3]
+            end
+        else
+            local col = REACTION[ReactionKey(unit)] or Azaath.colors.cream
+            r, g, b = col[1], col[2], col[3]
+        end
+        f.nameText:SetTextColor(r, g, b)
+    end
 
     local r, g, b = 1, 1, 1
     if UnitIsPlayer(unit) then
         local _, class = UnitClass(unit)
         local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-        if cc then
-            r, g, b = cc.r, cc.g, cc.b
-        else
-            local c = Azaath.colors.cream
-            r, g, b = c[1], c[2], c[3]
-        end
+        if cc then r, g, b = cc.r, cc.g, cc.b else local c = Azaath.colors.cream; r, g, b = c[1], c[2], c[3] end
     else
         local col = REACTION[ReactionKey(unit)] or Azaath.colors.cream
         r, g, b = col[1], col[2], col[3]
     end
-    f.nameText:SetTextColor(r, g, b)
 
     -- Atualiza o pequeno cristal de nível estilo Azaath (AllyDiamond)
     if f.diamond then
+        if f.elegancyStyled then
+            f.diamond:Hide()
+            return
+        end
         local level = UnitLevel(unit)
         local suffix = CLASSIFICATION_SUFFIX[UnitClassification(unit)] or ""
         if level and level > 0 then
@@ -1424,6 +1473,7 @@ local function UpdateInfo(f)
             f.levelText:SetTextColor(1, 0.25, 0.2)
         end
         if f.diamond.tex then
+            f.diamond.tex:Show()
             f.diamond.tex:SetVertexColor(r * 0.85 + 0.15, g * 0.85 + 0.15, b * 0.85 + 0.15)
         end
         if f.diamond.rare then
@@ -1526,12 +1576,28 @@ local function UpdateHealthAndHeal(f, instant)
     UpdateHealPrediction(f)
 end
 
+local function UpdateElegancyPortrait(f)
+    local pm = f and f.elegancyPortrait
+    if not pm then return end
+    local unit = f.displayUnit or (f.isPlayer and "player" or "target")
+    if UnitExists(unit) then
+        pm:SetUnit(unit)
+        if pm.SetPortraitZoom then pcall(pm.SetPortraitZoom, pm, 1) end
+        if pm.SetCamDistanceScale then pcall(pm.SetCamDistanceScale, pm, 1.0) end
+        pm:SetAlpha(0.20)
+        pm:Show()
+    else
+        pm:Hide()
+    end
+end
+
 local function Refresh(f, instant)
     if not UnitExists(f.displayUnit) then return end
     UpdateHealth(f, instant)
     UpdateHealPrediction(f)
     UpdatePower(f, instant)
     UpdateInfo(f)
+    UpdateElegancyPortrait(f)
 end
 
 --------------------------------------------------------------------------------
@@ -1739,6 +1805,112 @@ local function StyleHud(f)
         h.centerText:SetShadowOffset(1, -1)
         h.centerText:SetShadowColor(0, 0, 0, 0.90)
     end
+end
+
+local function StyleElegancyFrame(f, isPlayer)
+    if f.elegancyStyled then return end
+    f.elegancyStyled = true
+    local blank = Azaath.media.blank
+    local h, p = f.health, f.power
+    for _, barH in ipairs({ h, p }) do
+        barH.artDisabled = true
+        if barH.bgTex then
+            barH.bgTex:SetTexture(blank)
+            barH.bgTex:SetVertexColor(0.06, 0.06, 0.075, 0.92)
+        end
+        barH.bar:SetStatusBarTexture(blank)
+        if barH.fillHatch then barH.fillHatch:Hide() end
+        if barH.gloss then barH.gloss:Hide() end
+        if barH.borderTex then barH.borderTex:Hide() end
+        if barH.emptyTiles then
+            for _, t in ipairs(barH.emptyTiles) do t:Hide() end
+        end
+    end
+
+    local baseLvl = h:GetFrameLevel()
+    h.bar:SetFrameLevel(baseLvl + 1)
+    h.bar:SetAlpha(1.0)
+
+    local pm = CreateFrame("PlayerModel", nil, h)
+    pm:SetPoint("TOPLEFT", h, "TOPLEFT", 1, -1)
+    pm:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", -1, 1)
+    pm:SetFrameLevel(baseLvl + 3)
+    pm:SetAlpha(0.20)
+    pm:EnableMouse(false)
+    if pm.SetMouseClickEnabled then pcall(pm.SetMouseClickEnabled, pm, false) end
+    if pm.SetMouseMotionEnabled then pcall(pm.SetMouseMotionEnabled, pm, false) end
+    pm:SetScript("OnShow", function() UpdateElegancyPortrait(f) end)
+    f.elegancyPortrait = pm
+
+    -- Mesmo strata do frame pai (abaixo do clickButton) para nunca interceptar cliques
+    local overlay = CreateFrame("Frame", nil, f)
+    overlay:SetFrameLevel(baseLvl + 6)
+    overlay:SetAllPoints(f)
+    overlay:EnableMouse(false)
+    if overlay.SetMouseClickEnabled then pcall(overlay.SetMouseClickEnabled, overlay, false) end
+    if overlay.SetMouseMotionEnabled then pcall(overlay.SetMouseMotionEnabled, overlay, false) end
+    PixelBorder(overlay, h, { 0, 0, 0, 1 })
+    PixelBorder(overlay, p, { 0, 0, 0, 1 })
+    f.elegancyOverlay = overlay
+
+    if f.clickButton then
+        f.clickButton:SetFrameLevel(math.max(f.clickButton:GetFrameLevel(), baseLvl + 10))
+    end
+
+    if isPlayer then
+        if h.badge then h.badge:Hide() end
+        if h.diamondCrest then h.diamondCrest:Hide() end
+        if h.centerText then
+            h.centerText:SetParent(overlay)
+            h.centerText:SetFont(Azaath.media.fontBold, (f.cfg and f.cfg.healthFont) or 12, "OUTLINE")
+            h.centerText:ClearAllPoints()
+            h.centerText:SetPoint("LEFT", h, "LEFT", 8, 0)
+            h.centerText:SetJustifyH("LEFT")
+            h.centerText:SetTextColor(1, 1, 1)
+        end
+    else
+        f.topOffset = 0
+        if f.diamond then f.diamond:Hide() end
+        if f.diamond and f.diamond.tex then f.diamond.tex:Hide() end
+        if f.diamond and f.diamond.rare then f.diamond.rare:Hide() end
+        if f.levelText then f.levelText:Hide() end
+        if h.leftText then
+            h.leftText:SetParent(overlay)
+            h.leftText:ClearAllPoints()
+            h.leftText:SetPoint("LEFT", h, "LEFT", 8, 0)
+            h.leftText:SetJustifyH("LEFT")
+            h.leftText:SetFont(Azaath.media.fontBold, (f.cfg and f.cfg.healthFont) or 12, "OUTLINE")
+            h.leftText:SetTextColor(1, 1, 1)
+        end
+        if f.nameText then
+            f.nameText:SetParent(overlay)
+            f.nameText:ClearAllPoints()
+            f.nameText:SetPoint("RIGHT", h, "RIGHT", -8, 0)
+            if h.leftText then
+                f.nameText:SetPoint("LEFT", h.leftText, "RIGHT", 8, 0)
+            else
+                f.nameText:SetPoint("LEFT", h, "LEFT", 8, 0)
+            end
+            f.nameText:SetJustifyH("RIGHT")
+            f.nameText:SetFont(Azaath.media.fontBold, (f.cfg and f.cfg.nameFont) or 12, "OUTLINE")
+        end
+        if p.rightText then
+            p.rightText:SetParent(overlay)
+            p.rightText:ClearAllPoints()
+            p.rightText:SetPoint("RIGHT", p, "RIGHT", -6, 0)
+            p.rightText:SetFont(Azaath.media.font, 10, "OUTLINE")
+        end
+    end
+end
+
+-- Posiciona as barras do alvo abaixo do topo reservado (0 na Elegancy, topOffset nas demais)
+local function ArrangeTargetBars(f, top)
+    f.health:ClearAllPoints()
+    f.health:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -top)
+    f.health:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -top)
+    f.power:ClearAllPoints()
+    f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -BAR_GAP)
+    f.power:SetPoint("TOPRIGHT", f.health, "BOTTOMRIGHT", 0, -BAR_GAP)
 end
 
 -- Altura total do quadro do jogador
@@ -1963,7 +2135,7 @@ local function CreateUnitFrame(key, cfg)
         f:SetWidth(cfg.width)
         f:SetHeight(cfg.healthHeight + BAR_GAP + cfg.powerHeight)
 
-        if IsHud() then StyleHud(f) end
+        if IsHud() then StyleHud(f) elseif IsElegancy() then StyleElegancyFrame(f, true) end
         f:SetHeight(PlayerFrameHeight(f, cfg.healthHeight, cfg.powerHeight))
         ArrangePlayerBars(f, cfg.healthHeight, cfg.powerHeight)
 
@@ -1971,20 +2143,17 @@ local function CreateUnitFrame(key, cfg)
         f.pollElapsed = 0
         f:SetScript("OnUpdate", PlayerPowerPoll)
     else
-        local top = f.topOffset or 22
+        if IsElegancy() then StyleElegancyFrame(f, false) end
+        local top = f.elegancyStyled and 0 or (f.topOffset or 22)
         local hasPower = cfg.powerHeight and cfg.powerHeight > 0
         local powerH = hasPower and cfg.powerHeight or 0
-        local totalH = top + cfg.healthHeight + BAR_GAP + powerH
+        local totalH = top + cfg.healthHeight + (hasPower and (BAR_GAP + powerH) or 0)
 
         f:SetScale(cfg.scale and cfg.scale > 0 and cfg.scale or 1)
         f:SetWidth(cfg.width)
         f:SetHeight(totalH)
 
-        f.health:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -top)
-        f.health:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -top)
-        f.power:SetPoint("TOPLEFT", f.health, "BOTTOMLEFT", 0, -BAR_GAP)
-        f.power:SetPoint("TOPRIGHT", f.health, "BOTTOMRIGHT", 0, -BAR_GAP)
-
+        ArrangeTargetBars(f, top)
         f:SetPoint("TOP", Azaath.root, "TOP", cfg.offsetX or 0, cfg.offsetY)
         f:Hide()
     end
@@ -2029,6 +2198,8 @@ local UNIT_EVENTS = {
     UNIT_CONNECTION     = UpdateHealth,
     UNIT_NAME_UPDATE    = UpdateInfo,
     UNIT_LEVEL          = UpdateInfo,
+    UNIT_PORTRAIT_UPDATE = UpdateElegancyPortrait,
+    UNIT_MODEL_CHANGED  = UpdateElegancyPortrait,
     UNIT_CLASSIFICATION_CHANGED = UpdateInfo, -- asas de elite
 }
 
@@ -2139,17 +2310,28 @@ function M:ApplyLayout()
                         end
                     end
                     if pf.health.centerText then
-                        pf.health.centerText:SetFont(Azaath.media.fontBold, pCfg.healthFont or 13, "")
+                        pf.health.centerText:SetFont(Azaath.media.fontBold, pCfg.healthFont or 13, pf.elegancyStyled and "OUTLINE" or "")
                     end
                     pf.power:SetHeight(math.max(1, ph))
                     if pf.power.gloss then pf.power.gloss:SetHeight(floor(math.max(1, ph) / 2)) end
-                    if IsHud() then StyleHud(pf) end
+                    if IsHud() then
+                        StyleHud(pf)
+                    elseif IsElegancy() and not pf.elegancyStyled then
+                        StyleElegancyFrame(pf, true)
+                    end
                     ArrangePlayerBars(pf, hh, ph)
                     LayoutBarArt(pf.health)
                     LayoutBarArt(pf.power)
                     pf:ClearAllPoints()
                     pf:SetPoint("BOTTOM", Azaath.root, "BOTTOM", pCfg.offsetX or 0, pCfg.offsetY or 70)
                     if Azaath.ClampToScreen then Azaath.ClampToScreen(pf) end
+                    if Azaath.Tag and pf.health and pf.health.centerText then
+                        if pCfg.healthTag and pCfg.healthTag ~= "" then
+                            Azaath:Tag(pf.health.centerText, pCfg.healthTag, pf.displayUnit, pf.clickButton)
+                        elseif Azaath.Untag then
+                            Azaath:Untag(pf.health.centerText)
+                        end
+                    end
                     Refresh(pf, true)
                     UpdatePlayerFade(pf)
                     UpdatePlayerCombo(pf)
@@ -2182,14 +2364,23 @@ function M:ApplyLayout()
                         local w = math.max(120, tCfg.width or 300)
                         local hh = math.max(8, tCfg.healthHeight or 14)
                         local ph = math.max(0, tCfg.powerHeight or 4)
-                        local top = tf.topOffset or 22
+                        if IsElegancy() and not tf.elegancyStyled then
+                            StyleElegancyFrame(tf, false)
+                        end
+                        local top = tf.elegancyStyled and 0 or (tf.topOffset or 22)
                         tf:SetWidth(w)
                         tf:SetHeight(top + hh + (ph > 0 and (BAR_GAP + ph) or 0))
+                        ArrangeTargetBars(tf, top)
                         tf.health:SetHeight(hh)
                         if tf.health.gloss then tf.health.gloss:SetHeight(floor(hh / 2)) end
                         if tf.health.leftText and (tCfg.healthFont or 11) > 0 then
-                            tf.health.leftText:SetFont(Azaath.media.font, tCfg.healthFont or 11, "OUTLINE")
-                            tf.health.rightText:SetFont(Azaath.media.font, tCfg.healthFont or 11, "OUTLINE")
+                            if Azaath.RegisterText then
+                                Azaath:RegisterText(tf.health.leftText, { size = tCfg.healthFont or 11, outline = "OUTLINE" })
+                                Azaath:RegisterText(tf.health.rightText, { size = tCfg.healthFont or 11, outline = "OUTLINE" })
+                            else
+                                tf.health.leftText:SetFont(Azaath.media.font, tCfg.healthFont or 11, "OUTLINE")
+                                tf.health.rightText:SetFont(Azaath.media.font, tCfg.healthFont or 11, "OUTLINE")
+                            end
                         end
                         if tf.nameText then
                             tf.nameText:SetFont(Azaath.media.fontTitle, tCfg.nameFont or 14, "OUTLINE")
@@ -2199,6 +2390,22 @@ function M:ApplyLayout()
                         LayoutBarArt(tf.health)
                         LayoutBarArt(tf.power)
                         tf:SetAlpha(1)
+                    end
+                    if Azaath.Tag then
+                        if tf.nameText then
+                            if tCfg.nameTag and tCfg.nameTag ~= "" then
+                                Azaath:Tag(tf.nameText, tCfg.nameTag, tf.displayUnit, tf.clickButton)
+                            elseif Azaath.Untag then
+                                Azaath:Untag(tf.nameText)
+                            end
+                        end
+                        if tf.health and tf.health.leftText then
+                            if tCfg.healthTag and tCfg.healthTag ~= "" then
+                                Azaath:Tag(tf.health.leftText, tCfg.healthTag, tf.displayUnit, tf.clickButton)
+                            elseif Azaath.Untag then
+                                Azaath:Untag(tf.health.leftText)
+                            end
+                        end
                     end
                     tf:ClearAllPoints()
                     tf:SetPoint("TOP", Azaath.root, "TOP", tCfg.offsetX or 0, tCfg.offsetY or -78)

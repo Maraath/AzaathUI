@@ -438,6 +438,7 @@ local function BuildWindow()
     styleBar:SetPoint("TOPLEFT", 10, -26); styleBar:SetPoint("TOPRIGHT", -10, -26); styleBar:SetHeight(24)
     local STYLE_BTNS = {
         { "modern", "Moderno" },
+        { "elegancy", "Elegancy 1px" },
         { "azaath", "Azaath" },
         { "azaath_ink", "Azaath Tinta" },
         { "bdo", "Zerker BDO" },
@@ -445,11 +446,11 @@ local function BuildWindow()
     }
     win.styleBtns = {}
     for i, sb in ipairs(STYLE_BTNS) do
-        local b = UI.Button(styleBar, sb[2], 124, 22, function()
+        local b = UI.Button(styleBar, sb[2], 104, 22, function()
             NP.ApplyBarStylePreset(sb[1], false)
             D:RefreshAll()
         end)
-        b:SetPoint("LEFT", (i - 1) * 128, 0)
+        b:SetPoint("LEFT", (i - 1) * 108, 0)
         win.styleBtns[sb[1]] = b
     end
 

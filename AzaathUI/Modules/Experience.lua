@@ -123,7 +123,11 @@ local function BuildBar()
     plate:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -2)
     if Azaath.SetBackdrop then
         Azaath.SetBackdrop(plate, { edgeFile = media.blank, edgeSize = 1 })
-        plate:SetBackdropBorderColor(c.cream[1], c.cream[2], c.cream[3], 0.45)
+        if Azaath.IsElegancy and Azaath.IsElegancy() then
+            plate:SetBackdropBorderColor(0, 0, 0, 1)
+        else
+            plate:SetBackdropBorderColor(c.cream[1], c.cream[2], c.cream[3], 0.45)
+        end
     end
     bar.plate = plate
 
