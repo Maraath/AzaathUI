@@ -259,8 +259,8 @@ local function UnitStatusText(unit)
         return v
     end
     if flag(UnitIsConnected) == false then return "Offline" end
-    if flag(UnitIsGhost) then return "Fantasma" end
-    if flag(UnitIsDead) then return "Morto" end
+    if flag(UnitIsGhost) then return Azaath.L("Fantasma", "Ghost") end
+    if flag(UnitIsDead) then return Azaath.L("Morto", "Dead") end
     return nil
 end
 
@@ -485,22 +485,22 @@ local function OpenMenu(self, unit)
     local isLeader = Azaath.API.IsGroupLeader("player")
 
     local entries = { title = Azaath.Tracked(name or "") }
-    entries[#entries + 1] = { text = "Sussurrar", func = function() ChatFrame_SendTell(fullName) end }
+    entries[#entries + 1] = { text = Azaath.L("Sussurrar", "Whisper"), func = function() ChatFrame_SendTell(fullName) end }
     entries[#entries + 1] = {
-        text = "Inspecionar",
+        text = Azaath.L("Inspecionar", "Inspect"),
         disabled = not (UnitIsConnected(unit) and CheckInteractDistance(unit, 1)),
         func = function() InspectUnit(unit) end,
     }
     entries[#entries + 1] = {
-        text = "Negociar",
+        text = Azaath.L("Negociar", "Trade"),
         disabled = not (UnitIsConnected(unit) and CheckInteractDistance(unit, 2)),
         func = function() InitiateTrade(unit) end,
     }
     if isLeader then
-        entries[#entries + 1] = { text = "Promover a líder", func = function() PromoteToLeader(unit) end }
-        entries[#entries + 1] = { text = "Remover do grupo", func = function() UninviteUnit(fullName) end }
+        entries[#entries + 1] = { text = Azaath.L("Promover a líder", "Promote to Leader"), func = function() PromoteToLeader(unit) end }
+        entries[#entries + 1] = { text = Azaath.L("Remover do grupo", "Uninvite"), func = function() UninviteUnit(fullName) end }
     end
-    entries[#entries + 1] = { text = "Foco: clique do meio", disabled = true }
+    entries[#entries + 1] = { text = Azaath.L("Foco: clique do meio", "Focus: middle click"), disabled = true }
     Azaath:ShowMenu(entries)
 end
 

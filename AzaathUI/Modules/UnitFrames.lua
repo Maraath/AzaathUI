@@ -1214,7 +1214,7 @@ local function UpdateHealth(f, instant)
                 h.centerText:SetTextColor(TEXT_LIGHT[1], TEXT_LIGHT[2], TEXT_LIGHT[3])
             end
             if dead then
-                h.centerText:SetText("Morto")
+                h.centerText:SetText(Azaath.L("Morto", "Dead"))
             elseif not pcall(h.centerText.SetFormattedText, h.centerText, "%s", cur) then
                 h.centerText:SetText(cur)
             end
@@ -1229,7 +1229,7 @@ local function UpdateHealth(f, instant)
             end
             h.centerText:SetTextColor(1, 1, 1)
             if dead then
-                h.centerText:SetText("Morto")
+                h.centerText:SetText(Azaath.L("Morto", "Dead"))
             else
                 local ok = pcall(function()
                     h.centerText:SetFormattedText("%s", cur)
@@ -1239,7 +1239,7 @@ local function UpdateHealth(f, instant)
                 end
             end
         elseif h.leftText then
-            if dead then h.leftText:SetText("Morto") else h.leftText:SetText(cur) end
+            if dead then h.leftText:SetText(Azaath.L("Morto", "Dead")) else h.leftText:SetText(cur) end
             h.rightText:SetText("")
             if UnitHealthPercent and not dead then
                 local scale = _G.CurveConstants and CurveConstants.ScaleTo100
@@ -1285,9 +1285,9 @@ local function UpdateHealth(f, instant)
         end
         local text
         if UnitIsGhost(unit) then
-            text = "Fantasma"
+            text = Azaath.L("Fantasma", "Ghost")
         elseif UnitIsDead(unit) then
-            text = "Morto"
+            text = Azaath.L("Morto", "Dead")
         else
             text = Azaath.Thousands(cur)
         end
@@ -1328,10 +1328,10 @@ local function UpdateHealth(f, instant)
         h.leftText:SetText("Offline")
         h.rightText:SetText("")
     elseif UnitIsGhost(unit) then
-        h.leftText:SetText("Fantasma")
+        h.leftText:SetText(Azaath.L("Fantasma", "Ghost"))
         h.rightText:SetText("")
     elseif UnitIsDead(unit) then
-        h.leftText:SetText("Morto")
+        h.leftText:SetText(Azaath.L("Morto", "Dead"))
         h.rightText:SetText("")
     else
         h.leftText:SetText(Short(cur))
@@ -1458,7 +1458,8 @@ local function UpdateInfo(f)
             return
         end
         local level = UnitLevel(unit)
-        local suffix = CLASSIFICATION_SUFFIX[UnitClassification(unit)] or ""
+        local cl = UnitClassification(unit)
+        local suffix = (cl == "worldboss") and Azaath.L(" Chefe", " Boss") or (CLASSIFICATION_SUFFIX[cl] or "")
         if level and level > 0 then
             f.levelText:SetText(level .. suffix)
             local getColor = GetQuestDifficultyColor or GetDifficultyColor
@@ -2210,7 +2211,7 @@ local function ShowTargetPreview(f)
         ApplyTargetColors(f, "hostile")
         SetTargetCombat(f, true)
         local c = NAME_COLOR
-        SetTargetName(f, "Alvo", c[1], c[2], c[3])
+        SetTargetName(f, Azaath.L("Alvo", "Target"), c[1], c[2], c[3])
         if f.levelText then f.levelText:SetText("80") end
         if f.skull then f.skull:Hide() end
         if f.elite then f.elite:Hide() end
@@ -2589,7 +2590,7 @@ end
 
 SLASH_AZBARDIAG1 = "/barradiag"
 SlashCmdList["AZBARDIAG"] = function(msg)
-    local key = (msg and msg:find("alvo")) and "target" or "player"
+    local key = (msg and (msg:find("alvo") or msg:find("target"))) and "target" or "player"
     local f = frames[key]
     local lines = { date("%H:%M:%S") .. " " .. key .. " skin=" .. DiagStr(Azaath.db and Azaath.db.skin)
         .. " combate=" .. DiagStr(InCombatLockdown()) }
@@ -2624,5 +2625,5 @@ SlashCmdList["AZBARDIAG"] = function(msg)
         end
     end
     if Azaath.db then Azaath.db.barDiag = lines end
-    print("|cffd9b45aAzaathUI|r: diagnóstico gravado (" .. #lines .. " linhas). Dê /reload para salvar.")
+    print(Azaath.L("|cffd9b45aAzaathUI|r: diagnóstico gravado (", "|cffd9b45aAzaathUI|r: diagnostics saved (") .. #lines .. Azaath.L(" linhas). Dê /reload para salvar.", " lines). Run /reload to save."))
 end

@@ -227,25 +227,25 @@ local function GetAvailableSendChannels()
     if lastTell and lastTell ~= "" then
         channels[#channels + 1] = {
             chatType = "WHISPER", target = lastTell,
-            label = "Sussurro: " .. lastTell, icon = ICONS.WHISPER, color = { 1.0, 0.5, 0.8 },
+            label = Azaath.L("Sussurro: ", "Whisper: ") .. lastTell, icon = ICONS.WHISPER, color = { 1.0, 0.5, 0.8 },
         }
     end
     channels[#channels + 1] = {
-        chatType = "SAY", label = "Dizer", icon = ICONS.AREA, color = { 1.0, 1.0, 1.0 },
+        chatType = "SAY", label = Azaath.L("Dizer", "Say"), icon = ICONS.AREA, color = { 1.0, 1.0, 1.0 },
     }
     if (_G.IsInGroup and _G.IsInGroup()) or (_G.GetNumSubgroupMembers and _G.GetNumSubgroupMembers() > 0) then
         channels[#channels + 1] = {
-            chatType = "PARTY", label = "Grupo", icon = ICONS.GROUP, color = { 0.4, 0.75, 1.0 },
+            chatType = "PARTY", label = Azaath.L("Grupo", "Party"), icon = ICONS.GROUP, color = { 0.4, 0.75, 1.0 },
         }
     end
     if _G.IsInRaid and _G.IsInRaid() then
         channels[#channels + 1] = {
-            chatType = "RAID", label = "Raide", icon = ICONS.RAID, color = { 1.0, 0.5, 0.1 },
+            chatType = "RAID", label = Azaath.L("Raide", "Raid"), icon = ICONS.RAID, color = { 1.0, 0.5, 0.1 },
         }
     end
     if _G.IsInGuild and _G.IsInGuild() then
         channels[#channels + 1] = {
-            chatType = "GUILD", label = "Guilda", icon = ICONS.GUILD, color = { 0.3, 0.9, 0.3 },
+            chatType = "GUILD", label = Azaath.L("Guilda", "Guild"), icon = ICONS.GUILD, color = { 0.3, 0.9, 0.3 },
         }
     end
     if _G.GetChannelName then
@@ -256,7 +256,7 @@ local function GetAvailableSendChannels()
                 local col = (num == 2 and { 0.85, 0.75, 0.55 }) or (num == 4 and { 0.5, 0.85, 0.9 }) or { 0.8, 0.8, 0.8 }
                 channels[#channels + 1] = {
                     chatType = "CHANNEL", target = id,
-                    label = (cname and cname ~= "") and cname or ("Canal /" .. num),
+                    label = (cname and cname ~= "") and cname or (Azaath.L("Canal /", "Channel /") .. num),
                     icon = ic, color = col,
                 }
             end
@@ -279,11 +279,11 @@ local function UpdateInputPillFromEditBox(editBox)
     local tellTarget = editBox:GetAttribute("tellTarget")
     local chanTarget = editBox:GetAttribute("channelTarget")
 
-    local icon, label, color = ICONS.AREA, "Dizer", { 0.95, 0.96, 0.98 }
+    local icon, label, color = ICONS.AREA, Azaath.L("Dizer", "Say"), { 0.95, 0.96, 0.98 }
 
     if chatType == "WHISPER" then
         icon = ICONS.WHISPER; color = { 1.0, 0.5, 0.8 }
-        label = (tellTarget and tellTarget ~= "") and ("Sussurro: " .. tellTarget) or "Sussurro"
+        label = (tellTarget and tellTarget ~= "") and (Azaath.L("Sussurro: ", "Whisper: ") .. tellTarget) or Azaath.L("Sussurro", "Whisper")
     elseif chatType == "BN_WHISPER" then
         icon = ICONS.WHISPER; color = { 0.4, 0.78, 1.0 }
         local bn = tellTarget
@@ -293,31 +293,31 @@ local function UpdateInputPillFromEditBox(editBox)
         end
         label = (bn and bn ~= "") and ("BNet: " .. bn) or "BNet"
     elseif chatType == "PARTY" then
-        icon = ICONS.GROUP; color = { 0.4, 0.75, 1.0 }; label = "Grupo"
+        icon = ICONS.GROUP; color = { 0.4, 0.75, 1.0 }; label = Azaath.L("Grupo", "Party")
     elseif chatType == "INSTANCE_CHAT" then
-        icon = ICONS.GROUP; color = { 1.0, 0.55, 0.25 }; label = "Instância"
+        icon = ICONS.GROUP; color = { 1.0, 0.55, 0.25 }; label = Azaath.L("Instância", "Instance")
     elseif chatType == "RAID" then
-        icon = ICONS.RAID; color = { 1.0, 0.5, 0.1 }; label = "Raide"
+        icon = ICONS.RAID; color = { 1.0, 0.5, 0.1 }; label = Azaath.L("Raide", "Raid")
     elseif chatType == "RAID_WARNING" then
-        icon = ICONS.RAID; color = { 1.0, 0.3, 0.1 }; label = "Aviso de Raide"
+        icon = ICONS.RAID; color = { 1.0, 0.3, 0.1 }; label = Azaath.L("Aviso de Raide", "Raid Warning")
     elseif chatType == "GUILD" then
-        icon = ICONS.GUILD; color = { 0.3, 0.9, 0.3 }; label = "Guilda"
+        icon = ICONS.GUILD; color = { 0.3, 0.9, 0.3 }; label = Azaath.L("Guilda", "Guild")
     elseif chatType == "OFFICER" then
-        icon = ICONS.GUILD; color = { 0.2, 0.75, 0.2 }; label = "Oficiais"
+        icon = ICONS.GUILD; color = { 0.2, 0.75, 0.2 }; label = Azaath.L("Oficiais", "Officer")
     elseif chatType == "YELL" then
-        icon = ICONS.AREA; color = { 1.0, 0.3, 0.3 }; label = "Gritar"
+        icon = ICONS.AREA; color = { 1.0, 0.3, 0.3 }; label = Azaath.L("Gritar", "Yell")
     elseif chatType == "EMOTE" then
-        icon = ICONS.AREA; color = { 1.0, 0.5, 0.2 }; label = "Expressão"
+        icon = ICONS.AREA; color = { 1.0, 0.5, 0.2 }; label = Azaath.L("Expressão", "Emote")
     elseif chatType == "CHANNEL" then
         icon = ICONS.GLOBAL; color = { 0.82, 0.84, 0.88 }
         local cNum = tonumber(chanTarget)
         if cNum and _G.GetChannelName then
             local _, cName = _G.GetChannelName(cNum)
-            label = (cName and cName ~= "") and string.format("%s (/%d)", cName, cNum) or ("Canal /" .. cNum)
+            label = (cName and cName ~= "") and string.format("%s (/%d)", cName, cNum) or (Azaath.L("Canal /", "Channel /") .. cNum)
             if cNum == 2 then icon = ICONS.TRADE; color = { 0.85, 0.75, 0.55 }
             elseif cNum == 4 then icon = ICONS.LFG; color = { 0.5, 0.85, 0.9 } end
         else
-            label = "Canal"
+            label = Azaath.L("Canal", "Channel")
         end
     end
 
@@ -610,7 +610,7 @@ local function CreateAzaathChatUI()
         self:SetBackdropBorderColor(1, 0.9, 0.5, 1)
         self.icon:SetVertexColor(1, 1, 1, 1)
         _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        _G.GameTooltip:SetText(M.isCollapsed and "Expandir Chat" or "Minimizar Chat")
+        _G.GameTooltip:SetText(M.isCollapsed and Azaath.L("Expandir Chat", "Expand Chat") or Azaath.L("Minimizar Chat", "Minimize Chat"))
         _G.GameTooltip:Show()
     end)
     collapseBtn:SetScript("OnLeave", function(self)
@@ -637,7 +637,7 @@ local function CreateAzaathChatUI()
     gearBtn:SetScript("OnEnter", function(self)
         self.icon:SetVertexColor(1, 0.9, 0.55, 1)
         _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        _G.GameTooltip:SetText("Opções do Chat")
+        _G.GameTooltip:SetText(Azaath.L("Opções do Chat", "Chat Options"))
         _G.GameTooltip:Show()
     end)
     gearBtn:SetScript("OnLeave", function(self)
@@ -656,12 +656,12 @@ local function CreateAzaathChatUI()
     copyTxt:SetText("C")
     copyTxt:SetTextColor(0.75, 0.78, 0.82, 0.9)
     copyBtn:SetScript("OnClick", function()
-        if C.OpenChatCopyBox then C.OpenChatCopyBox(C.GetPlainHistoryText and C.GetPlainHistoryText() or "", "HISTÓRICO DO CHAT (Ctrl+C)") end
+        if C.OpenChatCopyBox then C.OpenChatCopyBox(C.GetPlainHistoryText and C.GetPlainHistoryText() or "", Azaath.L("HISTÓRICO DO CHAT (Ctrl+C)", "CHAT HISTORY (Ctrl+C)")) end
     end)
     copyBtn:SetScript("OnEnter", function(self)
         copyTxt:SetTextColor(1, 0.9, 0.55, 1)
         _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        _G.GameTooltip:SetText("Copiar linhas do Chat")
+        _G.GameTooltip:SetText(Azaath.L("Copiar linhas do Chat", "Copy chat lines"))
         _G.GameTooltip:Show()
     end)
     copyBtn:SetScript("OnLeave", function()
@@ -696,7 +696,7 @@ local function CreateAzaathChatUI()
     addTabBtn:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(1, 0.9, 0.5, 1)
         _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        _G.GameTooltip:SetText("Criar Nova Aba de Chat")
+        _G.GameTooltip:SetText(Azaath.L("Criar Nova Aba de Chat", "Create New Chat Tab"))
         _G.GameTooltip:Show()
     end)
     addTabBtn:SetScript("OnLeave", function(self)
@@ -737,7 +737,7 @@ local function CreateAzaathChatUI()
     pillText:SetPoint("RIGHT", chanPill, "RIGHT", -4, 0)
     pillText:SetJustifyH("LEFT")
     pillText:SetWordWrap(false)
-    pillText:SetText("Dizer")
+    pillText:SetText(Azaath.L("Dizer", "Say"))
     chanPill.text = pillText
 
     chanPill:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -755,8 +755,8 @@ local function CreateAzaathChatUI()
     chanPill:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 1.0)
         _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        _G.GameTooltip:SetText("Menu de Canais & Expressões", 1, 1, 1)
-        _G.GameTooltip:AddLine("Clique esquerdo: abrir opções (Dizer, Grupo, Raide, Expressão, Idioma...)\nRoda / Clique direito: alternar canal rápido.", 0.8, 0.84, 0.9, true)
+        _G.GameTooltip:SetText(Azaath.L("Menu de Canais & Expressões", "Channel & Emote Menu"), 1, 1, 1)
+        _G.GameTooltip:AddLine(Azaath.L("Clique esquerdo: abrir opções (Dizer, Grupo, Raide, Expressão, Idioma...)\nRoda / Clique direito: alternar canal rápido.", "Left-click: open options (Say, Party, Raid, Emote, Language...)\nWheel / Right-click: cycle channel quickly."), 0.8, 0.84, 0.9, true)
         _G.GameTooltip:Show()
     end)
     chanPill:SetScript("OnLeave", function(self)
@@ -908,7 +908,7 @@ local function SetupEditBox(editBox)
     ph:SetFont(media.font, 12, "")
     ph:SetTextColor(0.42, 0.48, 0.55, 0.75)
     ph:SetPoint("LEFT", 8, 0)
-    ph:SetText("Digite sua mensagem...")
+    ph:SetText(Azaath.L("Digite sua mensagem...", "Type your message..."))
     editBox.azPlaceholder = ph
 
     local counter = editBox:CreateFontString(nil, "OVERLAY")
@@ -1297,7 +1297,8 @@ local function CreateScrollBottomButton(frame)
     lbl:SetFont(media.fontTitleB, 9, "")
     lbl:SetPoint("LEFT", arrow, "RIGHT", 4, 0)
     lbl:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
-    lbl:SetText("RECENTE")
+    lbl:SetText(Azaath.L("RECENTE", "LATEST"))
+    btn.lbl = lbl
     btn:SetScript("OnClick", function()
         frame:ScrollToBottom()
         btn:Hide()
@@ -1405,7 +1406,7 @@ function M:ShowHyperlinkTooltip(chatFrame, link)
         local msgId = tonumber(link:sub(8))
         local entry = msgId and M.messagesById and M.messagesById[msgId]
         tt:SetOwner(chatFrame, "ANCHOR_CURSOR")
-        tt:SetText("Clique para copiar esta mensagem", 1, 0.85, 0.4)
+        tt:SetText(Azaath.L("Clique para copiar esta mensagem", "Click to copy this message"), 1, 0.85, 0.4)
         if entry and C.CleanMessageText then
             local preview = C.CleanMessageText(entry.formatted or entry.raw or "")
             if preview ~= "" then
@@ -1418,7 +1419,7 @@ function M:ShowHyperlinkTooltip(chatFrame, link)
     elseif linkType == "azurl" then
         if not tt then return end
         tt:SetOwner(chatFrame, "ANCHOR_CURSOR")
-        tt:SetText("Clique para copiar link", 1, 0.85, 0.4)
+        tt:SetText(Azaath.L("Clique para copiar link", "Click to copy link"), 1, 0.85, 0.4)
         tt:AddLine(link:sub(7), 0.55, 0.82, 1.0, true)
         tt:Show()
         return
@@ -1496,12 +1497,12 @@ function C.AttachInputCopyPasteMenu(editBox, isWhisperBox)
         if btn ~= "RightButton" then return end
         if not (_G.MenuUtil and _G.MenuUtil.CreateContextMenu) then return end
         _G.MenuUtil.CreateContextMenu(self, function(_, root)
-            root:CreateTitle("Copiar e Colar")
+            root:CreateTitle(Azaath.L("Copiar e Colar", "Copy & Paste"))
             local clip = C.clipboardText
             if type(clip) == "string" and clip ~= "" then
                 local prev = clip:gsub("[\r\n]+", " ")
                 if #prev > 28 then prev = prev:sub(1, 25) .. "..." end
-                root:CreateButton("Colar: \"" .. prev .. "\"", function()
+                root:CreateButton(Azaath.L("Colar: \"", "Paste: \"") .. prev .. "\"", function()
                     if isWhisperBox and C.InsertIntoWhisperInput then
                         C.InsertIntoWhisperInput(clip:gsub("[\r\n]+", " "))
                     else
@@ -1511,19 +1512,19 @@ function C.AttachInputCopyPasteMenu(editBox, isWhisperBox)
             end
             local curTxt = self:GetText() or ""
             if curTxt ~= "" then
-                root:CreateButton("Copiar texto digitado...", function()
-                    C.CopyTextToClipboardAndBox(curTxt, "COPIAR TEXTO (Ctrl+C)")
+                root:CreateButton(Azaath.L("Copiar texto digitado...", "Copy typed text..."), function()
+                    C.CopyTextToClipboardAndBox(curTxt, Azaath.L("COPIAR TEXTO (Ctrl+C)", "COPY TEXT (Ctrl+C)"))
                 end)
-                root:CreateButton("Selecionar tudo", function()
+                root:CreateButton(Azaath.L("Selecionar tudo", "Select all"), function()
                     self:SetFocus()
                     self:HighlightText()
                 end)
-                root:CreateButton("Limpar campo", function()
+                root:CreateButton(Azaath.L("Limpar campo", "Clear field"), function()
                     self:SetText("")
                 end)
             end
             root:CreateDivider()
-            root:CreateTitle("Ctrl+C copiar  •  Ctrl+V colar")
+            root:CreateTitle(Azaath.L("Ctrl+C copiar  •  Ctrl+V colar", "Ctrl+C copy  •  Ctrl+V paste"))
         end)
     end)
 end
@@ -1664,7 +1665,8 @@ function C.OpenChatCopyBox(text, title)
         hint:SetFont(media.font, 10.5, "")
         hint:SetPoint("BOTTOMLEFT", 14, 15)
         hint:SetTextColor(0.62, 0.68, 0.76)
-        hint:SetText("Ctrl+C copiar  •  Ctrl+V no chat colar")
+        hint:SetText(Azaath.L("Ctrl+C copiar  •  Ctrl+V no chat colar", "Ctrl+C copy  •  Ctrl+V in chat to paste"))
+        f.hint = hint
 
         local function MakeCopyBtn(rightOff, w, labelTxt, onClick)
             local b = CreateFrame("Button", nil, f)
@@ -1681,19 +1683,20 @@ function C.OpenChatCopyBox(text, title)
             lbl:SetPoint("CENTER")
             lbl:SetText(labelTxt)
             lbl:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
+            b.lbl = lbl
             b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 1) end)
             b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(c.gold[1] * 0.75, c.gold[2] * 0.75, c.gold[3] * 0.75, 0.85) end)
             b:SetScript("OnClick", onClick)
             return b
         end
 
-        MakeCopyBtn(-14, 68, "Fechar", function() f:Hide() end)
-        MakeCopyBtn(-88, 96, "Colar no Chat", function()
+        f.btnClose = MakeCopyBtn(-14, 68, Azaath.L("Fechar", "Close"), function() f:Hide() end)
+        f.btnPaste = MakeCopyBtn(-88, 96, Azaath.L("Colar no Chat", "Paste in Chat"), function()
             local txt = eb:GetText() or ""
             f:Hide()
             if txt ~= "" then C.PasteTextIntoChat(txt) end
         end)
-        MakeCopyBtn(-190, 104, "Selecionar Tudo", function()
+        f.btnSelAll = MakeCopyBtn(-190, 104, Azaath.L("Selecionar Tudo", "Select All"), function()
             eb:SetFocus()
             eb:HighlightText()
         end)
@@ -1703,7 +1706,7 @@ function C.OpenChatCopyBox(text, title)
     end
     local val = text or ""
     C.clipboardText = val
-    f.title:SetText(title or "COPIAR MENSAGEM (Ctrl+C)")
+    f.title:SetText(title or Azaath.L("COPIAR MENSAGEM (Ctrl+C)", "COPY MESSAGE (Ctrl+C)"))
     f:Show()
     f:Raise()
     f.eb:SetText(val)
@@ -1733,7 +1736,7 @@ local function HandleCustomChatLink(link)
     end
     if link:sub(1, 6) == "azurl:" then
         M.lastCopyLink, M.lastCopyLinkAt = link, now
-        C.CopyTextToClipboardAndBox(link:sub(7), "COPIAR LINK (Ctrl+C)")
+        C.CopyTextToClipboardAndBox(link:sub(7), Azaath.L("COPIAR LINK (Ctrl+C)", "COPY LINK (Ctrl+C)"))
         return true
     elseif link:sub(1, 7) == "azcopy:" then
         M.lastCopyLink, M.lastCopyLinkAt = link, now
@@ -1743,7 +1746,7 @@ local function HandleCustomChatLink(link)
             local plain = (entry.plain and entry.plain ~= "") and entry.plain
                 or (C.CleanMessageText and C.CleanMessageText(entry.formatted or entry.raw or ""))
             if plain and plain ~= "" then
-                C.CopyTextToClipboardAndBox(plain, "COPIAR MENSAGEM (Ctrl+C)")
+                C.CopyTextToClipboardAndBox(plain, Azaath.L("COPIAR MENSAGEM (Ctrl+C)", "COPY MESSAGE (Ctrl+C)"))
             end
         end
         return true
@@ -1767,23 +1770,23 @@ function M:HookChatHyperlinks(cf)
             if frame.azLastHyperlinkClick and (now - frame.azLastHyperlinkClick) < 0.08 then return end
             if not (_G.MenuUtil and _G.MenuUtil.CreateContextMenu) then return end
             _G.MenuUtil.CreateContextMenu(frame, function(_, root)
-                root:CreateTitle("Copiar e Colar")
+                root:CreateTitle(Azaath.L("Copiar e Colar", "Copy & Paste"))
                 local recent = C.GetRecentCopyableMessages and C.GetRecentCopyableMessages(6, M.activeTabId) or {}
                 if #recent > 0 then
                     for idx, line in ipairs(recent) do
                         local label = line
                         if #label > 44 then label = label:sub(1, 41) .. "..." end
-                        root:CreateButton((idx == 1 and "Copiar última: " or "Copiar: ") .. label, function()
-                            C.CopyTextToClipboardAndBox(line, "COPIAR MENSAGEM (Ctrl+C)")
+                        root:CreateButton((idx == 1 and Azaath.L("Copiar última: ", "Copy latest: ") or Azaath.L("Copiar: ", "Copy: ")) .. label, function()
+                            C.CopyTextToClipboardAndBox(line, Azaath.L("COPIAR MENSAGEM (Ctrl+C)", "COPY MESSAGE (Ctrl+C)"))
                         end)
                     end
                     root:CreateDivider()
                 end
-                root:CreateButton("Copiar todas mensagens desta aba...", function()
+                root:CreateButton(Azaath.L("Copiar todas mensagens desta aba...", "Copy all messages from this tab..."), function()
                     local tab = C.GetActiveTab()
                     local txt = C.GetCopyableTabText and C.GetCopyableTabText(tab and tab.id or M.activeTabId) or ""
                     if txt ~= "" then
-                        C.CopyTextToClipboardAndBox(txt, "COPIAR CHAT (" .. (tab and tab.name or "Geral") .. ")")
+                        C.CopyTextToClipboardAndBox(txt, Azaath.L("COPIAR CHAT (", "COPY CHAT (") .. (tab and tab.name or Azaath.L("Geral", "General")) .. ")")
                     end
                 end)
                 if type(C.clipboardText) == "string" and C.clipboardText ~= "" then
@@ -1908,4 +1911,25 @@ function C.BuildChatWindow()
     end
 
     InitFadeDriver()
+    Azaath:RegisterRelocalize(function()
+        if C.SyncChatLocale then C.SyncChatLocale() end
+        if C.RebuildTabBar then C.RebuildTabBar() end
+        UpdateInputPillFromEditBox(editBox)
+        if editBox and editBox.azPlaceholder then
+            editBox.azPlaceholder:SetText(Azaath.L("Digite sua mensagem...", "Type your message..."))
+        end
+        for _, cf in ipairs({ _G.ChatFrame1, _G.ChatFrame2 }) do
+            if cf and cf.azScrollBtn and cf.azScrollBtn.lbl then
+                cf.azScrollBtn.lbl:SetText(Azaath.L("RECENTE", "LATEST"))
+            end
+        end
+        if M.copyDialog then
+            if M.copyDialog.hint then M.copyDialog.hint:SetText(Azaath.L("Ctrl+C copiar  •  Ctrl+V no chat colar", "Ctrl+C copy  •  Ctrl+V in chat to paste")) end
+            if M.copyDialog.btnClose and M.copyDialog.btnClose.lbl then M.copyDialog.btnClose.lbl:SetText(Azaath.L("Fechar", "Close")) end
+            if M.copyDialog.btnPaste and M.copyDialog.btnPaste.lbl then M.copyDialog.btnPaste.lbl:SetText(Azaath.L("Colar no Chat", "Paste in Chat")) end
+            if M.copyDialog.btnSelAll and M.copyDialog.btnSelAll.lbl then M.copyDialog.btnSelAll.lbl:SetText(Azaath.L("Selecionar Tudo", "Select All")) end
+        end
+        if C.RefreshTabEditorLocale then C.RefreshTabEditorLocale() end
+        if C.RefreshWhisperLocale then C.RefreshWhisperLocale() end
+    end)
 end

@@ -172,10 +172,10 @@ local function BuildTop()
         self.hover = true
         local numGroups = (_G.GetNumTalentGroups and Call(_G.GetNumTalentGroups, false, false)) or 1
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Essências de Azaath", 1, 0.85, 0.35)
-        GameTooltip:AddLine("Pontos de talento livres para infundir.", 0.85, 0.90, 0.95, true)
+        GameTooltip:SetText(Azaath.L("Essências de Azaath", "Azaath Essences"), 1, 0.85, 0.35)
+        GameTooltip:AddLine(Azaath.L("Pontos de talento livres para infundir.", "Available talent points to infuse."), 0.85, 0.90, 0.95, true)
         if numGroups > 1 then
-            GameTooltip:AddLine("Clique para trocar entre a especialização principal e a secundária.", 0.72, 0.86, 0.95, true)
+            GameTooltip:AddLine(Azaath.L("Clique para trocar entre a especialização principal e a secundária.", "Click to switch between primary and secondary specialization."), 0.72, 0.86, 0.95, true)
         end
         GameTooltip:Show()
     end)
@@ -540,15 +540,15 @@ local function Node_OnEnter(self)
     local r = self.rec
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(r.name, 1, 1, 1)
-    GameTooltip:AddLine(format("Grau %d / %d", r.rank, r.max), 0.74, 0.80, 0.86)
+    GameTooltip:AddLine(format(Azaath.L("Grau %d / %d", "Rank %d / %d"), r.rank, r.max), 0.74, 0.80, 0.86)
     local st = NodeState(r)
-    GameTooltip:AddLine("Clique: ver os detalhes", AZ_BRIGHT[1], AZ_BRIGHT[2], AZ_BRIGHT[3])
+    GameTooltip:AddLine(Azaath.L("Clique: ver os detalhes", "Click: view details"), AZ_BRIGHT[1], AZ_BRIGHT[2], AZ_BRIGHT[3])
     if st == "buy" then
-        GameTooltip:AddLine("Infunda pelo botão INFUNDIR AZAATH", 0.74, 0.80, 0.86)
+        GameTooltip:AddLine(Azaath.L("Infunda pelo botão INFUNDIR AZAATH", "Learn with the INFUSE AZAATH button"), 0.74, 0.80, 0.86)
     elseif st == "locked" then
-        GameTooltip:AddLine("Bloqueado: veja o motivo no painel", LOCK_COL[1], LOCK_COL[2], LOCK_COL[3])
+        GameTooltip:AddLine(Azaath.L("Bloqueado: veja o motivo no painel", "Locked: see details in side panel"), LOCK_COL[1], LOCK_COL[2], LOCK_COL[3])
     elseif st == "nopts" or st == "prog" then
-        GameTooltip:AddLine("Sem essências livres", 0.62, 0.66, 0.72)
+        GameTooltip:AddLine(Azaath.L("Sem essências livres", "No available points"), 0.62, 0.66, 0.72)
     end
     GameTooltip:Show()
 end

@@ -176,9 +176,9 @@ local function WriteDiag()
     if type(AzaathUIDB) ~= "table" then return end
     local d = { time = date and date("%H:%M:%S") or "" }
     local function probe(label, fn, ...)
-        if type(fn) ~= "function" then d[label] = "função ausente"; return end
+        if type(fn) ~= "function" then d[label] = Azaath.L("função ausente", "missing function"); return end
         local r = Pack(pcall(fn, ...))
-        d[label] = (r[1] and "ok: " or "erro: ") .. Show({ n = r.n - 1, select(2, unpack(r, 1, r.n)) })
+        d[label] = (r[1] and "ok: " or Azaath.L("erro: ", "error: ")) .. Show({ n = r.n - 1, select(2, unpack(r, 1, r.n)) })
     end
     probe("GetNumTalentTabs()", _G.GetNumTalentTabs)
     probe("GetNumTalentTabs(false,false)", _G.GetNumTalentTabs, false, false)
@@ -200,7 +200,7 @@ local function WriteDiag()
     for k, v in pairs(traitsInfo) do d.traits[k] = tostring(v) end
     local CCT = _G.C_ClassTalents
     probe("C_ClassTalents.GetActiveConfigID()", CCT and CCT.GetActiveConfigID)
-    d.lido = U.treeData and format("%d talentos em %d árvores", #U.treeData.nodes, #U.treeData.tabs) or "nada (árvore vazia)"
+    d.lido = U.treeData and format(Azaath.L("%d talentos em %d árvores", "%d talents across %d trees"), #U.treeData.nodes, #U.treeData.tabs) or Azaath.L("nada (árvore vazia)", "nothing (empty tree)")
     AzaathUIDB.talentDiag = d
 end
 

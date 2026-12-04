@@ -341,7 +341,7 @@ local function BuildReputationPage(page)
     end
     L.empty = RepText(art, media.font, 20, { 0.55, 0.60, 0.66 }, "CENTER")
     At(L.empty, LS.x + LS.w * 0.5, LS.y + 40)
-    L.empty:SetText("Nenhuma facção conhecida.")
+    L.empty:SetText(Azaath.L("Nenhuma facção conhecida.", "No known factions."))
     L.empty:Hide()
 
     --==========================================================================
@@ -390,7 +390,11 @@ local function BuildReputationPage(page)
     D.empty:SetWordWrap(true)
     D.empty:SetWidth(320)
     At(D.empty, cx, 595)
-    D.empty:SetText("Selecione uma facção para inspecionar seus tratados.")
+    D.empty:SetText(Azaath.L("Selecione uma facção para inspecionar seus tratados.", "Select a faction to inspect its standings."))
+    Azaath:RegisterRelocalize(function()
+        L.empty:SetText(Azaath.L("Nenhuma facção conhecida.", "No known factions."))
+        D.empty:SetText(Azaath.L("Selecione uma facção para inspecionar seus tratados.", "Select a faction to inspect its standings."))
+    end)
 
     D.checks = {}
     local C = R.check

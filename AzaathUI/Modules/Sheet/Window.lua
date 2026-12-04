@@ -199,7 +199,7 @@ local function ApplyWindowMode()
     end
     if U.winToggle then
         U.winToggle.icon:SetTexture(MEDIA_ROOT .. (U.windowMode and "MapUI\\Maximize" or "MapUI\\Restore"))
-        U.winToggle.tip = U.windowMode and "Tela cheia" or "Janela"
+        U.winToggle.tip = U.windowMode and Azaath.L("Tela cheia", "Fullscreen") or Azaath.L("Janela", "Windowed")
     end
     if U.SanctuaryFit then U.SanctuaryFit() end
 end
@@ -357,40 +357,51 @@ local function BuildNav(header, scrW)
     line:SetPoint("RIGHT", header, "RIGHT", -16, -22)
 
     -- se a fileira nao couber entre o emblema e os controles, reduz a fonte
-    local font = NAV_FONT
     local probe = header:CreateFontString(nil, "OVERLAY")
-    probe:SetFont(fontCinzel, font, "")
+    probe:SetFont(fontCinzel, NAV_FONT, "")
     probe:SetAlpha(0)
     probe:Show()
-    local function rowWidth(fs)
-        probe:SetFont(fontCinzel, fs, "")
-        local total = 0
-        for _, def in ipairs(TABS) do
-            probe:SetText(Azaath.Upper(def.label))
-            total = total + (probe:GetStringWidth() or 0) + NAV_GAP
+    local function LayoutTabs()
+        local font = NAV_FONT
+        local function rowWidth(fs)
+            probe:SetFont(fontCinzel, fs, "")
+            local total = 0
+            for _, def in ipairs(TABS) do
+                probe:SetText(Azaath.Upper(def.label))
+                total = total + (probe:GetStringWidth() or 0) + NAV_GAP
+            end
+            return total
         end
-        return total
+        local avail = hw - 200
+        local rowW = rowWidth(font)
+        while rowW > avail and font > 10 do
+            font = font - 0.5
+            rowW = rowWidth(font)
+        end
+        probe:Hide()
+        local x = (hw - rowW) / 2
+        for i, def in ipairs(TABS) do
+            local t = U.tabButtons[i]
+            if t then
+                t.label = def.label
+                t.text:SetFont(fontCinzel, font, "")
+                t.text:SetText(Azaath.Upper(def.label))
+                local w = (t.text:GetStringWidth() or 0) + NAV_GAP
+                t:SetSize(w, 48)
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", header, "TOPLEFT", x, -14)
+                x = x + w
+            end
+        end
     end
-    local avail = hw - 200
-    local rowW = rowWidth(font)
-    while rowW > avail and font > 10 do
-        font = font - 0.5
-        rowW = rowWidth(font)
-    end
-    probe:Hide()
+    U.LayoutNavTabs = LayoutTabs
 
     -- abas soltas sobre a linha
     local tabs = U.tabButtons
-    local x = (hw - rowW) / 2
     for i, def in ipairs(TABS) do
         local t = CreateFrame("Button", nil, header)
         t.key, t.label, t.action = def.key, def.label, def.action
-        t.text = CreateText(t, fontCinzel, font, { 0.60, 0.64, 0.69 }, "CENTER", "")
-        t.text:SetText(Azaath.Upper(def.label))
-        local w = (t.text:GetStringWidth() or 0) + NAV_GAP
-        t:SetSize(w, 48)
-        t:SetPoint("TOPLEFT", header, "TOPLEFT", x, -14)
-        x = x + w
+        t.text = CreateText(t, fontCinzel, NAV_FONT, { 0.60, 0.64, 0.69 }, "CENTER", "")
         t:SetFrameLevel(header:GetFrameLevel() + 3)
         t.text:SetPoint("CENTER", t, "CENTER", 0, 0)
 
@@ -417,11 +428,13 @@ local function BuildNav(header, scrW)
         end)
         tabs[i] = t
     end
+    LayoutTabs()
 
     -- controles no canto direito
-    local btnX = HeaderIcon(header, MEDIA_ROOT .. "MapUI\\Close", "Fechar", function() M:Close() end)
+    local btnX = HeaderIcon(header, MEDIA_ROOT .. "MapUI\\Close", Azaath.L("Fechar", "Close"), function() M:Close() end)
+    U.closeBtn = btnX
     btnX:SetPoint("RIGHT", header, "RIGHT", -16, 0)
-    U.winToggle = HeaderIcon(header, MEDIA_ROOT .. "MapUI\\Restore", "Janela", function() U.ToggleSanctuaryWindow() end)
+    U.winToggle = HeaderIcon(header, MEDIA_ROOT .. "MapUI\\Restore", Azaath.L("Janela", "Windowed"), function() U.ToggleSanctuaryWindow() end)
     U.winToggle:SetPoint("RIGHT", btnX, "LEFT", -8, 0)
     local sepW = header:CreateTexture(nil, "BORDER")
     sepW:SetTexture(media.blank)
@@ -559,14 +572,15 @@ local function Build()
     pages.reputation.detailFn = ReputationDetail
     M.BuildSkillsTab(pages.skills, cw, ch)
     ListPage(pages.currency, cw, ch, CollectCurrency, CurrencyDetail,
-        "Nenhuma moeda registrada.", "Selecione uma moeda para ver os detalhes.")
+        Azaath.L("Nenhuma moeda registrada.", "No currencies recorded."),
+        Azaath.L("Selecione uma moeda para ver os detalhes.", "Select a currency to view details."))
     BuildPvPPage(pages.pvp, cw, ch)
     local grimoire = Azaath:GetModule("Grimoire")
     if grimoire and grimoire.BuildPage then
         local ok, err = pcall(grimoire.BuildPage, grimoire, pages.spellbook, cw, ch)
         if not ok then
             pages.spellbook.grimoire = nil
-            if Azaath.LogError then Azaath.LogError("Grimório: " .. tostring(err)) end
+            if Azaath.LogError then Azaath.LogError(Azaath.L("Grimório: ", "Grimoire: ") .. tostring(err)) end
         end
     end
     local talents = Azaath:GetModule("Talents")
@@ -574,7 +588,7 @@ local function Build()
         local ok, err = pcall(talents.BuildPage, talents, pages.talents, cw, ch)
         if not ok then
             pages.talents.talents = nil
-            if Azaath.LogError then Azaath.LogError("Talentos: " .. tostring(err)) end
+            if Azaath.LogError then Azaath.LogError(Azaath.L("Talentos: ", "Talents: ") .. tostring(err)) end
         end
     end
     local professions = Azaath:GetModule("Professions")
@@ -582,7 +596,7 @@ local function Build()
         local ok, err = pcall(professions.BuildPage, professions, pages.professions, cw, ch)
         if not ok then
             pages.professions.professions = nil
-            if Azaath.LogError then Azaath.LogError("Ofícios: " .. tostring(err)) end
+            if Azaath.LogError then Azaath.LogError(Azaath.L("Ofícios: ", "Professions: ") .. tostring(err)) end
         end
     end
     local sdrops = Azaath:GetModule("SheetDrops")
@@ -598,11 +612,11 @@ local function Build()
         local ok, err = pcall(sdungeons.BuildPage, sdungeons, pages.dungeons, cw, ch)
         if not ok then
             pages.dungeons.dungeons = nil
-            if Azaath.LogError then Azaath.LogError("Masmorras: " .. tostring(err)) end
+            if Azaath.LogError then Azaath.LogError(Azaath.L("Masmorras: ", "Dungeons: ") .. tostring(err)) end
         end
     end
-    pages.stats.cats = NewList(pages.stats, 0, 0, 300, ch, "Sem categorias.")
-    pages.stats.list = NewList(pages.stats, 320, 0, cw - 320, ch, "Sem estatísticas.")
+    pages.stats.cats = NewList(pages.stats, 0, 0, 300, ch, Azaath.L("Sem categorias.", "No categories."))
+    pages.stats.list = NewList(pages.stats, 320, 0, cw - 320, ch, Azaath.L("Sem estatísticas.", "No statistics."))
 
     --==========================================================================
     -- 4. RODAPÉ FLUTUANTE MINIMALISTA (Sem Caixa!)
@@ -757,9 +771,36 @@ function M:OnInitialize()
     self.db = Azaath.db.sheet
 end
 
+function U.RelocalizeWindow()
+    if U.RelocalizeCore then U.RelocalizeCore() end
+    if U.LayoutNavTabs then U.LayoutNavTabs() end
+    if U.closeBtn then U.closeBtn.tip = Azaath.L("Fechar", "Close") end
+    if U.winToggle then U.winToggle.tip = U.windowMode and Azaath.L("Tela cheia", "Fullscreen") or Azaath.L("Janela", "Windowed") end
+    if pages.currency then
+        if pages.currency.list and pages.currency.list.empty then
+            pages.currency.list.empty:SetText(Azaath.L("Nenhuma moeda registrada.", "No currencies recorded."))
+        end
+        if pages.currency.detail then
+            pages.currency.detail.emptyText = Azaath.L("Selecione uma moeda para ver os detalhes.", "Select a currency to view details.")
+            if pages.currency.detail.empty:IsShown() then
+                pages.currency.detail.empty:SetText(pages.currency.detail.emptyText)
+            end
+        end
+    end
+    if pages.stats then
+        if pages.stats.cats and pages.stats.cats.empty then pages.stats.cats.empty:SetText(Azaath.L("Sem categorias.", "No categories.")) end
+        if pages.stats.list and pages.stats.list.empty then pages.stats.list.empty:SetText(Azaath.L("Sem estatísticas.", "No statistics.")) end
+    end
+    U.dirty = true
+    U.mobileDirty = true
+    if U.frame and U.frame:IsShown() then Refresh() end
+end
+
 function M:OnEnable()
     if not self.db.enabled then return end
+    if U.RelocalizeCore then U.RelocalizeCore() end
     Build()
+    Azaath:RegisterRelocalize(function() U.RelocalizeWindow() end)
 
     U.toggleButton = CreateFrame("Button", "AzaathUISheetToggle", UIParent)
     U.toggleButton:RegisterForClicks("LeftButtonUp")

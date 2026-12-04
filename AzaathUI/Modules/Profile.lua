@@ -105,7 +105,7 @@ Azaath.PROFILE_MODULE_GROUPS = {
 }
 
 local function CharKey()
-    local name = UnitName and UnitName("player") or "Jogador"
+    local name = UnitName and UnitName("player") or Azaath.L("Jogador", "Player")
     local realm = GetRealmName and GetRealmName() or ""
     if realm ~= "" then return name .. " - " .. realm end
     return name
@@ -238,7 +238,7 @@ function Azaath:SetProfile(name)
     name = name:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then return false end
     if InCombatLockdown and InCombatLockdown() then
-        Azaath:Print("não é possível trocar de perfil em combate.")
+        Azaath:Print(Azaath.L("não é possível trocar de perfil em combate.", "cannot switch profile in combat."))
         return false
     end
     local cur = Azaath:CurrentProfile()
@@ -259,7 +259,7 @@ function Azaath:CreateProfile(name, copyCurrent)
     name = name:gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then return false end
     if InCombatLockdown and InCombatLockdown() then
-        Azaath:Print("não é possível criar perfil em combate.")
+        Azaath:Print(Azaath.L("não é possível criar perfil em combate.", "cannot create profile in combat."))
         return false
     end
     local s = Store()
@@ -276,7 +276,7 @@ function Azaath:CopyProfile(fromName)
     if type(s.profiles[fromName]) ~= "table" then return false end
     if fromName == Azaath:CurrentProfile() then return false end
     if InCombatLockdown and InCombatLockdown() then
-        Azaath:Print("não é possível copiar perfil em combate.")
+        Azaath:Print(Azaath.L("não é possível copiar perfil em combate.", "cannot copy profile in combat."))
         return false
     end
     local cur = Azaath:CurrentProfile()
@@ -296,7 +296,7 @@ function Azaath:CopyProfileModule(fromName, groupKey)
     local keys = MODULE_GROUPS[groupKey]
     if type(src) ~= "table" or not keys or fromName == Azaath:CurrentProfile() then return false end
     if InCombatLockdown and InCombatLockdown() then
-        Azaath:Print("não é possível copiar área em combate.")
+        Azaath:Print(Azaath.L("não é possível copiar área em combate.", "cannot copy section in combat."))
         return false
     end
     for _, k in ipairs(keys) do
@@ -339,7 +339,7 @@ end
 
 function Azaath:ResetProfile()
     if InCombatLockdown and InCombatLockdown() then
-        Azaath:Print("não é possível resetar o perfil em combate.")
+        Azaath:Print(Azaath.L("não é possível resetar o perfil em combate.", "cannot reset profile in combat."))
         return false
     end
     local cur = Azaath:CurrentProfile()
@@ -658,7 +658,7 @@ function Azaath:ApplySkinPreset(skinKey, profileName)
     local preset = Azaath.SKIN_PRESETS[skinKey]
     if not preset then return false, false end
     if InCombatLockdown and InCombatLockdown() then
-        Azaath:Print("não é possível aplicar a predefinição de skin em combate.")
+        Azaath:Print(Azaath.L("não é possível aplicar a predefinição de skin em combate.", "cannot apply skin preset in combat."))
         return false, false
     end
     profileName = (type(profileName) == "string" and profileName ~= "") and profileName or preset.profile
@@ -708,9 +708,9 @@ function Azaath:ApplySkinPreset(skinKey, profileName)
         or (oldMapStyle ~= (db.worldmap and db.worldmap.style))
 
     if needsReload then
-        Azaath:Print("perfil '%s' ativado com a predefinição %s! Dê |cffe3c78b/reload|r para aplicar toda a skin.", profileName, preset.profile)
+        Azaath:Print(Azaath.L("perfil '%s' ativado com a predefinição %s! Dê |cffe3c78b/reload|r para aplicar toda a skin.", "profile '%s' activated with the %s preset! Run |cffe3c78b/reload|r to apply the full skin."), profileName, preset.profile)
     else
-        Azaath:Print("perfil '%s' ativado com a predefinição %s!", profileName, preset.profile)
+        Azaath:Print(Azaath.L("perfil '%s' ativado com a predefinição %s!", "profile '%s' activated with the %s preset!"), profileName, preset.profile)
     end
     return true, needsReload
 end

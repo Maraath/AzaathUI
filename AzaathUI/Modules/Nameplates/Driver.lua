@@ -857,16 +857,16 @@ function M:Test()
             cb.previewAnim = true; cb.previewT = 0
             cb:SetStatusBarColor(NP.RGBA(NP.Prof(f).cast.colors.important))
             cb.icon:SetTexture("Interface\\Icons\\Spell_Fire_FlameBolt")
-            cb.spellName:SetText("Bola de Fogo (Teste)")
-            cb.target:SetText("Tanque")
+            cb.spellName:SetText(Azaath.L("Bola de Fogo (Teste)", "Fireball (Test)"))
+            cb.target:SetText(Azaath.L("Tanque", "Tank"))
             cb:Show()
             tested = tested + 1
         end
     end
     if tested > 0 then
-        Azaath:Print(("Barra de conjuração exibida em %d placa(s) ativa(s) para teste."):format(tested))
+        Azaath:Print((Azaath.L("Barra de conjuração exibida em %d placa(s) ativa(s) para teste.", "Cast bar shown on %d active nameplate(s) for testing.")):format(tested))
     else
-        Azaath:Print("Nenhuma placa visível no momento. Abrindo o Designer Visual para visualização.")
+        Azaath:Print(Azaath.L("Nenhuma placa visível no momento. Abrindo o Designer Visual para visualização.", "No nameplates currently visible. Opening Visual Designer for preview."))
         if NP.OpenDesigner then NP.OpenDesigner() end
     end
 end
@@ -882,32 +882,32 @@ _G.SlashCmdList["AZAATHNP"] = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.*)$")
     cmd = (cmd or ""):lower()
     if cmd == "refresh" then
-        NP.RefreshAll(); Azaath:Print("Placas recarregadas.")
+        NP.RefreshAll(); Azaath:Print(Azaath.L("Placas recarregadas.", "Nameplates reloaded."))
     elseif cmd == "cvars" then
-        M:ApplyCVars(); M:ApplyNamePlateSize(); Azaath:Print("CVars das placas aplicadas.")
+        M:ApplyCVars(); M:ApplyNamePlateSize(); Azaath:Print(Azaath.L("CVars das placas aplicadas.", "Nameplate CVars applied."))
     elseif cmd == "color" then
         local id = _G.UnitExists("target") and NP.NpcID("target")
-        if not id then Azaath:Print("Selecione um NPC fora de instância para definir cor personalizada."); return end
+        if not id then Azaath:Print(Azaath.L("Selecione um NPC fora de instância para definir cor personalizada.", "Select an NPC outside an instance to set a custom color.")); return end
         local colMap = {
             red = { 1, 0.2, 0.2, 1 }, aqua = { 0, 1, 1, 1 }, gold = { 1, 0.84, 0, 1 },
             purple = { 0.72, 0.35, 1, 1 }, green = { 0.2, 0.9, 0.35, 1 }, pink = { 1, 0.35, 0.85, 1 },
         }
         if rest == "clear" or rest == "off" then
             NP.db.colors.world.npcs[id] = nil
-            Azaath:Print("Cor personalizada removida do NPC " .. id)
+            Azaath:Print(Azaath.L("Cor personalizada removida do NPC ", "Custom color removed from NPC ") .. id)
         else
             local c = colMap[(rest or ""):lower()] or NP.db.colors.world.custom.newColor
             NP.db.colors.world.enabled = true
             NP.db.colors.world.custom.enabled = true
             NP.db.colors.world.npcs[id] = { name = _G.UnitName("target") or tostring(id), color = NP.CopyTable(c) }
-            Azaath:Print("Cor aplicada ao NPC " .. id .. " (" .. (_G.UnitName("target") or "") .. ")")
+            Azaath:Print(Azaath.L("Cor aplicada ao NPC ", "Color applied to NPC ") .. id .. " (" .. (_G.UnitName("target") or "") .. ")")
         end
         NP.RefreshAll(true)
     elseif cmd == "quest" then
         -- diagnóstico: o que a tooltip e o diário dizem do alvo (mob de missão de drop/matar)
         local u = "target"
-        if not _G.UnitExists(u) then Azaath:Print("Selecione o mob."); return end
-        local S = function(v) if NP.IsSecret(v) then return "<secreto>" end return tostring(v) end
+        if not _G.UnitExists(u) then Azaath:Print(Azaath.L("Selecione o mob.", "Target the mob.")); return end
+        local S = function(v) if NP.IsSecret(v) then return Azaath.L("<secreto>", "<secret>") end return tostring(v) end
         local QL, TI = _G.C_QuestLog, _G.C_TooltipInfo
         Azaath:Print("npc " .. S(NP.NpcID(u)) .. " | relacionado=" .. S(QL and QL.UnitIsRelatedToActiveQuest and select(2, pcall(QL.UnitIsRelatedToActiveQuest, u))))
         local ok, data = pcall(TI.GetUnit, u)
@@ -929,9 +929,9 @@ _G.SlashCmdList["AZAATHNP"] = function(msg)
             end
         end
     elseif cmd == "perf" then
-        if NP.Perf.on then NP.Perf.on = false; Azaath:Print("Profiler encerrado."); return end
+        if NP.Perf.on then NP.Perf.on = false; Azaath:Print(Azaath.L("Profiler encerrado.", "Profiler stopped.")); return end
         wipe(NP.Perf.data); NP.Perf.on = true
-        Azaath:Print("Medindo desempenho das placas por 10s...")
+        Azaath:Print(Azaath.L("Medindo desempenho das placas por 10s...", "Profiling nameplates for 10s..."))
         _G.C_Timer.After(10, function()
             NP.Perf.on = false
             local rows, tot = {}, 0
@@ -939,7 +939,7 @@ _G.SlashCmdList["AZAATHNP"] = function(msg)
             table.sort(rows, function(a, b) return a[3] > b[3] end)
             Azaath:Print(("Nameplates: %.2f ms/s total"):format(tot / 10))
             for i = 1, min(8, #rows) do
-                Azaath:Print(("  %d. %s: %.2f ms/s (%d chamadas)"):format(i, rows[i][1], rows[i][3] / 10, rows[i][2]))
+                Azaath:Print((Azaath.L("  %d. %s: %.2f ms/s (%d chamadas)", "  %d. %s: %.2f ms/s (%d calls)")):format(i, rows[i][1], rows[i][3] / 10, rows[i][2]))
             end
         end)
     else

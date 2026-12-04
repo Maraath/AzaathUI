@@ -108,13 +108,13 @@ local function CollectQuests(list)
                 }
                 if isComplete == -1 then
                     e.color = TYPE_COLORS.failed
-                    e.objectives[1] = { text = "Falhou", failed = true }
+                    e.objectives[1] = { text = Azaath.L("Falhou", "Failed"), failed = true }
                 elseif isDaily then
                     e.color = TYPE_COLORS.daily
                 elseif (tag and tag ~= "") or (group and group > 0) then
                     e.color = TYPE_COLORS.group
                     local grpN = type(group) == "number" and group or (type(tag) == "number" and tag or 0)
-                    local typeStr = grpN >= 10 and "Raide" or grpN >= 5 and "Masmorra" or (grpN > 1 and ("Grupo · " .. grpN .. " jog.") or "Elite")
+                    local typeStr = grpN >= 10 and Azaath.L("Raide", "Raid") or grpN >= 5 and Azaath.L("Masmorra", "Dungeon") or (grpN > 1 and format(Azaath.L("Grupo · %d jog.", "Group · %d players"), grpN) or "Elite")
                     if type(tag) == "string" and tag ~= "" then typeStr = tag end
                     e.groupType = typeStr
                 else
@@ -290,13 +290,13 @@ local function Block_OnEnter(self)
     GameTooltip:AddLine(e.title, e.color[1], e.color[2], e.color[3])
     if e.kind == "quest" then
         local extra = (e.tag and e.tag ~= "") and (" · " .. e.tag) or ""
-        GameTooltip:AddLine(format("Nível %d%s", e.level or 0, extra), 1, 1, 1)
-        GameTooltip:AddLine("Clique: focar no marcador 3D (ou abrir se já focada)", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Shift + Clique: compartilhar ou linkar no chat", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(format(Azaath.L("Nível %d%s", "Level %d%s"), e.level or 0, extra), 1, 1, 1)
+        GameTooltip:AddLine(Azaath.L("Clique: focar no marcador 3D (ou abrir se já focada)", "Click: focus 3D marker (or open if already focused)"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(Azaath.L("Shift + Clique: compartilhar ou linkar no chat", "Shift + Click: share or link in chat"), 0.8, 0.8, 0.8)
     else
-        GameTooltip:AddLine("Clique: abrir a conquista", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(Azaath.L("Clique: abrir a conquista", "Click: open achievement"), 0.8, 0.8, 0.8)
     end
-    GameTooltip:AddLine("Clique direito: parar de acompanhar", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(Azaath.L("Clique direito: parar de acompanhar", "Right-click: untrack"), 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -772,7 +772,7 @@ local function GetItemButton(k)
                 and (GameTooltip:NumLines() or 0) > 0
         end
         if ok then
-            GameTooltip:AddLine("Clique para usar o item de missão", 0.37, 0.89, 0.90)
+            GameTooltip:AddLine(Azaath.L("Clique para usar o item de missão", "Click to use quest item"), 0.37, 0.89, 0.90)
             GameTooltip:Show()
         end
     end)
@@ -1010,7 +1010,7 @@ local function Update()
 
     local hidden = #list - shown
     if hidden > 0 then
-        moreText:SetText(format("+%d %s", hidden, hidden == 1 and "missão" or "missões"))
+        moreText:SetText(format("+%d %s", hidden, hidden == 1 and Azaath.L("missão", "quest") or Azaath.L("missões", "quests")))
         moreText:ClearAllPoints()
         moreText:SetPoint("TOPLEFT", content, "TOPLEFT", INDENT, y + BLOCK_GAP - 2)
         moreText:Show()
@@ -1037,7 +1037,7 @@ function M:UpdateNavBadge()
                 local parts = {}
                 local d = info.distance or (meta and meta.remainingYds)
                 if d then
-                    parts[#parts + 1] = d < 10 and "Perto" or (d >= 1000 and format("%.1f km", d / 1000) or format("%d m", math.floor(d + 0.5)))
+                    parts[#parts + 1] = d < 10 and Azaath.L("Perto", "Near") or (d >= 1000 and format("%.1f km", d / 1000) or format(Azaath.L("%d m", "%d yd"), math.floor(d + 0.5)))
                 end
                 if meta and meta.etaSeconds and meta.etaSeconds > 5 then
                     local s = math.floor(meta.etaSeconds + 0.5)
@@ -1050,7 +1050,7 @@ function M:UpdateNavBadge()
                 if #parts > 0 then
                     b.navBadge:SetText(table.concat(parts, " · "))
                 else
-                    b.navBadge:SetText("Em foco")
+                    b.navBadge:SetText(Azaath.L("Em foco", "Focused"))
                 end
                 b.navBadge:Show()
             else
@@ -1173,7 +1173,8 @@ local function BuildTracker()
 
         local topTitle = CreateText(header, 12.5, blizzFont)
         topTitle:SetPoint("LEFT", header, "TOPLEFT", 12, -11)
-        topTitle:SetText("Todos os objetivos")
+        topTitle:SetText(Azaath.L("Todos os objetivos", "All Objectives"))
+        M.blizzTopTitle = topTitle
         topTitle:SetTextColor(1.0, 0.82, 0.0)
 
         local mBtn = CreateFrame("Frame", nil, header)
@@ -1196,7 +1197,8 @@ local function BuildTracker()
 
         local subTitle = CreateText(header, 12.5, blizzFont)
         subTitle:SetPoint("LEFT", header, "TOPLEFT", 12, -33)
-        subTitle:SetText("Missões")
+        subTitle:SetText(Azaath.L("Missões", "Quests"))
+        M.blizzSubTitle = subTitle
         subTitle:SetTextColor(1.0, 0.82, 0.0)
 
         local subLine = header:CreateTexture(nil, "ARTWORK")
@@ -1263,7 +1265,8 @@ local function BuildTracker()
 
         local title = CreateText(header, 10, isEleg and (media.fontBold or media.font) or media.fontTitleB)
         title:SetPoint("LEFT", header, "LEFT", PAD_X, 0)
-        title:SetText(Azaath.Tracked("Missões"))
+        title:SetText(Azaath.Tracked(Azaath.L("Missões", "Quests")))
+        M.azHeaderTitle = title
         if isEleg then
             title:SetTextColor(1, 1, 1)
         else
@@ -1297,8 +1300,8 @@ local function BuildTracker()
         end)
         bgBtn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:AddLine("Fundo do rastreador: " .. (db.transparentBg and "Transparente" or "Escuro"), 1, 1, 1)
-            GameTooltip:AddLine("Clique para alternar", 0.75, 0.85, 0.90)
+            GameTooltip:AddLine(Azaath.L("Fundo do rastreador: ", "Tracker background: ") .. (db.transparentBg and Azaath.L("Transparente", "Transparent") or Azaath.L("Escuro", "Dark")), 1, 1, 1)
+            GameTooltip:AddLine(Azaath.L("Clique para alternar", "Click to toggle"), 0.75, 0.85, 0.90)
             GameTooltip:Show()
         end)
         bgBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1322,8 +1325,8 @@ local function BuildTracker()
         loreBtn:SetScript("OnEnter", function(self)
             self.icon:SetVertexColor(ar, ag, ab, 1)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:AddLine("Painel Loremaster", 1, 1, 1)
-            GameTooltip:AddLine("Clique para abrir o guia de missões", 0.75, 0.85, 0.90)
+            GameTooltip:AddLine(Azaath.L("Painel Loremaster", "Loremaster Panel"), 1, 1, 1)
+            GameTooltip:AddLine(Azaath.L("Clique para abrir o guia de missões", "Click to open the quest guide"), 0.75, 0.85, 0.90)
             GameTooltip:Show()
         end)
         loreBtn:SetScript("OnLeave", function(self)
@@ -1502,6 +1505,12 @@ function M:OnEnable()
     if not Azaath.db.hideBlizzard.questTracker then return end
 
     BuildTracker()
+    Azaath:RegisterRelocalize(function()
+        if M.blizzTopTitle then M.blizzTopTitle:SetText(Azaath.L("Todos os objetivos", "All Objectives")) end
+        if M.blizzSubTitle then M.blizzSubTitle:SetText(Azaath.L("Missões", "Quests")) end
+        if M.azHeaderTitle then M.azHeaderTitle:SetText(Azaath.Tracked(Azaath.L("Missões", "Quests"))) end
+        if M.Refresh then M:Refresh() end
+    end)
 
     -- WatchFrame tem botões seguros (itens): ocultar só fora de combate
     Azaath:RunOutOfCombat(function()

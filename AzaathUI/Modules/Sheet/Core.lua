@@ -47,52 +47,61 @@ local DLG_MEDIA   = MEDIA_ROOT .. "Dialog\\"
 local INV_MEDIA   = MEDIA_ROOT .. "Inventory\\"
 local UF_MEDIA    = MEDIA_ROOT .. "UnitFrames\\"
 
-local SLOT_NAMES = {
-    HeadSlot          = "Cabeça",
-    NeckSlot          = "Amuleto",
-    ShoulderSlot      = "Ombros",
-    BackSlot          = "Manto",
-    ChestSlot         = "Torso",
-    ShirtSlot         = "Camisa",
-    TabardSlot        = "Tabardo",
-    WristSlot         = "Braçadeiras",
-    HandsSlot         = "Manoplas",
-    WaistSlot         = "Cinturão",
-    LegsSlot          = "Grevas",
-    FeetSlot          = "Botas",
-    Finger0Slot       = "Anel I",
-    Finger1Slot       = "Anel II",
-    Trinket0Slot      = "Relíquia I",
-    Trinket1Slot      = "Relíquia II",
-    MainHandSlot      = "Mão Principal",
-    SecondaryHandSlot = "Mão Secundária",
-    RangedSlot        = "Alcance / Relíquia",
-    AmmoSlot          = "Munição",
+local SLOT_DEFS = {
+    HeadSlot          = { "Cabeça", "Head" },
+    NeckSlot          = { "Amuleto", "Neck" },
+    ShoulderSlot      = { "Ombros", "Shoulders" },
+    BackSlot          = { "Manto", "Back" },
+    ChestSlot         = { "Torso", "Chest" },
+    ShirtSlot         = { "Camisa", "Shirt" },
+    TabardSlot        = { "Tabardo", "Tabard" },
+    WristSlot         = { "Braçadeiras", "Wrist" },
+    HandsSlot         = { "Manoplas", "Hands" },
+    WaistSlot         = { "Cinturão", "Waist" },
+    LegsSlot          = { "Grevas", "Legs" },
+    FeetSlot          = { "Botas", "Feet" },
+    Finger0Slot       = { "Anel I", "Ring I" },
+    Finger1Slot       = { "Anel II", "Ring II" },
+    Trinket0Slot      = { "Relíquia I", "Trinket I" },
+    Trinket1Slot      = { "Relíquia II", "Trinket II" },
+    MainHandSlot      = { "Mão Principal", "Main Hand" },
+    SecondaryHandSlot = { "Mão Secundária", "Off Hand" },
+    RangedSlot        = { "Alcance / Relíquia", "Ranged / Relic" },
+    AmmoSlot          = { "Munição", "Ammo" },
 }
+local SLOT_NAMES = {}
+for k, v in pairs(SLOT_DEFS) do SLOT_NAMES[k] = v[1] end
 
 local LEFT_SLOTS   = { "HeadSlot", "NeckSlot", "ShoulderSlot", "BackSlot", "ChestSlot", "ShirtSlot", "TabardSlot", "WristSlot" }
 local RIGHT_SLOTS  = { "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot", "Finger0Slot", "Finger1Slot", "Trinket0Slot", "Trinket1Slot" }
 local WEAPON_SLOTS = { "MainHandSlot", "SecondaryHandSlot", "RangedSlot", "AmmoSlot" }
 
 local TABS = {
-    { key = "character",   label = "Santuário" },
-    { key = "spellbook",   label = "Grimório" },
-    { key = "talents",     label = "Talentos" },
-    { key = "professions", label = "Profissões" },
-    { key = "drops",       label = "Relicário" },
-    { key = "dungeons",    label = "Masmorras" },
-    { key = "reputation",  label = "Reputação" },
-    { key = "skills",      label = "Perícias" },
-    { key = "pvp",         label = "Gladiador" },
-    { key = "currency",    label = "Tesouro" },
-    { key = "stats",       label = "Crônicas" },
+    { key = "character",   pt = "Santuário",  en = "Sanctuary",   label = "Santuário" },
+    { key = "spellbook",   pt = "Grimório",   en = "Grimoire",    label = "Grimório" },
+    { key = "talents",     pt = "Talentos",   en = "Talents",     label = "Talentos" },
+    { key = "professions", pt = "Profissões", en = "Professions", label = "Profissões" },
+    { key = "drops",       pt = "Relicário",  en = "Reliquary",   label = "Relicário" },
+    { key = "dungeons",    pt = "Masmorras",  en = "Dungeons",    label = "Masmorras" },
+    { key = "reputation",  pt = "Reputação",  en = "Reputation",  label = "Reputação" },
+    { key = "skills",      pt = "Perícias",   en = "Skills",      label = "Perícias" },
+    { key = "pvp",         pt = "Gladiador",  en = "Gladiator",   label = "Gladiador" },
+    { key = "currency",    pt = "Tesouro",    en = "Treasury",    label = "Tesouro" },
+    { key = "stats",       pt = "Crônicas",   en = "Chronicles",  label = "Crônicas" },
 }
 
 local SUBTABS = {
-    { key = "attributes", label = "Atributos & Combate" },
-    { key = "sets",       label = "Arsenal Salvo" },
-    { key = "titles",     label = "Títulos" },
+    { key = "attributes", pt = "Atributos & Combate", en = "Attributes & Combat", label = "Atributos & Combate" },
+    { key = "sets",       pt = "Arsenal Salvo",       en = "Equipment Sets",      label = "Arsenal Salvo" },
+    { key = "titles",     pt = "Títulos",             en = "Titles",              label = "Títulos" },
 }
+
+function U.RelocalizeCore()
+    local pt = Azaath.IsPT()
+    for k, v in pairs(SLOT_DEFS) do SLOT_NAMES[k] = pt and v[1] or v[2] end
+    for _, def in ipairs(TABS) do def.label = pt and def.pt or def.en end
+    for _, def in ipairs(SUBTABS) do def.label = pt and def.pt or def.en end
+end
 
 local STANDING_COLORS = {
     [1] = { 0.85, 0.22, 0.18 }, [2] = { 0.85, 0.34, 0.22 }, [3] = { 0.82, 0.45, 0.22 },
@@ -589,7 +598,7 @@ local function NewList(parent, x, y, width, height, emptyText, barW)
     L.empty = CreateText(holder, media.fontTitleB, 13, c.dim, "CENTER")
     L.empty:SetPoint("CENTER", holder, "CENTER", 0, 0)
     L.empty:SetWidth(width - 40)
-    L.empty:SetText(emptyText or "Nenhum registro encontrado.")
+    L.empty:SetText(emptyText or Azaath.L("Nenhum registro encontrado.", "No entries found."))
     L.empty:Hide()
     return L
 end
@@ -675,7 +684,7 @@ end
 
 local function NewDetail(parent, x, y, w, h, emptyText)
     local c, media = Azaath.colors, Azaath.media
-    local D = setmetatable({ checks = {}, buttons = {}, emptyText = emptyText or "Selecione um item para inspecionar." },
+    local D = setmetatable({ checks = {}, buttons = {}, emptyText = emptyText or Azaath.L("Selecione um item para inspecionar.", "Select an entry to inspect.") },
         { __index = DetailMixin })
     local f = CreateFrame("Frame", nil, parent)
     f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
@@ -814,14 +823,14 @@ local function ReputationDetail()
                 bar = StandingBar(d),
                 text = d.desc,
                 checks = {
-                    { label = "Declarar Guerra", checked = d.atWar, enabled = d.canWar, onClick = function()
+                    { label = Azaath.L("Declarar Guerra", "At War"), checked = d.atWar, enabled = d.canWar, onClick = function()
                         Call((CR and CR.ToggleFactionAtWar) or _G.FactionToggleAtWar, idx); U.dirty = true end },
-                    { label = "Mover para Inativos", checked = d.inactive, enabled = d.canInactive ~= false, onClick = function()
+                    { label = Azaath.L("Mover para Inativos", "Move to Inactive"), checked = d.inactive, enabled = d.canInactive ~= false, onClick = function()
                         if CR and CR.SetFactionActive then
                             Call(CR.SetFactionActive, idx, d.inactive and true or false)
                         elseif d.inactive then Call(_G.SetFactionActive, idx) else Call(_G.SetFactionInactive, idx) end
                         U.dirty = true end },
-                    { label = "Acompanhar na Barra de Experiência", checked = d.watched, onClick = function()
+                    { label = Azaath.L("Acompanhar na Barra de Experiência", "Show as Experience Bar"), checked = d.watched, onClick = function()
                         local target = d.watched and 0 or idx
                         Call((CR and CR.SetWatchedFactionByIndex) or _G.SetWatchedFactionIndex, target); U.dirty = true end },
                 },
@@ -882,7 +891,7 @@ local function CollectSkills()
                 end
             else
                 e.bar = SkillBar(d)
-                if not e.bar then e.value = Num(d.rank, 0) > 0 and "Dominada" or "" end
+                if not e.bar then e.value = Num(d.rank, 0) > 0 and Azaath.L("Dominada", "Mastered") or "" end
                 e.selected = selected.skills == d.name
                 e.onClick = function() selected.skills = d.name; selected.abandon = nil; U.dirty = true end
             end
@@ -901,9 +910,12 @@ local function SkillDetail()
             local data = { title = d.name, bar = SkillBar(d), text = d.desc ~= "" and d.desc or nil }
             if d.abandonable then
                 local confirming = selected.abandon == d.name
-                data.extra = confirming and "|cffff6050Clique em \"Confirmar\" para desaprender. Todo o progresso nesta perícia será perdido.|r" or nil
+                data.extra = confirming and Azaath.L(
+                    "|cffff6050Clique em \"Confirmar\" para desaprender. Todo o progresso nesta perícia será perdido.|r",
+                    "|cffff6050Click \"Confirm\" to unlearn. All progress in this skill will be lost.|r"
+                ) or nil
                 data.buttons = {
-                    { label = confirming and "Confirmar" or "Abandonar", onClick = function()
+                    { label = confirming and Azaath.L("Confirmar", "Confirm") or Azaath.L("Abandonar", "Unlearn"), onClick = function()
                         if confirming then
                             Call((SI and SI.AbandonSkill) or _G.AbandonSkill, idx)
                             selected.skills, selected.abandon = nil, nil
@@ -912,7 +924,7 @@ local function SkillDetail()
                         end
                         U.dirty = true
                     end },
-                    confirming and { label = "Cancelar", onClick = function() selected.abandon = nil; U.dirty = true end } or nil,
+                    confirming and { label = Azaath.L("Cancelar", "Cancel"), onClick = function() selected.abandon = nil; U.dirty = true end } or nil,
                 }
             end
             return data
@@ -947,8 +959,8 @@ end
 
 local function CollectCurrency()
     local list = {
-        { header = true, name = "Tesouro Real" },
-        { name = "Ouro do Império", icon = "Interface\\Icons\\INV_Misc_Coin_01", value = Azaath.FormatMoney(GetMoney()),
+        { header = true, name = Azaath.L("Tesouro Real", "Royal Treasury") },
+        { name = Azaath.L("Ouro do Império", "Imperial Gold"), icon = "Interface\\Icons\\INV_Misc_Coin_01", value = Azaath.FormatMoney(GetMoney()),
           selected = selected.currency == "__gold", onClick = function() selected.currency = "__gold"; U.dirty = true end },
     }
     for i = 1, CurrencyCount() do
@@ -979,14 +991,15 @@ end
 
 local function CurrencyDetail()
     if selected.currency == "__gold" then
-        return { title = "Ouro do Império", subtitle = Azaath.FormatMoney(GetMoney()),
-                 text = "Moeda soberana utilizada com mercadores, mestres de forja, instrutores e na Casa de Leilões." }
+        return { title = Azaath.L("Ouro do Império", "Imperial Gold"), subtitle = Azaath.FormatMoney(GetMoney()),
+                 text = Azaath.L("Moeda soberana utilizada com mercadores, mestres de forja, instrutores e na Casa de Leilões.",
+                    "Sovereign currency used with merchants, master smiths, trainers, and at the Auction House.") }
     end
     if not selected.currency then return nil end
     for i = 1, CurrencyCount() do
         local d = CurrencyData(i)
         if d and d.name == selected.currency and not d.isHeader then
-            return { title = d.name, subtitle = "Reserva: " .. CurrencyValue(d), text = d.desc }
+            return { title = d.name, subtitle = Azaath.L("Reserva: ", "Reserve: ") .. CurrencyValue(d), text = d.desc }
         end
     end
     return nil

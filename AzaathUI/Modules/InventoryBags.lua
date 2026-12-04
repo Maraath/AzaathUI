@@ -219,7 +219,7 @@ function IB.Build(frame, x, y, width, firstBag, lastBag, selectFn)
     local blizz = IsBlizzInv()
     local label = Text(strip, blizz and media.fontBold or media.fontTitleB, blizz and 10 or 9, blizz and COL.gold or COL.dim)
     label:SetPoint("LEFT", 10, 0)
-    label:SetText(blizz and "Mochilas" or "MOCHILAS")
+    label:SetText(blizz and Azaath.L("Mochilas", "Bags") or Azaath.L("MOCHILAS", "BAGS"))
 
     local prev
     for bag = firstBag, lastBag do
@@ -242,7 +242,7 @@ function IB.Build(frame, x, y, width, firstBag, lastBag, selectFn)
     free:SetHeight(BTN)
     local fl = Text(free, blizz and media.fontBold or media.fontTitleB, blizz and 9 or 8, blizz and COL.gold or COL.dim)
     fl:SetPoint("TOPLEFT", 0, -3)
-    fl:SetText(blizz and "Espaço livre" or "ESPAÇO LIVRE")
+    fl:SetText(blizz and Azaath.L("Espaço livre", "Free space") or Azaath.L("ESPAÇO LIVRE", "FREE SPACE"))
     freeText = Text(free, media.fontBold, 10, COL.text)
     freeText:SetPoint("TOPRIGHT", 0, -2)
     local bg = free:CreateTexture(nil, "ARTWORK")
@@ -259,7 +259,12 @@ function IB.Build(frame, x, y, width, firstBag, lastBag, selectFn)
     free:SetScript("OnSizeChanged", function(self, w)
         freeW = max(1, w or self:GetWidth())
         IB.compact = freeW < 150
-        fl:SetText(blizz and (IB.compact and "Livre" or "Espaço livre") or (IB.compact and "LIVRE" or "ESPAÇO LIVRE"))
+        fl:SetText(blizz and (IB.compact and Azaath.L("Livre", "Free") or Azaath.L("Espaço livre", "Free space")) or (IB.compact and Azaath.L("LIVRE", "FREE") or Azaath.L("ESPAÇO LIVRE", "FREE SPACE")))
+        IB.Update()
+    end)
+    Azaath:RegisterRelocalize(function()
+        if label then label:SetText(blizz and Azaath.L("Mochilas", "Bags") or Azaath.L("MOCHILAS", "BAGS")) end
+        if fl then fl:SetText(blizz and (IB.compact and Azaath.L("Livre", "Free") or Azaath.L("Espaço livre", "Free space")) or (IB.compact and Azaath.L("LIVRE", "FREE") or Azaath.L("ESPAÇO LIVRE", "FREE SPACE"))) end
         IB.Update()
     end)
     IB.Update()
@@ -301,7 +306,7 @@ function IB.Update()
             total, free = total + n, free + FreeSlots(bag)
         end
     end
-    freeText:SetText(format(IB.compact and "%d / %d" or "%d / %d livres", free, total))
+    freeText:SetText(format(IB.compact and "%d / %d" or Azaath.L("%d / %d livres", "%d / %d free"), free, total))
     local r = total > 0 and free / total or 0
     freeBar:SetWidth(max(1, freeW * r))
     if r <= 0.1 then

@@ -202,16 +202,23 @@ local function BuildJournal()
     logo:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
     logo:SetSize(42, 42); logo:SetPoint("LEFT", head, "LEFT", 14, 0)
     logo:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    views = {}
-    views.title = MakeLabel(head, Azaath.Tracked(LC.L("CRÔNICAS DE SAQUE", "LOOT CHRONICLES")), 18, 68, 10, 440, 26, PAL.pale, "LEFT", FONT_H)
+    views = { relocs = {} }
+    local function RegL(fn)
+        views.relocs[#views.relocs + 1] = fn
+        fn()
+    end
+    views.title = MakeLabel(head, "", 18, 68, 10, 440, 26, PAL.pale, "LEFT", FONT_H)
+    RegL(function() views.title:SetText(Azaath.Tracked(LC.L("CRÔNICAS DE SAQUE", "LOOT CHRONICLES"))) end)
     views.sub   = MakeLabel(head, "", 11, 68, 38, 440, 18, PAL.dim, "LEFT", FONT_UI)
 
-    views.btnChar = MakeBtn(head, LC.L("Este Personagem", "This Char"), 555, 22, 130, 28, function()
+    views.btnChar = MakeBtn(head, "", 555, 22, 130, 28, function()
         state.scope = "char"; LC.RefreshJournal()
     end)
-    views.btnAll = MakeBtn(head, LC.L("Todos", "All Chars"), 692, 22, 120, 28, function()
+    RegL(function() views.btnChar.text:SetText(LC.L("Este Personagem", "This Char")) end)
+    views.btnAll = MakeBtn(head, "", 692, 22, 120, 28, function()
         state.scope = "all"; LC.RefreshJournal()
     end)
+    RegL(function() views.btnAll.text:SetText(LC.L("Todos", "All Chars")) end)
 
     local close = MakeBtn(head, "X", W - 70, 22, 26, 26, function() root:Hide() end)
     close:SetFrameLevel(head:GetFrameLevel() + 10)
@@ -229,9 +236,10 @@ local function BuildJournal()
     content:SetSize(W - 40, H - 168)
 
     for i, def in ipairs(tabDefs) do
-        local b = MakeBtn(root, LC.L(def.pt, def.en), 20 + (i - 1) * 182, 108, 174, 30, function()
+        local b = MakeBtn(root, "", 20 + (i - 1) * 182, 108, 174, 30, function()
             state.tab = def.key; LC.RefreshJournal()
         end)
+        RegL(function() b.text:SetText(LC.L(def.pt, def.en)) end)
         views.tabBtns[def.key] = b
         local p = CreateFrame("Frame", nil, content)
         p:SetAllPoints(content); p:Hide()
@@ -248,26 +256,30 @@ local function BuildJournal()
     local hIcon = hero:CreateTexture(nil, "OVERLAY")
     hIcon:SetTexture("Interface\\Icons\\INV_Misc_TreasureChest_01")
     hIcon:SetPoint("TOP", hero, "TOP", 0, -54); hIcon:SetSize(84, 84)
-    MakeLabel(hero, Azaath.Tracked(LC.L("CELEBRAÇÃO & REGISTRO", "CELEBRATION & TRACKER")), 16, 20, 165, 440, 28, PAL.pale, "CENTER", FONT_H)
-    MakeLabel(hero, LC.L("Saques raros, Peixes Inchados, recordes de pesca,\nmarcos de ofício, raros abatidos e sorte em rolagens.",
-        "Rare loot, Bloated fish, fishing records,\nprofession milestones, rare kills and roll luck."), 12, 24, 202, 432, 44, PAL.cream, "CENTER", FONT_UI)
+    local hTitle = MakeLabel(hero, "", 16, 20, 165, 440, 28, PAL.pale, "CENTER", FONT_H)
+    RegL(function() hTitle:SetText(Azaath.Tracked(LC.L("CELEBRAÇÃO & REGISTRO", "CELEBRATION & TRACKER"))) end)
+    local hSub = MakeLabel(hero, "", 12, 24, 202, 432, 44, PAL.cream, "CENTER", FONT_UI)
+    RegL(function() hSub:SetText(LC.L("Saques raros, Peixes Inchados, recordes de pesca,\nmarcos de ofício, raros abatidos e sorte em rolagens.",
+        "Rare loot, Bloated fish, fishing records,\nprofession milestones, rare kills and roll luck.")) end)
 
     views.homeExtra = MakeLabel(hero, "", 12, 24, 260, 432, 28, PAL.cyan, "CENTER", FONT_B)
-    MakeLabel(hero, LC.L("Prévia rápida das celebrações:", "Quick celebration previews:"), 11, 24, 306, 432, 20, PAL.dim, "CENTER")
+    local hPrev = MakeLabel(hero, "", 11, 24, 306, 432, 20, PAL.dim, "CENTER")
+    RegL(function() hPrev:SetText(LC.L("Prévia rápida das celebrações:", "Quick celebration previews:")) end)
     local tests = {
-        { LC.L("Épico", "Epic"), "epic" },
-        { LC.L("Lendário", "Legendary"), "legendary" },
-        { LC.L("Inchado", "Bloated"), "bloated" },
-        { LC.L("Jackpot", "Jackpot"), "jackpot" },
-        { LC.L("Raro Abatido", "Rare Kill"), "rarekill" },
-        { LC.L("Ofício 300", "Skill 300"), "skill" },
+        { "Épico", "Epic", "epic" },
+        { "Lendário", "Legendary", "legendary" },
+        { "Inchado", "Bloated", "bloated" },
+        { "Jackpot", "Jackpot", "jackpot" },
+        { "Raro Abatido", "Rare Kill", "rarekill" },
+        { "Ofício 300", "Skill 300", "skill" },
     }
     for i, t in ipairs(tests) do
         local col, row = (i - 1) % 3, floor((i - 1) / 3)
-        MakeBtn(hero, t[1], 24 + col * 146, 332 + row * 38, 138, 30, function()
+        local tb = MakeBtn(hero, "", 24 + col * 146, 332 + row * 38, 138, 30, function()
             local mod = Azaath:GetModule("LootCelebration")
-            if mod and mod.Test then mod:Test(t[2]) end
+            if mod and mod.Test then mod:Test(t[3]) end
         end)
+        RegL(function() tb.text:SetText(LC.L(t[1], t[2])) end)
     end
 
     views.homeCards = {}
@@ -281,9 +293,11 @@ local function BuildJournal()
         local ic = c:CreateTexture(nil, "ARTWORK")
         ic:SetTexture(sp.icon); ic:SetSize(52, 52); ic:SetPoint("LEFT", c, "LEFT", 18, 0)
         ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        MakeLabel(c, LC.L(sp.pt, sp.en), 13, 86, 20, 260, 22, PAL.pale, "LEFT", FONT_B)
+        local clbl = MakeLabel(c, "", 13, 86, 20, 260, 22, PAL.pale, "LEFT", FONT_B)
+        RegL(function() clbl:SetText(LC.L(sp.pt, sp.en)) end)
         views.homeCards[i] = MakeLabel(c, "0", 28, 86, 48, 220, 44, sp.col, "LEFT", FONT_H)
-        MakeLabel(c, LC.L("Clique para abrir >", "Click to open >"), 11, 86, 98, 220, 18, PAL.dim, "LEFT")
+        local copen = MakeLabel(c, "", 11, 86, 98, 220, 18, PAL.dim, "LEFT")
+        RegL(function() copen:SetText(LC.L("Clique para abrir >", "Click to open >")) end)
         c:EnableMouse(true)
         c:SetScript("OnMouseUp", function(_, btn)
             if btn == "LeftButton" then state.tab = sp.tab; LC.RefreshJournal() end
@@ -302,7 +316,8 @@ local function BuildJournal()
     }
     for i, m in ipairs(fSpecs) do
         views.fishMetrics[i] = MakeLabel(fSum, "0", 24, m.x, 12, 185, 36, m.col, "LEFT", FONT_H)
-        MakeLabel(fSum, LC.L(m.pt, m.en), 11, m.x, 50, 185, 18, PAL.dim, "LEFT")
+        local fl = MakeLabel(fSum, "", 11, m.x, 50, 185, 18, PAL.dim, "LEFT")
+        RegL(function() fl:SetText(LC.L(m.pt, m.en)) end)
     end
 
     local fCats = {
@@ -314,16 +329,19 @@ local function BuildJournal()
     }
     views.fishCatBtns = {}
     for i, c in ipairs(fCats) do
-        views.fishCatBtns[c.key] = MakeBtn(fish, LC.L(c.pt, c.en), (i - 1) * 102, 94, 96, 28, function()
+        local cb = MakeBtn(fish, "", (i - 1) * 102, 94, 96, 28, function()
             state.category = c.key; LC.RefreshJournal()
         end)
+        RegL(function() cb.text:SetText(LC.L(c.pt, c.en)) end)
+        views.fishCatBtns[c.key] = cb
     end
 
     local searchWrap = MakeBox(fish, 515, 94, 190, 28, PAL.gold, PAL.dark)
     local searchBox = CreateFrame("EditBox", nil, searchWrap)
     searchBox:SetPoint("TOPLEFT", 8, -2); searchBox:SetPoint("BOTTOMRIGHT", -8, 2)
     searchBox:SetFont(FONT_UI, 12, ""); searchBox:SetAutoFocus(false); searchBox:SetTextColor(1, 1, 1)
-    local sPh = MakeLabel(searchWrap, LC.L("Buscar peixe...", "Search..."), 11, 8, 4, 170, 20, PAL.dim)
+    local sPh = MakeLabel(searchWrap, "", 11, 8, 4, 170, 20, PAL.dim)
+    RegL(function() sPh:SetText(LC.L("Buscar peixe...", "Search...")) end)
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     searchBox:SetScript("OnTextChanged", function(self)
@@ -337,10 +355,11 @@ local function BuildJournal()
     end)
 
     local tHead = MakeBox(fish, 0, 130, 860, 26, PAL.gold, PAL.dark)
-    local function SortBtn(txt, key, x, w, align)
+    local function SortBtn(pt, en, key, x, w, align)
         local b = CreateFrame("Button", nil, tHead)
         b:SetPoint("TOPLEFT", x, 0); b:SetSize(w, 26)
-        b.text = MakeLabel(b, txt, 11, 8, 0, w - 16, 26, PAL.pale, align, FONT_B)
+        b.text = MakeLabel(b, "", 11, 8, 0, w - 16, 26, PAL.pale, align, FONT_B)
+        RegL(function() b.text:SetText(LC.L(pt, en)) end)
         b:SetScript("OnClick", function()
             if state.sort == key then state.dir = (state.dir == "desc") and "asc" or "desc"
             else state.sort = key; state.dir = (key == "name") and "asc" or "desc" end
@@ -348,9 +367,9 @@ local function BuildJournal()
         end)
         return b
     end
-    SortBtn(LC.L("PEIXE / ACHADO", "FISH / FIND"), "name", 0, 560, "LEFT")
-    SortBtn(LC.L("NÍVEL", "TIER"), "tier", 560, 140, "CENTER")
-    SortBtn(LC.L("PESCADOS", "CAUGHT"), "count", 700, 150, "RIGHT")
+    SortBtn("PEIXE / ACHADO", "FISH / FIND", "name", 0, 560, "LEFT")
+    SortBtn("NÍVEL", "TIER", "tier", 560, 140, "CENTER")
+    SortBtn("PESCADOS", "CAUGHT", "count", 700, 150, "RIGHT")
 
     local fListBox = MakeBox(fish, 0, 158, 860, 268, PAL.gold, PAL.dark)
     local fScroll = CreateFrame("ScrollFrame", nil, fListBox, "UIPanelScrollFrameTemplate")
@@ -375,16 +394,19 @@ local function BuildJournal()
         local ic = c:CreateTexture(nil, "ARTWORK")
         ic:SetTexture(d.icon); ic:SetPoint("TOPLEFT", 14, -18); ic:SetSize(44, 44)
         ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        MakeLabel(c, LC.L(d.pt, d.en), 13, 68, 12, 130, 22, d.col, "LEFT", FONT_B)
+        local dlbl = MakeLabel(c, "", 13, 68, 12, 130, 22, d.col, "LEFT", FONT_B)
+        RegL(function() dlbl:SetText(LC.L(d.pt, d.en)) end)
         views.lootCount[d.key] = MakeLabel(c, "0", 26, 68, 38, 130, 34, PAL.pale, "LEFT", FONT_H)
         if i < 4 then
-            local btn = MakeBtn(c, LC.L("Detalhes", "Breakdown"), 14, 76, 180, 24, function()
+            local btn = MakeBtn(c, "", 14, 76, 180, 24, function()
                 state.expandedLoot = (state.expandedLoot == d.key) and nil or d.key
                 LC.RefreshJournal()
             end)
+            RegL(function() btn.text:SetText(LC.L("Detalhes", "Breakdown")) end)
             views.lootCards[d.key] = btn
         else
-            MakeLabel(c, LC.L("Resumo geral", "Summary only"), 10, 14, 80, 180, 20, PAL.dim, "CENTER")
+            local slbl = MakeLabel(c, "", 10, 14, 80, 180, 20, PAL.dim, "CENTER")
+            RegL(function() slbl:SetText(LC.L("Resumo geral", "Summary only")) end)
         end
     end
     views.lootExtra = MakeLabel(loot, "", 12, 4, 122, 850, 22, PAL.cream, "LEFT", FONT_B)
@@ -414,23 +436,30 @@ local function BuildJournal()
         local x = (i == 1) and 0 or 438
         local tint = (kind == "need") and PAL.blue or PAL.green
         local card = MakeBox(rolls, x, 0, 422, 114, tint, PAL.dark)
-        MakeLabel(card, kind == "need" and LC.L("NECESSIDADE (NEED)", "NEED") or LC.L("GANÂNCIA (GREED)", "GREED"), 14, 16, 10, 220, 22, tint, "LEFT", FONT_B)
+        local rTitle = MakeLabel(card, "", 14, 16, 10, 220, 22, tint, "LEFT", FONT_B)
+        RegL(function() rTitle:SetText(kind == "need" and LC.L("NECESSIDADE (NEED)", "NEED") or LC.L("GANÂNCIA (GREED)", "GREED")) end)
         local avg = MakeLabel(card, "—", 32, 16, 40, 120, 48, PAL.pale, "LEFT", FONT_H)
-        MakeLabel(card, LC.L("Média", "Avg roll"), 11, 130, 58, 80, 20, PAL.dim)
+        local avgLbl = MakeLabel(card, "", 11, 130, 58, 80, 20, PAL.dim)
+        RegL(function() avgLbl:SetText(LC.L("Média", "Avg roll")) end)
         local cnt  = MakeLabel(card, "0 / 0", 13, 215, 36, 190, 24, PAL.cream, "RIGHT", FONT_B)
         local rate = MakeLabel(card, "—", 13, 215, 66, 190, 24, PAL.pale, "RIGHT", FONT_B)
         views.rollCards[kind] = { avg = avg, cnt = cnt, rate = rate }
 
         local tbl = MakeBox(rolls, x, 126, 422, 298, PAL.gold, PAL.dark)
-        MakeLabel(tbl, LC.L("Qualidade", "Quality"), 11, 14, 12, 110, 20, PAL.dim)
-        MakeLabel(tbl, LC.L("Rolls", "Rolls"), 11, 130, 12, 60, 20, PAL.dim, "RIGHT")
-        MakeLabel(tbl, LC.L("Média", "Avg"), 11, 200, 12, 60, 20, PAL.dim, "RIGHT")
-        MakeLabel(tbl, LC.L("Venc.", "Won"), 11, 270, 12, 60, 20, PAL.dim, "RIGHT")
+        local hQ = MakeLabel(tbl, "", 11, 14, 12, 110, 20, PAL.dim)
+        RegL(function() hQ:SetText(LC.L("Qualidade", "Quality")) end)
+        local hR = MakeLabel(tbl, "", 11, 130, 12, 60, 20, PAL.dim, "RIGHT")
+        RegL(function() hR:SetText(LC.L("Rolls", "Rolls")) end)
+        local hA = MakeLabel(tbl, "", 11, 200, 12, 60, 20, PAL.dim, "RIGHT")
+        RegL(function() hA:SetText(LC.L("Média", "Avg")) end)
+        local hW = MakeLabel(tbl, "", 11, 270, 12, 60, 20, PAL.dim, "RIGHT")
+        RegL(function() hW:SetText(LC.L("Venc.", "Won")) end)
         MakeLabel(tbl, "Win %", 11, 340, 12, 68, 20, PAL.dim, "RIGHT")
         views.rollCells[kind] = {}
         for idx, qr in ipairs(qRows) do
             local ry = 46 + (idx - 1) * 58
-            MakeLabel(tbl, LC.L(qr.pt, qr.en), 13, 14, ry, 110, 26, qr.col, "LEFT", FONT_B)
+            local ql = MakeLabel(tbl, "", 13, 14, ry, 110, 26, qr.col, "LEFT", FONT_B)
+            RegL(function() ql:SetText(LC.L(qr.pt, qr.en)) end)
             views.rollCells[kind][qr.key] = {
                 count = MakeLabel(tbl, "0", 13, 130, ry, 60, 26, PAL.cream, "RIGHT"),
                 avg   = MakeLabel(tbl, "—", 13, 200, ry, 60, 26, PAL.cream, "RIGHT"),
@@ -586,6 +615,13 @@ function LC.ToggleJournal(forceOpen)
         LC.RefreshJournal()
     end
 end
+
+Azaath:RegisterRelocalize(function()
+    if views and views.relocs then
+        for _, fn in ipairs(views.relocs) do fn() end
+    end
+    LC.RefreshJournal()
+end)
 
 _G.SLASH_AZAATHSAQUES1 = "/saques"
 _G.SlashCmdList["AZAATHSAQUES"] = function()

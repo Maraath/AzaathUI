@@ -65,7 +65,7 @@ end
 function UI.Header(parent, txt)
     local f = _G.CreateFrame("Frame", nil, parent)
     f:SetHeight(24)
-    local label = UI.Text(f, txt, 12, C.gold)
+    local label = UI.Text(f, NP.Tr(txt), 12, C.gold)
     label:SetPoint("LEFT", 2, 0)
     local line = f:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.28)
@@ -79,7 +79,7 @@ function UI.Button(parent, label, w, h, onClick, bg)
     local b = _G.CreateFrame("Button", nil, parent)
     b:SetSize(w or 100, h or 24)
     UI.Box(b, bg or C.raised, C.border)
-    b.label = UI.Text(b, label, 11, C.text)
+    b.label = UI.Text(b, NP.Tr(label), 11, C.text)
     b.label:SetPoint("CENTER")
     b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(NP.RGBA(C.gold)) end)
     b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(NP.RGBA(C.border)) end)
@@ -91,8 +91,8 @@ function UI.Tooltip(f, title, body)
     if not (f and (title or body)) then return end
     f:HookScript("OnEnter", function(self)
         _G.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if title then _G.GameTooltip:AddLine(title, 1, 0.85, 0.45) end
-        if body then _G.GameTooltip:AddLine(body, 0.86, 0.86, 0.88, true) end
+        if title then _G.GameTooltip:AddLine(NP.Tr(title), 1, 0.85, 0.45) end
+        if body then _G.GameTooltip:AddLine(NP.Tr(body), 0.86, 0.86, 0.88, true) end
         _G.GameTooltip:Show()
     end)
     f:HookScript("OnLeave", function() _G.GameTooltip:Hide() end)
@@ -149,7 +149,7 @@ function UI.Toggle(parent, label, get, set, tip)
     local fill = box:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT", 3, -3); fill:SetPoint("BOTTOMRIGHT", -3, 3)
     fill:SetColorTexture(NP.RGBA(C.accent))
-    local txt = UI.Text(row, label, 11, C.text)
+    local txt = UI.Text(row, NP.Tr(label), 11, C.text)
     txt:SetPoint("LEFT", box, "RIGHT", 8, 0); txt:SetPoint("RIGHT", row, "RIGHT", -2, 0); txt:SetJustifyH("LEFT")
     function row:Refresh()
         local on = get() and true or false
@@ -168,7 +168,7 @@ end
 function UI.Range(parent, label, mn, mx, step, get, set, tip)
     local row = _G.CreateFrame("Frame", nil, parent)
     row:SetHeight(38)
-    local txt = UI.Text(row, label, 11, C.text)
+    local txt = UI.Text(row, NP.Tr(label), 11, C.text)
     txt:SetPoint("TOPLEFT", 2, 0)
 
     local eb = _G.CreateFrame("EditBox", nil, row)
@@ -228,7 +228,7 @@ function UI.Color(parent, label, get, set, tip)
     sw:SetSize(24, 15); sw:SetPoint("RIGHT", -2, 0)
     UI.Box(sw, { 0, 0, 0, 1 }, C.border)
     local tex = sw:CreateTexture(nil, "ARTWORK"); tex:SetPoint("TOPLEFT", 2, -2); tex:SetPoint("BOTTOMRIGHT", -2, 2)
-    local txt = UI.Text(row, label, 11, C.text)
+    local txt = UI.Text(row, NP.Tr(label), 11, C.text)
     txt:SetPoint("LEFT", 2, 0); txt:SetPoint("RIGHT", sw, "LEFT", -6, 0); txt:SetJustifyH("LEFT")
 
     function row:Refresh()
@@ -271,7 +271,7 @@ local activeMenu
 function UI.Select(parent, label, valuesOrFn, orderOrNil, get, set, tip)
     local row = _G.CreateFrame("Frame", nil, parent)
     row:SetHeight(26)
-    local txt = UI.Text(row, label, 11, C.text)
+    local txt = UI.Text(row, NP.Tr(label), 11, C.text)
     txt:SetPoint("LEFT", 2, 0); txt:SetWidth(128); txt:SetJustifyH("LEFT")
 
     local btn = UI.Button(row, "", 160, 22)
@@ -298,7 +298,7 @@ function UI.Select(parent, label, valuesOrFn, orderOrNil, get, set, tip)
     function row:Refresh()
         local map = ResolveOpts()
         local cur = get()
-        btn.label:SetText(tostring(map[cur] or cur or ""))
+        btn.label:SetText(NP.Tr(tostring(map[cur] or cur or "")))
     end
 
     btn:SetScript("OnClick", function(self)
@@ -324,7 +324,7 @@ function UI.Select(parent, label, valuesOrFn, orderOrNil, get, set, tip)
                 item.label:SetJustifyH("LEFT"); item.label:SetPoint("LEFT", 6, 0)
                 activeMenu.rows[i] = item
             end
-            item.label:SetText(tostring(map[k] or k))
+            item.label:SetText(NP.Tr(tostring(map[k] or k)))
             item.label:SetTextColor(NP.RGBA(k == cur and C.accent or C.text))
             item:SetWidth(max(150, (self:GetWidth() or 160) - 16))
             item:ClearAllPoints(); item:SetPoint("TOPLEFT", 2, -(i - 1) * 21)
@@ -367,7 +367,9 @@ function UI.ShowTextDialog(title, initialText, readOnly, onConfirm)
         d.cancel = UI.Button(d, "Fechar", 90, 26, function() d:Hide() end); d.cancel:SetPoint("BOTTOMRIGHT", d.ok, "BOTTOMLEFT", -8, 0)
         UI.textDialog = d
     end
-    d.title:SetText(title or "")
+    d.ok.label:SetText(Azaath.L("Confirmar", "Confirm"))
+    d.cancel.label:SetText(Azaath.L("Fechar", "Close"))
+    d.title:SetText(NP.Tr(title) or "")
     d.eb:SetText(initialText or "")
     d.sc.content:SetHeight(max(200, d.eb:GetHeight() or 200))
     d.sc:UpdateBar()

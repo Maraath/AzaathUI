@@ -446,7 +446,7 @@ Extras.unitEvents = { UNIT_TARGET = "OnEvent", UNIT_POWER_UPDATE = "OnEvent", UN
 function Extras:Preview(f, st)
     local c = f.cfg.unitTarget
     if c and c.enabled and f.cfg.mode ~= "nameOnly" and not (c.hideWhileCasting and st.casting and st.selected ~= "unitTarget") then
-        f.unitTarget:SetText("Tanque"); f.unitTarget:SetTextColor(NP.RGBA(c.useClassColor and (NP.CLASS_COLORS.WARRIOR or c.color) or c.color)); f.unitTarget:Show()
+        f.unitTarget:SetText(Azaath.L("Tanque", "Tank")); f.unitTarget:SetTextColor(NP.RGBA(c.useClassColor and (NP.CLASS_COLORS.WARRIOR or c.color) or c.color)); f.unitTarget:Show()
     else f.unitTarget:Hide() end
     local x = NP.Prof(f).extras
     if x.mplus.enabled and f.kind == "enemynpc" and f.cfg.mode ~= "nameOnly" and not (x.mplus.hideWhileCasting and st.casting and st.selected ~= "mplus") then

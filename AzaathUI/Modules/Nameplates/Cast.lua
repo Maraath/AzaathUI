@@ -429,7 +429,7 @@ function Cast:Layout(f)
         if oy.glowAnim and not oy.glowPulse then oy.glowAnim:Stop() end
         NP.StyleText(oy.text, oc)
         NP.SetAnchor(oy.text, oc.sameAsTarget ~= false and cfg.castTarget.anchor or oc.anchor, cb)
-        oy.text:SetText(NP.ONYOU_TEXTS[oc.text] or NP.ONYOU_TEXTS.onyou)
+        oy.text:SetText(NP.Tr(NP.ONYOU_TEXTS[oc.text] or NP.ONYOU_TEXTS.onyou))
     end
     if corner > 0 or cb.cornerMask then
         NP.ApplyCorners(cb, corner, { cb.bg, cb:GetStatusBarTexture(), cb.fillEdge, cb.spark,
@@ -533,7 +533,7 @@ local function EndCast(f, state)
         cb:SetStatusBarColor(NP.RGBA(c.colors.interrupted))
         if cb.fillEdge then cb.fillEdge:SetVertexColor(NP.RGBA(c.colors.interrupted)) end
         cb:SetMinMaxValues(0, 1); cb:SetValue(1)
-        cb.spellName:SetText(state == "interrupted" and (_G.INTERRUPTED or "Interrompido") or (_G.FAILED or "Falhou"))
+        cb.spellName:SetText(state == "interrupted" and (_G.INTERRUPTED or Azaath.L("Interrompido", "Interrupted")) or (_G.FAILED or Azaath.L("Falhou", "Failed")))
         cb.endTime = GetTime() + (c.interruptedHold or 0.4)
     elseif not cb.ended then
         cb.ended = "finished"
@@ -700,8 +700,8 @@ function Cast:Preview(f, st)
     cb.kickFrame.spark:SetShown(c.spark.enabled); cb.spark:SetShown(c.spark.enabled)
     cb.previewAnim = true; frameWork = true; cb.previewT = cb.previewT or 1.5
     ApplyBarColor(f)
-    cb.spellName:SetText(cb.channeling and "Drenar Vida" or "Seta de Gelo")
-    cb.target:SetText(f.kind == "enemyplayer" and "Kaelen" or "Tanque")
+    cb.spellName:SetText(cb.channeling and Azaath.L("Drenar Vida", "Drain Life") or Azaath.L("Seta de Gelo", "Frostbolt"))
+    cb.target:SetText(f.kind == "enemyplayer" and "Kaelen" or Azaath.L("Tanque", "Tank"))
     cb.target:SetTextColor(NP.RGBA(f.cfg.castTarget.useClassColor and (NP.CLASS_COLORS.WARRIOR or f.cfg.castTarget.color) or f.cfg.castTarget.color))
     cb.icon:SetTexture(cb.channeling and "Interface\\Icons\\Spell_Shadow_LifeDrain02" or "Interface\\Icons\\Spell_Frost_FrostBolt02")
 
@@ -813,7 +813,7 @@ function LS:Preview(f)
     local b = f.lastSpell
     if not LSCfg(f) then b:Hide(); return end
     LS:Layout(f)
-    b.icon:SetTexture("Interface\\Icons\\Spell_Arcane_Blink"); b.label:SetText("Lampejo")
+    b.icon:SetTexture("Interface\\Icons\\Spell_Arcane_Blink"); b.label:SetText(Azaath.L("Lampejo", "Blink"))
     b.cd:SetCooldown(GetTime() - 0.55, 1.5); b:Show()
 end
 NP.RegisterElement("LastSpell", LS)

@@ -123,14 +123,15 @@ local function BuildPvPPage(page, cw, ch)
 
     -- 6 Medalhões Circulares Flutuantes de Honra (Zero Cards Quadrados!)
     local labels = {
-        { title = "ABATES HOJE",      sub = "Diário" },
-        { title = "ABATES ONTEM",     sub = "Anterior" },
-        { title = "TOTAL DE ABATES",  sub = "Carreira" },
-        { title = "HONRA HOJE",       sub = "Diário" },
-        { title = "HONRA ONTEM",      sub = "Anterior" },
-        { title = "NÍVEL DE HONRA",   sub = "Patente" },
+        { pt = "ABATES HOJE",     en = "KILLS TODAY" },
+        { pt = "ABATES ONTEM",    en = "YESTERDAY'S KILLS" },
+        { pt = "TOTAL DE ABATES", en = "LIFETIME KILLS" },
+        { pt = "HONRA HOJE",      en = "HONOR TODAY" },
+        { pt = "HONRA ONTEM",     en = "YESTERDAY'S HONOR" },
+        { pt = "NÍVEL DE HONRA",  en = "HONOR LEVEL" },
     }
     pvp.rows = {}
+    pvp.rowTitles = {}
     local cols = 3
     local colStep = floor((lw - 60) / cols)
     local startY = 340
@@ -158,22 +159,33 @@ local function BuildPvPPage(page, cw, ch)
 
         local t = CreateText(node, media.fontTitleB, 10, { 0.96, 0.82, 0.48 }, "CENTER")
         t:SetPoint("TOP", disc, "BOTTOM", 0, -6)
-        t:SetText(def.title)
+        t:SetText(Azaath.L(def.pt, def.en))
+        t.loc = def
 
         pvp.rows[i] = v
+        pvp.rowTitles[i] = t
     end
 
-    pvp.detail = NewDetail(page, cw - DETAIL_W, 0, DETAIL_W, ch, "Sem dados de ranque de temporada.")
+    pvp.detail = NewDetail(page, cw - DETAIL_W, 0, DETAIL_W, ch, Azaath.L("Sem dados de ranque de temporada.", "No seasonal rank data."))
+    Azaath:RegisterRelocalize(function()
+        for _, t in ipairs(pvp.rowTitles or {}) do
+            t:SetText(Azaath.L(t.loc.pt, t.loc.en))
+        end
+        pvp.detail.emptyText = Azaath.L("Sem dados de ranque de temporada.", "No seasonal rank data.")
+        if pvp.detail.empty and pvp.detail.empty:IsShown() then
+            pvp.detail.empty:SetText(pvp.detail.emptyText)
+        end
+    end)
 end
 
 local function UpdatePvPPage()
     local pvp = pages.pvp.pvp
     local info = RankInfo()
     if info then
-        pvp.season:SetText(Azaath.Tracked(info.season or "TEMPORADA DE ARENA"))
-        pvp.rank:SetText(info.rank or "Combatente")
+        pvp.season:SetText(Azaath.Tracked(info.season or Azaath.L("TEMPORADA DE ARENA", "ARENA SEASON")))
+        pvp.rank:SetText(info.rank or Azaath.L("Combatente", "Combatant"))
         SetBar(pvp.bar, info.cur or 0, info.max or 1)
-        pvp.bar.left:SetText("Pontos de Ranque")
+        pvp.bar.left:SetText(Azaath.L("Pontos de Ranque", "Rating Points"))
         pvp.bar.right:SetText(info.cur and format("%s / %s", Azaath.Thousands(info.cur), Azaath.Thousands(info.max)) or "")
         pvp.timer:SetText(info.timer or "")
         local contentList = {}
@@ -181,8 +193,8 @@ local function UpdatePvPPage()
         pvp.detail:Set({ title = info.title or info.rank, text = info.description,
                          extra = table.concat(contentList, "\n\n") })
     else
-        pvp.season:SetText(Azaath.Tracked("ARENA DE AETERNUM"))
-        pvp.rank:SetText("Gladiador")
+        pvp.season:SetText(Azaath.Tracked(Azaath.L("ARENA DE AETERNUM", "ARENA OF AETERNUM")))
+        pvp.rank:SetText(Azaath.L("Gladiador", "Gladiator"))
         pvp.detail:Set(nil)
     end
     local sessionHK, sessionHonor = Call(_G.GetPVPSessionStats)

@@ -1386,7 +1386,7 @@ function M:StartTest()
     testMode = true
     testEnd  = GetTime() + 10
     testStep = -1
-    Azaath:Print("Demonstração da Luz de Saque Azaath ativada por 10s!")
+    Azaath:Print(Azaath.L("Demonstração da Luz de Saque Azaath ativada por 10s!", "Azaath Loot Beam preview active for 10s!"))
 end
 
 function M:StopTest()
@@ -1442,19 +1442,19 @@ function M:Diag()
             if u and IsTrue(pcall(UnitIsDead, u)) then dead = dead + 1 end
         end
     end
-    Azaath:Print("Facho: %d placas na tela, %d de corpos mortos. Zoom da camera: %.1f", total, dead, CameraZoom())
+    Azaath:Print(Azaath.L("Facho: %d placas na tela, %d de corpos mortos. Zoom da camera: %.1f", "Beam: %d nameplates on screen, %d dead corpses. Camera zoom: %.1f"), total, dead, CameraZoom())
     local n = 0
     for plate, beam in pairs(activeBeams) do
         n = n + 1
         local name = beam.unitToken and SafeCall(UnitName, beam.unitToken) or "?"
-        Azaath:Print("  %s [%s]: distancia ~%.0f jd, escala %.2f, descida %.0f",
+        Azaath:Print(Azaath.L("  %s [%s]: distancia ~%.0f jd, escala %.2f, descida %.0f", "  %s [%s]: distance ~%.0f yd, scale %.2f, drop %.0f"),
             tostring(name), tostring(beam.unitToken), beam.distCur or -1,
             beam.lastScale or 1, -(beam.lastOY or 0))
     end
-    if n == 0 then Azaath:Print("  nenhum facho ativo agora.") end
+    if n == 0 then Azaath:Print(Azaath.L("  nenhum facho ativo agora.", "  no active beams right now.")) end
     local ng = 0
     for _ in pairs(ghosts) do ng = ng + 1 end
-    Azaath:Print("  fachos-memoria (corpos ja vistos): %d", ng)
+    Azaath:Print(Azaath.L("  fachos-memoria (corpos ja vistos): %d", "  memory beams (corpses already seen): %d"), ng)
 
     -- Grava tudo no SavedVariables (AzaathUIDB.beamDiag) para leitura fora do jogo
     local out = { time = date and date("%Y-%m-%d %H:%M:%S") or "", plates = {}, cvars = {}, units = {} }
@@ -1537,7 +1537,7 @@ function M:Diag()
         end
     end
     if type(AzaathUIDB) == "table" then AzaathUIDB.beamDiag = out end
-    Azaath:Print("  %d opcoes do jogo anotadas. Faca /reload para gravar o diagnostico.", #out.cvars)
+    Azaath:Print(Azaath.L("  %d opcoes do jogo anotadas. Faca /reload para gravar o diagnostico.", "  %d game CVars recorded. Run /reload to save diagnostic."), #out.cvars)
 end
 
 BuildCursorCache()

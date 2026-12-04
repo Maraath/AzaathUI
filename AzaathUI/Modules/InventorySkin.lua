@@ -30,13 +30,13 @@ local COL = {
 }
 -- chips: rótulo longo/curto (o curto entra quando a janela é estreita) e categorias
 local CHIPS = {
-    { "Todos", "Todos", nil },
-    { "Armas", "Armas", { weapons = true } },
-    { "Equip.", "Equip.", { armor = true } },
-    { "Consumíveis", "Consum.", { consumable = true } },
-    { "Materiais", "Mater.", { materials = true } },
-    { "Missão", "Missão", { quest = true } },
-    { "Diversos", "Div.", { misc = true, junk = true } },
+    { "Todos", "Todos", nil, "All", "All" },
+    { "Armas", "Armas", { weapons = true }, "Weapons", "Weapons" },
+    { "Equip.", "Equip.", { armor = true }, "Gear", "Gear" },
+    { "Consumíveis", "Consum.", { consumable = true }, "Consumables", "Consum." },
+    { "Materiais", "Mater.", { materials = true }, "Materials", "Mats" },
+    { "Missão", "Missão", { quest = true }, "Quest", "Quest" },
+    { "Diversos", "Div.", { misc = true, junk = true }, "Misc", "Misc" },
 }
 
 local function T(name) return Azaath.media.path .. "Inventory\\" .. name end
@@ -207,7 +207,8 @@ local function BuildChips(M, frame, pad)
     chipRow:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -pad, -L.chipsY)
     for _, def in ipairs(CHIPS) do
         local b = CreateFrame("Button", nil, chipRow)
-        b.long, b.short, b.keys = def[1], def[2], def[3]
+        b.def, b.keys = def, def[3]
+        b.long, b.short = Azaath.L(def[1], def[4]), Azaath.L(def[2], def[5])
         b.parts = ChipParts(b)
         b.text = NewText(b, Azaath.media.fontBold, 10, COL.dim)
         b.text:SetPoint("CENTER", 0, 0)
@@ -288,7 +289,8 @@ function IS.DressRadial(M)
     local media = Azaath.media
     local title = NewText(center, media.fontTitleB, 8, { 0.50, 0.85, 0.54 })
     title:SetPoint("CENTER", 0, 15)
-    title:SetText("C O N S U M Í V E I S   G")
+    title:SetText(Azaath.L("C O N S U M Í V E I S   G", "C O N S U M A B L E S   G"))
+    IS.radialTitle = title
     local name = NewText(center, media.fontTitleB, 10, COL.cream)
     name:SetPoint("CENTER", 0, 1)
     name:SetWidth(RADIAL.core * k - 10)
@@ -301,10 +303,11 @@ function IS.DressRadial(M)
     local hint = NewText(center, media.font, 8, COL.dim)
     hint:SetPoint("CENTER", 0, -17)
     local function Idle()
-        name:SetText("Consumíveis")
-        hint:SetText("arraste para fixar")
+        name:SetText(Azaath.L("Consumíveis", "Consumables"))
+        hint:SetText(Azaath.L("arraste para fixar", "drag to pin"))
         wedge:SetAlpha(0)
     end
+    IS.radialIdle = Idle
     Idle()
 
     local function Saved(i)
@@ -335,8 +338,8 @@ function IS.DressRadial(M)
             local id = Saved(self.idx)
             local itemName = id and ((_G.C_Item and _G.C_Item.GetItemNameByID and _G.C_Item.GetItemNameByID(id))
                 or (_G.GetItemInfo and _G.GetItemInfo(id)))
-            name:SetText(itemName or "Espaço vazio")
-            hint:SetText(id and "direito: remover" or "arraste para fixar")
+            name:SetText(itemName or Azaath.L("Espaço vazio", "Empty slot"))
+            hint:SetText(id and Azaath.L("direito: remover", "right-click: remove") or Azaath.L("arraste para fixar", "drag to pin"))
         end)
         b:HookScript("OnLeave", Idle)
     end
@@ -465,7 +468,7 @@ function IS.Apply(M)
     lupa:SetVertexColor(COL.dim[1], COL.dim[2], COL.dim[3])
     ui.placeholder:ClearAllPoints()
     ui.placeholder:SetPoint("LEFT", s, "LEFT", 26, 0)
-    ui.placeholder:SetText("Buscar item...")
+    ui.placeholder:SetText(Azaath.L("Buscar item...", "Search item..."))
 
     BuildChips(M, frame, pad)
 
@@ -521,4 +524,19 @@ function IS.Apply(M)
         IS.FitTitle(M)
         LayoutChips((M.frame:GetWidth() or 400) - 2 * M.ui.pad)
     end
+    Azaath:RegisterRelocalize(function()
+        if ui.placeholder then ui.placeholder:SetText(Azaath.L("Buscar item...", "Search item...")) end
+        for _, c in ipairs(chips) do
+            if c.def then
+                c.long = Azaath.L(c.def[1], c.def[4])
+                c.short = Azaath.L(c.def[2], c.def[5])
+            end
+        end
+        if IS.radialTitle then IS.radialTitle:SetText(Azaath.L("C O N S U M Í V E I S   G", "C O N S U M A B L E S   G")) end
+        if IS.radialIdle then IS.radialIdle() end
+        if M.frame then
+            IS.FitTitle(M)
+            LayoutChips((M.frame:GetWidth() or 400) - 2 * M.ui.pad)
+        end
+    end)
 end

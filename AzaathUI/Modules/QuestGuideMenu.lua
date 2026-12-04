@@ -45,10 +45,10 @@ end
 local function Up(s) return Azaath.Upper and Azaath.Upper(s) or s:upper() end
 
 local STATUS = {
-    available = { label = "Disponível",   col = function() return C.accent end },
-    active    = { label = "Em andamento", col = function() return BLUE end },
-    locked    = { label = "Bloqueada",    col = function() return C.off end },
-    completed = { label = "Concluída",    col = function() return GREEN end },
+    available = { pt = "Disponível",   en = "Available",   col = function() return C.accent end },
+    active    = { pt = "Em andamento", en = "In Progress", col = function() return BLUE end },
+    locked    = { pt = "Bloqueada",    en = "Locked",      col = function() return C.off end },
+    completed = { pt = "Concluída",    en = "Completed",   col = function() return GREEN end },
 }
 
 --------------------------------------------------------------------------------
@@ -325,13 +325,13 @@ local function PaintZoneCard(b, z, here)
     local ch = Azaath:GetModule("MapChrome")
     if z.lo then
         local col = ch and ch.LevelColor and ch.LevelColor(z.lo, z.hi) or C.dim
-        b.lvl:SetText("Nível " .. (z.lo == z.hi and z.lo or (z.lo .. " - " .. z.hi)))
+        b.lvl:SetText(Azaath.L("Nível ", "Level ") .. (z.lo == z.hi and z.lo or (z.lo .. " - " .. z.hi)))
         b.lvl:SetTextColor(col[1], col[2], col[3])
     else
-        b.lvl:SetText("Nível ?")
+        b.lvl:SetText(Azaath.L("Nível ?", "Level ?"))
         b.lvl:SetTextColor(C.off[1], C.off[2], C.off[3])
     end
-    b.info:SetText(format("%d/%d  ·  %d disp.  ·  %d ativas", c.completed, c.total, c.available or 0, c.active or 0))
+    b.info:SetText(format(Azaath.L("%d/%d  ·  %d disp.  ·  %d ativas", "%d/%d  ·  %d avail.  ·  %d active"), c.completed, c.total, c.available or 0, c.active or 0))
     local p = c.total > 0 and c.completed / c.total or 0
     b.bar:Set(p, p >= 1 and GREEN or C.accent)
     b.pct:SetText(floor(p * 100 + 0.5) .. "%")
@@ -356,7 +356,7 @@ local function RefreshZones()
         if z then PaintZoneCard(b, z, z.id == hereID) else b.zone = nil; b:Hide() end
     end
     L.zoneEmpty:SetShown(#list == 0)
-    L.zoneMore:SetText(maxOff > 0 and format("%d zonas  ·  role para ver mais", #list) or format("%d zonas", #list))
+    L.zoneMore:SetText(maxOff > 0 and format(Azaath.L("%d zonas  ·  role para ver mais", "%d zones  ·  scroll for more"), #list) or format(Azaath.L("%d zonas", "%d zones"), #list))
 end
 
 --------------------------------------------------------------------------------
@@ -410,34 +410,39 @@ local function QuestRow(parent, w)
         if not item then return end
         local s = STATUS[item.status] or STATUS.locked
         local extra = {}
-        if item.status == "available" then extra[#extra + 1] = { "Clique: guiar até quem entrega", 0.6, 0.85, 1 }
-        elseif item.status == "active" then extra[#extra + 1] = { "Clique: guiar até a missão", 0.6, 0.85, 1 } end
-        extra[#extra + 1] = { "Botão direito: ver no mapa", 0.6, 0.85, 1 }
+        if item.status == "available" then extra[#extra + 1] = { Azaath.L("Clique: guiar até quem entrega", "Click: navigate to quest giver"), 0.6, 0.85, 1 }
+        elseif item.status == "active" then extra[#extra + 1] = { Azaath.L("Clique: guiar até a missão", "Click: navigate to quest"), 0.6, 0.85, 1 } end
+        extra[#extra + 1] = { Azaath.L("Botão direito: ver no mapa", "Right-click: view on map"), 0.6, 0.85, 1 }
         if item.quest.repeatable then
             if (self.repeats or 0) > 0 then
-                table.insert(extra, 1, { format("Repetível: já entregue %d vez(es)", self.repeats), GREEN[1], GREEN[2], GREEN[3] })
+                table.insert(extra, 1, { format(Azaath.L("Repetível: já entregue %d vez(es)", "Repeatable: turned in %d time(s)"), self.repeats), GREEN[1], GREEN[2], GREEN[3] })
             end
-            extra[#extra + 1] = { "Shift+clique: marcar/desmarcar como já feita", 0.6, 0.85, 1 }
+            extra[#extra + 1] = { Azaath.L("Shift+clique: marcar/desmarcar como já feita", "Shift+click: toggle completed state"), 0.6, 0.85, 1 }
         end
-        U.Tooltip(self, item.title, s.label .. "  ·  Nível " .. (item.quest.level or 0), extra)
+        U.Tooltip(self, item.title, Azaath.L(s.pt, s.en) .. Azaath.L("  ·  Nível ", "  ·  Level ") .. (item.quest.level or 0), extra)
     end)
     r:SetScript("OnLeave", U.HideTip)
     return r
 end
 
-local REASON = { level = "nível baixo", prereq = "pré-requisito", skill = "profissão", rep = "reputação" }
+local REASON = {
+    level  = { "nível baixo", "low level" },
+    prereq = { "pré-requisito", "prerequisite" },
+    skill  = { "profissão", "profession" },
+    rep    = { "reputação", "reputation" },
+}
 
 local function RefreshDetail()
     local z = ZoneByID(st.zone)
     local D = L.detail
     for _, b in ipairs(L.qchips) do b.isOn = b.key == st.qfilter; b:SetOn(b.isOn) end
     if not z then
-        D.title:SetText("ESCOLHA UMA ZONA")
+        D.title:SetText(Azaath.L("ESCOLHA UMA ZONA", "SELECT A ZONE"))
         D.lvl:SetText("")
         D.prog:SetText("")
         D.bar:Set(0, C.accent)
         for _, r in ipairs(questRows) do r.item = nil; r:Hide() end
-        D.empty:SetText("Clique em um cartão de zona para ver as missões.")
+        D.empty:SetText(Azaath.L("Clique em um cartão de zona para ver as missões.", "Click a zone card to view its quests."))
         D.empty:Show()
         D.mapBtn:Hide()
         D.ach:SetText("")
@@ -445,14 +450,14 @@ local function RefreshDetail()
     end
     local door = z.id < -1 and Door(z)
     D.mapBtn:SetShown(z.id > 0 or door and true or false)
-    D.mapBtn.text:SetText(door and "Ver entrada no mapa" or "Ver zona no mapa")
+    D.mapBtn.text:SetText(door and Azaath.L("Ver entrada no mapa", "View entrance on map") or Azaath.L("Ver zona no mapa", "View zone on map"))
     -- conquista de Loremaster do jogo: o critério da zona ou, sem ele, o do continente
     local a, crit = ach[z.cont], ZoneCriterion(z)
     if crit then
-        D.ach:SetText(crit.done and "|cff73db6bConquista: zona concluída|r"
-            or format("Conquista: %d de %d", crit.q or 0, crit.req or 0))
+        D.ach:SetText(crit.done and Azaath.L("|cff73db6bConquista: zona concluída|r", "|cff73db6bAchievement: zone completed|r")
+            or format(Azaath.L("Conquista: %d de %d", "Achievement: %d of %d"), crit.q or 0, crit.req or 0))
     elseif a and a.req > 0 then
-        D.ach:SetText(format("%s: %d de %d%s", a.name, a.q, a.req, a.done and "  |cff73db6b(concluída)|r" or ""))
+        D.ach:SetText(format(Azaath.L("%s: %d de %d%s", "%s: %d of %d%s"), a.name, a.q, a.req, a.done and Azaath.L("  |cff73db6b(concluída)|r", "  |cff73db6b(completed)|r") or ""))
     else
         D.ach:SetText("")
     end
@@ -461,14 +466,15 @@ local function RefreshDetail()
     local ch = Azaath:GetModule("MapChrome")
     if z.lo then
         local col = ch and ch.LevelColor and ch.LevelColor(z.lo, z.hi) or C.dim
-        D.lvl:SetText("Nível " .. (z.lo == z.hi and z.lo or (z.lo .. " - " .. z.hi)))
+        D.lvl:SetText(Azaath.L("Nível ", "Level ") .. (z.lo == z.hi and z.lo or (z.lo .. " - " .. z.hi)))
         D.lvl:SetTextColor(col[1], col[2], col[3])
     else
         D.lvl:SetText("")
     end
     local p = c.total > 0 and c.completed / c.total or 0
     D.bar:Set(p, p >= 1 and GREEN or C.accent)
-    D.prog:SetText(format("%d%% concluído  ·  %d de %d  ·  %d disponíveis  ·  %d ativas  ·  %d bloqueadas",
+    D.prog:SetText(format(Azaath.L("%d%% concluído  ·  %d de %d  ·  %d disponíveis  ·  %d ativas  ·  %d bloqueadas",
+        "%d%% complete  ·  %d of %d  ·  %d available  ·  %d active  ·  %d locked"),
         floor(p * 100 + 0.5), c.completed, c.total, c.available or 0, c.active or 0, c.locked or 0))
 
     local list = {}
@@ -491,12 +497,13 @@ local function RefreshDetail()
             r.title:SetText(item.title)
             local tc = item.status == "completed" and C.dim or (item.status == "locked" and C.off or C.cream)
             r.title:SetTextColor(tc[1], tc[2], tc[3])
-            local sub = format("Nv. %d  ·  |cff%02x%02x%02x%s|r", q.level or 0, floor(col[1] * 255), floor(col[2] * 255), floor(col[3] * 255),
-                rep and (item.status == "active" and "Repetível em andamento" or "Repetível") or s.label)
+            local sub = format(Azaath.L("Nv. %d  ·  |cff%02x%02x%02x%s|r", "Lv. %d  ·  |cff%02x%02x%02x%s|r"), q.level or 0, floor(col[1] * 255), floor(col[2] * 255), floor(col[3] * 255),
+                rep and (item.status == "active" and Azaath.L("Repetível em andamento", "Repeatable in progress") or Azaath.L("Repetível", "Repeatable")) or Azaath.L(s.pt, s.en))
             if item.status == "locked" then
-                sub = sub .. "  ·  " .. (item.reason == "level" and format("requer nível %d",
+                local rpair = REASON[item.reason]
+                sub = sub .. "  ·  " .. (item.reason == "level" and format(Azaath.L("requer nível %d", "requires level %d"),
                     (q.minLevel or 0) > 0 and q.minLevel or ((q.level or 0) - 8))
-                    or REASON[item.reason] or "pré-requisito")
+                    or (rpair and Azaath.L(rpair[1], rpair[2])) or Azaath.L("pré-requisito", "prerequisite"))
             elseif q.sX and q.sX > 0 and q.sMap == z.id then
                 sub = sub .. format("  ·  %.1f, %.1f", q.sX, q.sY)
             end
@@ -507,9 +514,9 @@ local function RefreshDetail()
             r:Hide()
         end
     end
-    D.empty:SetText("Nenhuma missão neste filtro.")
+    D.empty:SetText(Azaath.L("Nenhuma missão neste filtro.", "No quests match this filter."))
     D.empty:SetShown(#list == 0)
-    D.more:SetText(maxOff > 0 and format("%d missões  ·  role para ver mais", #list) or format("%d missões", #list))
+    D.more:SetText(maxOff > 0 and format(Azaath.L("%d missões  ·  role para ver mais", "%d quests  ·  scroll for more"), #list) or format(Azaath.L("%d missões", "%d quests"), #list))
 end
 
 --------------------------------------------------------------------------------
@@ -545,20 +552,20 @@ local function Window()
 end
 
 local function BuildZonesCard(card, w, h)
-    K.CardTitle(card, function() return "Zonas" end)
+    K.CardTitle(card, function() return Azaath.L("Zonas", "Zones") end)
     local x, y = 14, -38
     local function Row(defs, key, width)
         for _, d in ipairs(defs) do
-            local b = Chip(card, d[2], width, function() st[key] = d[1]; st.zoff = 0 end)
+            local b = Chip(card, Azaath.L(d[2], d[3]), width, function() st[key] = d[1]; st.zoff = 0 end)
             b:SetPoint("TOPLEFT", x, y)
-            b.key, b.group = d[1], key
+            b.key, b.group, b.pt, b.en = d[1], key, d[2], d[3]
             x = x + width + 6
         end
     end
-    Row({ { "all", "Todas" }, { "ek", "Reinos do Leste" }, { "kal", "Kalimdor" }, { "dungeon", "Masmorras" },
-        { "other", "Outras" } }, "region", 114)
+    Row({ { "all", "Todas", "All" }, { "ek", "Reinos do Leste", "Eastern Kingdoms" }, { "kal", "Kalimdor", "Kalimdor" }, { "dungeon", "Masmorras", "Dungeons" },
+        { "other", "Outras", "Other" } }, "region", 114)
     x, y = 14, -68
-    Row({ { "all", "Todas" }, { "mine", "Meu nível" }, { "open", "Incompletas" }, { "done", "Completas" } }, "zfilter", 92)
+    Row({ { "all", "Todas", "All" }, { "mine", "Meu nível", "My Level" }, { "open", "Incompletas", "Incomplete" }, { "done", "Completas", "Done" } }, "zfilter", 92)
 
     -- busca pelo nome
     local box = CreateFrame("EditBox", nil, card)
@@ -573,7 +580,8 @@ local function BuildZonesCard(card, w, h)
     ic:SetPoint("LEFT", 7, 0)
     local hint = K.Text(box, 11, C.off)
     hint:SetPoint("LEFT", 24, 0)
-    hint:SetText("Buscar zona")
+    hint:SetText(Azaath.L("Buscar zona", "Search zone"))
+    L.zoneSearchHint = hint
     box:SetScript("OnTextChanged", function(self)
         st.search = (self:GetText() or ""):lower()
         hint:SetShown(st.search == "")
@@ -595,7 +603,7 @@ local function BuildZonesCard(card, w, h)
     end
     L.zoneEmpty = K.Text(card, 13, C.dim)
     L.zoneEmpty:SetPoint("TOP", card, "TOP", 0, gy - 30)
-    L.zoneEmpty:SetText("Nenhuma zona com estes filtros.")
+    L.zoneEmpty:SetText(Azaath.L("Nenhuma zona com estes filtros.", "No zones match these filters."))
     L.zoneMore = K.Text(card, 11, C.dim)
     L.zoneMore:SetPoint("BOTTOM", card, "BOTTOM", 0, 10)
     card:EnableMouseWheel(true)
@@ -623,13 +631,13 @@ local function BuildDetailCard(card, w, h)
     div:SetPoint("TOPLEFT", 16, -112)
 
     L.qchips = {}
-    local defs = { { "open", "Abertas" }, { "available", "Disponíveis" }, { "active", "Ativas" },
-        { "locked", "Bloqueadas" }, { "completed", "Feitas" }, { "all", "Todas" } }
+    local defs = { { "open", "Abertas", "Open" }, { "available", "Disponíveis", "Available" }, { "active", "Ativas", "Active" },
+        { "locked", "Bloqueadas", "Locked" }, { "completed", "Feitas", "Done" }, { "all", "Todas", "All" } }
     local cw = floor((w - 32 - 2 * 6) / 3)          -- duas linhas de três
     for i, d in ipairs(defs) do
-        local b = Chip(card, d[2], cw, function() st.qfilter = d[1]; st.qoff = 0 end)
+        local b = Chip(card, Azaath.L(d[2], d[3]), cw, function() st.qfilter = d[1]; st.qoff = 0 end)
         b:SetPoint("TOPLEFT", 16 + ((i - 1) % 3) * (cw + 6), -126 - floor((i - 1) / 3) * 28)
-        b.key = d[1]
+        b.key, b.pt, b.en = d[1], d[2], d[3]
         L.qchips[#L.qchips + 1] = b
     end
 
@@ -646,7 +654,7 @@ local function BuildDetailCard(card, w, h)
     D.more = K.Text(card, 11, C.dim)
     D.more:SetPoint("BOTTOMLEFT", 16, 46)
 
-    D.mapBtn = U.Button(card, "Ver zona no mapa", 170, function()
+    D.mapBtn = U.Button(card, Azaath.L("Ver zona no mapa", "View zone on map"), 170, function()
         local z = ZoneByID(st.zone)
         local dm, dx, dy, dname = Door(z)
         if dm then ShowOnMap(dm, dx, dy, nil, dname)
@@ -656,7 +664,8 @@ local function BuildDetailCard(card, w, h)
     local hint = K.Text(card, 10, C.off)
     hint:SetPoint("BOTTOMLEFT", 16, 18)
     hint:SetPoint("RIGHT", D.mapBtn, "LEFT", -8, 0)
-    hint:SetText("Clique: guiar  ·  Botão direito: ver no mapa")
+    hint:SetText(Azaath.L("Clique: guiar  ·  Botão direito: ver no mapa", "Click: navigate  ·  Right-click: view on map"))
+    D.hint = hint
     hint:SetWordWrap(false)
 
     card:EnableMouseWheel(true)
@@ -668,7 +677,7 @@ local function Build()
     U = Azaath.ConfigUI
     K = Azaath.OlhoNS and Azaath.OlhoNS.Skin
     if not (U and U.Chrome and K and K.Card) then
-        Azaath:Print("Loremaster: arte do painel indisponível.")
+        Azaath:Print(Azaath.L("Loremaster: arte do painel indisponível.", "Loremaster: panel artwork unavailable."))
         return false
     end
     C = U.C
@@ -706,11 +715,11 @@ function M:Refresh()
     for _, b in ipairs(chips) do
         if b.group then b.isOn = st[b.group] == b.key; b:SetOn(b.isOn) end
     end
-    local sub = format("%d de %d missões concluídas  ·  %d zonas completas",
+    local sub = format(Azaath.L("%d de %d missões concluídas  ·  %d zonas completas", "%d of %d quests completed  ·  %d zones completed"),
         totals.completed or 0, totals.total or 0, totals.done or 0)
     local a = ach.all
     if a and a.req > 0 then
-        sub = sub .. format("  ·  %s: %d de %d%s", a.name, a.q, a.req, a.done and " (concluída)" or "")
+        sub = sub .. format(Azaath.L("  ·  %s: %d de %d%s", "  ·  %s: %d of %d%s"), a.name, a.q, a.req, a.done and Azaath.L(" (concluída)", " (completed)") or "")
     end
     win.subtitle:SetText(sub)
     RefreshZones()
@@ -753,4 +762,15 @@ function M:OnInitialize()
     _G.SLASH_AZAATHGUIDE2 = "/azguia"
     _G.SLASH_AZAATHGUIDE3 = "/azroute"
     _G.SlashCmdList["AZAATHGUIDE"] = function() M:Toggle() end
+    Azaath:RegisterRelocalize(function()
+        for _, b in ipairs(chips) do
+            if b.pt and b.text then b.text:SetText(Azaath.L(b.pt, b.en)) end
+        end
+        if L.zoneSearchHint then L.zoneSearchHint:SetText(Azaath.L("Buscar zona", "Search zone")) end
+        if L.zoneEmpty then L.zoneEmpty:SetText(Azaath.L("Nenhuma zona com estes filtros.", "No zones match these filters.")) end
+        if L.detail and L.detail.hint then
+            L.detail.hint:SetText(Azaath.L("Clique: guiar  ·  Botão direito: ver no mapa", "Click: navigate  ·  Right-click: view on map"))
+        end
+        if win and win:IsShown() then M:Refresh() end
+    end)
 end

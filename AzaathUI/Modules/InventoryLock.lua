@@ -54,7 +54,7 @@ function IL.Toggle(bag, slot)
     if not (id and db) then return end
     db[id] = (not db[id]) or nil
     local name = Azaath.API.GetContainerItemLink(bag, slot) or ("#" .. id)
-    Azaath:Print((db[id] and "Trancado: " or "Destrancado: ") .. name)
+    Azaath:Print((db[id] and Azaath.L("Trancado: ", "Locked: ") or Azaath.L("Destrancado: ", "Unlocked: ")) .. name)
     Azaath.PlaySound(db[id] and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
 end
 
@@ -70,7 +70,7 @@ end
 -- true = ação bloqueada (vender/pegar o item trancado com o vendedor aberto)
 function IL.BlockSell(bag, slot)
     if IL.MerchantOpen() and IL.IsLocked(bag, slot) then
-        Warn("Item trancado: destranque para vender.")
+        Warn(Azaath.L("Item trancado: destranque para vender.", "Locked item: unlock it to sell."))
         return true
     end
     return false
@@ -97,7 +97,7 @@ guard:SetScript("OnEvent", function()
         if kind ~= "item" or not IL.IsLockedID(id) then return end
         if _G.StaticPopup_Hide then pcall(_G.StaticPopup_Hide, which) end
         ClearCursor()
-        Warn("Item trancado: não pode ser destruído.")
+        Warn(Azaath.L("Item trancado: não pode ser destruído.", "Locked item: cannot be destroyed."))
     end)
 end)
 
@@ -110,6 +110,6 @@ watch:SetScript("OnEvent", function()
     local kind, id = GetCursorInfo()
     if kind == "item" and IL.IsLockedID(id) then
         ClearCursor()
-        Warn("Item trancado: destranque para vender.")
+        Warn(Azaath.L("Item trancado: destranque para vender.", "Locked item: unlock it to sell."))
     end
 end)

@@ -23,6 +23,7 @@ local ptBR, enUS = {}, {}
 U.STR = { ptBR = ptBR, enUS = enUS }
 
 function U.LangCode()
+    if Azaath.LangCode then return Azaath.LangCode() end
     local cfg = Azaath.db and Azaath.db.config
     local lang = cfg and cfg.lang
     if lang == "ptBR" or lang == "enUS" then return lang end
@@ -87,7 +88,7 @@ P["ui.stubOpen"]     = "Abrir configurações"
 P["ui.stubEdit"]     = "Modo de Edição"
 P["ui.langShort.ptBR"] = "PT"
 P["ui.langShort.enUS"] = "EN"
-P["ui.langTip"]      = { "Idioma do painel", "Troca o idioma deste painel na hora. A escolha fica salva; em Geral > Idioma dá para voltar a seguir o idioma do jogo." }
+P["ui.langTip"]      = { "Idioma do addon", "Troca o idioma do AzaathUI na hora. A escolha fica salva; em Geral & Módulos > Idioma dá para voltar a seguir o idioma do jogo." }
 P["ui.keyPress"]     = "Pressione uma tecla..."
 P["ui.keyNone"]      = "Sem tecla"
 P["ui.keyClearTip"]  = "Remover atalho"
@@ -187,11 +188,11 @@ P["sec.compassMinimap"]  = { "Bússola & Minimapa", "Bússola direcional no topo
 P["sec.questTrackerNav"] = { "Rastreador, Missões & Navegação", "Objetivos na tela, guia de missões (/lore) e seta guia no mundo." }
 
 -- Geral ----------------------------------------------------------------------
-P["sec.language"]    = { "Idioma", "Escolha o idioma deste painel." }
-P["config.lang"]     = { "Idioma do painel", "Automático segue o idioma do cliente do jogo. Escolher Português ou English fixa o idioma, mesmo que o jogo esteja em outro." }
+P["sec.language"]    = { "Idioma", "Escolha o idioma de todo o addon." }
+P["config.lang"]     = { "Idioma do AzaathUI", "Automático segue o idioma do cliente do jogo. Escolher Português ou English fixa o idioma do addon inteiro, mesmo que o jogo esteja em outro." }
 P["o.config.lang=auto"] = { "Automático", "Segue o idioma do cliente (Português se o jogo estiver em ptBR, senão English)." }
-P["o.config.lang=ptBR"] = { "Português", "Painel sempre em português." }
-P["o.config.lang=enUS"] = { "English", "Painel sempre em inglês." }
+P["o.config.lang=ptBR"] = { "Português", "Addon sempre em português." }
+P["o.config.lang=enUS"] = { "English", "Addon sempre em inglês." }
 P["sec.interface"]   = { "Interface", "Visibilidade e tamanho geral." }
 P["enabled"]         = { "Mostrar a interface AzaathUI", "Esconde ou mostra todos os elementos da AzaathUI de uma vez (o mesmo que /azaath toggle). Útil para prints ou para comparar com a interface original." }
 P["scale"]           = { "Escala geral da HUD", "Multiplica o tamanho de todos os elementos da AzaathUI. Aumente em monitores grandes ou 4K; diminua em telas pequenas para liberar espaço." }
@@ -1176,7 +1177,7 @@ E["ui.stubOpen"]     = "Open settings"
 E["ui.stubEdit"]     = "Edit Mode"
 E["ui.langShort.ptBR"] = "PT"
 E["ui.langShort.enUS"] = "EN"
-E["ui.langTip"]      = { "Panel language", "Switches this panel's language instantly. The choice is saved; use General > Language to follow the game client again." }
+E["ui.langTip"]      = { "Addon language", "Switches AzaathUI's language instantly. The choice is saved; use General & Modules > Language to follow the game client again." }
 E["ui.keyPress"]     = "Press a key..."
 E["ui.keyNone"]      = "Unbound"
 E["ui.keyClearTip"]  = "Unbind key"
@@ -1272,11 +1273,11 @@ E["sec.acClickRadial"]   = { "Click Casting & Radial Menu", "Hover/click casting
 E["sec.compassMinimap"]  = { "Compass & Minimap", "Top directional compass and minimap with icons and tracking." }
 E["sec.questTrackerNav"] = { "Tracker, Quests & Navigation", "On-screen objectives, quest guide (/lore) and world waypointer." }
 
-E["sec.language"]    = { "Language", "Choose this panel's language." }
-E["config.lang"]     = { "Panel language", "Automatic follows the game client language. Picking Português or English locks it regardless of the client." }
+E["sec.language"]    = { "Language", "Choose the language for the entire addon." }
+E["config.lang"]     = { "Addon language", "Automatic follows the game client language. Picking Português or English locks the addon language regardless of the client." }
 E["o.config.lang=auto"] = { "Automatic", "Follows the client (Portuguese on a ptBR client, English otherwise)." }
-E["o.config.lang=ptBR"] = { "Português", "Panel always in Portuguese." }
-E["o.config.lang=enUS"] = { "English", "Panel always in English." }
+E["o.config.lang=ptBR"] = { "Português", "Addon always in Portuguese." }
+E["o.config.lang=enUS"] = { "English", "Addon always in English." }
 E["sec.interface"]   = { "Interface", "Visibility and overall size." }
 E["enabled"]         = { "Show the AzaathUI interface", "Hides or shows every AzaathUI element at once (same as /azaath toggle). Handy for screenshots or comparing with the default UI." }
 E["scale"]           = { "Global HUD scale", "Multiplies the size of every AzaathUI element. Increase on large or 4K screens; decrease on small screens to free up space." }
@@ -2244,6 +2245,11 @@ ED["\n• Posição fixa nesta skin\n• Canto ou Roda: Dimensionar HUD\n• Cli
 ED["\n• Arraste: Mover · Canto: Redimensionar\n• Roda do mouse: Escala\n• Clique esquerdo: Inspetor (setas movem 1 px)\n• Clique direito: Opções · Ctrl+Direito: Resetar\n• Shift+Direito: Ocultar alça"] =
     "\n• Drag: Move · Corner: Resize\n• Mouse wheel: Scale\n• Left click: Inspector (arrows nudge 1 px)\n• Right click: Settings · Ctrl+Right: Reset\n• Shift+Right: Hide handle"
 ED["Arraste para redimensionar "] = "Drag to resize "
+ED["AuraWatch (Classe)"] = "AuraWatch (Class)"
+ED["Faixa de Informações"] = "DataTexts Strip"
+ED["Largura da Faixa"] = "Strip Width"
+ED["Altura da Faixa"] = "Strip Height"
+ED["Âncora do Tooltip"] = "Tooltip Anchor"
 
 
 --==============================================================================

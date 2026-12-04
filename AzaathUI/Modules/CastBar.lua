@@ -1078,7 +1078,7 @@ local function ShowEditPreview(f)
     f.holdTime = 0
     f.duration = 2.0
     f.notInterruptible = (f.key == "target")
-    f.text:SetText(f.key == "target" and "Conjuração do Alvo" or "Conjuração")
+    f.text:SetText(f.key == "target" and Azaath.L("Conjuração do Alvo", "Target Cast") or Azaath.L("Conjuração", "Cast"))
     f.time:SetText("1.4")
     f.icon:SetTexture(TEST_ICON)
     if f.fx then
@@ -1260,7 +1260,7 @@ local function Fail(f, interrupted)
     if f.key == "world" and f.atCrosshair then
         f.text:SetText("")
     else
-        f.text:SetText(interrupted and "Interrompido" or "Falhou")
+        f.text:SetText(interrupted and Azaath.L("Interrompido", "Interrupted") or Azaath.L("Falhou", "Failed"))
     end
     f.time:SetText("")
     local cfg = CastCfg(f)
@@ -1974,7 +1974,7 @@ local TEST_SCHOOLS = {
 }
 function M:Test(arg)
     if not next(bars) then
-        Azaath:Print("nenhuma barra de conjuração ativa.")
+        Azaath:Print(Azaath.L("nenhuma barra de conjuração ativa.", "no active cast bar."))
         return
     end
     local testSchool = type(arg) == "string" and TEST_SCHOOLS[arg:lower():match("^%s*(%S*)")] or nil
@@ -1991,9 +1991,9 @@ function M:Test(arg)
             else
                 PlaceWorldRing(f, nil)
             end
-            f.text:SetText("Coletando")
+            f.text:SetText(Azaath.L("Coletando", "Gathering"))
         else
-            f.text:SetText("Conjuração de teste")
+            f.text:SetText(Azaath.L("Conjuração de teste", "Test cast"))
         end
         ViewRange(f)
         if not f.isRing then f.bar:SetValue(0) end

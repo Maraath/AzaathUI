@@ -675,7 +675,7 @@ local function CreateLootRow(index)
         if self.isItem then
             pcall(GameTooltip.SetLootItem, GameTooltip, self.slotID)
         else
-            GameTooltip:SetText(self.rawName or "Saque")
+            GameTooltip:SetText(self.rawName or Azaath.L("Saque", "Loot"))
         end
         GameTooltip:Show()
     end)
@@ -701,9 +701,9 @@ local function UpdateLoot()
 
     if headerTitle then
         if Now() - invFullAt < 10 then
-            headerTitle:SetText("|cffe06a5a" .. Azaath.Tracked("Inventário cheio") .. "|r")
+            headerTitle:SetText("|cffe06a5a" .. Azaath.Tracked(Azaath.L("Inventário cheio", "Inventory Full")) .. "|r")
         else
-            headerTitle:SetText(Azaath.Tracked(format("Saque (%d)", numItems)))
+            headerTitle:SetText(Azaath.Tracked(format(Azaath.L("Saque (%d)", "Loot (%d)"), numItems)))
         end
     end
 
@@ -832,7 +832,7 @@ local function Build()
     headerTitle:SetFont(media.fontTitleB, 15, "")
     headerTitle:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
     headerTitle:SetPoint("LEFT", header, "LEFT", PAD, 2)
-    headerTitle:SetText(Azaath.Tracked("Saque"))
+    headerTitle:SetText(Azaath.Tracked(Azaath.L("Saque", "Loot")))
 
     local close = CreateFrame("Button", nil, header)
     close:SetWidth(20)
@@ -874,7 +874,8 @@ local function Build()
     allText:SetFont(media.fontTitleB, 11, "")
     allText:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
     allText:SetPoint("CENTER", lootAllBtn, "CENTER", 0, 0)
-    allText:SetText(Azaath.Tracked("Saquear Tudo"))
+    allText:SetText(Azaath.Tracked(Azaath.L("Saquear Tudo", "Loot All")))
+    M.lootAllText = allText
 
     lootAllBtn:SetScript("OnClick", LootAll)
     lootAllBtn:SetScript("OnEnter", function() allText:SetTextColor(1, 1, 1) end)
@@ -1085,10 +1086,10 @@ function M:TestFeed()
     if not feed then BuildFeed() end
     local was = self.db.feed
     self.db.feed = true
-    PushFeed({ texture = "Interface\\Icons\\INV_TradeskillItem_01", name = "Madeira Verde", amount = 1 })
-    PushFeed({ texture = "Interface\\Icons\\INV_Misc_Food_15", name = "Isca de Tatuzinho", amount = 2, quality = 2 })
-    PushFeed({ texture = "Interface\\Icons\\INV_Chest_Cloth_23", name = "Manto do Feiticeiro", amount = 1, quality = 3 })
-    PushFeed({ texture = "Interface\\Icons\\INV_Sword_39", name = "Lâmina do Massacre", amount = 1, quality = 4 })
+    PushFeed({ texture = "Interface\\Icons\\INV_TradeskillItem_01", name = Azaath.L("Madeira Verde", "Green Wood"), amount = 1 })
+    PushFeed({ texture = "Interface\\Icons\\INV_Misc_Food_15", name = Azaath.L("Isca de Tatuzinho", "Roly-Poly Bait"), amount = 2, quality = 2 })
+    PushFeed({ texture = "Interface\\Icons\\INV_Chest_Cloth_23", name = Azaath.L("Manto do Feiticeiro", "Sorcerer's Cloak"), amount = 1, quality = 3 })
+    PushFeed({ texture = "Interface\\Icons\\INV_Sword_39", name = Azaath.L("Lâmina do Massacre", "Blade of Slaughter"), amount = 1, quality = 4 })
     PushFeed({ texture = "Interface\\Icons\\INV_Misc_Coin_03", amount = "+" .. Azaath.FormatMoney(1234), name = "" })
     self.db.feed = was
 end
@@ -1114,6 +1115,12 @@ function M:OnEnable()
 
     -- Desativa o frame clássico de loot da Blizzard para evitar sobreposição ou bugs
     Azaath.DisableBlizzardFrame("LootFrame")
+
+    Azaath:RegisterRelocalize(function()
+        if headerTitle then headerTitle:SetText(Azaath.Tracked(Azaath.L("Saque", "Loot"))) end
+        if M.lootAllText then M.lootAllText:SetText(Azaath.Tracked(Azaath.L("Saquear Tudo", "Loot All"))) end
+        if frame and frame:IsShown() then UpdateLoot() end
+    end)
 
     for _, e in ipairs({ "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_SLOT_CHANGED",
                          "LOOT_CLOSED", "UI_ERROR_MESSAGE" }) do

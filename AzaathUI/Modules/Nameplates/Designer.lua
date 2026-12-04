@@ -206,6 +206,22 @@ local function BuildCustomDebuffsView(parent)
     end)
     dcTog:SetPoint("TOPLEFT", 10, -32); dcTog:SetWidth(260)
     local dcSc = UI.Scroll(dcBox); dcSc:SetPoint("TOPLEFT", 6, -64); dcSc:SetPoint("BOTTOMRIGHT", -6, 8)
+    local dcTogTxt
+    for _, r in ipairs({ dcTog:GetRegions() }) do
+        if r.GetText and r:GetText() then dcTogTxt = r; break end
+    end
+
+    function f:Localize()
+        hint:SetText(Azaath.L("Adicione magias por Nome ou Spell ID para forçar exibição, ocultar, ou colorir a barra de vida (até 5 debuffs seus).", "Add spells by Name or Spell ID to force show, hide, or color the health bar (up to 5 of your debuffs)."))
+        incBtn.label:SetText(Azaath.L("+ Sempre Mostrar", "+ Always Show"))
+        excBtn.label:SetText(Azaath.L("- Ocultar Sempre", "- Always Hide"))
+        dcBtn.label:SetText(Azaath.L("+ Colorir Barra", "+ Color Bar"))
+        incT:SetText(Azaath.L("Sempre Mostrar (Include)", "Always Show (Include)"))
+        excT:SetText(Azaath.L("Sempre Ocultar (Exclude)", "Always Hide (Exclude)"))
+        dcT:SetText(Azaath.L("Colorir Barra por Debuff (máx. 5)", "Color Bar by Debuff (max 5)"))
+        if dcTogTxt then dcTogTxt:SetText(Azaath.L("Ativar Debuff Colors", "Enable Debuff Colors")) end
+    end
+    f:Localize()
 
     local function RenderSet(sc, set, removeFn)
         local c = sc.content
@@ -258,7 +274,7 @@ local function BuildCustomDebuffsView(parent)
     dcBtn:SetScript("OnClick", function()
         local id, nm = Lookup(eb:GetText()); if not id then return end
         local list = NP.db.colors.debuffColors.list
-        if #list >= 5 then Azaath:Print("Máximo de 5 debuffs atingido."); return end
+        if #list >= 5 then Azaath:Print(Azaath.L("Máximo de 5 debuffs atingido.", "Maximum of 5 debuffs reached.")); return end
         list[#list + 1] = { id = id, name = nm, color = { 0.85, 0.2, 0.9, 1 } }
         NP.db.colors.debuffColors.enabled = true
         eb:SetText(""); NP.InvalidateUnitProfiles(); NP.DebuffColors.Refresh(); RefreshLists()
@@ -301,9 +317,13 @@ local function BuildProfilesView(parent)
             if AzaathUIDB.npProfiles[name] then ActivateProfile(name) end
         end)
     sel:SetSize(340, 28); sel:SetPoint("TOPLEFT", 18, -78)
+    local selTxt
+    for _, r in ipairs({ sel:GetRegions() }) do
+        if r.GetText and r:GetText() then selTxt = r; break end
+    end
 
     local newBtn = UI.Button(card, "Novo Perfil...", 130, 26, function()
-        UI.ShowTextDialog("Nome do novo perfil", "", false, function(name)
+        UI.ShowTextDialog(Azaath.L("Nome do novo perfil", "New profile name"), "", false, function(name)
             name = _G.strtrim(name)
             if name == "" or AzaathUIDB.npProfiles[name] then return end
             ActivateProfile(name, NP.CopyTable(NP.DEFAULTS))
@@ -312,7 +332,7 @@ local function BuildProfilesView(parent)
     newBtn:SetPoint("TOPLEFT", 18, -120)
 
     local copyBtn = UI.Button(card, "Duplicar Atual...", 140, 26, function()
-        UI.ShowTextDialog("Nome da cópia", NP.activeProfileName .. " Cópia", false, function(name)
+        UI.ShowTextDialog(Azaath.L("Nome da cópia", "Copy name"), NP.activeProfileName .. Azaath.L(" Cópia", " Copy"), false, function(name)
             name = _G.strtrim(name)
             if name == "" or AzaathUIDB.npProfiles[name] then return end
             ActivateProfile(name, NP.CopyTable(NP.db))
@@ -322,7 +342,7 @@ local function BuildProfilesView(parent)
 
     local resetBtn = UI.Button(card, "Restaurar Padrão", 140, 26, function()
         ActivateProfile(NP.activeProfileName, NP.CopyTable(NP.DEFAULTS))
-        Azaath:Print("Perfil '" .. NP.activeProfileName .. "' restaurado ao padrão.")
+        Azaath:Print(Azaath.L("Perfil '", "Profile '") .. NP.activeProfileName .. Azaath.L("' restaurado ao padrão.", "' reset to defaults."))
     end, C.danger)
     resetBtn:SetPoint("LEFT", copyBtn, "RIGHT", 10, 0)
 
@@ -332,27 +352,39 @@ local function BuildProfilesView(parent)
     local expBtn = UI.Button(card, "Exportar Perfil Atual", 180, 30, function()
         local str, err = NP.ExportProfile(NP.db, NP.activeProfileName)
         if str then
-            UI.ShowTextDialog("Exportar Perfil (Ctrl+C para copiar)", str, true)
+            UI.ShowTextDialog(Azaath.L("Exportar Perfil (Ctrl+C para copiar)", "Export Profile (Ctrl+C to copy)"), str, true)
         else
-            Azaath:Print(err or "Erro ao exportar.")
+            Azaath:Print(err or Azaath.L("Erro ao exportar.", "Export error."))
         end
     end)
     expBtn:SetPoint("TOPLEFT", 18, -208)
 
     local impBtn = UI.Button(card, "Importar String...", 180, 30, function()
-        UI.ShowTextDialog("Colar string do perfil (!AZNP:1!...)", "", false, function(str)
+        UI.ShowTextDialog(Azaath.L("Colar string do perfil (!AZNP:1!...)", "Paste profile string (!AZNP:1!...)"), "", false, function(str)
             local tbl, nameOrErr = NP.ImportProfileString(str)
-            if not tbl then Azaath:Print(nameOrErr or "String inválida."); return end
-            local pName = nameOrErr or ("Importado " .. _G.date("%H:%M"))
+            if not tbl then Azaath:Print(nameOrErr or Azaath.L("String inválida.", "Invalid string.")); return end
+            local pName = nameOrErr or (Azaath.L("Importado ", "Imported ") .. _G.date("%H:%M"))
             if AzaathUIDB.npProfiles[pName] then pName = pName .. " (" .. _G.date("%H:%M:%S") .. ")" end
             ActivateProfile(pName, tbl)
-            Azaath:Print("Perfil importado: " .. pName)
+            Azaath:Print(Azaath.L("Perfil importado: ", "Profile imported: ") .. pName)
         end)
     end)
     impBtn:SetPoint("LEFT", expBtn, "RIGHT", 12, 0)
 
+    function f:Localize()
+        t1:SetText(Azaath.L("Gerenciamento de Perfis & Compartilhamento", "Profile Management & Sharing"))
+        if selTxt then selTxt:SetText(Azaath.L("Perfil ativo", "Active profile")) end
+        newBtn.label:SetText(Azaath.L("Novo Perfil...", "New Profile..."))
+        copyBtn.label:SetText(Azaath.L("Duplicar Atual...", "Duplicate Current..."))
+        resetBtn.label:SetText(Azaath.L("Restaurar Padrão", "Reset to Default"))
+        t2:SetText(Azaath.L("Importar / Exportar String (!AZNP:1!...)", "Import / Export String (!AZNP:1!...)"))
+        expBtn.label:SetText(Azaath.L("Exportar Perfil Atual", "Export Current Profile"))
+        impBtn.label:SetText(Azaath.L("Importar String...", "Import String..."))
+    end
+
     function f:Refresh()
-        activeTxt:SetText("Perfil em uso neste personagem: |cffe3c78b" .. tostring(NP.activeProfileName) .. "|r")
+        f:Localize()
+        activeTxt:SetText(Azaath.L("Perfil em uso neste personagem: |cffe3c78b", "Active profile on this character: |cffe3c78b") .. tostring(NP.activeProfileName) .. "|r")
         sel:Refresh()
     end
     f:Refresh()
@@ -556,9 +588,34 @@ local function BuildWindow()
 
     -- Botão inferior de recarga rápida
     local applyBtn = UI.Button(designerPane, "Aplicar nas Placas", 150, 26, function()
-        NP.RefreshAll(); Azaath:Print("Placas atualizadas.")
+        NP.RefreshAll(); Azaath:Print(Azaath.L("Placas atualizadas.", "Nameplates updated."))
     end)
     applyBtn:SetPoint("BOTTOMLEFT", 0, 2)
+
+    function win:Localize()
+        title:SetText(Azaath.L("AzaathUI — Designer Completo de Nameplates", "AzaathUI — Full Nameplates Designer"))
+        close.label:SetText(Azaath.L("Fechar", "Close"))
+        ph:SetText(Azaath.L("Buscar opção...", "Search option..."))
+        cHint:SetText(Azaath.L("Estilo rápido da barra (clique e veja na prévia abaixo):", "Quick bar style (click to preview below):"))
+        applyBtn.label:SetText(Azaath.L("Aplicar nas Placas", "Apply to Plates"))
+        for _, tb in ipairs(TOP_TABS) do
+            if win.topBtns[tb.key] then win.topBtns[tb.key].label:SetText(NP.Tr(tb.label)) end
+        end
+        for _, ut in ipairs(UNIT_TABS) do
+            if win.unitBtns[ut.key] then win.unitBtns[ut.key].label:SetText(NP.Tr(ut.label)) end
+        end
+        for _, sb in ipairs(STYLE_BTNS) do
+            if win.styleBtns[sb[1]] then win.styleBtns[sb[1]].label:SetText(NP.Tr(sb[2])) end
+        end
+        for _, p in ipairs(NP.Schema.PARTS) do
+            if win.partBtns[p.key] then win.partBtns[p.key].label:SetText(NP.Tr(p.label)) end
+        end
+        for _, cd in ipairs(chipDefs) do
+            if win.chips[cd[1]] then win.chips[cd[1]].label:SetText(NP.Tr(cd[2])) end
+        end
+        if win.customView and win.customView.Localize then win.customView:Localize() end
+        if win.profilesView and win.profilesView.Localize then win.profilesView:Localize() end
+    end
 end
 
 function D:RefreshChips()
@@ -593,16 +650,17 @@ function D:RefreshInspector()
         local q = st.search
         local function Collect(items, prefix)
             for _, it in ipairs(items) do
-                if it.t ~= "header" and it.label:lower():find(q, 1, true) then
+                local lbl = NP.Tr(it.label)
+                if it.t ~= "header" and (lbl:lower():find(q, 1, true) or it.label:lower():find(q, 1, true)) then
                     local copy = NP.CopyTable(it)
-                    copy.label = "[" .. prefix .. "] " .. copy.label
+                    copy.label = "[" .. NP.Tr(prefix) .. "] " .. lbl
                     results[#results + 1] = copy
                 end
             end
         end
         for _, p in ipairs(NP.Schema.PARTS) do Collect(p.schema(), p.label) end
         for _, g in ipairs(NP.Schema.GLOBAL_TABS) do Collect(g.schema(), g.label) end
-        win.insp.title:SetText("Resultados da busca: \"" .. st.search .. "\"")
+        win.insp.title:SetText(Azaath.L("Resultados da busca: \"", "Search results: \"") .. st.search .. "\"")
         win.inspWidgets = BuildRows(win.insp.scroll, results)
         win.insp.scroll:UpdateBar()
         return
@@ -611,7 +669,7 @@ function D:RefreshInspector()
     local part
     for _, p in ipairs(NP.Schema.PARTS) do if p.key == st.selected then part = p; break end end
     if not part then part = NP.Schema.PARTS[1]; st.selected = part.key end
-    win.insp.title:SetText(part.label)
+    win.insp.title:SetText(NP.Tr(part.label))
     win.inspWidgets = BuildRows(win.insp.scroll, part.schema())
     win.insp.scroll:UpdateBar()
 
@@ -624,6 +682,7 @@ end
 
 function D:RefreshAll()
     if not win then return end
+    if win.Localize then win:Localize() end
     for k, b in pairs(win.topBtns) do
         local on = (k == st.tab)
         b:SetBackdropBorderColor(NP.RGBA(on and C.accent or C.border))
@@ -684,4 +743,10 @@ function NP.OpenDesigner()
         win:Raise()
         D:RefreshAll()
     end
+end
+
+if Azaath.RegisterRelocalize then
+    Azaath:RegisterRelocalize(function()
+        if win and win:IsShown() then D:RefreshAll() end
+    end)
 end

@@ -415,10 +415,10 @@ end
 --------------------------------------------------------------------------------
 local PREVIEW_UNITS = { "mouseover", "softenemy", "softfriend", "softinteract" }
 local CLASSIF_LABELS = {
-    rare      = "Raro",
-    elite     = "Elite",
-    rareelite = "Raro Elite",
-    worldboss = "Chefe",
+    rare      = { "Raro", "Rare" },
+    elite     = { "Elite", "Elite" },
+    rareelite = { "Raro Elite", "Rare Elite" },
+    worldboss = { "Chefe", "Boss" },
 }
 
 local function EnsureTargetPreview()
@@ -582,10 +582,11 @@ local function CollectTooltipDetails(unit)
 
     if #details == 0 then
         local okLvl, lvl = pcall(UnitLevel, unit)
-        local parts = { (okLvl and lvl and not Azaath.IsSecret(lvl) and lvl > 0) and ("Nível " .. lvl) or "Nível ??" }
+        local parts = { (okLvl and lvl and not Azaath.IsSecret(lvl) and lvl > 0) and (Azaath.L("Nível ", "Level ") .. lvl) or Azaath.L("Nível ??", "Level ??") }
         local okCls, cls = pcall(UnitClassification, unit)
         if okCls and cls and not Azaath.IsSecret(cls) and CLASSIF_LABELS[cls] then
-            parts[#parts + 1] = CLASSIF_LABELS[cls]
+            local cl = CLASSIF_LABELS[cls]
+            parts[#parts + 1] = Azaath.L(cl[1], cl[2])
         end
         if UnitIsPlayer(unit) then
             local okC, className = pcall(UnitClass, unit)
@@ -612,7 +613,7 @@ local function CollectTooltipDetails(unit)
             if okQB and not Azaath.IsSecret(qb) and qb then isQuest = true end
         end
         if isQuest then
-            details[#details + 1] = { text = "Objetivo de Missão", r = 1.0, g = 0.82, b = 0.20 }
+            details[#details + 1] = { text = Azaath.L("Objetivo de Missão", "Quest Objective"), r = 1.0, g = 0.82, b = 0.20 }
         end
     end
 

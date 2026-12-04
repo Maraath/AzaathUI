@@ -521,6 +521,6 @@ function M:OnEnable()
     -- PLAYER_LOGIN normalmente já é fora de combate, mas um /reload em combate
     -- pode cair aqui com lockdown ativo: nesse caso adiamos para PLAYER_REGEN_ENABLED.
     if not Azaath:RunOutOfCombat(function() self:Apply() end) then
-        Azaath:Print("em combate: os frames da Blizzard serão ocultados ao sair do combate.")
+        Azaath:Print(Azaath.L("em combate: os frames da Blizzard serão ocultados ao sair do combate.", "in combat: Blizzard frames will be hidden after leaving combat."))
     end
 end

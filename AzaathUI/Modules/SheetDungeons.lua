@@ -128,7 +128,7 @@ local function Usable(id, class)
 end
 
 local function ClassName(class)
-    if class == "ALL" then return "Todas as classes" end
+    if class == "ALL" then return Azaath.L("Todas as classes", "All classes") end
     local t = _G.LOCALIZED_CLASS_NAMES_MALE
     return t and t[class] or class
 end
@@ -198,7 +198,7 @@ local function QTitle(q, pt)
         if type(t) == "string" and t ~= "" then return t end
         QCall(CQ.RequestLoadQuestByID, q.id)
     end
-    return q.name or ("Missão #" .. q.id)
+    return q.name or (Azaath.L("Missão #", "Quest #") .. q.id)
 end
 
 -- textos no idioma escolhido (pt quando houver tradução; senão o original em inglês)
@@ -225,12 +225,13 @@ end
 
 -- estado de uma missão final da masmorra: etapa atual da cadeia, situação e grupo
 local QSTATE = {
-    ready = { "ENTREGAR",   { 1.00, 0.82, 0.30 }, 1, "Interface\\GossipFrame\\ActiveQuestIcon" },
-    log   = { "NO DIÁRIO",  { 0.55, 0.88, 1.00 }, 2, "Interface\\GossipFrame\\IncompleteQuestIcon" },
-    avail = { "DISPONÍVEL", { 0.93, 0.90, 0.83 }, 3, "Interface\\GossipFrame\\AvailableQuestIcon" },
-    low   = { "NÍVEL %d",   { 0.95, 0.42, 0.36 }, 4, "Interface\\GossipFrame\\AvailableQuestIcon" },
-    done  = { "CONCLUÍDA",  { 0.45, 0.86, 0.45 }, 5, "Interface\\RaidFrame\\ReadyCheck-Ready" },
+    ready = { "ENTREGAR",   { 1.00, 0.82, 0.30 }, 1, "Interface\\GossipFrame\\ActiveQuestIcon",   en = "TURN IN" },
+    log   = { "NO DIÁRIO",  { 0.55, 0.88, 1.00 }, 2, "Interface\\GossipFrame\\IncompleteQuestIcon", en = "IN LOG" },
+    avail = { "DISPONÍVEL", { 0.93, 0.90, 0.83 }, 3, "Interface\\GossipFrame\\AvailableQuestIcon", en = "AVAILABLE" },
+    low   = { "NÍVEL %d",   { 0.95, 0.42, 0.36 }, 4, "Interface\\GossipFrame\\AvailableQuestIcon", en = "LEVEL %d" },
+    done  = { "CONCLUÍDA",  { 0.45, 0.86, 0.45 }, 5, "Interface\\RaidFrame\\ReadyCheck-Ready",     en = "COMPLETED" },
 }
+local function QStateLabel(st) return Azaath.IsPT() and st[1] or st.en end
 
 local function QuestView(q, ctx)
     local chain, s, guard = {}, q, 0
@@ -374,9 +375,7 @@ end
 -- Nome no idioma escolhido nas configurações do Azaath (Português/Inglês; padrão = idioma do cliente).
 -- Em português: tradução do catálogo, senão o nome da zona dado pelo cliente, senão o original.
 local function IsPt()
-    local cfg = Azaath.ConfigUI
-    if cfg and cfg.LangCode then return cfg.LangCode() == "ptBR" end
-    return GetLocale and GetLocale() == "ptBR"
+    return Azaath.IsPT()
 end
 
 local function DName(d)
@@ -473,25 +472,26 @@ end
 function M.QuestTooltip(owner, v)
     local pt, q, cur = IsPt(), v.q, v.cur
     local st = QSTATE[v.state]
+    local stLab = QStateLabel(st)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(QTitle(q, pt), 1, 0.82, 0.3)
-    GameTooltip:AddLine(format("Nível %s%s  ·  %s", q.level or "?", q.minLevel and format(" (mín. %d)", q.minLevel) or "",
-        v.state == "low" and format(st[1], cur.minLevel or 0) or st[1]), st[2][1], st[2][2], st[2][3])
+    GameTooltip:AddLine(format(pt and "Nível %s%s  ·  %s" or "Level %s%s  ·  %s", q.level or "?", q.minLevel and format(pt and " (mín. %d)" or " (min. %d)", q.minLevel) or "",
+        v.state == "low" and format(stLab, cur.minLevel or 0) or stLab), st[2][1], st[2][2], st[2][3])
     if q.objective then GameTooltip:AddLine(QObjective(q, pt), 0.85, 0.85, 0.85, true) end
-    if q.tip then GameTooltip:AddLine("Dica: " .. QTip(q, pt), 0.55, 0.88, 1, true) end
+    if q.tip then GameTooltip:AddLine((pt and "Dica: " or "Tip: ") .. QTip(q, pt), 0.55, 0.88, 1, true) end
     local tags = {}
-    if q.flags:find("b", 1, true) then tags[#tags + 1] = "introdutória" end
-    if q.flags:find("o", 1, true) then tags[#tags + 1] = "opcional" end
-    if q.flags:find("r", 1, true) then tags[#tags + 1] = "repetível" end
-    if q.flags:find("f", 1, true) then tags[#tags + 1] = "nova do Forever" end
-    if #tags > 0 then GameTooltip:AddLine("Missão " .. table.concat(tags, ", "), 0.6, 0.6, 0.6) end
+    if q.flags:find("b", 1, true) then tags[#tags + 1] = pt and "introdutória" or "breadcrumb" end
+    if q.flags:find("o", 1, true) then tags[#tags + 1] = pt and "opcional" or "optional" end
+    if q.flags:find("r", 1, true) then tags[#tags + 1] = pt and "repetível" or "repeatable" end
+    if q.flags:find("f", 1, true) then tags[#tags + 1] = pt and "nova do Forever" or "Forever new" end
+    if #tags > 0 then GameTooltip:AddLine((pt and "Missão " or "Quest ") .. table.concat(tags, ", "), 0.6, 0.6, 0.6) end
     if #v.chain > 1 then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine(format("CADEIA  (%d etapas)", #v.chain), 0.79, 0.66, 0.42)
+        GameTooltip:AddLine(format(pt and "CADEIA  (%d etapas)" or "CHAIN  (%d steps)", #v.chain), 0.79, 0.66, 0.42)
         for _, s in ipairs(v.chain) do
             local done = QDone(s)
             local mark = done and T_DONE or (s == cur and v.state ~= "done" and T_NOW or "      ")
-            local who = s.npc and ("  |cff8a8a8a" .. QNpc(s, pt) .. "|r") or (s.flags:find("i", 1, true) and "  |cff8a8a8adentro|r" or "")
+            local who = s.npc and ("  |cff8a8a8a" .. QNpc(s, pt) .. "|r") or (s.flags:find("i", 1, true) and (pt and "  |cff8a8a8adentro|r" or "  |cff8a8a8ainside|r") or "")
             if done then
                 GameTooltip:AddLine(mark .. QTitle(s, pt) .. who, 0.50, 0.78, 0.50)
             else
@@ -502,28 +502,28 @@ function M.QuestTooltip(owner, v)
     if v.state ~= "done" then
         GameTooltip:AddLine(" ")
         if cur.npc then
-            GameTooltip:AddDoubleLine("Pegar com", QNpc(cur, pt) .. (MapName(cur.map) and ("  (" .. MapName(cur.map) .. ")") or ""), 0.6, 0.6, 0.6, 1, 1, 1)
+            GameTooltip:AddDoubleLine(pt and "Pegar com" or "Accept from", QNpc(cur, pt) .. (MapName(cur.map) and ("  (" .. MapName(cur.map) .. ")") or ""), 0.6, 0.6, 0.6, 1, 1, 1)
         elseif cur.flags:find("i", 1, true) then
-            GameTooltip:AddDoubleLine("Começa", "dentro da masmorra", 0.6, 0.6, 0.6, 1, 1, 1)
+            GameTooltip:AddDoubleLine(pt and "Começa" or "Starts", pt and "dentro da masmorra" or "inside the dungeon", 0.6, 0.6, 0.6, 1, 1, 1)
         elseif cur.item then
-            GameTooltip:AddDoubleLine("Começa com", ItemList({ cur.item }), 0.6, 0.6, 0.6, 1, 1, 1)
+            GameTooltip:AddDoubleLine(pt and "Começa com" or "Starts from", ItemList({ cur.item }), 0.6, 0.6, 0.6, 1, 1, 1)
         end
         if cur.ender then
-            GameTooltip:AddDoubleLine("Entregar a", QEnder(cur, pt) .. (MapName(cur.emap) and ("  (" .. MapName(cur.emap) .. ")") or ""), 0.6, 0.6, 0.6, 1, 1, 1)
+            GameTooltip:AddDoubleLine(pt and "Entregar a" or "Turn in to", QEnder(cur, pt) .. (MapName(cur.emap) and ("  (" .. MapName(cur.emap) .. ")") or ""), 0.6, 0.6, 0.6, 1, 1, 1)
         end
     end
     if q.choices or q.rewards then
         GameTooltip:AddLine(" ")
-        if q.choices then GameTooltip:AddLine("Escolha uma: " .. ItemList(q.choices), 0.8, 0.8, 0.8, true) end
-        if q.rewards then GameTooltip:AddLine("Recebe: " .. ItemList(q.rewards), 0.8, 0.8, 0.8, true) end
+        if q.choices then GameTooltip:AddLine((pt and "Escolha uma: " or "Choose one: ") .. ItemList(q.choices), 0.8, 0.8, 0.8, true) end
+        if q.rewards then GameTooltip:AddLine((pt and "Recebe: " or "Reward: ") .. ItemList(q.rewards), 0.8, 0.8, 0.8, true) end
     end
     local party = v.state ~= "done" and PartyNames(v.logID or cur.id) or {}
     if #party > 0 then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Do grupo nesta missão: " .. table.concat(party, ", "), 0.55, 0.88, 1, true)
+        GameTooltip:AddLine((pt and "Do grupo nesta missão: " or "Party on this quest: ") .. table.concat(party, ", "), 0.55, 0.88, 1, true)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Clique: pin fixo no mapa   ·   Shift + clique: link no chat", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine(pt and "Clique: pin fixo no mapa   ·   Shift + clique: link no chat" or "Click: pin on map   ·   Shift + click: link in chat", 0.5, 0.5, 0.5)
     GameTooltip:Show()
 end
 
@@ -542,8 +542,9 @@ end
 -- pin fixo no mapa do Azaath (o mesmo do Ctrl+clique: salvo, seguido pela navegação e só some quando
 -- o jogador o remove com Ctrl+clique). Sem o mapa, só o destino da navegação. -> true se fez o pin
 local function PinQuest(v, map, x, y, who, turnIn)
-    local title = QTitle(v.cur, IsPt())
-    local note = format("%s %s", turnIn and "Entregar a" or "Pegar com", who or "?")
+    local pt = IsPt()
+    local title = QTitle(v.cur, pt)
+    local note = format("%s %s", turnIn and (pt and "Entregar a" or "Turn in to") or (pt and "Pegar com" or "Accept from"), who or "?")
     local wm = Azaath:GetModule("WorldMap")
     if wm and wm.api and wm.api.AddUserPin and wm.db then
         wm.api.AddUserPin(map, x, y, title, note)
@@ -575,12 +576,12 @@ function M.QuestClick(v)
     end
     local map, x, y, who, turnIn = M.QuestTarget(v)
     if not (map and x and y) then
-        Azaath:Print("Sem posição conhecida para \"%s\"", QTitle(cur, pt))
+        Azaath:Print(pt and "Sem posição conhecida para \"%s\"" or "No known location for \"%s\"", QTitle(cur, pt))
         return
     end
     SD.PlayClick()
     local pinned = PinQuest(v, map, x, y, who, turnIn)
-    Azaath:Print("%s: %s  (%s)", pinned and "Pin fixo no mapa" or "Marcado no mapa", who or QTitle(cur, pt), MapName(map) or "?")
+    Azaath:Print("%s: %s  (%s)", pinned and (pt and "Pin fixo no mapa" or "Pinned on map") or (pt and "Marcado no mapa" or "Marked on map"), who or QTitle(cur, pt), MapName(map) or "?")
 end
 
 
@@ -1079,8 +1080,8 @@ PaintList = function()
         if d.raid then raids = raids + 1 else dungeons = dungeons + 1 end
     end
     for _ in pairs(U.fav) do favN = favN + 1 end
-    U.count:SetText(format("%d LOCAIS  ·  %d RAIDES", #catalog, raids))
-    if U.footCount then U.footCount:SetText(format("%d LOCAIS  ·  %d RAIDES", #catalog, raids)) end
+    U.count:SetText(format(Azaath.L("%d LOCAIS  ·  %d RAIDES", "%d LOCATIONS  ·  %d RAIDS"), #catalog, raids))
+    if U.footCount then U.footCount:SetText(format(Azaath.L("%d LOCAIS  ·  %d RAIDES", "%d LOCATIONS  ·  %d RAIDS"), #catalog, raids)) end
     local maxOff = max(0, #list - LIST_ROWS)
     U.dOff = min(maxOff, max(0, U.dOff))
     U.selectedRow = nil
@@ -1092,9 +1093,9 @@ PaintList = function()
             row.name:SetText(DName(d))
             row.name:SetWidth(min(d.raid and 225 or 258, max(60, row.name:GetStringWidth() + 3)))
             row.name:SetTextColor(sel and 1 or C.CREAM[1], sel and 0.97 or C.CREAM[2], sel and 0.90 or C.CREAM[3])
-            row.sub:SetText(format("%d chefes  ·  %d missões", #d.bosses, QuestCount(d)))
+            row.sub:SetText(format(Azaath.L("%d chefes  ·  %d missões", "%d bosses  ·  %d quests"), #d.bosses, QuestCount(d)))
             row.lvl:SetText(d.level ~= "" and d.level or "?")
-            if row.raid then row.raid:SetShown(d.raid and true or false) end
+            if row.raid then row.raid.label:SetText(Azaath.L("RAIDE", "RAID")); row.raid:SetShown(d.raid and true or false) end
             SetArt(row.wash, d, 380, 64, 0.42)
             row.wash:SetAlpha(1)
             row.shade:SetAlpha(sel and 0.76 or 0.90)
@@ -1190,7 +1191,7 @@ PaintHero = function()
     if not d then return end
     local loc = DLoc(d)
     local zone, where = loc:match("^(.-)%s+%-%s+(.+)$")
-    U.hEyebrow:SetText((d.raid and "RAIDE" or "MASMORRA") .. "  ·  " .. Azaath.Upper(zone or loc))
+    U.hEyebrow:SetText((d.raid and Azaath.L("RAIDE", "RAID") or Azaath.L("MASMORRA", "DUNGEON")) .. "  ·  " .. Azaath.Upper(zone or loc))
     U.hTitle:SetText(GoldTitle(Azaath.Upper(DName(d))))
     local ts = 54
     U.hTitle:SetFont(F.CB, ts, "")
@@ -1198,7 +1199,7 @@ PaintHero = function()
         ts = ts - 2
         U.hTitle:SetFont(F.CB, ts, "")
     end
-    local meta = format("Nível %s  ·  %d chefes  ·  %d missões", d.level ~= "" and d.level or "?", #d.bosses, QuestCount(d))
+    local meta = format(Azaath.L("Nível %s  ·  %d chefes  ·  %d missões", "Level %s  ·  %d bosses  ·  %d quests"), d.level ~= "" and d.level or "?", #d.bosses, QuestCount(d))
     if where and where ~= "" then
         meta = where:sub(1, 1):upper() .. where:sub(2) .. "  ·  " .. meta
     end
@@ -1207,14 +1208,14 @@ PaintHero = function()
     for _, it in ipairs(U.boss and U.boss.items or {}) do
         if Usable(it.id, U.class) then usable = usable + 1 end
     end
-    local t1 = format("%d ITENS PARA %s", usable, Azaath.Upper(ClassName(U.class)))
+    local t1 = format(Azaath.L("%d ITENS PARA %s", "%d ITEMS FOR %s"), usable, Azaath.Upper(ClassName(U.class)))
     U.hChipItems.label:SetText(t1)
     U.hChipItems:SetWidth(min(380, 30 + #t1 * 7.2))
-    local t2 = d.raid and "RAIDE" or "NORMAL"
+    local t2 = d.raid and Azaath.L("RAIDE", "RAID") or "NORMAL"
     U.hChipType.label:SetText(t2)
     U.hChipType:SetWidth(100)
     local pending = PendingQuests(d)
-    local t3 = pending == 0 and "MISSÕES EM DIA" or (pending == 1 and "1 MISSÃO PARA FAZER" or format("%d MISSÕES PARA FAZER", pending))
+    local t3 = pending == 0 and Azaath.L("MISSÕES EM DIA", "QUESTS CLEAR") or (pending == 1 and Azaath.L("1 MISSÃO PARA FAZER", "1 QUEST TO DO") or format(Azaath.L("%d MISSÕES PARA FAZER", "%d QUESTS TO DO"), pending))
     U.hChipQuests.label:SetText(t3)
     U.hChipQuests:SetWidth(min(320, 30 + #t3 * 7.0))
     local idx = 0
@@ -1301,7 +1302,7 @@ PaintItems = function()
             card.ilvl:SetText(hasIlvl and ("iLvl " .. meta.iLevel) or "")
             local pct = floor((it.pct or 0) + 0.5)
             card.pct:SetText(it.pct > 0 and (pct .. "%") or "?")
-            card.queda:SetText(it.pct > 0 and "queda" or "")
+            card.queda:SetText(it.pct > 0 and Azaath.L("queda", "drop") or "")
             SetRing(card.ring, it.pct)
             if it.pct > 0 then
                 local three = 1 - (1 - it.pct / 100) ^ 3
@@ -1309,13 +1310,14 @@ PaintItems = function()
             else
                 card.runs:SetText("")
             end
+            card.up.label:SetText(Azaath.L("MELHORA", "UPGRADE"))
             card.up:SetShown(up and true or false)
             card.runs:SetShown((not up) and it.pct > 0)
             local idr = Azaath:GetModule("ItemDrops")
             local fav = idr and idr:IsFavorite(it.id) or false
             card.favIcon:SetVertexColor(fav and 1 or 0.60, fav and 0.86 or 0.72, fav and 0.48 or 0.80, 1)
             card.favText:SetTextColor(fav and 1 or 0.72, fav and 0.88 or 0.80, fav and 0.55 or 0.86)
-            card.favText:SetText("Favoritar")
+            card.favText:SetText(Azaath.L("Favoritar", "Favorite"))
             card:SetAlpha(us and 1 or 0.42)
             card:Show()
         else
@@ -1325,26 +1327,26 @@ PaintItems = function()
     local sub = ""
     if boss then
         if #all == 0 then
-            sub = "Espólio ainda não publicado"
+            sub = Azaath.L("Espólio ainda não publicado", "Loot table not yet available")
         else
             local total, upg = 0, BossUpgrades(boss, U.class)
             for _, it in ipairs(all) do total = total + (it.pct or 0) end
             local avg = #all > 0 and ceil(total / #all) or 0
-            local uptxt = upg == 0 and "nenhuma melhora para você" or (upg == 1 and "1 melhora para você" or format("%d melhoras para você", upg))
+            local uptxt = upg == 0 and Azaath.L("nenhuma melhora para você", "no upgrades for you") or (upg == 1 and Azaath.L("1 melhora para você", "1 upgrade for you") or format(Azaath.L("%d melhoras para você", "%d upgrades for you"), upg))
             if upg > 0 then
-                sub = format("%d itens  ·  queda média |cff6fe6fb%d%%|r  ·  |cff8fe2a4%s|r", #all, avg, uptxt)
+                sub = format(Azaath.L("%d itens  ·  queda média |cff6fe6fb%d%%|r  ·  |cff8fe2a4%s|r", "%d items  ·  avg drop |cff6fe6fb%d%%|r  ·  |cff8fe2a4%s|r"), #all, avg, uptxt)
             else
-                sub = format("%d itens  ·  queda média |cff6fe6fb%d%%|r  ·  %s", #all, avg, uptxt)
+                sub = format(Azaath.L("%d itens  ·  queda média |cff6fe6fb%d%%|r  ·  %s", "%d items  ·  avg drop |cff6fe6fb%d%%|r  ·  %s"), #all, avg, uptxt)
             end
         end
     end
     U.lootSub:SetText(sub)
     if U.footItems then
         local sets = (boss and #all > 0) and 1 or 0
-        U.footItems:SetText(format("%d ITENS · %d CONJUNTO · 0 COLECIONÁVEIS", boss and #all or 0, sets))
+        U.footItems:SetText(format(Azaath.L("%d ITENS · %d CONJUNTO · 0 COLECIONÁVEIS", "%d ITEMS · %d SET · 0 COLLECTIBLES"), boss and #all or 0, sets))
     end
     if U.sortItem then
-        U.sortItem.label:SetText(U.itemSort == "name" and "NOME" or (U.itemSort == "ilvl" and "ILVL" or "QUEDA"))
+        U.sortItem.label:SetText(U.itemSort == "name" and Azaath.L("NOME", "NAME") or (U.itemSort == "ilvl" and "ILVL" or Azaath.L("QUEDA", "DROP")))
     end
 end
 
@@ -1359,14 +1361,15 @@ PaintQuests = function()
     for _, v in ipairs(list) do
         if v.state == "done" then done = done + 1 elseif v.state == "log" or v.state == "ready" then inLog = inLog + 1 end
     end
-    U.lootSub:SetText(#list > 0 and format("%d %s  ·  %d %s  ·  %d no diário", #list, #list == 1 and "missão" or "missões",
-        done, done == 1 and "concluída" or "concluídas", inLog) or "Nenhuma missão conhecida para este local")
+    U.lootSub:SetText(#list > 0 and format(Azaath.L("%d %s  ·  %d %s  ·  %d no diário", "%d %s  ·  %d %s  ·  %d in log"), #list, #list == 1 and Azaath.L("missão", "quest") or Azaath.L("missões", "quests"),
+        done, done == 1 and Azaath.L("concluída", "completed") or Azaath.L("concluídas", "completed"), inLog) or Azaath.L("Nenhuma missão conhecida para este local", "No known quests for this location"))
     local pt = IsPt()
     for i = 1, QUEST_ROWS do
         local row, v = U.questRows[i], list[i + U.qOff]
         row.quest = v
         if v then
             local st = QSTATE[v.state]
+            local stLab = QStateLabel(st)
             row.icon:SetTexture(st[4])
             row.icon:SetDesaturated(v.state == "low")
             row.icon:SetTexCoord(0, 1, 0, 1)
@@ -1374,14 +1377,14 @@ PaintQuests = function()
             row.name:SetTextColor(st[2][1], st[2][2], st[2][3])
             local parts = {}
             if #v.chain > 1 and v.state ~= "done" then
-                parts[#parts + 1] = v.cur ~= v.q and format("Etapa %d/%d", v.step, #v.chain) or format("Etapa final (%d/%d)", v.step)
+                parts[#parts + 1] = v.cur ~= v.q and format(pt and "Etapa %d/%d" or "Step %d/%d", v.step, #v.chain) or format(pt and "Etapa final (%d/%d)" or "Final step (%d/%d)", v.step)
             end
-            if v.q.level then parts[#parts + 1] = "Nv " .. v.q.level end
+            if v.q.level then parts[#parts + 1] = (pt and "Nv " or "Lv ") .. v.q.level end
             local map = M.QuestTarget(v)
-            if map then parts[#parts + 1] = "mapa disponível" end
-            if v.party > 0 then parts[#parts + 1] = format("+%d do grupo", v.party) end
+            if map then parts[#parts + 1] = pt and "mapa disponível" or "map available" end
+            if v.party > 0 then parts[#parts + 1] = format(pt and "+%d do grupo" or "+%d in party", v.party) end
             row.sub:SetText(table.concat(parts, "  ·  "))
-            row.tag:SetText(st[1]:find("%%") and format(st[1], v.cur.minLevel or 0) or st[1])
+            row.tag:SetText(stLab:find("%%") and format(stLab, v.cur.minLevel or 0) or stLab)
             row.tag:SetTextColor(st[2][1], st[2][2], st[2][3])
             row.map:SetShown(map ~= nil)
             row:SetAlpha(v.classOk and (v.state == "done" and 0.55 or 1) or 0.4)
@@ -1400,11 +1403,11 @@ PaintLoot = function()
     U.tabs.quests:SetCount(n > 0 and n or nil)
     local nb = U.boss and #U.boss.items or 0
     U.tabs.loot:SetCount(nb > 0 and nb or nil)
-    U.tabs.loot.label:SetText("ESPÓLIO")
-    U.tabs.quests.label:SetText("MISSÕES")
+    U.tabs.loot.label:SetText(Azaath.L("ESPÓLIO", "LOOT"))
+    U.tabs.quests.label:SetText(Azaath.L("MISSÕES", "QUESTS"))
     local boss = U.boss
     U.lootTitle:SetText(quest and (U.dungeon and DName(U.dungeon) or "") or (boss and BName(boss) or ""))
-    U.lootEyebrow:SetText(quest and "MISSÕES DA MASMORRA" or "ESPÓLIO DO CHEFE")
+    U.lootEyebrow:SetText(quest and Azaath.L("MISSÕES DA MASMORRA", "DUNGEON QUESTS") or Azaath.L("ESPÓLIO DO CHEFE", "BOSS LOOT"))
     U.heroFilter:SetShown(not quest)
     U.classBtn.label:SetText(Azaath.Upper(ClassName(U.class)))
     U.classBtn:SetShown(not quest)
@@ -1455,7 +1458,7 @@ local function BuildBar(art)
     eb:SetTextColor(C.CREAM[1], C.CREAM[2], C.CREAM[3])
     local hint = H.Txt(sf, F.B, 17, C.MUTED, "LEFT")
     hint:SetPoint("LEFT", 42, 0)
-    hint:SetText("Buscar masmorra, chefe ou item...")
+    hint:SetText(Azaath.L("Buscar masmorra, chefe ou item...", "Search dungeon, boss, or item..."))
     eb:SetScript("OnTextChanged", function(self)
         U.query = self:GetText() or ""
         hint:SetShown(U.query == "")
@@ -1467,10 +1470,15 @@ local function BuildBar(art)
     U.search, U.searchHint = eb, hint
 
     U.pills = {}
-    local defs = { { "all", "Todas", 118 }, { "dungeon", "Masmorras", 138 }, { "raid", "Raides", 118 } }
+    local defs = {
+        { "all",     "Todas",     "All",      118 },
+        { "dungeon", "Masmorras", "Dungeons", 138 },
+        { "raid",    "Raides",    "Raids",    118 },
+    }
     local x = 388
     for _, def in ipairs(defs) do
-        local p = Pill(bar, def[3], 34, def[2])
+        local p = Pill(bar, def[4], 34, Azaath.L(def[2], def[3]))
+        p.loc = def
         p:SetPoint("LEFT", x, 0)
         p:SetScript("OnClick", function()
             PlayClick()
@@ -1483,10 +1491,10 @@ local function BuildBar(art)
             end
         end)
         U.pills[def[1]] = p
-        x = x + def[3] + 8
+        x = x + def[4] + 8
     end
 
-    local fav = Pill(bar, 184, 34, "Minha lista")
+    local fav = Pill(bar, 184, 34, Azaath.L("Minha lista", "My list"))
     fav:SetPoint("RIGHT", 0, 0)
     local bdiv = bar:CreateTexture(nil, "ARTWORK")
     bdiv:SetSize(1, 22)
@@ -1574,7 +1582,7 @@ local function MakeDungeonRow(parent, i)
     r.raid.fill, r.raid.rim = RoundBox(r.raid, 48, 20, 3, { 0.94, 0.78, 0.38 }, 0.07, { 0.94, 0.78, 0.38 }, 0.28, "BACKGROUND", 1)
     r.raid.label = H.Txt(r.raid, F.B, 11, { 0.86, 0.74, 0.48 }, "CENTER")
     r.raid.label:SetPoint("CENTER", 0, 0)
-    r.raid.label:SetText("RAIDE")
+    r.raid.label:SetText(Azaath.L("RAIDE", "RAID"))
     r.raid:Hide()
     r.fav = r:CreateTexture(nil, "OVERLAY", nil, 3)
     StarTex(r.fav, 12)
@@ -1607,8 +1615,9 @@ end
 local function BuildCatalog(art)
     local p = Panel(art, 34, 172, 400, 880)
     local h = H.Txt(p, F.CB, 15, C.GOLD, "LEFT")
+    U.catHdr = h
     h:SetPoint("TOPLEFT", 22, -18)
-    h:SetText("CATÁLOGO")
+    h:SetText(Azaath.L("CATÁLOGO", "CATALOG"))
     U.count = H.Txt(p, F.B, 14, C.MUTED, "LEFT")
     U.count:SetPoint("TOPLEFT", 22, -38)
     U.sortBtn = CreateFrame("Button", nil, p)
@@ -1616,12 +1625,12 @@ local function BuildCatalog(art)
     U.sortBtn:SetPoint("TOPRIGHT", -18, -18)
     U.sortBtn.label = H.Txt(U.sortBtn, F.B, 13, C.MUTED, "RIGHT")
     U.sortBtn.label:SetPoint("RIGHT", -12, 0)
-    U.sortBtn.label:SetText("ORDEM NÍVEL")
+    U.sortBtn.label:SetText(Azaath.L("ORDEM NÍVEL", "SORT LEVEL"))
     local sc = Caret(U.sortBtn, 8, math.pi, C.MUTED, 0.9)
     sc:SetPoint("RIGHT", -1, -1)
     U.sortBtn:SetScript("OnClick", function()
         U.sort = U.sort == "level" and "name" or (U.sort == "name" and "bosses" or "level")
-        U.sortBtn.label:SetText("ORDEM " .. (U.sort == "level" and "NÍVEL" or (U.sort == "name" and "NOME" or "CHEFES")))
+        U.sortBtn.label:SetText(Azaath.L("ORDEM ", "SORT ") .. (U.sort == "level" and Azaath.L("NÍVEL", "LEVEL") or (U.sort == "name" and Azaath.L("NOME", "NAME") or Azaath.L("CHEFES", "BOSSES"))))
         PaintList(); PaintHero()
     end)
     local line = p:CreateTexture(nil, "BORDER", nil, 4)
@@ -1632,6 +1641,11 @@ local function BuildCatalog(art)
 
     U.rows = {}
     for i = 1, LIST_ROWS do U.rows[i] = MakeDungeonRow(p, i) end
+    Azaath:RegisterRelocalize(function()
+        for _, row in ipairs(U.rows or {}) do
+            if row.raid and row.raid.label then row.raid.label:SetText(Azaath.L("RAIDE", "RAID")) end
+        end
+    end)
 
     U.scroll = CreateFrame("Frame", nil, p)
     U.scroll:SetPoint("TOPRIGHT", -7, -78)
@@ -1644,11 +1658,12 @@ local function BuildCatalog(art)
     U.scroll.thumb:SetColorTexture(0.94, 0.78, 0.38, 0.35)
 
     local foot = H.Txt(p, F.B, 13, C.MUTED, "RIGHT")
+    U.footScroll = foot
     foot:SetPoint("BOTTOMRIGHT", -22, 16)
-    foot:SetText("ROLE PARA VER MAIS")
+    foot:SetText(Azaath.L("ROLE PARA VER MAIS", "SCROLL FOR MORE"))
     U.footCount = H.Txt(p, F.B, 13, C.MUTED, "LEFT")
     U.footCount:SetPoint("BOTTOMLEFT", 22, 16)
-    U.footCount:SetText("0 LOCAIS  ·  0 RAIDES")
+    U.footCount:SetText(Azaath.L("0 LOCAIS  ·  0 RAIDES", "0 LOCATIONS  ·  0 RAIDS"))
 
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta)
@@ -1757,14 +1772,14 @@ local function BuildHero(art)
     U.hMeta = H.Txt(hero, F.B, 17.5, C.TEXT_HI, "LEFT")
     U.hMeta:SetPoint("TOPLEFT", 40, -118)
 
-    U.hChipItems = Chip(hero, 190, "0 ITENS", C.GOLD)
+    U.hChipItems = Chip(hero, 190, Azaath.L("0 ITENS", "0 ITEMS"), C.GOLD)
     U.hChipItems:SetPoint("TOPLEFT", 40, -143)
-    U.hChipType = Chip(hero, 98, "MASMORRA", C.TEXT_HI)
+    U.hChipType = Chip(hero, 98, Azaath.L("MASMORRA", "DUNGEON"), C.TEXT_HI)
     U.hChipType:SetPoint("LEFT", U.hChipItems, "RIGHT", 8, 0)
-    U.hChipQuests = Chip(hero, 122, "0 MISSÕES", C.CYAN)
+    U.hChipQuests = Chip(hero, 122, Azaath.L("0 MISSÕES", "0 QUESTS"), C.CYAN)
     U.hChipQuests:SetPoint("LEFT", U.hChipType, "RIGHT", 8, 0)
 
-    U.mapBtn = Btn(hero, 132, 36, "ONDE FICA", true, "DIconPin")
+    U.mapBtn = Btn(hero, 132, 36, Azaath.L("ONDE FICA", "LOCATION"), true, "DIconPin")
     U.mapBtn:SetPoint("TOPRIGHT", -244, -26)
     U.mapBtn:SetScript("OnClick", function()
         local d = U.dungeon
@@ -1785,11 +1800,11 @@ local function BuildHero(art)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(DName(d), 1, 0.85, 0.35)
         if self.exactLoc then
-            GameTooltip:AddLine(d.raid and "Mostrar a entrada da raide no mapa" or "Mostrar a entrada da masmorra no mapa", 0.9, 0.9, 0.9, true)
+            GameTooltip:AddLine(d.raid and Azaath.L("Mostrar a entrada da raide no mapa", "Show raid entrance on the map") or Azaath.L("Mostrar a entrada da masmorra no mapa", "Show dungeon entrance on the map"), 0.9, 0.9, 0.9, true)
         elseif self.enabled then
-            GameTooltip:AddLine("Mostrar a região da masmorra no mapa (portal exato não registrado)", 0.85, 0.85, 0.75, true)
+            GameTooltip:AddLine(Azaath.L("Mostrar a região da masmorra no mapa (portal exato não registrado)", "Show dungeon region on the map (exact portal unrecorded)"), 0.85, 0.85, 0.75, true)
         else
-            GameTooltip:AddLine("Localização no mapa indisponível", 0.65, 0.65, 0.65, true)
+            GameTooltip:AddLine(Azaath.L("Localização no mapa indisponível", "Map location unavailable"), 0.65, 0.65, 0.65, true)
         end
         GameTooltip:Show()
     end)
@@ -1797,7 +1812,7 @@ local function BuildHero(art)
     -- Botão comum dentro da ficha: colocar SecureActionButtonTemplate aqui tornava
     -- AzaathUISheet inteiro protegido e impedia abrir/fechar Santuário/Talentos em combate.
     -- O clique seguro da Blizzard usa um overlay flutuante em UIParent ao passar o mouse.
-    U.queueBtn = Btn(hero, 170, 36, "ENTRAR NA FILA", false, "DIconQueue")
+    U.queueBtn = Btn(hero, 170, 36, Azaath.L("ENTRAR NA FILA", "JOIN QUEUE"), false, "DIconQueue")
     U.queueBtn:SetPoint("TOPRIGHT", -71, -26)
     U.queueBtn:RegisterForClicks("AnyUp")
     local function ResolveLFGButton()
@@ -1820,10 +1835,10 @@ local function BuildHero(art)
     end
     local function ShowQueueTooltip(owner)
         GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-        GameTooltip:SetText("Localizador de Grupos", 1, 0.85, 0.35)
+        GameTooltip:SetText(Azaath.L("Localizador de Grupos", "Group Finder"), 1, 0.85, 0.35)
         local key = _G.GetBindingKey and (_G.GetBindingKey("TOGGLEGROUPFINDER") or _G.GetBindingKey("TOGGLELFGPARENT"))
-        local suffix = (key and key ~= "") and format(" (%s)", key) or " (tecla I)"
-        GameTooltip:AddLine("Abre o painel do Localizador de Grupos da Blizzard" .. suffix .. ".", 0.9, 0.9, 0.9, true)
+        local suffix = (key and key ~= "") and format(" (%s)", key) or Azaath.L(" (tecla I)", " (key I)")
+        GameTooltip:AddLine(Azaath.L("Abre o painel do Localizador de Grupos da Blizzard", "Opens Blizzard's Group Finder panel") .. suffix .. ".", 0.9, 0.9, 0.9, true)
         GameTooltip:Show()
     end
     local function RunQueueFallback(alreadyOpen, viaBlizz)
@@ -1930,8 +1945,9 @@ local function BuildHero(art)
     rail:SetSize(352, 388)
     RoundBox(rail, 352, 388, 8, { 0.020, 0.047, 0.086 }, 0.88, { 0.94, 0.78, 0.38 }, 0.24, "BACKGROUND", -4)
     local rh = H.Txt(rail, F.CB, 13, C.GOLD, "LEFT")
+    U.bossesHdr = rh
     rh:SetPoint("TOPLEFT", 16, -16)
-    rh:SetText("CHEFES")
+    rh:SetText(Azaath.L("CHEFES", "BOSSES"))
     U.castCount = H.Txt(rail, F.B, 13, C.MUTED, "RIGHT")
     U.castCount:SetPoint("TOPRIGHT", -52, -16)
     U.bossPrev = CreateFrame("Button", nil, rail)
@@ -1969,8 +1985,13 @@ local function BuildHero(art)
     local stats = CreateFrame("Frame", nil, hero)
     stats:SetPoint("BOTTOMLEFT", 40, 26)
     stats:SetSize(560, 46)
-    local defs = { { "NÍVEL", "statLevel" }, { "CHEFES", "statBoss" }, { "MISSÕES", "statQuest" },
-                   { "ITENS", "statItems" }, { "PÁGINA", "statPage" } }
+    local defs = {
+        { "NÍVEL",   "LEVEL",  "statLevel" },
+        { "CHEFES",  "BOSSES", "statBoss" },
+        { "MISSÕES", "QUESTS", "statQuest" },
+        { "ITENS",   "ITEMS",  "statItems" },
+        { "PÁGINA",  "PAGE",   "statPage" },
+    }
     local x = 0
     for _, def in ipairs(defs) do
         local f = CreateFrame("Frame", nil, stats)
@@ -1978,11 +1999,12 @@ local function BuildHero(art)
         f:SetSize(104, 44)
         local l = H.Txt(f, F.B, 14, C.MUTED, "LEFT")
         l:SetPoint("TOPLEFT", 0, 0)
-        l:SetText(def[1])
+        l:SetText(Azaath.L(def[1], def[2]))
+        f.label, f.loc = l, def
         local v = H.Txt(f, F.C, 21, C.GOLD_HI, "LEFT")
         v:SetPoint("TOPLEFT", 0, -17)
         f.value = v
-        U[def[2]] = f
+        U[def[3]] = f
         if x > 0 then
             local sep = f:CreateTexture(nil, "BORDER")
             sep:SetSize(1, 26)
@@ -2208,9 +2230,9 @@ local function BuildLoot(art)
     U.lootSub:SetPoint("TOPLEFT", 26, -72)
 
     U.tabs = {}
-    U.tabs.quests = Tab(p, 140, 36, "MISSÕES")
+    U.tabs.quests = Tab(p, 140, 36, Azaath.L("MISSÕES", "QUESTS"))
     U.tabs.quests:SetPoint("TOPRIGHT", -24, -20)
-    U.tabs.loot = Tab(p, 140, 36, "ESPÓLIO")
+    U.tabs.loot = Tab(p, 140, 36, Azaath.L("ESPÓLIO", "LOOT"))
     U.tabs.loot:SetPoint("RIGHT", U.tabs.quests, "LEFT", -8, 0)
     U.tabs.loot:SetScript("OnClick", function()
         if U.mode == "loot" then return end
@@ -2230,12 +2252,13 @@ local function BuildLoot(art)
     U.heroFilter:SetSize(1386, 30)
 
     local lbl = H.Txt(U.heroFilter, F.B, 13, C.MUTED, "LEFT")
+    U.classLbl = lbl
     lbl:SetPoint("LEFT", 0, 0)
-    lbl:SetText("CLASSE")
+    lbl:SetText(Azaath.L("CLASSE", "CLASS"))
     U.classBtn = CaretPill(U.heroFilter, 180, 30, "")
     U.classBtn:SetPoint("LEFT", 56, 0)
     U.classBtn:SetScript("OnClick", function() PlayClick(); ToggleClassMenu(U.classBtn) end)
-    U.onlyBtn = CheckPill(U.heroFilter, 220, 30, "Só o que eu uso")
+    U.onlyBtn = CheckPill(U.heroFilter, 220, 30, Azaath.L("Só o que eu uso", "Usable only"))
     U.onlyBtn:SetPoint("LEFT", 246, 0)
     U.onlyBtn:SetScript("OnClick", function()
         PlayClick()
@@ -2244,7 +2267,7 @@ local function BuildLoot(art)
         U.lOff = 0
         PaintItems()
     end)
-    U.upBtn = CheckPill(U.heroFilter, 200, 30, "Só melhorias")
+    U.upBtn = CheckPill(U.heroFilter, 200, 30, Azaath.L("Só melhorias", "Upgrades only"))
     U.upBtn:SetPoint("LEFT", 476, 0)
     U.upBtn:SetScript("OnClick", function()
         PlayClick()
@@ -2272,18 +2295,20 @@ local function BuildLoot(art)
     fl:SetPoint("BOTTOMLEFT", 26, 12); fl:SetPoint("BOTTOMRIGHT", -26, 12); fl:SetHeight(1)
     fl:SetColorTexture(0.47, 0.65, 0.80, 0.08)
     local f1 = H.Txt(p, F.B, 12.5, C.MUTED, "LEFT")
+    U.footChatHint = f1
     f1:SetPoint("BOTTOMLEFT", 26, 16)
-    f1:SetText("SHIFT + CLIQUE LINKA NO CHAT   ·")
+    f1:SetText(Azaath.L("SHIFT + CLIQUE LINKA NO CHAT   ·", "SHIFT + CLICK LINKS IN CHAT   ·"))
     local fstar = p:CreateTexture(nil, "ARTWORK")
     StarTex(fstar, 10)
     fstar:SetPoint("BOTTOMLEFT", 270, 17)
     fstar:SetVertexColor(C.GOLD[1], C.GOLD[2], C.GOLD[3], 0.85)
     local f1b = H.Txt(p, F.B, 12.5, C.MUTED, "LEFT")
+    U.footFavHint = f1b
     f1b:SetPoint("BOTTOMLEFT", 282, 16)
-    f1b:SetText("FAVORITAR")
+    f1b:SetText(Azaath.L("FAVORITAR", "FAVORITE"))
     U.footItems = H.Txt(p, F.B, 12.5, C.MUTED, "RIGHT")
     U.footItems:SetPoint("BOTTOMRIGHT", -26, 16)
-    U.footItems:SetText("0 ITENS · 0 CONJUNTO · 0 COLECIONÁVEIS")
+    U.footItems:SetText(Azaath.L("0 ITENS · 0 CONJUNTO · 0 COLECIONÁVEIS", "0 ITEMS · 0 SET · 0 COLLECTIBLES"))
 
     p:EnableMouseWheel(true)
     p:SetScript("OnMouseWheel", function(_, delta)
@@ -2396,13 +2421,38 @@ local function BuildPageImpl(parent, cw, ch)
         end
     end)
     M:Refresh()
+    Azaath:RegisterRelocalize(function()
+        if U.searchHint then U.searchHint:SetText(Azaath.L("Buscar masmorra, chefe ou item...", "Search dungeon, boss, or item...")) end
+        for _, p in pairs(U.pills or {}) do
+            if p.loc and p.label then p.label:SetText(Azaath.L(p.loc[2], p.loc[3])) end
+        end
+        if U.favPill and U.favPill.label then U.favPill.label:SetText(Azaath.L("Minha lista", "My list")) end
+        if U.catHdr then U.catHdr:SetText(Azaath.L("CATÁLOGO", "CATALOG")) end
+        if U.sortBtn and U.sortBtn.label then
+            U.sortBtn.label:SetText(Azaath.L("ORDEM ", "SORT ") .. (U.sort == "level" and Azaath.L("NÍVEL", "LEVEL") or (U.sort == "name" and Azaath.L("NOME", "NAME") or Azaath.L("CHEFES", "BOSSES"))))
+        end
+        if U.footScroll then U.footScroll:SetText(Azaath.L("ROLE PARA VER MAIS", "SCROLL FOR MORE")) end
+        if U.mapBtn and U.mapBtn.label then U.mapBtn.label:SetText(Azaath.L("ONDE FICA", "LOCATION")) end
+        if U.queueBtn and U.queueBtn.label then U.queueBtn.label:SetText(Azaath.L("ENTRAR NA FILA", "JOIN QUEUE")) end
+        if U.bossesHdr then U.bossesHdr:SetText(Azaath.L("CHEFES", "BOSSES")) end
+        for _, k in ipairs({ "statLevel", "statBoss", "statQuest", "statItems", "statPage" }) do
+            local st = U[k]
+            if st and st.loc and st.label then st.label:SetText(Azaath.L(st.loc[1], st.loc[2])) end
+        end
+        if U.classLbl then U.classLbl:SetText(Azaath.L("CLASSE", "CLASS")) end
+        if U.onlyBtn and U.onlyBtn.label then U.onlyBtn.label:SetText(Azaath.L("Só o que eu uso", "Usable only")) end
+        if U.upBtn and U.upBtn.label then U.upBtn.label:SetText(Azaath.L("Só melhorias", "Upgrades only")) end
+        if U.footChatHint then U.footChatHint:SetText(Azaath.L("SHIFT + CLIQUE LINKA NO CHAT   ·", "SHIFT + CLICK LINKS IN CHAT   ·")) end
+        if U.footFavHint then U.footFavHint:SetText(Azaath.L("FAVORITAR", "FAVORITE")) end
+        M:Refresh()
+    end)
 end
 
 function M:BuildPage(parent, cw, ch)
     local ok, err = pcall(BuildPageImpl, parent, cw, ch)
     if not ok then
-        Azaath:Print("Masmorras: falha ao montar a aba: " .. tostring(err))
-        if Azaath.LogError then Azaath.LogError("Masmorras: " .. tostring(err)) end
+        Azaath:Print(Azaath.L("Masmorras: falha ao montar a aba: ", "Dungeons: failed to build tab: ") .. tostring(err))
+        if Azaath.LogError then Azaath.LogError(Azaath.L("Masmorras: ", "Dungeons: ") .. tostring(err)) end
     end
 end
 

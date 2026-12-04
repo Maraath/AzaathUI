@@ -349,7 +349,7 @@ local function UpdateHealth(instant)
     trail.last, trail.has = cur, true
 
     if UnitIsDeadOrGhost(unit) then
-        hpText:SetText(UnitIsGhost(unit) and "Fantasma" or "Morto")
+        hpText:SetText(UnitIsGhost(unit) and Azaath.L("Fantasma", "Ghost") or Azaath.L("Morto", "Dead"))
     else
         PairText(hpText, cur, max)
     end
@@ -617,7 +617,7 @@ local function TargetHealth(instant)
     end
     st.last, st.has = cur, true
     if UnitIsDeadOrGhost("target") then
-        tHpText:SetText(UnitIsGhost("target") and "Fantasma" or "Morto")
+        tHpText:SetText(UnitIsGhost("target") and Azaath.L("Fantasma", "Ghost") or Azaath.L("Morto", "Dead"))
         tPct:SetText("")
     else
         PairText(tHpText, cur, max)
@@ -775,7 +775,7 @@ end
 local function TargetPreview()
     if not tHud then return end
     SetTargetReaction("hostile")
-    tName:SetText("Alvo")
+    tName:SetText(Azaath.L("Alvo", "Target"))
     tName:SetTextColor(T_CREAM[1], T_CREAM[2], T_CREAM[3])
     tLevel:SetText("80")
     tSkull:Hide()

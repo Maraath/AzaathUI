@@ -17,18 +17,23 @@ local InCombatLockdown = _G.InCombatLockdown
 --------------------------------------------------------------------------------
 -- Nomes dos atalhos na janela Teclas da Blizzard
 --------------------------------------------------------------------------------
-_G.BINDING_HEADER_AZAATH_ACTIONCAM      = "AzaathUI - Câmera Action"
-_G.BINDING_NAME_AZAATH_MOUSELOOK        = "Alternar / Segurar Mouse Look"
-_G.BINDING_NAME_AZAATH_FLIPCAMERA       = "Virar Câmera 180°"
-_G.BINDING_NAME_AZAATH_SWAPSHOULDER     = "Trocar Ombro da Câmera"
-_G.BINDING_NAME_AZAATH_RESETMOUSELOOK   = "Resetar Mouse Look (recuperar cursor)"
-_G.BINDING_NAME_AZAATH_ALLYCYCLE_NEXT   = "Ciclo de Aliados: Próximo"
-_G.BINDING_NAME_AZAATH_ALLYCYCLE_PREV   = "Ciclo de Aliados: Anterior"
-_G.BINDING_NAME_AZAATH_SUPPORTMODE      = "Modo Suporte (alternar)"
-_G.BINDING_NAME_AZAATH_RADIALMENU       = "Menu Radial (segurar)"
-_G.BINDING_NAME_AZAATH_TOGGLEFOCUS      = "Target Lock (travar / destravar foco)"
-_G.BINDING_NAME_AZAATH_CYCLEFOCUS_NEXT  = "Target Lock: Próximo inimigo"
-_G.BINDING_NAME_AZAATH_CYCLEFOCUS_PREV  = "Target Lock: Inimigo anterior"
+local function ApplyBindingNames()
+    local L = Azaath.L
+    _G.BINDING_HEADER_AZAATH_ACTIONCAM      = L("AzaathUI - Câmera Action", "AzaathUI - Action Camera")
+    _G.BINDING_NAME_AZAATH_MOUSELOOK        = L("Alternar / Segurar Mouse Look", "Toggle / Hold Mouse Look")
+    _G.BINDING_NAME_AZAATH_FLIPCAMERA       = L("Virar Câmera 180°", "Flip Camera 180°")
+    _G.BINDING_NAME_AZAATH_SWAPSHOULDER     = L("Trocar Ombro da Câmera", "Swap Camera Shoulder")
+    _G.BINDING_NAME_AZAATH_RESETMOUSELOOK   = L("Resetar Mouse Look (recuperar cursor)", "Reset Mouse Look (restore cursor)")
+    _G.BINDING_NAME_AZAATH_ALLYCYCLE_NEXT   = L("Ciclo de Aliados: Próximo", "Ally Cycle: Next")
+    _G.BINDING_NAME_AZAATH_ALLYCYCLE_PREV   = L("Ciclo de Aliados: Anterior", "Ally Cycle: Previous")
+    _G.BINDING_NAME_AZAATH_SUPPORTMODE      = L("Modo Suporte (alternar)", "Support Mode (toggle)")
+    _G.BINDING_NAME_AZAATH_RADIALMENU       = L("Menu Radial (segurar)", "Radial Menu (hold)")
+    _G.BINDING_NAME_AZAATH_TOGGLEFOCUS      = L("Target Lock (travar / destravar foco)", "Target Lock (lock / unlock focus)")
+    _G.BINDING_NAME_AZAATH_CYCLEFOCUS_NEXT  = L("Target Lock: Próximo inimigo", "Target Lock: Next enemy")
+    _G.BINDING_NAME_AZAATH_CYCLEFOCUS_PREV  = L("Target Lock: Inimigo anterior", "Target Lock: Previous enemy")
+end
+ApplyBindingNames()
+if Azaath.RegisterRelocalize then Azaath:RegisterRelocalize(ApplyBindingNames) end
 
 local eventFrame = CreateFrame("Frame", "AzaathUIActionCamController", _G.UIParent)
 local elapsedAcc = 0
@@ -254,7 +259,7 @@ if Azaath.commands then
                 .. " scale=" .. tostring(db.crosshairScale) .. " CurY=" .. CVarV("CursorCenteredYPos")
                 .. string.format(" UI=%.0fx%.0f", uiW, uiH),
         }
-        Azaath:Print("diagnóstico da mira por 15 s: entre no Mouse Look (V) e mire nos alvos; depois /reload.")
+        Azaath:Print(Azaath.L("diagnóstico da mira por 15 s: entre no Mouse Look (V) e mire nos alvos; depois /reload.", "aim diagnostics for 15s: enter Mouse Look (V) and aim at targets; then /reload."))
         local last, t0 = nil, GetTime()
         local ticker
         ticker = C_Timer.NewTicker(0.25, function()
@@ -279,7 +284,7 @@ if Azaath.commands then
             end
             if GetTime() - t0 > 15 then
                 ticker:Cancel()
-                Azaath:Print("diagnóstico da mira concluído. Dê /reload para gravar.")
+                Azaath:Print(Azaath.L("diagnóstico da mira concluído. Dê /reload para gravar.", "aim diagnostics complete. Run /reload to save."))
             end
         end)
     end

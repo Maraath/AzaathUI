@@ -224,7 +224,7 @@ local function Render()
             b.name:SetText(e.name)
             local tc = e.passive and c.dim or c.cream
             b.name:SetTextColor(tc[1], tc[2], tc[3])
-            b.sub:SetText(e.passive and "Passiva" or (e.rank ~= "" and e.rank or ""))
+            b.sub:SetText(e.passive and Azaath.L("Passiva", "Passive") or (e.rank ~= "" and e.rank or ""))
             b:Show()
         else
             b.azIndex, b.azBook = nil, nil
@@ -243,7 +243,7 @@ end
 
 local function Navigate(tab, page)
     if InCombatLockdown() then
-        UIErrorsFrame:AddMessage("Troca de aba/página indisponível em combate.", 1, 0.3, 0.25)
+        UIErrorsFrame:AddMessage(Azaath.L("Troca de aba/página indisponível em combate.", "Tab/page switching is unavailable in combat."), 1, 0.3, 0.25)
         return
     end
     currentTab, currentPage = tab or currentTab, page or 1
@@ -368,7 +368,8 @@ local function Build()
     title:SetFont(media.fontTitleB, 15, "")
     title:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
     title:SetPoint("LEFT", header, "LEFT", PAD, 0)
-    title:SetText(Azaath.Tracked("Livro de feitiços"))
+    title:SetText(Azaath.Tracked(Azaath.L("Livro de feitiços", "Spellbook")))
+    M.titleFs = title
 
     -- X seguro (funciona em combate)
     local close = CreateFrame("Button", "AzaathUISpellbookClose", header, "SecureHandlerClickTemplate")
@@ -402,18 +403,26 @@ local function Build()
     nextButton = CreateFooterButton(">", 28, function() Navigate(nil, currentPage + 1) end)
     nextButton:SetPoint("LEFT", pageText, "RIGHT", 10, 0)
 
-    local default = CreateFooterButton("Livro padrão", 110, function()
+    local default = CreateFooterButton(Azaath.L("Livro padrão", "Default Book"), 110, function()
         if InCombatLockdown() then return end
         API.OpenDefaultSpellbook()
     end)
     default:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 10)
+    M.defaultBtn = default
 
     notice = frame:CreateFontString(nil, "OVERLAY")
     notice:SetFont(media.font, 12, "")
     notice:SetTextColor(1, 0.45, 0.35)
     notice:SetPoint("BOTTOM", frame, "BOTTOM", 0, 14)
-    notice:SetText("Atualiza ao sair do combate")
+    notice:SetText(Azaath.L("Atualiza ao sair do combate", "Updates after leaving combat"))
     notice:Hide()
+
+    Azaath:RegisterRelocalize(function()
+        if M.titleFs then M.titleFs:SetText(Azaath.Tracked(Azaath.L("Livro de feitiços", "Spellbook"))) end
+        if M.defaultBtn and M.defaultBtn.text then M.defaultBtn.text:SetText(Azaath.L("Livro padrão", "Default Book")) end
+        if notice then notice:SetText(Azaath.L("Atualiza ao sair do combate", "Updates after leaving combat")) end
+        if frame:IsShown() and not InCombatLockdown() then Render() end
+    end)
 
     frame:SetScript("OnShow", function()
         Azaath.PlaySound("igSpellBookOpen")

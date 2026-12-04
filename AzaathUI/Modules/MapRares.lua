@@ -120,7 +120,10 @@ local function Ago(sec)
     return floor(sec / 3600) .. " h " .. floor((sec % 3600) / 60) .. " min"
 end
 M.Ago = Ago
-local function Since(sec) return sec < 60 and "agora" or ("há " .. Ago(sec)) end
+local function Since(sec)
+    if sec < 60 then return Azaath.L("agora", "just now") end
+    return Azaath.L("há ", "") .. Ago(sec) .. Azaath.L("", " ago")
+end
 
 -- linhas da dica do pino
 local QUALITY = { [1] = { 0.92, 0.92, 0.92 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
@@ -128,17 +131,17 @@ function M:TipLines(id, live)
     local info = self:Info(id)
     local lines = {}
     if info then
-        lines[#lines + 1] = { "Nv. " .. info.level .. (info.elite and " · Raro de elite" or " · Raro"), 0.78, 0.78, 0.86 }
+        lines[#lines + 1] = { Azaath.L("Nv. ", "Lv. ") .. info.level .. (info.elite and Azaath.L(" · Raro de elite", " · Rare Elite") or Azaath.L(" · Raro", " · Rare")), 0.78, 0.78, 0.86 }
     end
     local s = self:SeenRecently(id)
     if s then
-        lines[#lines + 1] = { "Visto " .. Since(time() - s.t) .. (live and " (aqui)" or ""), 0.45, 0.95, 0.55 }
+        lines[#lines + 1] = { Azaath.L("Visto ", "Seen ") .. Since(time() - s.t) .. (live and Azaath.L(" (aqui)", " (here)") or ""), 0.45, 0.95, 0.55 }
     end
     local left = self:RespawnLeft(id)
     if left then
-        lines[#lines + 1] = { "Morto · renasce em ~" .. Ago(left), 0.95, 0.45, 0.4 }
+        lines[#lines + 1] = { Azaath.L("Morto · renasce em ~", "Dead · respawns in ~") .. Ago(left), 0.95, 0.45, 0.4 }
     elseif self:State().killed[id] then
-        lines[#lines + 1] = { "Morto " .. Since(time() - self:State().killed[id]) .. " · já pode ter renascido", 0.9, 0.75, 0.4 }
+        lines[#lines + 1] = { Azaath.L("Morto ", "Dead ") .. Since(time() - self:State().killed[id]) .. Azaath.L(" · já pode ter renascido", " · may have respawned"), 0.9, 0.75, 0.4 }
     elseif info and info.respawn > 0 then
         lines[#lines + 1] = { "Respawn: ~" .. Ago(info.respawn), 0.6, 0.6, 0.6 }
     end
@@ -150,18 +153,19 @@ function M:TipLines(id, live)
         lines[#lines + 1] = { "Drops (" .. n .. "):", 0.86, 0.74, 0.45 }
         for i = 1, math.min(#d, 12) - 3, 4 do
             local itemID, pct, q, name = d[i], d[i + 1], d[i + 2], d[i + 3]
-            if not name or name == "" then
+            if not Azaath.IsPT() or not name or name == "" then
                 local gn, _, gq = Safe(GetItemInfo, itemID)
-                name, q = gn, gq or q
+                if gn and gn ~= "" then name = gn end
+                q = gq or q
             end
             local c = QUALITY[q or 1] or QUALITY[1]
             lines[#lines + 1] = { "  " .. (name or ("Item " .. itemID)) .. "  " .. pct .. "%", c[1], c[2], c[3] }
         end
-        if n > 3 then lines[#lines + 1] = { "  + " .. (n - 3) .. " itens", 0.6, 0.6, 0.6 } end
+        if n > 3 then lines[#lines + 1] = { "  + " .. (n - 3) .. Azaath.L(" itens", " more items"), 0.6, 0.6, 0.6 } end
     elseif info then
-        lines[#lines + 1] = { "Drops: só loot aleatório do mundo", 0.7, 0.7, 0.7 }
+        lines[#lines + 1] = { Azaath.L("Drops: só loot aleatório do mundo", "Drops: world random loot only"), 0.7, 0.7, 0.7 }
     end
-    lines[#lines + 1] = { "Clique: seguir · Botão direito: detalhes e drops", 0.6, 0.6, 0.6 }
+    lines[#lines + 1] = { Azaath.L("Clique: seguir · Botão direito: detalhes e drops", "Click: track · Right-click: details and drops"), 0.6, 0.6, 0.6 }
     return lines
 end
 
@@ -194,7 +198,7 @@ end
 local function Alert(name, elite, id)
     local db = Azaath.db.worldmap
     if db.rareAlert == false then return end
-    local text = (elite and "Raro de elite: " or "Raro: ") .. name
+    local text = (elite and Azaath.L("Raro de elite: ", "Rare Elite: ") or Azaath.L("Raro: ", "Rare: ")) .. name
     if _G.RaidNotice_AddMessage and _G.RaidWarningFrame then
         pcall(RaidNotice_AddMessage, RaidWarningFrame, text, { r = 1, g = 0.82, b = 0.3 })
     end
@@ -202,8 +206,8 @@ local function Alert(name, elite, id)
         PlaySound(_G.SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
     end
     local info = id and M:Info(id)
-    local extra = info and (" (nv. " .. info.level .. ")") or ""
-    print("|cffd4a24cAzaath|r |cffffd24d" .. text .. "|r" .. extra .. " - marcado no mapa.")
+    local extra = info and (Azaath.L(" (nv. ", " (lv. ") .. info.level .. ")") or ""
+    print("|cffd4a24cAzaath|r |cffffd24d" .. text .. "|r" .. extra .. Azaath.L(" - marcado no mapa.", " - marked on map."))
 end
 
 local function Check(unit)
@@ -288,16 +292,16 @@ SlashCmdList.AZAATHRARE = function()
     local n = 0
     for id, s in pairs(st.seen) do
         local info = M:Info(id)
-        print(("visto: %s (%d) há %s"):format(info and info.name or "?", id, Ago(time() - s.t)))
+        print((Azaath.L("visto: %s (%d) há %s", "seen: %s (%d) %s ago")):format(info and info.name or "?", id, Ago(time() - s.t)))
         n = n + 1
     end
     for id, t in pairs(st.killed) do
         local info = M:Info(id)
         local left = M:RespawnLeft(id)
-        print(("morto: %s (%d) há %s%s"):format(info and info.name or "?", id, Ago(time() - t), left and (", renasce em ~" .. Ago(left)) or ""))
+        print((Azaath.L("morto: %s (%d) há %s%s", "dead: %s (%d) %s ago%s")):format(info and info.name or "?", id, Ago(time() - t), left and (Azaath.L(", renasce em ~", ", respawns in ~") .. Ago(left)) or ""))
         n = n + 1
     end
     local total = 0
     for _ in pairs(M:All()) do total = total + 1 end
-    print(("Azaath raros: %d no banco, %d com registro"):format(total, n))
+    print((Azaath.L("Azaath raros: %d no banco, %d com registro", "Azaath rares: %d in database, %d recorded")):format(total, n))
 end

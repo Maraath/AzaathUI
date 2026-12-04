@@ -452,7 +452,7 @@ local function Slot_OnEnter(self)
     if GetInventoryItemTexture("player", self.slotID) then
         GameTooltip:SetInventoryItem("player", self.slotID)
     elseif self.bagIndex then
-        GameTooltip:SetText(_G.BAGSLOT or "Bolsa")
+        GameTooltip:SetText(_G.BAGSLOT or Azaath.L("Bolsa", "Bag"))
     else
         GameTooltip:SetText(_G[self.slotName:upper()] or self.slotName)
     end
@@ -916,28 +916,28 @@ local function ManaRegen()
 end
 
 local ATTRIBUTES = {
-    { "Força", 1 }, { "Agilidade", 2 }, { "Vigor", 3 }, { "Intelecto", 4 }, { "Espírito", 5 },
+    { "Força", 1, "Strength" }, { "Agilidade", 2, "Agility" }, { "Vigor", 3, "Stamina" }, { "Intelecto", 4, "Intellect" }, { "Espírito", 5, "Spirit" },
 }
 
 -- Seções do painel de status (rótulo, função que devolve o valor)
 local SECTIONS = {
-    { title = "Ataque", rows = {
-        { "Poder de ataque", FormatAttackPower },
-        { "Crítico", function() return Pct(_G.GetCritChance) end },
-        { "Acerto", function() return FormatPercent(Rating(_G.CR_HIT_MELEE or 6)) end },
-        { "Aceleração", function() return FormatPercent(Rating(_G.CR_HASTE_MELEE or 18)) end },
+    { title = "Ataque", en = "Attack", rows = {
+        { "Poder de ataque", FormatAttackPower, "Attack Power" },
+        { "Crítico", function() return Pct(_G.GetCritChance) end, "Critical" },
+        { "Acerto", function() return FormatPercent(Rating(_G.CR_HIT_MELEE or 6)) end, "Hit" },
+        { "Aceleração", function() return FormatPercent(Rating(_G.CR_HASTE_MELEE or 18)) end, "Haste" },
     } },
-    { title = "Magia", rows = {
-        { "Poder mágico", MaxSpellPower },
-        { "Crítico mágico", function() return Pct(_G.GetSpellCritChance, 2) end },
-        { "Aceleração mágica", function() return FormatPercent(Rating(_G.CR_HASTE_SPELL or 20)) end },
-        { "Regeneração", ManaRegen },
+    { title = "Magia", en = "Spell", rows = {
+        { "Poder mágico", MaxSpellPower, "Spell Power" },
+        { "Crítico mágico", function() return Pct(_G.GetSpellCritChance, 2) end, "Spell Crit" },
+        { "Aceleração mágica", function() return FormatPercent(Rating(_G.CR_HASTE_SPELL or 20)) end, "Spell Haste" },
+        { "Regeneração", ManaRegen, "Mana Regen" },
     } },
-    { title = "Defesa", rows = {
-        { "Armadura", function() return select(2, UnitArmor("player")) or 0 end },
-        { "Esquiva", function() return Pct(_G.GetDodgeChance) end },
-        { "Aparar", function() return Pct(_G.GetParryChance) end },
-        { "Bloqueio", function() return Pct(_G.GetBlockChance) end },
+    { title = "Defesa", en = "Defense", rows = {
+        { "Armadura", function() return select(2, UnitArmor("player")) or 0 end, "Armor" },
+        { "Esquiva", function() return Pct(_G.GetDodgeChance) end, "Dodge" },
+        { "Aparar", function() return Pct(_G.GetParryChance) end, "Parry" },
+        { "Bloqueio", function() return Pct(_G.GetBlockChance) end, "Block" },
     } },
 }
 local sectionRows = {} -- { def, value }
@@ -1076,7 +1076,7 @@ local function Build()
     At(duraText, COL_L + SLOT + 14, 0)
     local duraLabel = CreateText(doll, media.fontTitleB, 8, c.dim, "LEFT")
     duraLabel:SetPoint("TOPLEFT", duraText, "BOTTOMLEFT", 0, -2)
-    duraLabel:SetText("DURABILIDADE")
+    duraLabel:SetText(Azaath.L("DURABILIDADE", "DURABILITY"))
 
     for i = 1, 4 do
         local col, row = (i - 1) % 2, floor((i - 1) / 2)
@@ -1122,7 +1122,7 @@ local function Build()
     At(ilvlText, ix, 0)
     local ilvlLabel = CreateText(doll, media.font, 12, c.cream, "LEFT")
     ilvlLabel:SetPoint("LEFT", ilvlText, "RIGHT", 8, 0)
-    ilvlLabel:SetText("Nível\nde item")
+    ilvlLabel:SetText(Azaath.L("Nível\nde item", "Item\nLevel"))
 
     local ROW_H = 17
     local y = 48
@@ -1138,6 +1138,7 @@ local function Build()
         At(line, ix, y + 15)
         Azaath.Gradient(line, "HORIZONTAL", c.gold[1], c.gold[2], c.gold[3], 0.7, c.gold[1], c.gold[2], c.gold[3], 0)
         y = y + 21
+        return h
     end
     local function Row()
         local row = {}
@@ -1149,22 +1150,39 @@ local function Build()
         return row
     end
 
-    Header("Atributos")
+    local attrHdr = Header(Azaath.L("Atributos", "Attributes"))
     for _, def in ipairs(ATTRIBUTES) do
         local row = Row()
-        row.label:SetText(def[1])
+        row.def = def
+        row.label:SetText(Azaath.L(def[1], def[3]))
         -- "(base + bônus)" fica entre o rótulo e o valor
         row.extra = CreateText(doll, media.font, 11, c.dim, "RIGHT")
         row.extra:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
         attrRows[#attrRows + 1] = row
     end
+    local secHdrs = {}
     for _, section in ipairs(SECTIONS) do
-        Header(section.title)
+        local h = Header(Azaath.L(section.title, section.en))
+        secHdrs[#secHdrs + 1] = { h = h, section = section }
         for _, def in ipairs(section.rows) do
             local row = Row()
-            row.label:SetText(def[1])
+            row.label:SetText(Azaath.L(def[1], def[3]))
             row.def = def
             sectionRows[#sectionRows + 1] = row
+        end
+    end
+    M.Relocalize = function()
+        if duraLabel then duraLabel:SetText(Azaath.L("DURABILIDADE", "DURABILITY")) end
+        if ilvlLabel then ilvlLabel:SetText(Azaath.L("Nível\nde item", "Item\nLevel")) end
+        if attrHdr then attrHdr:SetText(Azaath.Tracked(Azaath.L("Atributos", "Attributes"))) end
+        for _, row in ipairs(attrRows) do
+            if row.def then row.label:SetText(Azaath.L(row.def[1], row.def[3])) end
+        end
+        for _, s in ipairs(secHdrs) do
+            s.h:SetText(Azaath.Tracked(Azaath.L(s.section.title, s.section.en)))
+        end
+        for _, row in ipairs(sectionRows) do
+            if row.def then row.label:SetText(Azaath.L(row.def[1], row.def[3])) end
         end
     end
     info:SetHeight(y + 16)
@@ -1313,6 +1331,7 @@ end
 function M:OnEnable()
     if not self.db.enabled then return end
     Build()
+    Azaath:RegisterRelocalize(function() if M.Relocalize then M.Relocalize() end end)
     -- abre pela mochila (tecla B / Inventory.lua); a tecla C é da ficha (Modules/Sheet/)
 
     for _, e in ipairs({ "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_INVENTORY_DURABILITY",

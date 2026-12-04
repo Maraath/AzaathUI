@@ -286,7 +286,7 @@ local function PriceText(e, mult, hex)
     if e.ext and tab == "buy" then
         for _, p in ipairs(ExtendedCost(e.key, mult, hex)) do parts[#parts + 1] = p end
     end
-    if #parts == 0 then return HEX_DIM .. "Grátis|r" end
+    if #parts == 0 then return HEX_DIM .. Azaath.L("Grátis|r", "Free|r") end
     return tconcat(parts, "  ")
 end
 
@@ -399,7 +399,7 @@ local function RepairAll(useGuild)
         local limit = _G.GetGuildBankWithdrawMoney and GetGuildBankWithdrawMoney()
         if CanGuildRepair() and (not limit or limit < 0 or limit >= cost) then
             RepairAllItems(true)
-            Azaath:Print("equipamento consertado pelo banco da guilda (%s).", Azaath.FormatMoney(cost))
+            Azaath:Print(Azaath.L("equipamento consertado pelo banco da guilda (%s).", "gear repaired via guild bank (%s)."), Azaath.FormatMoney(cost))
             return true
         end
         return false
@@ -409,7 +409,7 @@ local function RepairAll(useGuild)
         return false
     end
     RepairAllItems()
-    Azaath:Print("equipamento consertado por %s.", Azaath.FormatMoney(cost))
+    Azaath:Print(Azaath.L("equipamento consertado por %s.", "gear repaired for %s."), Azaath.FormatMoney(cost))
     return true
 end
 
@@ -672,9 +672,9 @@ local function FillRow(row, e)
 
     local sub = ""
     if tab == "buy" and e.avail and e.avail >= 0 then
-        sub = (e.avail == 0) and (HEX_RED .. "Esgotado|r") or format("Restam %d", e.avail)
+        sub = (e.avail == 0) and (HEX_RED .. Azaath.L("Esgotado|r", "Sold out|r")) or format(Azaath.L("Restam %d", "%d left"), e.avail)
     elseif repair and e.cur == 0 then
-        sub = HEX_RED .. "Quebrado · sem atributos|r"
+        sub = HEX_RED .. Azaath.L("Quebrado · sem atributos|r", "Broken · no stats|r")
     end
     row.sub:SetText(sub)
 
@@ -700,7 +700,7 @@ local function FillRow(row, e)
         if e.cost and e.cost > 0 then
             row.price:SetText(Coins(e.cost, 12, (e.cost <= Money()) and HEX_TEXT or HEX_RED))
         else
-            row.price:SetText(HEX_DIM .. "Inteiro|r")
+            row.price:SetText(HEX_DIM .. Azaath.L("Inteiro|r", "Full|r"))
         end
     else
         row.barBg:Hide()
@@ -801,7 +801,7 @@ local function SellJunk()
         end
     end
     if earned > 0 then
-        Azaath:Print("lixo vendido por %s.", Azaath.FormatMoney(earned))
+        Azaath:Print(Azaath.L("lixo vendido por %s.", "junk sold for %s."), Azaath.FormatMoney(earned))
     end
 end
 
@@ -864,7 +864,8 @@ local function BuildDetail()
     d.qtyRow:EnableMouseWheel(true)
     local qlabel = Text(d.qtyRow, media.font, 12, COL.dim)
     qlabel:SetPoint("LEFT", d.qtyRow, "LEFT", 0, 0)
-    qlabel:SetText("Quantidade")
+    qlabel:SetText(Azaath.L("Quantidade", "Quantity"))
+    d.qlabel = qlabel
     d.plus = IconButton(d.qtyRow, "Plus", 16)
     d.plus:SetPoint("RIGHT", d.qtyRow, "RIGHT", 0, 0)
     d.qtyText = Text(d.qtyRow, media.fontBold, 14, COL.tabOn)
@@ -891,12 +892,13 @@ local function BuildDetail()
     -- total
     local tlabel = Text(d, media.font, 12, COL.dim)
     tlabel:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 46)
-    tlabel:SetText("Total")
+    tlabel:SetText(Azaath.L("Total", "Total"))
+    d.tlabel = tlabel
     d.total = Text(d, media.fontBold, 14, COL.text)
     d.total:SetJustifyH("RIGHT")
     d.total:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 0, 46)
 
-    d.action = MakeButton(d, Azaath.Tracked("Comprar"), 32, COL.buy, COL.buyHov, 12)
+    d.action = MakeButton(d, Azaath.Tracked(Azaath.L("Comprar", "Buy")), 32, COL.buy, COL.buyHov, 12)
     d.action:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
     d.action:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 0, 0)
     d.action:SetScript("OnClick", function(self)
@@ -907,7 +909,7 @@ local function BuildDetail()
 
     d.empty = Text(d, media.font, 13, COL.dim)
     d.empty:SetPoint("CENTER", d, "CENTER", 0, 40)
-    d.empty:SetText("Escolha um item na lista.")
+    d.empty:SetText(Azaath.L("Escolha um item na lista.", "Select an item from the list."))
 
     d.parts = { d.iconBg, d.icon, d.name, d.kind, sep, d.stats, d.qtyRow, tlabel, d.total, d.action }
     for i = 1, 4 do d.parts[#d.parts + 1] = d.border[i] end
@@ -933,7 +935,7 @@ local function FillDetail(e)
         kind = (kind ~= "") and (kind .. " · " .. e.subclass) or e.subclass
     end
     if (e.stack or 1) > 1 then
-        kind = (kind ~= "") and format("%s · pacote com %d", kind, e.stack) or format("Pacote com %d", e.stack)
+        kind = (kind ~= "") and format(Azaath.L("%s · pacote com %d", "%s · stack of %d"), kind, e.stack) or format(Azaath.L("Pacote com %d", "Stack of %d"), e.stack)
     end
     d.kind:SetText(kind)
 
@@ -952,7 +954,7 @@ local function FillDetail(e)
     local ok = Affordable(e, mult)
     d.total:SetText(PriceText(e, mult, ok and HEX_TEXT or HEX_RED))
 
-    d.action.text:SetText(Azaath.Tracked(tab == "buy" and "Comprar" or "Recomprar"))
+    d.action.text:SetText(Azaath.Tracked(tab == "buy" and Azaath.L("Comprar", "Buy") or Azaath.L("Recomprar", "Buyback")))
     SetButtonEnabled(d.action, ok and e.avail ~= 0)
 end
 
@@ -983,7 +985,8 @@ local function BuildRepairPanel()
 
     local label = Text(p, media.font, 12, COL.dim)
     label:SetPoint("TOP", iconBg, "BOTTOM", 0, -14)
-    label:SetText("Durabilidade média")
+    label:SetText(Azaath.L("Durabilidade média", "Average durability"))
+    p.durLabel = label
 
     p.avg = Text(p, media.fontTitleB, 28, COL.text)
     p.avg:SetPoint("TOP", label, "BOTTOM", 0, -4)
@@ -998,25 +1001,26 @@ local function BuildRepairPanel()
 
     local costLabel = Text(p, media.font, 12, COL.dim)
     costLabel:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -158)
-    costLabel:SetText("Custo total")
+    costLabel:SetText(Azaath.L("Custo total", "Total cost"))
+    p.costLabel = costLabel
     p.cost = Text(p, media.fontBold, 14, COL.text)
     p.cost:SetJustifyH("RIGHT")
     p.cost:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -157)
 
-    p.all = MakeButton(p, Azaath.Tracked("Consertar tudo"), 32, COL.buy, COL.buyHov, 11)
+    p.all = MakeButton(p, Azaath.Tracked(Azaath.L("Consertar tudo", "Repair All")), 32, COL.buy, COL.buyHov, 11)
     p.all:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -184)
     p.all:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -184)
     p.all:SetScript("OnClick", function(self)
         if self.enabled then RepairAll(false) end
     end)
 
-    p.guild = MakeButton(p, "Pagar com o banco da guilda", 24, COL.btn, COL.btnHov, 11)
+    p.guild = MakeButton(p, Azaath.L("Pagar com o banco da guilda", "Pay with guild bank"), 24, COL.btn, COL.btnHov, 11)
     pcall(p.guild.text.SetFont, p.guild.text, media.fontBold, 12, "")
     p.guild:SetPoint("TOPLEFT", p.all, "BOTTOMLEFT", 0, -8)
     p.guild:SetPoint("TOPRIGHT", p.all, "BOTTOMRIGHT", 0, -8)
     p.guild:SetScript("OnClick", function(self)
         if self.enabled and not RepairAll(true) then
-            Azaath:Print("o banco da guilda não cobre este conserto.")
+            Azaath:Print(Azaath.L("o banco da guilda não cobre este conserto.", "the guild bank cannot cover this repair."))
         end
     end)
 
@@ -1025,7 +1029,8 @@ local function BuildRepairPanel()
     hint:SetJustifyV("TOP")
     hint:SetPoint("TOPLEFT", p.guild, "BOTTOMLEFT", 0, -12)
     hint:SetPoint("TOPRIGHT", p.guild, "BOTTOMRIGHT", 0, -12)
-    hint:SetText("Clique numa peça da lista para consertar só ela.")
+    hint:SetText(Azaath.L("Clique numa peça da lista para consertar só ela.", "Click an item in the list to repair only that piece."))
+    p.hint = hint
 
     -- consertar sozinho ao abrir um mercador
     local cb = CreateFrame("Button", nil, p)
@@ -1047,7 +1052,8 @@ local function BuildRepairPanel()
     cb.check:SetPoint("CENTER", box, "CENTER", 0, 0)
     local cbText = Text(cb, media.font, 12, COL.dim)
     cbText:SetPoint("LEFT", box, "RIGHT", 7, 0)
-    cbText:SetText("Consertar sozinho ao abrir")
+    cbText:SetText(Azaath.L("Consertar sozinho ao abrir", "Auto-repair on open"))
+    p.cbText = cbText
     cb:SetScript("OnClick", function(self)
         M.db.autoRepair = not M.db.autoRepair
         UpdateCheck(self)
@@ -1055,9 +1061,9 @@ local function BuildRepairPanel()
     end)
     cb:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Conserto automático")
-        GameTooltip:AddLine("Ao abrir um mercador que conserta, todo o equipamento é consertado. "
-            .. "Usa o banco da guilda quando ele cobre o valor.", 0.8, 0.8, 0.8, true)
+        GameTooltip:SetText(Azaath.L("Conserto automático", "Auto Repair"))
+        GameTooltip:AddLine(Azaath.L("Ao abrir um mercador que conserta, todo o equipamento é consertado. ", "When opening a merchant that can repair, all gear is repaired. ")
+            .. Azaath.L("Usa o banco da guilda quando ele cobre o valor.", "Uses the guild bank when it covers the cost."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1083,7 +1089,7 @@ local function FillRepairPanel()
     if cost > 0 then
         p.cost:SetText(Coins(cost, 13, cost <= Money() and HEX_TEXT or HEX_RED))
     else
-        p.cost:SetText(HEX_DIM .. "Nada a consertar|r")
+        p.cost:SetText(HEX_DIM .. Azaath.L("Nada a consertar|r", "Nothing to repair|r"))
     end
     SetButtonEnabled(p.all, cost > 0 and cost <= Money())
     Shown(p.guild, CanGuildRepair())
@@ -1095,19 +1101,39 @@ end
 -- Abas, rolagem e atualização
 --------------------------------------------------------------------------------
 local TABS = {
-    { key = "buy",     label = "Comprar" },
-    { key = "buyback", label = "Recomprar" },
-    { key = "repair",  label = "Consertar" },
+    { key = "buy",     pt = "Comprar",   en = "Buy",     label = "Comprar" },
+    { key = "buyback", pt = "Recomprar", en = "Buyback", label = "Recomprar" },
+    { key = "repair",  pt = "Consertar", en = "Repair",  label = "Consertar" },
 }
-local HINTS = {
+local HINTS_PT = {
     buy     = "Clique direito compra 1   ·   Shift+clique: link   ·   Arraste um item aqui para vender",
     buyback = "Itens vendidos neste mercador   ·   Clique direito recompra",
     repair  = "Clique numa peça para consertá-la",
 }
-local HEADS = {
+local HINTS_EN = {
+    buy     = "Right-click buys 1   ·   Shift-click: link   ·   Drag an item here to sell",
+    buyback = "Items sold to this merchant   ·   Right-click to buyback",
+    repair  = "Click an item to repair it",
+}
+local HINTS = {
+    buy     = HINTS_PT.buy,
+    buyback = HINTS_PT.buyback,
+    repair  = HINTS_PT.repair,
+}
+local HEADS_PT = {
     buy     = { "Item", "Nível", "Preço" },
     buyback = { "Item", "Nível", "Preço" },
     repair  = { "Peça", "Durabilidade", "Custo" },
+}
+local HEADS_EN = {
+    buy     = { "Item", "Level", "Price" },
+    buyback = { "Item", "Level", "Price" },
+    repair  = { "Item", "Durability", "Cost" },
+}
+local HEADS = {
+    buy     = HEADS_PT.buy,
+    buyback = HEADS_PT.buyback,
+    repair  = HEADS_PT.repair,
 }
 
 local function CanRepairHere()
@@ -1194,10 +1220,10 @@ function Refresh()
 
     if #entries == 0 then
         local msg
-        if filter ~= "" then msg = "Nenhum item com esse nome."
-        elseif tab == "buyback" then msg = "Nada para recomprar."
-        elseif tab == "repair" then msg = "Nenhuma peça com durabilidade."
-        else msg = "Este mercador não tem itens." end
+        if filter ~= "" then msg = Azaath.L("Nenhum item com esse nome.", "No item with that name.")
+        elseif tab == "buyback" then msg = Azaath.L("Nada para recomprar.", "Nothing to buyback.")
+        elseif tab == "repair" then msg = Azaath.L("Nenhuma peça com durabilidade.", "No items with durability.")
+        else msg = Azaath.L("Este mercador não tem itens.", "This merchant has no items.") end
         emptyText:SetText(msg)
         emptyText:Show()
     else
@@ -1358,7 +1384,7 @@ local function BuildHeader()
 
     titleText = Text(header, media.fontCinzel, 19, COL.title)
     titleText:SetPoint("TOPLEFT", header, "TOPLEFT", PAD + 2, -20)
-    titleText:SetText(Azaath.Tracked("Mercador"))
+    titleText:SetText(Azaath.Tracked(Azaath.L("Mercador", "Merchant")))
 
     subText = Text(header, media.fontBold, 13, COL.sub)
     subText:SetJustifyH("LEFT")
@@ -1396,7 +1422,8 @@ local function BuildHeader()
     placeholder:SetFont(media.font, 13, "")
     placeholder:SetTextColor(0.46, 0.49, 0.53)
     placeholder:SetPoint("LEFT", searchBox, "LEFT", 25, 0)
-    placeholder:SetText("Buscar")
+    placeholder:SetText(Azaath.L("Buscar", "Search"))
+    M.placeholderText = placeholder
 
     searchBox:SetScript("OnTextChanged", function(self)
         local t = self:GetText() or ""
@@ -1419,6 +1446,7 @@ local function BuildHeader()
     for _, def in ipairs(TABS) do
         local t = CreateFrame("Button", nil, header)
         t.key = def.key
+        t.def = def
         t:SetHeight(28)
         t.text = Text(t, media.fontCinzel, 12, COL.tabOff)
         t.text:SetPoint("CENTER", t, "CENTER", 0, 1)
@@ -1489,7 +1517,7 @@ local function BuildFooter()
     local media = Azaath.media
     local footY = floor(FOOTER_H / 2 + 5)
 
-    sellJunkBtn = MakeButton(frame, "Vender lixo", 24, COL.btn, COL.btnHov, 12)
+    sellJunkBtn = MakeButton(frame, Azaath.L("Vender lixo", "Sell Junk"), 24, COL.btn, COL.btnHov, 12)
     sellJunkBtn:SetWidth(84)
     sellJunkBtn:SetPoint("LEFT", frame, "BOTTOMLEFT", PAD + 2, footY)
     pcall(sellJunkBtn.text.SetFont, sellJunkBtn.text, media.fontBold, 12, "")
@@ -1504,12 +1532,12 @@ local function BuildFooter()
         self.hover = true
         Button_Paint(self, true)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Vender lixo")
+        GameTooltip:SetText(Azaath.L("Vender lixo", "Sell Junk"))
         local list, earned = CollectJunk()
         if #list == 0 then
-            GameTooltip:AddLine("Nenhum item cinzento nas bolsas.", 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(Azaath.L("Nenhum item cinzento nas bolsas.", "No gray items in bags."), 0.7, 0.7, 0.7, true)
         else
-            GameTooltip:AddLine(format("Vende %d %s por %s.", #list, #list == 1 and "item cinzento" or "itens cinzentos", Azaath.FormatMoney(earned)), 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine(format(Azaath.L("Vende %d %s por %s.", "Sells %d %s for %s."), #list, #list == 1 and Azaath.L("item cinzento", "gray item") or Azaath.L("itens cinzentos", "gray items"), Azaath.FormatMoney(earned)), 0.8, 0.8, 0.8, true)
         end
         GameTooltip:Show()
     end)
@@ -1556,8 +1584,8 @@ local function BuildFooter()
         sec:SetScript("PostClick", function(self, button, down)
             if down then return end
             if self.earned and self.earned > 0 then
-                Azaath:Print("lixo vendido por %s.", Azaath.FormatMoney(self.earned))
-                if self.more then Azaath:Print("ainda há lixo: clique de novo para vender o resto.") end
+                Azaath:Print(Azaath.L("lixo vendido por %s.", "junk sold for %s."), Azaath.FormatMoney(self.earned))
+                if self.more then Azaath:Print(Azaath.L("ainda há lixo: clique de novo para vender o resto.", "more junk remains: click again to sell the rest.")) end
                 self.earned, self.more = nil, nil
             end
             UpdateSellJunkButton()
@@ -1749,6 +1777,38 @@ function M:OnEnable()
     local f = _G.MerchantFrame
     if f and f:IsShown() then f:Hide() end
     Silence()
+
+    local function SyncMerchantLocale()
+        local isPT = Azaath.IsPT()
+        for _, d in ipairs(TABS) do d.label = isPT and d.pt or d.en end
+        for k, v in pairs(isPT and HINTS_PT or HINTS_EN) do HINTS[k] = v end
+        for k, v in pairs(isPT and HEADS_PT or HEADS_EN) do HEADS[k] = v end
+        if titleText then titleText:SetText(Azaath.Tracked(Azaath.L("Mercador", "Merchant"))) end
+        if M.placeholderText then M.placeholderText:SetText(Azaath.L("Buscar", "Search")) end
+        if sellJunkBtn and sellJunkBtn.text then sellJunkBtn.text:SetText(Azaath.L("Vender lixo", "Sell Junk")) end
+        for _, t in ipairs(tabs) do
+            if t.def and t.text then
+                t.text:SetText(Azaath.Tracked(t.def.label))
+                t:SetWidth(max(60, (t.text:GetStringWidth() or 60) + 26))
+            end
+        end
+        if detail then
+            if detail.qlabel then detail.qlabel:SetText(Azaath.L("Quantidade", "Quantity")) end
+            if detail.tlabel then detail.tlabel:SetText(Azaath.L("Total", "Total")) end
+            if detail.empty then detail.empty:SetText(Azaath.L("Escolha um item na lista.", "Select an item from the list.")) end
+        end
+        if repairPanel then
+            if repairPanel.durLabel then repairPanel.durLabel:SetText(Azaath.L("Durabilidade média", "Average durability")) end
+            if repairPanel.costLabel then repairPanel.costLabel:SetText(Azaath.L("Custo total", "Total cost")) end
+            if repairPanel.all and repairPanel.all.text then repairPanel.all.text:SetText(Azaath.Tracked(Azaath.L("Consertar tudo", "Repair All"))) end
+            if repairPanel.guild and repairPanel.guild.text then repairPanel.guild.text:SetText(Azaath.L("Pagar com o banco da guilda", "Pay with guild bank")) end
+            if repairPanel.hint then repairPanel.hint:SetText(Azaath.L("Clique numa peça da lista para consertar só ela.", "Click an item in the list to repair only that piece.")) end
+            if repairPanel.cbText then repairPanel.cbText:SetText(Azaath.L("Consertar sozinho ao abrir", "Auto-repair on open")) end
+        end
+        if frame and frame:IsShown() then Refresh() end
+    end
+    SyncMerchantLocale()
+    Azaath:RegisterRelocalize(SyncMerchantLocale)
 
     Azaath.SafeRegister(events, "MERCHANT_SHOW")
     Azaath.SafeRegister(events, "MERCHANT_CLOSED")

@@ -24,7 +24,7 @@ local right, segs = U.right, U.segs
 local function Refresh()
     local ok, err = pcall(U.RebuildCrucible)
     if not ok then
-        if Azaath.LogError then Azaath.LogError("Talentos: " .. tostring(err)) end
+        if Azaath.LogError then Azaath.LogError(Azaath.L("Talentos: ", "Talents: ") .. tostring(err)) end
         U.treeData = nil
     end
     U.UpdateLabels()
@@ -325,6 +325,11 @@ end
 
 function M:OnEnable()
     if not (self.db and self.db.enabled) then return end
+    Azaath:RegisterRelocalize(function()
+        if bottom.closeText then bottom.closeText:SetText(U.Tracked(Azaath.L("FECHAR (ESC)", "CLOSE (ESC)"))) end
+        U.dirty = true
+        if U.page and U.page:IsShown() then Refresh() end
+    end)
     U.toggleButton = CreateFrame("Button", "AzaathUITalentsToggle", UIParent)
     U.toggleButton:RegisterForClicks("LeftButtonUp")
     U.toggleButton:SetScript("OnClick", function() M:Toggle() end)

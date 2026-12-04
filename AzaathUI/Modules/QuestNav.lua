@@ -66,7 +66,7 @@ local R = {
         [127271] = true, -- Crimson Water Strider
         [179244] = true, -- Chauffeured / Water
     },
-    chokeLabels = {
+    chokeLabelsPT = {
         lift     = "Pegue o elevador",
         tunnel   = "Entre no túnel",
         cave     = "Entre na caverna",
@@ -74,6 +74,15 @@ local R = {
         gate     = "Passe pelo portão",
         pass     = "Siga pela passagem",
         building = "Passe por",
+    },
+    chokeLabelsEN = {
+        lift     = "Take the elevator",
+        tunnel   = "Enter the tunnel",
+        cave     = "Enter the cave",
+        bridge   = "Cross the bridge",
+        gate     = "Go through the gate",
+        pass     = "Follow the pass",
+        building = "Pass through",
     },
     offmeshAngles = { 0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.1416 },
     offmeshRadii  = { 30, 65 },
@@ -221,10 +230,10 @@ function R.ScanChokepoints(pInst, nodes)
                     if zOK then
                         seen[cpIdx] = true
                         local locName = (cp.area and CMap and CMap.GetAreaInfo and Safe(CMap.GetAreaInfo, cp.area)) or cp.name
-                        local prefix = R.chokeLabels[cp.kind] or "Siga por"
+                        local prefix = (Azaath.IsPT() and R.chokeLabelsPT[cp.kind] or R.chokeLabelsEN[cp.kind]) or Azaath.L("Siga por", "Follow")
                         local text = (locName and locName ~= "") and (prefix .. " (" .. locName .. ")") or prefix
                         if cp.kind == "lift" and cp.liftEnd then
-                            text = prefix .. (cp.liftEnd == "bottom" and " (subir)" or " (descer)")
+                            text = prefix .. (cp.liftEnd == "bottom" and Azaath.L(" (subir)", " (up)") or Azaath.L(" (descer)", " (down)"))
                                 .. ((locName and locName ~= "") and (" · " .. locName) or "")
                         end
                         hits[#hits + 1] = {
@@ -249,15 +258,15 @@ function R.NoDataStatus(eng, pInst, fallback)
     local diag = eng and eng.partDiag and pInst and eng.partDiag[pInst]
     if diag then
         if diag.reason == "DISABLED" or diag.reason == "DEP_DISABLED" then
-            return "Dê /reload para ativar os dados de rota"
+            return Azaath.L("Dê /reload para ativar os dados de rota", "Run /reload to enable route data")
         elseif diag.reason == "MISSING" or diag.reason == "DEP_MISSING" then
-            return "Falta a pasta " .. tostring(diag.part) .. " em AddOns"
+            return format(Azaath.L("Falta a pasta %s em AddOns", "Missing %s folder in AddOns"), tostring(diag.part))
         elseif diag.reason and diag.reason ~= "OK" then
-            return "Erro nos dados de rota (" .. tostring(diag.reason) .. ")"
+            return format(Azaath.L("Erro nos dados de rota (%s)", "Route data error (%s)"), tostring(diag.reason))
         end
     end
     if InCombatLockdown and InCombatLockdown() and eng and eng.Resident and pInst and not eng.Resident(pInst) then
-        return "Saia de combate para carregar a malha"
+        return Azaath.L("Saia de combate para carregar a malha", "Leave combat to load navmesh")
     end
     return fallback
 end
@@ -286,28 +295,28 @@ function R.CrossTravelHub(pMapID, pCont, dMap, dCont, profile)
     if pCont == 13 and dCont == 12 then
         if profile == "Horde" then
             if pMapID == 1434 then
-                m, xPct, yPct, kind, text = 1434, 31.4, 30.1, "zep", "Pegue o zepelim em Grom'gol para Orgrimmar"
+                m, xPct, yPct, kind, text = 1434, 31.4, 30.1, "zep", Azaath.L("Pegue o zepelim em Grom'gol para Orgrimmar", "Take the zeppelin from Grom'gol to Orgrimmar")
             else
-                m, xPct, yPct, kind, text = 1420, 60.6, 58.8, "zep", "Pegue o zepelim em Tirisfal para Orgrimmar"
+                m, xPct, yPct, kind, text = 1420, 60.6, 58.8, "zep", Azaath.L("Pegue o zepelim em Tirisfal para Orgrimmar", "Take the zeppelin from Tirisfal to Orgrimmar")
             end
         else
             local northKal = (dMap == 1438 or dMap == 1439 or dMap == 1440 or dMap == 1448 or dMap == 1452)
             m, xPct, yPct = 1437, northKal and 4.6 or 9.4, northKal and 57.1 or 59.6
             kind = "boat"
-            text = "Pegue o barco em Menethil para " .. (northKal and "Auberdine" or "Theramore")
+            text = Azaath.L("Pegue o barco em Menethil para ", "Take the boat from Menethil to ") .. (northKal and "Auberdine" or "Theramore")
         end
     elseif pCont == 12 and dCont == 13 then
         if profile == "Horde" then
-            m, xPct, yPct, kind, text = 1411, 50.8, 13.8, "zep", "Pegue o zepelim em Durotar para Reinos do Leste"
+            m, xPct, yPct, kind, text = 1411, 50.8, 13.8, "zep", Azaath.L("Pegue o zepelim em Durotar para Reinos do Leste", "Take the zeppelin from Durotar to Eastern Kingdoms")
         elseif pMapID == 1438 then
-            m, xPct, yPct, kind, text = 1438, 54.9, 96.8, "boat", "Pegue o barco em Rut'theran para Auberdine"
+            m, xPct, yPct, kind, text = 1438, 54.9, 96.8, "boat", Azaath.L("Pegue o barco em Rut'theran para Auberdine", "Take the boat from Rut'theran to Auberdine")
         else
-            m, xPct, yPct, kind, text = 1439, 32.4, 43.8, "boat", "Pegue o barco em Auberdine para Menethil"
+            m, xPct, yPct, kind, text = 1439, 32.4, 43.8, "boat", Azaath.L("Pegue o barco em Auberdine para Menethil", "Take the boat from Auberdine to Menethil")
         end
     elseif pMapID == 1438 and dMap ~= 1438 and pCont == 12 and dCont == 12 then
-        m, xPct, yPct, kind, text = 1438, 54.9, 96.8, "boat", "Pegue o barco em Rut'theran para Auberdine"
+        m, xPct, yPct, kind, text = 1438, 54.9, 96.8, "boat", Azaath.L("Pegue o barco em Rut'theran para Auberdine", "Take the boat from Rut'theran to Auberdine")
     elseif dMap == 1438 and pMapID ~= 1438 and pCont == 12 and dCont == 12 then
-        m, xPct, yPct, kind, text = 1439, 33.2, 40.1, "boat", "Pegue o barco em Auberdine para Teldrassil"
+        m, xPct, yPct, kind, text = 1439, 33.2, 40.1, "boat", Azaath.L("Pegue o barco em Auberdine para Teldrassil", "Take the boat from Auberdine to Teldrassil")
     end
     if not m then return end
     local inst, vec = Safe(CMap.GetWorldPosFromMapPos, m, _G.CreateVector2D(xPct / 100, yPct / 100))
@@ -404,7 +413,7 @@ function R.KnownTaxisOnContinent(contMapID, profile)
                 local wx, wy
                 if vec and vec.GetXY then wx, wy = vec:GetXY() end
                 if inst and wx and wy then
-                    out[#out + 1] = { name = n.name or "Mestre de Voo", wx = wx, wy = wy, inst = inst, nx = nx, ny = ny }
+                    out[#out + 1] = { name = n.name or Azaath.L("Mestre de Voo", "Flight Master"), wx = wx, wy = wy, inst = inst, nx = nx, ny = ny }
                 end
             end
         end
@@ -424,7 +433,7 @@ local function RunPathSearch(eng, pInst, fromPt, toPt, opts, tMap, key, allowFal
                     magicState.coarseJob = nil
                 end
                 if isFallback then
-                    SetRouteStatus("fallback", "Rota até o ponto acessível mais próximo")
+                    SetRouteStatus("fallback", Azaath.L("Rota até o ponto acessível mais próximo", "Route to closest reachable point"))
                 elseif magicState.travelHint then
                     SetRouteStatus("multimodal", magicState.travelHint)
                 else
@@ -509,7 +518,7 @@ local function RunPathSearch(eng, pInst, fromPt, toPt, opts, tMap, key, allowFal
                 local pt = cands[idxTry]
                 if not pt or magicState.key ~= key then
                     ClearMagicPath(true)
-                    SetRouteStatus("offmesh", "Destino fora da área caminhável")
+                    SetRouteStatus("offmesh", Azaath.L("Destino fora da área caminhável", "Destination outside walkable mesh"))
                     return
                 end
                 local fjob
@@ -530,19 +539,19 @@ local function RunPathSearch(eng, pInst, fromPt, toPt, opts, tMap, key, allowFal
         -- Se falhou definitivamente, não deixa rota grossa atravessando paredes na tela
         ClearMagicPath(true)
         if reason == "offmesh" then
-            SetRouteStatus("offmesh", "Destino fora da área caminhável")
+            SetRouteStatus("offmesh", Azaath.L("Destino fora da área caminhável", "Destination outside walkable mesh"))
         elseif reason == "unreachable" then
-            SetRouteStatus("unreachable", "Sem caminho caminhável até o destino")
+            SetRouteStatus("unreachable", Azaath.L("Sem caminho caminhável até o destino", "No walkable path to destination"))
         elseif reason == "nodata" then
-            SetRouteStatus("nodata", R.NoDataStatus(eng, pInst, "Dados de rota carregando..."))
+            SetRouteStatus("nodata", R.NoDataStatus(eng, pInst, Azaath.L("Dados de rota carregando...", "Loading route data...")))
         else
-            SetRouteStatus("unreachable", "Não foi possível formar a rota")
+            SetRouteStatus("unreachable", Azaath.L("Não foi possível formar a rota", "Could not build route"))
         end
     end, opts)
     magicState.job, magicState.jobAt = job, GetTime()
     if magicState.job then
         magicState.job.urgent = true
-        if not magicState.nodes then SetRouteStatus("calculating", "Calculando rota...") end
+        if not magicState.nodes then SetRouteStatus("calculating", Azaath.L("Calculando rota...", "Calculating route...")) end
         Why("pedido enviado, aguardando o motor")
     else
         Why("eng.Find devolveu nil")
@@ -563,13 +572,13 @@ local function UpdateMagicPath(tMap, tx, ty)
     local CMap = _G.C_Map
     if not (eng and eng.Available and eng.Find and _G.UnitPosition and CMap and CMap.GetWorldPosFromMapPos and _G.CreateVector2D) then
         Why("motor ausente")
-        SetRouteStatus("nodata", "Motor de rota indisponível")
+        SetRouteStatus("nodata", Azaath.L("Motor de rota indisponível", "Route engine unavailable"))
         return
     end
     local pwx, pwy, _, pInst = Safe(_G.UnitPosition, "player")
     if not (pwx and pwy and pInst and eng.Available(pInst)) then
         Why("sem dados de rota para inst=" .. tostring(pInst))
-        SetRouteStatus("nodata", R.NoDataStatus(eng, pInst, "Sem malha de navegação nesta instância"))
+        SetRouteStatus("nodata", R.NoDataStatus(eng, pInst, Azaath.L("Sem malha de navegação nesta instância", "No navmesh in this instance")))
         return
     end
 
@@ -591,7 +600,7 @@ local function UpdateMagicPath(tMap, tx, ty)
             travelHint = hText
         else
             ClearMagicPath(true)
-            SetRouteStatus("cross_continent", "Destino em outro continente")
+            SetRouteStatus("cross_continent", Azaath.L("Destino em outro continente", "Destination on another continent"))
             Why("alvo em outra instância sem hub mapeado: tMap=" .. tostring(tMap))
             return
         end
@@ -599,7 +608,7 @@ local function UpdateMagicPath(tMap, tx, ty)
 
     if not (tInst and tInst == pInst and twx and twy) then
         ClearMagicPath(true)
-        SetRouteStatus("cross_continent", "Destino em outra instância")
+        SetRouteStatus("cross_continent", Azaath.L("Destino em outra instância", "Destination in another instance"))
         Why("alvo em outra instância/sem posição: tMap=" .. tostring(tMap) .. " tInst=" .. tostring(tInst) .. " pInst=" .. tostring(pInst))
         return
     end
@@ -737,13 +746,13 @@ local function UpdateMagicPath(tMap, tx, ty)
                             destWx = origTwx, destWy = origTwy,
                             fromName = bestDep.name, toName = arrBest.name,
                         }
-                        local hint = "Voe: " .. bestDep.name .. " → " .. arrBest.name
+                        local hint = Azaath.L("Voe: ", "Fly: ") .. bestDep.name .. " → " .. arrBest.name
                         LaunchGroundSearch(tMap, { x = bestDep.wx, y = bestDep.wy }, bestWalk, arc, hint)
                     else
                         LaunchGroundSearch(tMap, toPt, straight, nil, travelHint)
                     end
                 end, opts)
-                SetRouteStatus("calculating", "Avaliando rotas e voos...")
+                SetRouteStatus("calculating", Azaath.L("Avaliando rotas e voos...", "Evaluating routes and flights..."))
                 return
             end
         end
@@ -817,11 +826,11 @@ function M:GetRouteMeta()
     if not hint and nextChoke then
         hint = nextChoke.text
     elseif not hint and mp.wetYds and mp.wetYds > 20 then
-        hint = format("Trecho a nado (%d m)", floor(mp.wetYds + 0.5))
+        hint = format(Azaath.L("Trecho a nado (%d m)", "Swim segment (%d yd)"), floor(mp.wetYds + 0.5))
     elseif not hint and mp.hubs and #mp.hubs > 0 then
-        hint = "Atenção: passa por área hostil (" .. (mp.hubs[1].name or "") .. ")"
+        hint = Azaath.L("Atenção: passa por área hostil (", "Warning: passes through hostile area (") .. (mp.hubs[1].name or "") .. ")"
     elseif not hint and mp.avoided and #mp.avoided > 0 then
-        hint = "Contornando área hostil (" .. (mp.avoided[1].name or "") .. ")"
+        hint = Azaath.L("Contornando área hostil (", "Routing around hostile area (") .. (mp.avoided[1].name or "") .. ")"
     end
     return {
         status        = mp.status,
@@ -1278,7 +1287,7 @@ function M:SetCustomWaypoint(mapID, xPct, yPct, label)
     ClearMagicPath()
     focusedQuestID = nil
     currentInfo.distance = nil
-    customTarget = { mapID = mapID, x = xPct / 100, y = yPct / 100, label = label or "Destino" }
+    customTarget = { mapID = mapID, x = xPct / 100, y = yPct / 100, label = label or Azaath.L("Destino", "Destination") }
     userPicked = not M.autoFocusing
     UpdateMagicPath(mapID, customTarget.x, customTarget.y)
     if not (InCombatLockdown and InCombatLockdown()) then
@@ -1437,15 +1446,15 @@ local function ComputeContextTag(state, clamped, indoors, dist, vert)
     if vert and vert >= 7 and dist and dist < 90 then elev = "diff" end
 
     if elev then
-        return format("Desnível %d m", floor(vert + 0.5)), elev
+        return format(Azaath.L("Desnível %d m", "Elevation %d yd"), floor(vert + 0.5)), elev
     elseif state == NAV_IN_AREA or (dist and dist < 35) then
-        return indoors and "Na área - aqui dentro" or "Na área", nil
+        return indoors and Azaath.L("Na área - aqui dentro", "In area - indoors") or Azaath.L("Na área", "In area"), nil
     elseif indoors then
         -- Jogador está em ambiente fechado e o objetivo está longe -> objetivo lá fora
-        return "Lá fora", nil
+        return Azaath.L("Lá fora", "Outdoors"), nil
     elseif state == NAV_OCCLUDED and dist and dist < 140 then
         -- Jogador está do lado de fora e o marcador está ocluso perto -> dentro/atrás de algo
-        return "Dentro / Oculto", nil
+        return Azaath.L("Dentro / Oculto", "Inside / Hidden"), nil
     end
     return nil, nil
 end
@@ -1600,7 +1609,7 @@ UpdateNavigation = function(forceText)
                 if cPos and cPos.GetXY then
                     local cx, cy = cPos:GetXY()
                     if cx and cy and (cx ~= 0 or cy ~= 0) then
-                        customTarget = { mapID = mapID, x = cx, y = cy, label = "Cadáver", isCorpse = true }
+                        customTarget = { mapID = mapID, x = cx, y = cy, label = Azaath.L("Cadáver", "Corpse"), isCorpse = true }
                     end
                 end
             end

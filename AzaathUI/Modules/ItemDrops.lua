@@ -77,7 +77,7 @@ local function NormSearch(s)
     return s:gsub("[\194-\244][\128-\191]*", FOLD):lower()
 end
 
-local PROF_NAMES = {
+local PROF_NAMES_PT = {
     [1]  = "Alquimia",
     [2]  = "Ferraria",
     [3]  = "Encantamento",
@@ -92,13 +92,26 @@ local PROF_NAMES = {
     [12] = "Primeiros Socorros",
     [13] = "Pesca",
 }
+local PROF_NAMES_EN = {
+    [1]  = "Alchemy",
+    [2]  = "Blacksmithing",
+    [3]  = "Enchanting",
+    [4]  = "Engineering",
+    [5]  = "Leatherworking",
+    [6]  = "Tailoring",
+    [7]  = "Jewelcrafting",
+    [8]  = "Mining",
+    [9]  = "Herbalism",
+    [10] = "Skinning",
+    [11] = "Cooking",
+    [12] = "First Aid",
+    [13] = "Fishing",
+}
 
 -- Idioma dos nomes: o escolhido nas configurações do Azaath (padrão = idioma do cliente).
 -- Português: nome pt-BR do banco; inglês: o original. Mudar o idioma pede /reload.
 local function IsPt()
-    local cfg = Azaath.ConfigUI
-    if cfg and cfg.LangCode then return cfg.LangCode() == "ptBR" end
-    return GetLocale and GetLocale() == "ptBR"
+    return Azaath.IsPT()
 end
 M.IsPt = IsPt
 
@@ -223,7 +236,7 @@ local function EnsureParsed()
                 local profID = tonumber(profStr) or tonumber(p1) or 0
                 local skill = tonumber(skillStr) or tonumber(p2) or 0
                 local recID = tonumber(recStr)
-                local profName = PROF_NAMES[profID] or ("Profissão #" .. profID)
+                local profName = (pt and PROF_NAMES_PT[profID] or PROF_NAMES_EN[profID]) or ((pt and "Profissão #" or "Profession #") .. profID)
                 local recName = recID and recipes[recID] or nil
                 craftInfo = {
                     prof       = profName,
@@ -234,9 +247,9 @@ local function EnsureParsed()
                 }
                 list[#list + 1] = {
                     kind     = "craft",
-                    name     = profName .. " (Nível " .. skill .. ")",
+                    name     = profName .. format(pt and " (Nível %d)" or " (Skill %d)", skill),
                     normName = craftInfo.searchKey,
-                    sub      = recName and ("Receita: " .. recName) or ("Aprendido no Treinador de " .. profName),
+                    sub      = recName and ((pt and "Receita: " or "Recipe: ") .. recName) or (pt and ("Aprendido no Treinador de " .. profName) or ("Learned from " .. profName .. " Trainer")),
                     map      = 0, x = 0, y = 0,
                     chance   = 100,
                 }
@@ -246,11 +259,11 @@ local function EnsureParsed()
                     local qid = tonumber(key:sub(2)) or 0
                     local qdb = Azaath:GetModule("QuestDB")
                     local q = qdb and qdb.GetQuest and qdb:GetQuest(qid)
-                    local qTitle = (q and qdb:GetTitle(q)) or ("Missão #" .. qid)
+                    local qTitle = (q and qdb:GetTitle(q)) or ((pt and "Missão #" or "Quest #") .. qid)
                     local qMap = q and (q.sMap or q.eMap) or 0
                     local qX = q and (q.sX or q.eX) or 0
                     local qY = q and (q.sY or q.eY) or 0
-                    local rName = "[Receita] Missão: " .. qTitle
+                    local rName = (pt and "[Receita] Missão: " or "[Recipe] Quest: ") .. qTitle
                     list[#list + 1] = {
                         kind     = "recipe",
                         name     = rName,
@@ -265,7 +278,7 @@ local function EnsureParsed()
                         list[#list + 1] = {
                             kind     = "recipe",
                             key      = key,
-                            name     = "[Receita] " .. s.name,
+                            name     = (pt and "[Receita] " or "[Recipe] ") .. s.name,
                             normName = s.normName,
                             map      = s.map,
                             x        = s.x,
@@ -281,11 +294,11 @@ local function EnsureParsed()
                 local qid = tonumber(p2) or tonumber(p1) or 0
                 local qdb = Azaath:GetModule("QuestDB")
                 local q = qdb and qdb.GetQuest and qdb:GetQuest(qid)
-                local qTitle = (q and qdb:GetTitle(q)) or ("Missão #" .. qid)
+                local qTitle = (q and qdb:GetTitle(q)) or ((pt and "Missão #" or "Quest #") .. qid)
                 local qMap = q and (q.sMap or q.eMap) or 0
                 local qX = q and (q.sX or q.eX) or 0
                 local qY = q and (q.sY or q.eY) or 0
-                local qName = "Missão: " .. qTitle
+                local qName = (pt and "Missão: " or "Quest: ") .. qTitle
                 list[#list + 1] = {
                     kind     = "quest",
                     name     = qName,
@@ -308,7 +321,7 @@ local function EnsureParsed()
                 local ch = tonumber(p2) or 0
                 list[#list + 1] = {
                     kind   = "instance",
-                    name   = "Masmorra / Raide",
+                    name   = pt and "Masmorra / Raide" or "Dungeon / Raid",
                     map    = zoneID, x = 0, y = 0,
                     chance = ch,
                 }
@@ -690,7 +703,7 @@ lootFrame:SetScript("OnEvent", function(_, event)
     end
 
     if not (_G.GetNumLootItems and _G.GetLootSlotInfo and _G.GetLootSlotLink) then return end
-    local srcName = (_G.UnitExists and _G.UnitExists("target") and _G.UnitName("target")) or "Saque"
+    local srcName = (_G.UnitExists and _G.UnitExists("target") and _G.UnitName("target")) or Azaath.L("Saque", "Loot")
     local n = Safe(_G.GetNumLootItems) or 0
     for i = 1, n do
         local _, itemName, _, _, lootQ = Safe(_G.GetLootSlotInfo, i)

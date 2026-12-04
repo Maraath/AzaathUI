@@ -363,14 +363,14 @@ local function NodeTip(btn)
     local n = btn.node
     local tt = GameTooltip
     tt:SetOwner(btn, "ANCHOR_RIGHT")
-    tt:AddLine(n.name or "Mestre de voo", 1, 0.82, 0.45)
+    tt:AddLine(n.name or Azaath.L("Mestre de voo", "Flight Master"), 1, 0.82, 0.45)
     if n.kind == "CURRENT" then
-        tt:AddLine("Você está aqui", 0.5, 0.85, 0.5)
+        tt:AddLine(Azaath.L("Você está aqui", "You are here"), 0.5, 0.85, 0.5)
     elseif n.kind == "REACHABLE" then
         local cost = Safe(TaxiNodeCost, n.slot)
         if cost and cost > 0 then
             local money = _G.GetCoinTextureString and GetCoinTextureString(cost) or tostring(cost)
-            tt:AddDoubleLine("Custo", money, 0.85, 0.85, 0.85, 1, 1, 1)
+            tt:AddDoubleLine(Azaath.L("Custo", "Cost"), money, 0.85, 0.85, 0.85, 1, 1, 1)
         end
         local slots = RouteSlots(n)
         if slots then
@@ -380,17 +380,17 @@ local function NodeTip(btn)
                 names[#names + 1] = o and o.name or "?"
             end
             local stops = #slots - 2
-            tt:AddLine(stops > 0 and ("Rota com " .. stops .. (stops == 1 and " parada" or " paradas")) or "Voo direto",
+            tt:AddLine(stops > 0 and (Azaath.L("Rota com ", "Route with ") .. stops .. (stops == 1 and Azaath.L(" parada", " stop") or Azaath.L(" paradas", " stops"))) or Azaath.L("Voo direto", "Direct flight"),
                 0.37, 0.89, 0.90)
             if stops > 0 then tt:AddLine(table.concat(names, "  >  "), 0.85, 0.85, 0.85, true) end
             ShowRoute(slots)
         end
-        tt:AddLine("Clique: voar", 0.6, 0.6, 0.6)
+        tt:AddLine(Azaath.L("Clique: voar", "Click: fly"), 0.6, 0.6, 0.6)
     elseif n.kind == "NEW" then
-        tt:AddLine("Ainda não coletado", 1, 0.30, 0.22)
-        tt:AddLine("Fale com o mestre de voo deste lugar para liberar a rota.", 0.85, 0.85, 0.85, true)
+        tt:AddLine(Azaath.L("Ainda não coletado", "Undiscovered"), 1, 0.30, 0.22)
+        tt:AddLine(Azaath.L("Fale com o mestre de voo deste lugar para liberar a rota.", "Speak with this flight master to unlock the route."), 0.85, 0.85, 0.85, true)
     else
-        tt:AddLine("Sem rota conhecida até aqui", 0.6, 0.6, 0.6)
+        tt:AddLine(Azaath.L("Sem rota conhecida até aqui", "No known route here"), 0.6, 0.6, 0.6)
     end
     tt:Show()
 end
@@ -532,7 +532,7 @@ local function LayoutNodes()
         b.icon:SetVertexColor(1, n.kind == "NEW" and 0.18 or 1, n.kind == "NEW" and 0.12 or 1, 1)
         b:SetFrameLevel(U.layer:GetFrameLevel() + (n.kind == "CURRENT" and 4 or (n.kind == "REACHABLE" or n.kind == "NEW") and 3 or 2))
         if n.kind == "CURRENT" then
-            b.label:SetText("VOCÊ ESTÁ AQUI")
+            b.label:SetText(Azaath.L("VOCÊ ESTÁ AQUI", "YOU ARE HERE"))
             b.label:SetTextColor(0.55, 1, 0.55)
         elseif n.kind == "NEW" then
             b.label:SetText(n.name or "")

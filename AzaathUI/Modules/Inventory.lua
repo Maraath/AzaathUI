@@ -142,14 +142,14 @@ local COL = {
 
 -- Ordem e nomes das seções
 local CATEGORIES = {
-    { key = "weapons",    label = "Armas" },
-    { key = "armor",      label = "Equipamento" },
-    { key = "consumable", label = "Consumíveis" },
-    { key = "materials",  label = "Materiais" },
-    { key = "quest",      label = "Missão" },
-    { key = "misc",       label = "Diversos" },
-    { key = "junk",       label = "Lixo" },
-    { key = "free",       label = "Espaço livre" },
+    { key = "weapons",    pt = "Armas",        en = "Weapons",     label = "Armas" },
+    { key = "armor",      pt = "Equipamento",  en = "Gear",        label = "Equipamento" },
+    { key = "consumable", pt = "Consumíveis",  en = "Consumables", label = "Consumíveis" },
+    { key = "materials",  pt = "Materiais",    en = "Materials",   label = "Materiais" },
+    { key = "quest",      pt = "Missão",       en = "Quest",       label = "Missão" },
+    { key = "misc",       pt = "Diversos",     en = "Misc",        label = "Diversos" },
+    { key = "junk",       pt = "Lixo",         en = "Junk",        label = "Lixo" },
+    { key = "free",       pt = "Espaço livre", en = "Free space",  label = "Espaço livre" },
 }
 
 -- Forma do espaço por seção (como no Azaath: equipamento com fundo claro,
@@ -158,11 +158,14 @@ local SLOT_KIND = { weapons = "gear", armor = "gear", materials = "round" }
 
 -- Botões de ordenação: relógio / estrela / triângulo (o peso do Azaath foi retirado)
 local SORTS = {
-    { key = "recent", tex = "SortClock", tip = "Mais recentes",
+    { key = "recent", tex = "SortClock", tipPt = "Mais recentes", tipEn = "Most Recent", tip = "Mais recentes",
+      descPt = "Itens novos primeiro, depois a ordem das bolsas.", descEn = "New items first, then bag order.",
       desc = "Itens novos primeiro, depois a ordem das bolsas." },
-    { key = "rarity", tex = "SortStar",  tip = "Raridade",
+    { key = "rarity", tex = "SortStar",  tipPt = "Raridade",      tipEn = "Rarity",      tip = "Raridade",
+      descPt = "Maior raridade primeiro, depois por nome.",        descEn = "Highest rarity first, then by name.",
       desc = "Maior raridade primeiro, depois por nome." },
-    { key = "level",  tex = "SortTier",  tip = "Nível do item",
+    { key = "level",  tex = "SortTier",  tipPt = "Nível do item", tipEn = "Item Level",  tip = "Nível do item",
+      descPt = "Maior nível de item primeiro.",                    descEn = "Highest item level first.",
       desc = "Maior nível de item primeiro." },
 }
 
@@ -615,7 +618,7 @@ local function ItemLeftClick(b)
             if UseContainerItem then UseContainerItem(b.bag, b.slot) end
         elseif UIErrorsFrame then
             UIErrorsFrame:AddMessage(
-                InCombatLockdown() and "Em combate, finalize a mira fora da mochila."
+                InCombatLockdown() and Azaath.L("Em combate, finalize a mira fora da mochila.", "In combat, finish targeting outside the bag.")
                     or "Mova o cursor sobre o item e tente novamente.",
                 1, 0.3, 0.3)
         end
@@ -862,7 +865,7 @@ local function GetButton(bag, slot)
                 if PickupContainerItem then PickupContainerItem(self.bag, self.slot) end
             elseif InCombatLockdown() and UIErrorsFrame then
                 -- em combate o botão seguro não pode ser reposicionado
-                UIErrorsFrame:AddMessage("Em combate, use o item pela barra de ações.", 1, 0.3, 0.3)
+                UIErrorsFrame:AddMessage(Azaath.L("Em combate, use o item pela barra de ações.", "In combat, use the item from your action bar."), 1, 0.3, 0.3)
             end
         end)
         b:SetScript("OnDragStart", function(self)
@@ -1186,7 +1189,7 @@ local function UnequipBagNow(bag)
     local destBag, destSlot = FindFreeSlot(bag)
     if not destBag or not destSlot then
         if UIErrorsFrame then
-            UIErrorsFrame:AddMessage("Não há espaço livre em outra bolsa para desequipar.", 1.0, 0.25, 0.25)
+            UIErrorsFrame:AddMessage(Azaath.L("Não há espaço livre em outra bolsa para desequipar.", "No free space in another bag to unequip."), 1.0, 0.25, 0.25)
         end
         return false
     end
@@ -1261,7 +1264,7 @@ unequipWorker:SetScript("OnUpdate", function(self, elapsed)
             unequipTask.retries = unequipTask.retries + 1
             if unequipTask.retries > 25 then
                 if UIErrorsFrame then
-                    UIErrorsFrame:AddMessage("Não foi possível transferir todos os itens da bolsa.", 1.0, 0.25, 0.25)
+                    UIErrorsFrame:AddMessage(Azaath.L("Não foi possível transferir todos os itens da bolsa.", "Could not transfer all items from the bag."), 1.0, 0.25, 0.25)
                 end
                 self:Hide()
                 unequipTask = nil
@@ -1278,7 +1281,7 @@ unequipWorker:SetScript("OnUpdate", function(self, elapsed)
             PickupContainerItem(destB, destS)
         else
             if UIErrorsFrame then
-                UIErrorsFrame:AddMessage("Bolsas cheias durante a transferência.", 1.0, 0.25, 0.25)
+                UIErrorsFrame:AddMessage(Azaath.L("Bolsas cheias durante a transferência.", "Bags became full during transfer."), 1.0, 0.25, 0.25)
             end
             self:Hide()
             unequipTask = nil
@@ -1294,7 +1297,7 @@ end)
 local function StartUnequipBag(bag)
     if InCombatLockdown and InCombatLockdown() then
         if UIErrorsFrame then
-            UIErrorsFrame:AddMessage("Não é possível desequipar bolsas em combate.", 1.0, 0.25, 0.25)
+            UIErrorsFrame:AddMessage(Azaath.L("Não é possível desequipar bolsas em combate.", "Cannot unequip bags in combat."), 1.0, 0.25, 0.25)
         end
         return
     end
@@ -1310,7 +1313,7 @@ local function StartUnequipBag(bag)
     local freeOther = CountFreeSlotsExcept(bag)
     if freeOther < (occupied + 1) then
         if UIErrorsFrame then
-            UIErrorsFrame:AddMessage(format("Espaço insuficiente nas outras bolsas (precisa de %d espaços).", occupied + 1), 1.0, 0.25, 0.25)
+            UIErrorsFrame:AddMessage(format(Azaath.L("Espaço insuficiente nas outras bolsas (precisa de %d espaços).", "Not enough space in other bags (need %d slots)."), occupied + 1), 1.0, 0.25, 0.25)
         end
         if PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.IG_BACKPACK_CLOSE or 847) end
         return
@@ -1363,12 +1366,12 @@ local function GetHeader(i)
         SetColor(h.unequipBtnBg, COL.btnHov, 0.95)
         h.unequipIcon:SetVertexColor(COL.gold[1], COL.gold[2], COL.gold[3])
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Desequipar Bolsa")
+        GameTooltip:SetText(Azaath.L("Desequipar Bolsa", "Unequip Bag"))
         if (self.occupied or 0) == 0 then
-            GameTooltip:AddLine("Clique para desequipar esta bolsa e guardá-la no inventário.", 0.85, 0.85, 0.85, true)
+            GameTooltip:AddLine(Azaath.L("Clique para desequipar esta bolsa e guardá-la no inventário.", "Click to unequip this bag and place it in your inventory."), 0.85, 0.85, 0.85, true)
         else
-            GameTooltip:AddLine(format("A bolsa contém %d %s.", self.occupied, self.occupied == 1 and "item" or "itens"), 1.0, 0.82, 0.40, true)
-            GameTooltip:AddLine("Clique para transferir os itens automaticamente e desequipá-la.", 0.70, 0.70, 0.70, true)
+            GameTooltip:AddLine(format(Azaath.L("A bolsa contém %d %s.", "This bag contains %d %s."), self.occupied, self.occupied == 1 and Azaath.L("item", "item") or Azaath.L("itens", "items")), 1.0, 0.82, 0.40, true)
+            GameTooltip:AddLine(Azaath.L("Clique para transferir os itens automaticamente e desequipá-la.", "Click to transfer items automatically and unequip it."), 0.70, 0.70, 0.70, true)
         end
         GameTooltip:Show()
     end)
@@ -1406,7 +1409,7 @@ local function GetHeader(i)
     h.btn:SetScript("OnEnter", function(self)
         SetColor(h.btnBg, COL.btnHov, 0.95)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(M.db.collapsed[h.key] and "Expandir seção" or "Recolher seção")
+        GameTooltip:SetText(M.db.collapsed[h.key] and Azaath.L("Expandir seção", "Expand section") or Azaath.L("Recolher seção", "Collapse section"))
         GameTooltip:Show()
     end)
     h.btn:SetScript("OnLeave", function()
@@ -1552,7 +1555,7 @@ local function UpdateSortButtons()
 end
 
 local function GetBagDisplayName(bag)
-    if bag == 0 then return "Mochila" end
+    if bag == 0 then return Azaath.L("Mochila", "Backpack") end
     local invID = (ContainerIDToInventoryID and ContainerIDToInventoryID(bag)) or (19 + bag)
     local link = GetInventoryItemLink and GetInventoryItemLink("player", invID)
     if link then
@@ -1561,7 +1564,7 @@ local function GetBagDisplayName(bag)
             return format("[%d] %s", bag, name)
         end
     end
-    return format("Bolsa %d", bag)
+    return format(Azaath.L("Bolsa %d", "Bag %d"), bag)
 end
 
 Rebuild = function()
@@ -2010,8 +2013,9 @@ local function BuildPanelTextures()
             end
             local ttl = (pf.TitleContainer and pf.TitleContainer.TitleText) or pf.TitleText
             if ttl then
-                ttl:SetText("Mochila combinada")
+                ttl:SetText(Azaath.L("Mochila combinada", "Combined Backpack"))
                 ttl:SetTextColor(1.0, 0.82, 0.0)
+                M.blizzTitle = ttl
             end
             local cb = pf.CloseButton or _G.AzaathUIBlizzBagChromeCloseButton
             if cb then
@@ -2030,7 +2034,8 @@ local function BuildPanelTextures()
             })
             local ttl = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             ttl:SetPoint("TOP", 0, -10)
-            ttl:SetText("Mochila combinada")
+            ttl:SetText(Azaath.L("Mochila combinada", "Combined Backpack"))
+            M.blizzTitle = ttl
             local cb = CreateFrame("Button", nil, pf, "UIPanelCloseButton")
             cb:SetPoint("TOPRIGHT", -2, -2)
             cb:SetScript("OnClick", function() M:Close() end)
@@ -2192,7 +2197,7 @@ local function BuildSort(header)
     local label = Text(header, media.font, 13, COL.sortText)
     label:SetShadowOffset(0, 0)
     label:SetPoint("RIGHT", prev, "LEFT", -9, 0)
-    label:SetText("Ordenar")
+    label:SetText(Azaath.L("Ordenar", "Sort"))
     UpdateSortButtons()
     return label
 end
@@ -2214,11 +2219,17 @@ function UpdateViewTabs()
 end
 
 local VIEW_MODES = {
-    { key = "az",      label = "Categorias", tip = "Estilo Azaath",
+    { key = "az",      pt = "Categorias", en = "Categories", label = "Categorias", tipPt = "Estilo Azaath", tipEn = "Azaath Style", tip = "Estilo Azaath",
+      descPt = "Agrupa os itens por categorias (armas, consumíveis, materiais...).",
+      descEn = "Groups items by category (weapons, consumables, materials...).",
       desc = "Agrupa os itens por categorias (armas, consumíveis, materiais...)." },
-    { key = "bags",    label = "Bolsas",     tip = "Bolsas separadas",
+    { key = "bags",    pt = "Bolsas",     en = "Bags",       label = "Bolsas",     tipPt = "Bolsas separadas", tipEn = "Separate Bags", tip = "Bolsas separadas",
+      descPt = "Exibe cada bolsa em uma seção individual.",
+      descEn = "Displays each bag in its own section.",
       desc = "Exibe cada bolsa em uma seção individual." },
-    { key = "unified", label = "Unificado",  tip = "Inventário único",
+    { key = "unified", pt = "Unificado",  en = "Unified",    label = "Unificado",  tipPt = "Inventário único", tipEn = "Single Inventory", tip = "Inventário único",
+      descPt = "Exibe todas as bolsas juntas em uma única grade contínua.",
+      descEn = "Displays all bags together in a single continuous grid.",
       desc = "Exibe todas as bolsas juntas em uma única grade contínua." },
 }
 
@@ -2229,6 +2240,7 @@ local function BuildViewTabs(header)
         local def = VIEW_MODES[i]
         local t = CreateFrame("Button", nil, header)
         t.key = def.key
+        t.def = def
         t:SetHeight(20)
         t.text = Text(t, IsBlizzInv() and media.fontBold or fontSection, 11, COL.tabOff)
         t.text:SetPoint("CENTER", t, "CENTER", 0, 1)
@@ -2333,7 +2345,7 @@ local function Build()
 
     local title = Text(header, fontSection, 19, COL.title)
     title:SetPoint("TOPLEFT", header, "TOPLEFT", pad + 2, -15)
-    title:SetText(Azaath.Tracked("Inventário"))
+    title:SetText(Azaath.Tracked(Azaath.L("Inventário", "Inventory")))
     if blizzInv then title:Hide() end
 
     -- Botão "Organizar tudo"
@@ -2366,11 +2378,11 @@ local function Build()
     end
     local sbText = Text(sortBagsBtn, media.fontBold, 11, COL.title)
     sbText:SetPoint("LEFT", sbIcon, "RIGHT", 5, 0)
-    sbText:SetText("Organizar tudo")
+    sbText:SetText(Azaath.L("Organizar tudo", "Sort All"))
     if blizzInv then sbText:Hide() end
     sortBagsBtn:SetScript("OnClick", function()
         if InCombatLockdown() then
-            UIErrorsFrame:AddMessage("Não é possível organizar as bolsas em combate.", 1.0, 0.2, 0.2)
+            UIErrorsFrame:AddMessage(Azaath.L("Não é possível organizar as bolsas em combate.", "Cannot sort bags in combat."), 1.0, 0.2, 0.2)
             return
         end
         if API.SortBags then
@@ -2381,8 +2393,8 @@ local function Build()
     sortBagsBtn:SetScript("OnEnter", function(self)
         sortBagsBtn:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Organizar tudo")
-        GameTooltip:AddLine("Organiza automaticamente todos os itens nas suas bolsas.", 0.8, 0.8, 0.8, true)
+        GameTooltip:SetText(Azaath.L("Organizar tudo", "Sort All"))
+        GameTooltip:AddLine(Azaath.L("Organiza automaticamente todos os itens nas suas bolsas.", "Automatically sorts all items in your bags."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     sortBagsBtn:SetScript("OnLeave", function()
@@ -2432,7 +2444,7 @@ local function Build()
     placeholder:SetFont(media.font, blizzInv and 12 or 13, "")
     placeholder:SetTextColor(0.55, 0.56, 0.58)
     placeholder:SetPoint("LEFT", searchBox, "LEFT", blizzInv and 22 or 9, 0)
-    placeholder:SetText(blizzInv and "Procurar" or "Buscar")
+    placeholder:SetText(blizzInv and Azaath.L("Procurar", "Search") or Azaath.L("Buscar", "Search"))
 
     -- "?" dourado
     local help = CreateFrame("Frame", nil, searchBox)
@@ -2450,8 +2462,9 @@ local function Build()
     helpQ:SetText("?")
     help:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Busca")
-        GameTooltip:AddLine("Digite parte do nome do item: os demais ficam apagados. Esc limpa a busca.",
+        GameTooltip:SetText(Azaath.L("Busca", "Search"))
+        GameTooltip:AddLine(Azaath.L("Digite parte do nome do item: os demais ficam apagados. Esc limpa a busca.",
+            "Type part of an item's name: other items dim out. Esc clears the search."),
             0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
@@ -2526,7 +2539,7 @@ local function Build()
     moneyBox:EnableMouse(true)
     moneyBox:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Dinheiro")
+        GameTooltip:SetText(Azaath.L("Dinheiro", "Money"))
         GameTooltip:AddLine(Azaath.FormatMoney(GetMoney()), 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -2560,6 +2573,7 @@ local function Build()
     local mrBtnText = Text(miniRadialBtn, media.fontBold, 11, COL.title)
     mrBtnText:SetPoint("LEFT", mrBtnIcon, "RIGHT", 5, 0)
     mrBtnText:SetText("Radial (G)")
+    M.lockText = nil
     if blizzInv then mrBtnText:Hide() end
 
     -- "Trancar item"
@@ -2581,7 +2595,8 @@ local function Build()
         lkIcon:SetTexture(media.path .. IL.ICON)
         local lkText = Text(lockBtn, media.fontBold, 11, COL.title)
         lkText:SetPoint("LEFT", lkIcon, "RIGHT", 5, 0)
-        lkText:SetText("Trancar item")
+        lkText:SetText(Azaath.L("Trancar item", "Lock item"))
+        M.lockText = lkText
         if blizzInv then lkText:Hide() end
         local function Paint(on)
             local bd = on and COL.gold or (blizzInv and { 0.50, 0.40, 0.24 } or COL.sepHead)
@@ -2601,9 +2616,11 @@ local function Build()
         lockBtn:SetScript("OnClick", function() IL.SetMode(not IL.mode) end)
         lockBtn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText("Trancar item")
-            GameTooltip:AddLine("Ligado, clicar num item tranca ou destrava. Item trancado não é vendido "
-                .. "nem destruído (cadeado no canto). Clique de novo ou feche a mochila para sair.", 0.8, 0.8, 0.8, true)
+            GameTooltip:SetText(Azaath.L("Trancar item", "Lock item"))
+            GameTooltip:AddLine(Azaath.L("Ligado, clicar num item tranca ou destrava. Item trancado não é vendido ",
+                "When enabled, clicking an item locks or unlocks it. Locked items cannot be sold ")
+                .. Azaath.L("nem destruído (cadeado no canto). Clique de novo ou feche a mochila para sair.",
+                "or destroyed (corner padlock). Click again or close bags to exit."), 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         lockBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2807,11 +2824,11 @@ local function Build()
             if id and id > 0 then
                 GameTooltip:SetItemByID(id)
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Arraste outro item para substituir", 0.7, 0.85, 0.7)
-                GameTooltip:AddLine("Arraste para fora ou clique direito para remover", 0.9, 0.45, 0.45)
+                GameTooltip:AddLine(Azaath.L("Arraste outro item para substituir", "Drag another item to replace"), 0.7, 0.85, 0.7)
+                GameTooltip:AddLine(Azaath.L("Arraste para fora ou clique direito para remover", "Drag outside or right-click to remove"), 0.9, 0.45, 0.45)
             else
-                GameTooltip:SetText("Slot Radial " .. i .. " (Vazio)")
-                GameTooltip:AddLine("Arraste um consumível da mochila para cá", 0.8, 0.8, 0.8, true)
+                GameTooltip:SetText(format(Azaath.L("Slot Radial %d (Vazio)", "Radial Slot %d (Empty)"), i))
+                GameTooltip:AddLine(Azaath.L("Arraste um consumível da mochila para cá", "Drag a consumable from your bag here"), 0.8, 0.8, 0.8, true)
             end
             GameTooltip:Show()
         end)
@@ -2840,8 +2857,8 @@ local function Build()
     miniRadialBtn:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.95)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Mini Menu Radial (G)")
-        GameTooltip:AddLine("Clique para mostrar/ocultar os 8 slots de consumíveis.", 0.8, 0.8, 0.8, true)
+        GameTooltip:SetText(Azaath.L("Mini Menu Radial (G)", "Mini Radial Menu (G)"))
+        GameTooltip:AddLine(Azaath.L("Clique para mostrar/ocultar os 8 slots de consumíveis.", "Click to show/hide the 8 consumable slots."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     miniRadialBtn:SetScript("OnLeave", function(self)
@@ -3241,6 +3258,40 @@ function M:OnEnable()
     -- Reagent bag é slot 5 no cliente moderno; banco começa em 6+, então é seguro.
     if Azaath.IS_MODERN then LAST_BAG = 5 end
     TEX = Azaath.media.path .. "Inventory\\"
+    local function SyncInvLocale()
+        for _, c in ipairs(CATEGORIES) do c.label = Azaath.L(c.pt, c.en) end
+        for _, s in ipairs(SORTS) do
+            s.tip = Azaath.L(s.tipPt, s.tipEn)
+            s.desc = Azaath.L(s.descPt, s.descEn)
+        end
+        for _, v in ipairs(VIEW_MODES) do
+            v.label = Azaath.L(v.pt, v.en)
+            v.tip = Azaath.L(v.tipPt, v.tipEn)
+            v.desc = Azaath.L(v.descPt, v.descEn)
+        end
+        if M.ui then
+            if M.ui.title then M.ui.title:SetText(Azaath.Tracked(Azaath.L("Inventário", "Inventory"))) end
+            if M.ui.sortLabel then M.ui.sortLabel:SetText(Azaath.L("Ordenar", "Sort")) end
+            if M.ui.sortBagsText then M.ui.sortBagsText:SetText(Azaath.L("Organizar tudo", "Sort All")) end
+            if M.ui.placeholder and not (Azaath.InventorySkin and Azaath.InventorySkin.Active()) then
+                M.ui.placeholder:SetText(IsBlizzInv() and Azaath.L("Procurar", "Search") or Azaath.L("Buscar", "Search"))
+            end
+            if M.ui.viewTabs then
+                for _, t in ipairs(M.ui.viewTabs) do
+                    if t.def and t.text then
+                        t.text:SetText(IsBlizzInv() and t.def.label or Azaath.Tracked(t.def.label))
+                        t:SetWidth((t.text:GetStringWidth() or 50) + (IsBlizzInv() and 10 or 12))
+                    end
+                end
+            end
+        end
+        if M.blizzTitle then M.blizzTitle:SetText(Azaath.L("Mochila combinada", "Combined Backpack")) end
+        if M.lockText then M.lockText:SetText(Azaath.L("Trancar item", "Lock item")) end
+        if M.Refresh then M:Refresh() end
+    end
+    SyncInvLocale()
+    Azaath:RegisterRelocalize(SyncInvLocale)
+
     ROUND_OK = UIParent.CreateMaskTexture ~= nil
     USE_SECURE = Azaath.IS_MODERN and true or false
     LoadFonts()

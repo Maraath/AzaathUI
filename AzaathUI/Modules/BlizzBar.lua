@@ -313,13 +313,13 @@ local function BuildXPBar()
         local ex = (GetXPExhaustion and GetXPExhaustion()) or 0
         local pct = (maxXP > 0) and (cur / maxXP * 100) or 0
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(format("Nível %d", level), 1, 0.82, 0)
+        GameTooltip:AddLine(format(Azaath.L("Nível %d", "Level %d"), level), 1, 0.82, 0)
         GameTooltip:AddLine(format("XP: %s / %s (%.1f%%)", BreakUpLargeNumbers(cur), BreakUpLargeNumbers(maxXP), pct), 1, 1, 1)
         if maxXP > cur then
-            GameTooltip:AddLine(format("Faltam: %s", BreakUpLargeNumbers(maxXP - cur)), 0.75, 0.75, 0.75)
+            GameTooltip:AddLine(format(Azaath.L("Faltam: %s", "Remaining: %s"), BreakUpLargeNumbers(maxXP - cur)), 0.75, 0.75, 0.75)
         end
         if ex > 0 then
-            GameTooltip:AddLine(format("Descansado: %s (%.0f%%)", BreakUpLargeNumbers(ex), ex / maxXP * 100), 0.35, 0.75, 1)
+            GameTooltip:AddLine(format(Azaath.L("Descansado: %s (%.0f%%)", "Rested: %s (%.0f%%)"), BreakUpLargeNumbers(ex), ex / maxXP * 100), 0.35, 0.75, 1)
         end
         GameTooltip:Show()
     end)
@@ -389,11 +389,13 @@ end
 -- 11 Microbotões clássicos embutidos
 --------------------------------------------------------------------------------
 local MICRO_DEFS = {
-    { key = "character", label = "Ficha / Santuário", tex = "Interface\\Buttons\\UI-MicroButtonCharacter-Up", portrait = true,
+    { key = "character", label = "Ficha / Santuário", labelEN = "Character / Sanctuary", tex = "Interface\\Buttons\\UI-MicroButtonCharacter-Up", portrait = true,
       hint = "Clique esquerdo: Santuário (Azaath) · Clique direito: Ficha da Blizzard",
+      hintEN = "Left-click: Sanctuary (Azaath) · Right-click: Blizzard Character",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleCharacter(btn) end },
-    { key = "professions", label = "Ofícios & Profissões", atlas = "UI-HUD-MicroMenu-Professions-Up", tex = "Interface\\Buttons\\UI-MicroButton-Abilities-Up",
+    { key = "professions", label = "Ofícios & Profissões", labelEN = "Crafts & Professions", atlas = "UI-HUD-MicroMenu-Professions-Up", tex = "Interface\\Buttons\\UI-MicroButton-Abilities-Up",
       hint = "Clique esquerdo: Ofícios (Azaath) · Clique direito: Profissões da Blizzard",
+      hintEN = "Left-click: Crafts (Azaath) · Right-click: Blizzard Professions",
       onClick = function(btn)
           local pr = Azaath:GetModule("Professions")
           if btn ~= "RightButton" and pr and pr.Toggle and Azaath.db.professions and Azaath.db.professions.enabled then
@@ -404,8 +406,9 @@ local MICRO_DEFS = {
               _G.ToggleSpellBook(_G.BOOKTYPE_PROFESSION or "professions")
           end
       end },
-    { key = "spellbook", label = "Grimório / Feitiços", tex = "Interface\\Buttons\\UI-MicroButton-Spellbook-Up",
+    { key = "spellbook", label = "Grimório / Feitiços", labelEN = "Grimoire / Spellbook", tex = "Interface\\Buttons\\UI-MicroButton-Spellbook-Up",
       hint = "Clique esquerdo: Grimório (Azaath) · Clique direito: Livro da Blizzard",
+      hintEN = "Left-click: Grimoire (Azaath) · Right-click: Blizzard Spellbook",
       secureBook = true,
       onClick = function(btn)
           if btn == "RightButton" then
@@ -415,33 +418,41 @@ local MICRO_DEFS = {
           local g = Azaath:GetModule("Grimoire")
           if g and g.Toggle then g:Toggle() end
       end },
-    { key = "talents", label = "Talentos / Crisol", tex = "Interface\\Buttons\\UI-MicroButton-Talents-Up",
+    { key = "talents", label = "Talentos / Crisol", labelEN = "Talents / Crucible", tex = "Interface\\Buttons\\UI-MicroButton-Talents-Up",
       hint = "Clique esquerdo: Crisol de Talentos (Azaath) · Clique direito: Talentos da Blizzard",
+      hintEN = "Left-click: Talent Crucible (Azaath) · Right-click: Blizzard Talents",
       badge = function() return Azaath.MicroMenuAPI.GetUnspentTalents() end,
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleTalents(btn) end },
-    { key = "achievements", label = "Conquistas", tex = "Interface\\Buttons\\UI-MicroButton-Achievement-Up",
+    { key = "achievements", label = "Conquistas", labelEN = "Achievements", tex = "Interface\\Buttons\\UI-MicroButton-Achievement-Up",
       hint = "Abre as Conquistas.",
+      hintEN = "Opens Achievements.",
       onClick = function() Azaath.MicroMenuAPI.ToggleAchievements() end },
-    { key = "quests", label = "Missões / Mapa", tex = "Interface\\Buttons\\UI-MicroButton-Quest-Up",
+    { key = "quests", label = "Missões / Mapa", labelEN = "Quests / Map", tex = "Interface\\Buttons\\UI-MicroButton-Quest-Up",
       hint = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Registro da Blizzard",
+      hintEN = "Left-click: World Map (Azaath) · Right-click: Blizzard Quest Log",
       badge = function() return Azaath.MicroMenuAPI.GetActiveQuests() end,
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleQuests(btn) end },
-    { key = "social", label = "Social & Guilda", tex = "Interface\\Buttons\\UI-MicroButton-Socials-Up",
+    { key = "social", label = "Social & Guilda", labelEN = "Social & Guild", tex = "Interface\\Buttons\\UI-MicroButton-Socials-Up",
       hint = "Clique esquerdo: Amigos · Clique direito: Guilda",
+      hintEN = "Left-click: Friends · Right-click: Guild",
       onClick = function(btn)
           if btn == "RightButton" then Azaath.MicroMenuAPI.ToggleGuild() else Azaath.MicroMenuAPI.ToggleSocial() end
       end },
-    { key = "lfd", label = "Localizador de Grupos", tex = "Interface\\Buttons\\UI-MicroButton-LFG-Up",
+    { key = "lfd", label = "Localizador de Grupos", labelEN = "Group Finder", tex = "Interface\\Buttons\\UI-MicroButton-LFG-Up",
       hint = "Clique esquerdo: Localizador · Clique direito: JxJ",
+      hintEN = "Left-click: Group Finder · Right-click: PvP",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleGroupFinder(btn) end },
-    { key = "collections", label = "Coleções & Guia", tex = "Interface\\Buttons\\UI-MicroButton-Mounts-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-EJ-Up",
+    { key = "collections", label = "Coleções & Guia", labelEN = "Collections & Journal", tex = "Interface\\Buttons\\UI-MicroButton-Mounts-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-EJ-Up",
       hint = "Abre Montarias, Mascotes e Coleções.",
+      hintEN = "Opens Mounts, Pets and Collections.",
       onClick = function() Azaath.MicroMenuAPI.ToggleCollections() end },
-    { key = "map", label = "Mapa-Múndi", tex = "Interface\\Buttons\\UI-MicroButton-BStore-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-World-Up",
+    { key = "map", label = "Mapa-Múndi", labelEN = "World Map", tex = "Interface\\Buttons\\UI-MicroButton-BStore-Up", fallbackTex = "Interface\\Buttons\\UI-MicroButton-World-Up",
       hint = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Mapa da Blizzard",
+      hintEN = "Left-click: World Map (Azaath) · Right-click: Blizzard Map",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleWorldMap(btn) end },
-    { key = "menu", label = "AzaathUI / Menu do Jogo", tex = "Interface\\Buttons\\UI-MicroButton-MainMenu-Up", isMenu = true,
+    { key = "menu", label = "AzaathUI / Menu do Jogo", labelEN = "AzaathUI / Game Menu", tex = "Interface\\Buttons\\UI-MicroButton-MainMenu-Up", isMenu = true,
       hint = "Clique esquerdo: Opções AzaathUI (/azaath) · Clique direito: Menu do Jogo (Blizzard)",
+      hintEN = "Left-click: AzaathUI Options (/azaath) · Right-click: Game Menu (Blizzard)",
       onClick = function(btn) Azaath.MicroMenuAPI.ToggleMainMenu(btn) end },
 }
 
@@ -572,8 +583,8 @@ local function BuildMicroMenu()
 
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(def.label, 1, 0.82, 0)
-            if def.hint then GameTooltip:AddLine(def.hint, 0.78, 0.78, 0.78, true) end
+            GameTooltip:AddLine(Azaath.L(def.label, def.labelEN or def.label), 1, 0.82, 0)
+            if def.hint then GameTooltip:AddLine(Azaath.L(def.hint, def.hintEN or def.hint), 0.78, 0.78, 0.78, true) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -660,8 +671,8 @@ local function BuildBags()
     end)
     kr:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Chaveiro / Bolsas", 1, 0.82, 0)
-        GameTooltip:AddLine("Clique esquerdo: Inventário Azaath · Clique direito: Chaveiro/Bolsas Blizzard", 0.78, 0.78, 0.78, true)
+        GameTooltip:AddLine(Azaath.L("Chaveiro / Bolsas", "Key Ring / Bags"), 1, 0.82, 0)
+        GameTooltip:AddLine(Azaath.L("Clique esquerdo: Inventário Azaath · Clique direito: Chaveiro/Bolsas Blizzard", "Left-click: Azaath Inventory · Right-click: Blizzard Key Ring/Bags"), 0.78, 0.78, 0.78, true)
         GameTooltip:Show()
     end)
     kr:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -703,8 +714,8 @@ local function BuildBags()
         b:SetScript("OnClick", function(_, mouseButton) OpenAzaathOrBlizzBags(mouseButton, bagID) end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(bagID == 0 and "Mochila" or ("Bolsa " .. bagID), 1, 0.82, 0)
-            GameTooltip:AddLine("Clique esquerdo: Inventário (Azaath) · Clique direito: Bolsa da Blizzard", 0.78, 0.78, 0.78, true)
+            GameTooltip:AddLine(bagID == 0 and Azaath.L("Mochila", "Backpack") or (Azaath.L("Bolsa ", "Bag ") .. bagID), 1, 0.82, 0)
+            GameTooltip:AddLine(Azaath.L("Clique esquerdo: Inventário (Azaath) · Clique direito: Bolsa da Blizzard", "Left-click: Inventory (Azaath) · Right-click: Blizzard Bag"), 0.78, 0.78, 0.78, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)

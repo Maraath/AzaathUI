@@ -119,7 +119,7 @@ local function BuildChrome(f)
             end
             local ttl = (pf.TitleContainer and pf.TitleContainer.TitleText) or pf.TitleText
             if ttl then
-                ttl:SetText("Equipado")
+                ttl:SetText(Azaath.L("Equipado", "Equipped"))
                 ttl:SetTextColor(1.0, 0.82, 0.0)
             end
             local cb = pf.CloseButton or _G.AzaathUIBlizzEquipChromeCloseButton
@@ -144,7 +144,7 @@ local function BuildChrome(f)
             })
             local ttl = pf:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             ttl:SetPoint("TOP", 0, -10)
-            ttl:SetText("Equipado")
+            ttl:SetText(Azaath.L("Equipado", "Equipped"))
             local cb = CreateFrame("Button", nil, pf, "UIPanelCloseButton")
             cb:SetPoint("TOPRIGHT", -2, -2)
             cb:SetScript("OnClick", function()
@@ -228,7 +228,7 @@ local function BuildHeader(f)
         btn:SetBackdropBorderColor(0.76, 0.58, 0.22, 0.95)
         local bt = Text(btn, bf, 10.5, { 1.0, 0.84, 0.12 })
         bt:SetPoint("CENTER")
-        bt:SetText("Ficha (C)")
+        bt:SetText(Azaath.L("Ficha (C)", "Sheet (C)"))
         btn:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(1.0, 0.86, 0.30, 1) end)
         btn:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.76, 0.58, 0.22, 0.95) end)
         btn:SetScript("OnClick", function()
@@ -256,7 +256,7 @@ local function BuildHeader(f)
 
     local title = Text(f, media.fontTitleB, 14, COL.title)
     title:SetPoint("TOPLEFT", ring, "TOPRIGHT", 10, -6)
-    title:SetText("EQUIPADO")
+    title:SetText(Azaath.L("EQUIPADO", "EQUIPPED"))
     ui.sub = Text(f, media.fontBold, 10, COL.green)
     ui.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
 
@@ -266,7 +266,7 @@ local function BuildHeader(f)
     Box(btn, 0.92)
     local bt = Text(btn, media.fontTitleB, 10, COL.title)
     bt:SetPoint("CENTER")
-    bt:SetText("FICHA (C)")
+    bt:SetText(Azaath.L("FICHA (C)", "SHEET (C)"))
     if Azaath.InventorySkin and Azaath.InventorySkin.Active() then Azaath.InventorySkin.Button(btn, bt) end
     btn:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.9) end)
     btn:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(COL.boxBd[1], COL.boxBd[2], COL.boxBd[3], 0.9) end)
@@ -410,7 +410,7 @@ local function BuildArsenal(f)
     local weapSz = blizz and 40 or S.weapon
     local lbl = Text(f, blizz and BlizzFont() or media.fontTitleB, blizz and 11 or 10, blizz and { 1.0, 0.82, 0.0 } or COL.dim)
     lbl:SetPoint("CENTER", f, "TOPLEFT", cx, lblY)
-    lbl:SetText(blizz and "Arsenal ativo" or "ARSENAL ATIVO")
+    lbl:SetText(blizz and Azaath.L("Arsenal ativo", "Active Gear") or Azaath.L("ARSENAL ATIVO", "ACTIVE GEAR"))
     for side = -1, 1, 2 do
         local l = f:CreateTexture(nil, "BORDER")
         l:SetTexture(media.blank)
@@ -440,7 +440,7 @@ local function BuildStats(f)
     local integY = blizz and -498 or S.integ
     local integH = blizz and 34 or S.integH
     ui.stats = {}
-    for i, label in ipairs({ "PODER ATQ", "ARMADURA", "CRÍTICO" }) do
+    for i, label in ipairs({ Azaath.L("PODER ATQ", "ATK POWER"), Azaath.L("ARMADURA", "ARMOR"), Azaath.L("CRÍTICO", "CRIT") }) do
         local b = CreateFrame("Frame", nil, f)
         b:SetSize(bw, statH)
         b:SetPoint("TOPLEFT", 22 + (i - 1) * (bw + gap), statsY)
@@ -462,7 +462,7 @@ local function BuildStats(f)
     Box(row, blizz and 0.72 or 0.8)
     local t = Text(row, bf or media.fontTitleB, blizz and 9 or 8, blizz and { 0.88, 0.74, 0.36 } or COL.dim)
     t:SetPoint("TOPLEFT", 8, -5)
-    t:SetText(blizz and "Integridade" or "INTEGRIDADE")
+    t:SetText(blizz and Azaath.L("Integridade", "Integrity") or Azaath.L("INTEGRIDADE", "INTEGRITY"))
     ui.integPct = Text(row, bf or media.fontBold, 10, blizz and { 1.0, 0.84, 0.25 } or COL.teal)
     ui.integPct:SetPoint("TOPRIGHT", -8, -4)
     local bg = row:CreateTexture(nil, "ARTWORK")
@@ -501,10 +501,10 @@ local function Refresh()
         else
             ui.subTop:SetTextColor(1.0, 0.85, 0.25)
         end
-        ui.subTop:SetText(string.format("%s · Nível %d", clsName or "", lvl))
-        ui.sub:SetText(string.format("Nível de item %d", Num(ilvl) or 0))
+        ui.subTop:SetText(string.format(Azaath.L("%s · Nível %d", "%s · Level %d"), clsName or "", lvl))
+        ui.sub:SetText(string.format(Azaath.L("Nível de item %d", "Item level %d"), Num(ilvl) or 0))
     else
-        ui.sub:SetText(string.format("Nível de item %d  -  %d%% íntegro", Num(ilvl) or 0, pct))
+        ui.sub:SetText(string.format(Azaath.L("Nível de item %d  -  %d%% íntegro", "Item level %d  -  %d%% intact"), Num(ilvl) or 0, pct))
     end
 
     local base, pos, neg = Call(UnitAttackPower, "player")
@@ -655,7 +655,7 @@ function EP.SetToggle(invFrame, visible, panelOn)
         toggle:SetScript("OnEnter", function(self)
             self:SetBackdropBorderColor(COL.gold[1], COL.gold[2], COL.gold[3], 0.9)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:SetText(Azaath.db.inventory.equipHidden and "Mostrar equipamento" or "Esconder equipamento")
+            GameTooltip:SetText(Azaath.db.inventory.equipHidden and Azaath.L("Mostrar equipamento", "Show equipment") or Azaath.L("Esconder equipamento", "Hide equipment"))
             GameTooltip:Show()
         end)
         toggle:SetScript("OnLeave", function(self)

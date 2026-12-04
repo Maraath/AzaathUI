@@ -43,18 +43,31 @@ C.ICONS = {
 -- Categorias de Mensagens (usadas para filtragem nas abas)
 --------------------------------------------------------------------------------
 C.CATEGORIES = {
-    { key = "SAY",             label = "Dizer / Gritar / Emote",  desc = "/s, /y, /e e falas locais" },
-    { key = "PARTY",           label = "Grupo / Instância",       desc = "/p, /i e líder de grupo" },
-    { key = "RAID",            label = "Raide",                   desc = "/raide, /ra e aviso de raide (/rw)" },
-    { key = "GUILD",           label = "Guilda / Oficiais",       desc = "/g e /o" },
-    { key = "WHISPER",         label = "Sussurros",               desc = "Mensagens privadas (/w e Battle.net)" },
-    { key = "CHANNEL_GENERAL", label = "Geral / Mundo",           desc = "Canal /1, Defesa Local e Mundo" },
-    { key = "CHANNEL_TRADE",   label = "Comércio",                desc = "Canal /2 Comércio" },
-    { key = "CHANNEL_LFG",     label = "Procurando Grupo (LFG)",  desc = "Canal /4 LFG, Recrutamento e Ajuda" },
-    { key = "CHANNEL_CUSTOM",  label = "Outros Canais",           desc = "Canais numerados adicionais (/5+)" },
-    { key = "LOOT",            label = "Saque / Rolagens / XP", desc = "Itens saqueados, rolagens, moedas, XP e perícia" },
-    { key = "SYSTEM",          label = "Sistema / Outros",        desc = "Mensagens do servidor, conquistas e addons" },
+    { key = "SAY",             pt = "Dizer / Gritar / Emote",  en = "Say / Yell / Emote",      descPt = "/s, /y, /e e falas locais",                           descEn = "/s, /y, /e and local chat" },
+    { key = "PARTY",           pt = "Grupo / Instância",       en = "Party / Instance",        descPt = "/p, /i e líder de grupo",                            descEn = "/p, /i and party leader" },
+    { key = "RAID",            pt = "Raide",                   en = "Raid",                    descPt = "/raide, /ra e aviso de raide (/rw)",                 descEn = "/raid, /ra and raid warning (/rw)" },
+    { key = "GUILD",           pt = "Guilda / Oficiais",       en = "Guild / Officer",         descPt = "/g e /o",                                            descEn = "/g and /o" },
+    { key = "WHISPER",         pt = "Sussurros",               en = "Whispers",                descPt = "Mensagens privadas (/w e Battle.net)",               descEn = "Private messages (/w and Battle.net)" },
+    { key = "CHANNEL_GENERAL", pt = "Geral / Mundo",           en = "General / World",         descPt = "Canal /1, Defesa Local e Mundo",                     descEn = "Channel /1, LocalDefense and World" },
+    { key = "CHANNEL_TRADE",   pt = "Comércio",                en = "Trade",                   descPt = "Canal /2 Comércio",                                  descEn = "Channel /2 Trade" },
+    { key = "CHANNEL_LFG",     pt = "Procurando Grupo (LFG)",  en = "Looking For Group (LFG)", descPt = "Canal /4 LFG, Recrutamento e Ajuda",                 descEn = "Channel /4 LFG, Recruitment and Help" },
+    { key = "CHANNEL_CUSTOM",  pt = "Outros Canais",           en = "Other Channels",          descPt = "Canais numerados adicionais (/5+)",                  descEn = "Additional numbered channels (/5+)" },
+    { key = "LOOT",            pt = "Saque / Rolagens / XP",   en = "Loot / Rolls / XP",       descPt = "Itens saqueados, rolagens, moedas, XP e perícia",    descEn = "Looted items, rolls, currency, XP and skill-ups" },
+    { key = "SYSTEM",          pt = "Sistema / Outros",        en = "System / Other",          descPt = "Mensagens do servidor, conquistas e addons",         descEn = "Server messages, achievements and addons" },
 }
+
+function C.SyncChatLocale()
+    for _, cat in ipairs(C.CATEGORIES) do
+        cat.label = Azaath.L(cat.pt, cat.en)
+        cat.desc = Azaath.L(cat.descPt, cat.descEn)
+    end
+    if type(C.WHISPER_SOUNDS) == "table" then
+        for _, opt in ipairs(C.WHISPER_SOUNDS) do
+            if opt.pt and opt.en then opt.label = Azaath.L(opt.pt, opt.en) end
+        end
+    end
+end
+C.SyncChatLocale()
 
 local function BuildAllCategoriesTable()
     local t = {}
@@ -96,20 +109,20 @@ function C.GetTabs()
     local list = {
         {
             id = "geral",
-            name = "Geral",
+            name = Azaath.L("Geral", "General"),
             isDefault = true,
             locked = true,
             filters = db.geralFilters,
         },
         {
             id = "combat",
-            name = "Combate",
+            name = Azaath.L("Combate", "Combat"),
             isCombatLog = true,
             locked = true,
         },
         {
             id = "whispers",
-            name = "Sussurros",
+            name = Azaath.L("Sussurros", "Whispers"),
             isWhisperTab = true,
             locked = true,
         },
@@ -161,7 +174,7 @@ function C.CreateCustomTab(name, filters)
 
     name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then
-        name = "Aba " .. tostring(db.nextTabSeq or 1)
+        name = Azaath.L("Aba ", "Tab ") .. tostring(db.nextTabSeq or 1)
     end
 
     local id = "custom_" .. tostring(db.nextTabSeq or 1)

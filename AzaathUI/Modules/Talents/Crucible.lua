@@ -111,7 +111,7 @@ U.RebuildCrucible = function()
     if not (U.treeData and #U.treeData.nodes > 0) then
         local d = type(AzaathUIDB) == "table" and AzaathUIDB.talentDiag or {}
         local keys = { "C_ClassTalents.GetActiveConfigID()", "GetNumTalentTabs()", "GetTalentInfo(1,1)" }
-        local lines = { "A árvore de talentos não respondeu. Resposta do jogo:" }
+        local lines = { Azaath.L("A árvore de talentos não respondeu. Resposta do jogo:", "The talent tree did not respond. Game response:") }
         for _, k in ipairs(keys) do
             local v = tostring(d[k] or "-")
             if #v > 70 then v = v:sub(1, 70) .. "..." end
@@ -176,7 +176,10 @@ local function BuildCrucible()
     U.astroF.empty = Text(U.astroF, Azaath.media.fontCard or Azaath.media.font, 12, SUB_COL, "LEFT")
     U.astroF.empty:SetWidth(470)
     At(U.astroF.empty, U.astroF, 700, 600)
-    U.astroF.empty:SetText("A árvore de talentos não respondeu.\nO diagnóstico fica salvo em AzaathUIDB.talentDiag após /reload.")
+    U.astroF.empty:SetText(Azaath.L(
+        "A árvore de talentos não respondeu.\nO diagnóstico fica salvo em AzaathUIDB.talentDiag após /reload.",
+        "The talent tree did not respond.\nDiagnostics are saved in AzaathUIDB.talentDiag after /reload."
+    ))
     U.astroF.empty:Hide()
 
     -- pulsos de luz que correm pelo eixo aceso de cada árvore

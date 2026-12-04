@@ -234,16 +234,16 @@ end, "level", "tag.shortclassification")
 -- Status & Grupo --------------------------------------------------------------
 Azaath:AddTag("status", "UNIT_HEALTH UNIT_CONNECTION PLAYER_FLAGS_CHANGED PLAYER_UPDATE_RESTING PLAYER_TARGET_CHANGED", function(u)
     if UnitIsConnected and not UnitIsConnected(u) then return "Offline" end
-    if UnitIsGhost and UnitIsGhost(u) then return "Fantasma" end
-    if UnitIsDead and UnitIsDead(u) then return "Morto" end
+    if UnitIsGhost and UnitIsGhost(u) then return Azaath.L("Fantasma", "Ghost") end
+    if UnitIsDead and UnitIsDead(u) then return Azaath.L("Morto", "Dead") end
     if UnitIsAFK and UnitIsAFK(u) then return "AFK" end
-    if u == "player" and UnitIsResting and UnitIsResting(u) then return "Descanso" end
+    if u == "player" and UnitIsResting and UnitIsResting(u) then return Azaath.L("Descanso", "Resting") end
     return ""
 end, "status", "tag.status")
 
 Azaath:AddTag("dead", HP_EVENTS, function(u)
-    if UnitIsGhost and UnitIsGhost(u) then return "Fantasma" end
-    if UnitIsDead and UnitIsDead(u) then return "Morto" end
+    if UnitIsGhost and UnitIsGhost(u) then return Azaath.L("Fantasma", "Ghost") end
+    if UnitIsDead and UnitIsDead(u) then return Azaath.L("Morto", "Dead") end
     return ""
 end, "status", "tag.dead")
 

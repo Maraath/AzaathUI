@@ -24,9 +24,9 @@ local hooked = false
 local hpText
 
 local ROLE_LABELS = {
-    TANK    = "|cff60a5faTanque|r",
-    HEALER  = "|cff4ade80Curandeiro|r",
-    DAMAGER = "|cfff87171Dano|r",
+    TANK    = { "|cff60a5faTanque|r", "|cff60a5faTank|r" },
+    HEALER  = { "|cff4ade80Curandeiro|r", "|cff4ade80Healer|r" },
+    DAMAGER = { "|cfff87171Dano|r", "|cfff87171Damage|r" },
 }
 
 local function UnitColor(unit)
@@ -132,14 +132,15 @@ local function EnrichUnitTooltip(tt)
     if db.role and UnitIsPlayer(unit) and UnitGroupRolesAssigned then
         local ok, role = pcall(UnitGroupRolesAssigned, unit)
         if ok and role and ROLE_LABELS[role] then
-            tt:AddDoubleLine("Função", ROLE_LABELS[role], 0.65, 0.72, 0.80, 1, 1, 1)
+            local rl = ROLE_LABELS[role]
+            tt:AddDoubleLine(Azaath.L("Função", "Role"), Azaath.L(rl[1], rl[2]), 0.65, 0.72, 0.80, 1, 1, 1)
         end
     end
 
     if db.mount and UnitIsPlayer(unit) then
         local mName = FindMountName(unit)
         if mName then
-            tt:AddDoubleLine("Montaria", mName, 0.65, 0.72, 0.80, 0.90, 0.82, 0.58)
+            tt:AddDoubleLine(Azaath.L("Montaria", "Mount"), mName, 0.65, 0.72, 0.80, 0.90, 0.82, 0.58)
         end
     end
 
@@ -150,10 +151,10 @@ local function EnrichUnitTooltip(tt)
             if tName and not Azaath.IsSecret(tName) then
                 local r, g, b = UnitColor(tUnit)
                 if UnitIsUnit(tUnit, "player") then
-                    tName = ">> VOCÊ <<"
+                    tName = Azaath.L(">> VOCÊ <<", ">> YOU <<")
                     r, g, b = 1, 0.35, 0.30
                 end
-                tt:AddDoubleLine("Alvo", tName, 0.65, 0.72, 0.80, r, g, b)
+                tt:AddDoubleLine(Azaath.L("Alvo", "Target"), tName, 0.65, 0.72, 0.80, r, g, b)
             end
         end
     end

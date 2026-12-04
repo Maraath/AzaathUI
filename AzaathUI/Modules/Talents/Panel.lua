@@ -204,7 +204,7 @@ local function BuildRight()
 
     -- grau: rótulo, número, máximo e os losangos
     right.rankLab = Block(Text(U.rightF, fontCinzel, 8, MUTED_COL, "LEFT"))
-    right.rankLab:SetText(Tracked("GRAU"))
+    right.rankLab:SetText(Tracked(Azaath.L("GRAU", "RANK")))
     right.rankNum = Block(Text(U.rightF, fontTitle, 23, GOLD_TXT, "LEFT"))
     right.rankMax = Block(Text(U.rightF, fontCinzel, 12, MUTED_COL, "LEFT"))
     right.pips, right.pipGlow = {}, {}
@@ -317,12 +317,12 @@ local function BuildRight()
         return b, plate, glow, fs
     end
     right.purgeBtn, right.purgePlate, right.purgeGlow, right.purgeText = MakeSubBtn(
-        BTN_X, BTN_UV.red, PURGE_RED, { 1.00, 0.84, 0.82 }, "PURIFICAR FLUXO",
-        "Purificar fluxo", "Desfaz a prévia: devolve todos os pontos ainda não selados.",
+        BTN_X, BTN_UV.red, PURGE_RED, { 1.00, 0.84, 0.82 }, Azaath.L("PURIFICAR FLUXO", "RESET PREVIEW"),
+        Azaath.L("Purificar fluxo", "Reset preview"), Azaath.L("Desfaz a prévia: devolve todos os pontos ainda não selados.", "Cancels preview: refunds all unsealed points."),
         function() if U.UndoAll then U.UndoAll() end end)
     right.sealBtn, right.sealPlate, right.sealGlow, right.sealText = MakeSubBtn(
-        BTN_X + BTN_W - SUB_BTN_W, BTN_UV.blue, { 0.28, 0.66, 1.00 }, { 0.86, 0.94, 1.00 }, "SELAR INFUSÃO",
-        "Selar infusão", "Aprende de vez os pontos da prévia.",
+        BTN_X + BTN_W - SUB_BTN_W, BTN_UV.blue, { 0.28, 0.66, 1.00 }, { 0.86, 0.94, 1.00 }, Azaath.L("SELAR INFUSÃO", "APPLY TALENTS"),
+        Azaath.L("Selar infusão", "Apply talents"), Azaath.L("Aprende de vez os pontos da prévia.", "Permanently learns the previewed points."),
         function() if U.ApplyAll then U.ApplyAll() end end)
 
     right.blocks = blocks
@@ -384,21 +384,23 @@ end
 
 local function LockReason(r)
     local tabInfo = U.treeData.tabs[r.tab]
-    local tabName = tabInfo and tabInfo.name or ("Senda " .. r.tab)
+    local tabName = tabInfo and tabInfo.name or (Azaath.L("Senda ", "Path ") .. r.tab)
     local reasons = {}
     if not r.tierUnlocked then
         local falta = r.reqPoints - r.pointsBelow
-        reasons[#reasons + 1] = format("Gaste mais %d %s em %s nos círculos anteriores (precisa de %d, tem %d).",
-            falta, Plural(falta, "ponto", "pontos"), tabName, r.reqPoints, r.pointsBelow)
+        reasons[#reasons + 1] = format(Azaath.L(
+            "Gaste mais %d %s em %s nos círculos anteriores (precisa de %d, tem %d).",
+            "Spend %d more %s in %s across previous tiers (need %d, have %d)."
+        ), falta, Azaath.IsPT() and Plural(falta, "ponto", "pontos") or Plural(falta, "point", "points"), tabName, r.reqPoints, r.pointsBelow)
     end
     for _, pr in ipairs(r.prereqs) do
         local p = pr.parentKey and U.treeData.byKey[pr.parentKey]
         if p and not pr.ok then
-            reasons[#reasons + 1] = format("Precisa de %s no grau máximo (%d/%d).", p.name, p.rank, p.max)
+            reasons[#reasons + 1] = format(Azaath.L("Precisa de %s no grau máximo (%d/%d).", "Requires %s at max rank (%d/%d)."), p.name, p.rank, p.max)
         end
     end
     if #reasons == 0 then
-        reasons[1] = "O jogo ainda não libera este talento."
+        reasons[1] = Azaath.L("O jogo ainda não libera este talento.", "This talent cannot be unlocked yet.")
     end
     return table.concat(reasons, "\n")
 end
@@ -537,13 +539,13 @@ local function LayoutCard(o)
     Put(right.tagDia, META_X + 2, 243, "CENTER")
     Put(right.kindChip, META_X + 8, 243)
     local cx = META_X + 13 + (right.kindChip:GetStringWidth() or 0)
-    FitText(right.cost, Tracked("CUSTO " .. o.cost), 104, 6.4)
+    FitText(right.cost, Tracked(Azaath.L("CUSTO ", "COST ") .. o.cost), 104, 6.4)
     Put(right.costDia, cx + 3, 243, "CENTER")
     Put(right.cost, cx + 8, 243)
 
     right.effLab:SetText(Tracked(o.effLab))
-    right.nextLab:SetText(Tracked("PRÓXIMO GRAU"))
-    right.reqLab:SetText(Tracked("REQUISITOS"))
+    right.nextLab:SetText(Tracked(Azaath.L("PRÓXIMO GRAU", "NEXT RANK")))
+    right.reqLab:SetText(Tracked(Azaath.L("REQUISITOS", "REQUIREMENTS")))
     right.effBar:SetVertexColor(tone[1], tone[2], tone[3], 1)
     right.rule:SetVertexColor(0.72, 0.78, 0.84, 1)
     local cyEnd = Place(o, effTop, dh, nh, rh)
@@ -592,9 +594,9 @@ U.UpdateRight = function(reveal)
         right.purgeBtn:Hide()
         right.sealBtn:Hide()
         LayoutCard({
-            plaque = "CRISOL DE AZAATH · TALENTOS", name = "NÚCLEO PRIMORDIAL",
-            state = "", tone = "cyan", rank = "", max = "", kind = "", cost = "1 ESSÊNCIA",
-            effLab = "EFEITO", effect = "Passe o mouse sobre um medalhão para ver o que ele faz.",
+            plaque = Azaath.L("CRISOL DE AZAATH · TALENTOS", "CRUCIBLE OF AZAATH · TALENTS"), name = Azaath.L("NÚCLEO PRIMORDIAL", "PRIMORDIAL CORE"),
+            state = "", tone = "cyan", rank = "", max = "", kind = "", cost = Azaath.L("1 ESSÊNCIA", "1 ESSENCE"),
+            effLab = Azaath.L("EFEITO", "EFFECT"), effect = Azaath.L("Passe o mouse sobre um medalhão para ver o que ele faz.", "Hover over a talent node to inspect its effect."),
             hint = "", btn = "", btnTone = "off", rec = nil,
         })
         right.icon:SetTexture(nil)
@@ -616,45 +618,45 @@ U.UpdateRight = function(reveal)
     right.sealBtn:Show()
 
     local tabInfo = U.treeData.tabs[r.tab]
-    local tabName = tabInfo and tabInfo.name or ("Senda " .. r.tab)
+    local tabName = tabInfo and tabInfo.name or (Azaath.L("Senda ", "Path ") .. r.tab)
     local col = TREE_COLORS[r.tab] or CYAN
     local curDesc, nextDesc = DescFor(r)
     local st = NodeState(r)
     local staged = r.rank - r.baseRank
 
     local tone = "cyan"
-    local stateTxt = "SEM ESSÊNCIAS LIVRES"
-    if st == "max" then tone, stateTxt = "gold", "GRAU MÁXIMO"
-    elseif st == "locked" then tone, stateTxt = "red", "BLOQUEADO"
-    elseif st == "buy" then stateTxt = "PRONTO PARA INFUNDIR" end
-    if staged > 0 then stateTxt = stateTxt .. "   +" .. staged .. " NA PRÉVIA" end
+    local stateTxt = Azaath.L("SEM ESSÊNCIAS LIVRES", "NO POINTS AVAILABLE")
+    if st == "max" then tone, stateTxt = "gold", Azaath.L("GRAU MÁXIMO", "MAX RANK")
+    elseif st == "locked" then tone, stateTxt = "red", Azaath.L("BLOQUEADO", "LOCKED")
+    elseif st == "buy" then stateTxt = Azaath.L("PRONTO PARA INFUNDIR", "READY TO INFUSE") end
+    if staged > 0 then stateTxt = stateTxt .. "   +" .. staged .. Azaath.L(" NA PRÉVIA", " PREVIEW") end
 
-    local effect = (r.rank == 0 and "Ao infundir: " or "") .. (curDesc ~= "" and curDesc or "-")
+    local effect = (r.rank == 0 and Azaath.L("Ao infundir: ", "On learn: ") or "") .. (curDesc ~= "" and curDesc or "-")
     local nextTxt = nil
     if nextDesc and nextDesc ~= "" and r.rank < r.max then nextTxt = nextDesc end
     local reason = (st == "locked") and LockReason(r) or nil
 
     local sel = U.treeData.byKey[U.selKey or ""] or r
     local sst = NodeState(sel)
-    local btn, btnTone, hint = "SEM ESSÊNCIAS", "off", "clique esquerdo infunde · direito devolve 1 ponto"
-    if sst == "buy" then btn, btnTone = "INFUNDIR  +1", "cyan"
-    elseif sst == "max" then btn, btnTone, hint = "GRAU MÁXIMO", "gold", "clique direito devolve 1 ponto"
-    elseif sst == "locked" then btn, btnTone, hint = "BLOQUEADO", "off", "cumpra os requisitos para liberar este talento"
+    local btn, btnTone, hint = Azaath.L("SEM ESSÊNCIAS", "NO POINTS"), "off", Azaath.L("clique esquerdo infunde · direito devolve 1 ponto", "left-click learns · right-click refunds 1 point")
+    if sst == "buy" then btn, btnTone = Azaath.L("INFUNDIR  +1", "INFUSE  +1"), "cyan"
+    elseif sst == "max" then btn, btnTone, hint = Azaath.L("GRAU MÁXIMO", "MAX RANK"), "gold", Azaath.L("clique direito devolve 1 ponto", "right-click refunds 1 point")
+    elseif sst == "locked" then btn, btnTone, hint = Azaath.L("BLOQUEADO", "LOCKED"), "off", Azaath.L("cumpra os requisitos para liberar este talento", "meet requirements to unlock this talent")
     end
 
-    right.sealText.fixed = Tracked(staged > 0 and format("SELAR INFUSÃO (%d)", staged) or "SELAR INFUSÃO")
+    right.sealText.fixed = Tracked(staged > 0 and format(Azaath.L("SELAR INFUSÃO (%d)", "APPLY (%d)"), staged) or Azaath.L("SELAR INFUSÃO", "APPLY TALENTS"))
     right.sealText:SetTextColor(staged > 0 and 0.92 or 0.80, staged > 0 and 0.97 or 0.88,
         staged > 0 and 1.00 or 0.98, 1)
 
     LayoutCard({
         rec = r,
-        plaque = Upper(tabName) .. " · " .. (r.cap and "TALENTO PRIMORDIAL" or format("CÍRCULO %d", r.tier)),
+        plaque = Upper(tabName) .. " · " .. (r.cap and Azaath.L("TALENTO PRIMORDIAL", "CAPSTONE TALENT") or format(Azaath.L("CÍRCULO %d", "TIER %d"), r.tier)),
         name = Upper(r.name),
         state = stateTxt, tone = tone,
         rank = tostring(r.rank), max = tostring(r.max),
-        kind = r.passive == true and "PASSIVA" or (r.passive == false and "ATIVA" or "TALENTO"),
-        cost = "1 ESSÊNCIA",
-        effLab = r.rank > 0 and format("EFEITO · GRAU %d", r.rank) or "EFEITO ATUAL",
+        kind = r.passive == true and Azaath.L("PASSIVA", "PASSIVE") or (r.passive == false and Azaath.L("ATIVA", "ACTIVE") or Azaath.L("TALENTO", "TALENT")),
+        cost = Azaath.L("1 ESSÊNCIA", "1 POINT"),
+        effLab = r.rank > 0 and format(Azaath.L("EFEITO · GRAU %d", "EFFECT · RANK %d"), r.rank) or Azaath.L("EFEITO ATUAL", "CURRENT EFFECT"),
         effect = Mark(effect), next = nextTxt and Mark(nextTxt) or nil, req = reason and Mark(reason) or nil,
         hint = hint, btn = btn, btnTone = btnTone,
     })
@@ -686,15 +688,25 @@ U.UpdateTotals = function()
     if not (U.topF and right.sealText and right.purgeText) then return end
     local unspent = U.treeData and U.treeData.unspent or 0
     local staged = U.treeData and U.treeData.staged or 0
-    FitText(top.points, Tracked(format("%d %s DE AZAATH", unspent, Plural(unspent, "ESSÊNCIA", "ESSÊNCIAS"))), 190, 9)
-    FitText(top.spec, Tracked(U.specMode == 1 and "ESPECIALIZAÇÃO PRINCIPAL" or "ESPECIALIZAÇÃO SECUNDÁRIA"), 170, 7)
+    local pt = Azaath.IsPT()
+    FitText(top.points, Tracked(format(pt and "%d %s DE AZAATH" or "%d AZAATH %s", unspent, pt and Plural(unspent, "ESSÊNCIA", "ESSÊNCIAS") or Plural(unspent, "POINT", "POINTS"))), 190, 9)
+    FitText(top.spec, Tracked(U.specMode == 1 and Azaath.L("ESPECIALIZAÇÃO PRINCIPAL", "PRIMARY SPECIALIZATION") or Azaath.L("ESPECIALIZAÇÃO SECUNDÁRIA", "SECONDARY SPECIALIZATION")), 170, 7)
 
+    if right.rankLab then right.rankLab:SetText(Tracked(Azaath.L("GRAU", "RANK"))) end
+    if right.purgeText then
+        right.purgeText.fixed = Tracked(Azaath.L("PURIFICAR FLUXO", "RESET PREVIEW"))
+        if right.purgeBtn then right.purgeBtn.tipTitle, right.purgeBtn.tipBody = Azaath.L("Purificar fluxo", "Reset preview"), Azaath.L("Desfaz a prévia: devolve todos os pontos ainda não selados.", "Cancels preview: refunds all unsealed points.") end
+    end
+    if right.sealText then
+        right.sealText.fixed = Tracked(staged > 0 and format(Azaath.L("SELAR INFUSÃO (%d)", "APPLY (%d)"), staged) or Azaath.L("SELAR INFUSÃO", "APPLY TALENTS"))
+        if right.sealBtn then right.sealBtn.tipTitle, right.sealBtn.tipBody = Azaath.L("Selar infusão", "Apply talents"), Azaath.L("Aprende de vez os pontos da prévia.", "Permanently learns the previewed points.") end
+    end
     FitText(right.sealText, right.sealText.fixed, 116, 6.6)
     FitText(right.purgeText, right.purgeText.fixed, 116, 6.6)
     right.sealText:SetTextColor(staged > 0 and 0.92 or 0.80, staged > 0 and 0.97 or 0.88,
         staged > 0 and 1.00 or 0.98, 1)
-    bottom.stagedText:SetText(staged > 0 and format("%d %s na prévia, ainda não %s", staged,
-        Plural(staged, "ponto", "pontos"), Plural(staged, "selado", "selados")) or "")
+    bottom.stagedText:SetText(staged > 0 and format(pt and "%d %s na prévia, ainda não %s" or "%d %s previewed, not yet %s", staged,
+        pt and Plural(staged, "ponto", "pontos") or Plural(staged, "point", "points"), pt and Plural(staged, "selado", "selados") or "applied") or "")
 end
 
 local function UndoAll()
@@ -734,7 +746,7 @@ local function ApplyAll()
         if commit then ok, res = pcall(commit, U.treeData.configID) end
         if not ok or res == false then
             Azaath.PlaySound("igMainMenuOptionCheckBoxOff")
-            bottom.stagedText:SetText(ok and "O jogo não aceitou as mudanças." or ("O jogo recusou: " .. tostring(res)))
+            bottom.stagedText:SetText(ok and Azaath.L("O jogo não aceitou as mudanças.", "The game did not accept those changes.") or (Azaath.L("O jogo recusou: ", "Game rejected: ") .. tostring(res)))
             return
         end
         if _G.C_Timer then
@@ -786,7 +798,7 @@ local function BuildBottom()
     At(bottom.closeBtn, U.bottomF, 1340, 749, "RIGHT")
     bottom.closeText = Text(bottom.closeBtn, Azaath.media.fontTitleB, 9.5, { 0.74, 0.78, 0.82 }, "RIGHT")
     bottom.closeText:SetPoint("RIGHT")
-    bottom.closeText:SetText(Tracked("FECHAR (ESC)"))
+    bottom.closeText:SetText(Tracked(Azaath.L("FECHAR (ESC)", "CLOSE (ESC)")))
     bottom.closeBtn:SetScript("OnEnter", function() bottom.closeText:SetTextColor(1, 1, 1) end)
     bottom.closeBtn:SetScript("OnLeave", function() bottom.closeText:SetTextColor(0.74, 0.78, 0.82) end)
     bottom.closeBtn:SetScript("OnClick", function() M:Close() end)
@@ -828,7 +840,7 @@ U.ImbueNode = function(key, quiet)
         local ok, res = pcall(CT.PurchaseRank, U.treeData.configID, r.node)
         if not ok or res == false then
             Azaath.PlaySound("igMainMenuOptionCheckBoxOff")
-            right.reqText:SetText(ok and "O jogo não aceitou este ponto agora." or ("O jogo recusou: " .. tostring(res)))
+            right.reqText:SetText(ok and Azaath.L("O jogo não aceitou este ponto agora.", "The game could not learn this point right now.") or (Azaath.L("O jogo recusou: ", "Game rejected: ") .. tostring(res)))
             anim.reqFlash = { t = 0 }
             return
         end
@@ -862,7 +874,7 @@ U.RefundNode = function(key, quiet)
         local ok2, res = pcall(_G.C_Traits.RefundRank, U.treeData.configID, r.node)
         if not ok2 or res == false then
             Azaath.PlaySound("igMainMenuOptionCheckBoxOff")
-            right.reqText:SetText("O jogo não devolveu este ponto.")
+            right.reqText:SetText(Azaath.L("O jogo não devolveu este ponto.", "The game could not refund this point."))
             anim.reqFlash = { t = 0 }
             return
         end

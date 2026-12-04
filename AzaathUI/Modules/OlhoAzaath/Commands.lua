@@ -40,6 +40,17 @@ ns.OnOption("language", function()
     if ns.Retext then ns.Retext() end
 end)
 
+if Azaath.RegisterRelocalize then
+    Azaath:RegisterRelocalize(function()
+        if ns.db and ns.db.language == "auto" then
+            ns.ApplyLanguage()
+            W.ForgetReport()
+            G.RefreshTag(nil, nil)
+            if ns.Retext then ns.Retext() end
+        end
+    end)
+end
+
 local function LanguageLabel()
     local code = ns.db.language
     return code == "auto" and L.LANGUAGE_AUTO or ns.LOCALES[code].LANGUAGE_NAME

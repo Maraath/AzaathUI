@@ -30,17 +30,17 @@ local api, C
 local U = { rows = {}, filter = "open", offset = 0, lastMap = nil }
 
 local STATUS_INFO = {
-    available = { tag = "!",   col = GOLD,  label = "Disponível" },
-    active    = { tag = "?",   col = CYAN,  label = "Em andamento" },
-    locked    = { tag = "•",   col = MUTED, label = "Bloqueada" },
-    completed = { tag = "✓",   col = GREEN, label = "Concluída" },
+    available = { tag = "!",   col = GOLD,  pt = "Disponível",   en = "Available" },
+    active    = { tag = "?",   col = CYAN,  pt = "Em andamento", en = "In Progress" },
+    locked    = { tag = "•",   col = MUTED, pt = "Bloqueada",    en = "Locked" },
+    completed = { tag = "✓",   col = GREEN, pt = "Concluída",    en = "Completed" },
 }
 
 local FILTERS = {
-    { key = "open",      text = "Abertas" },
-    { key = "available", text = "Disp." },
-    { key = "locked",    text = "Bloq." },
-    { key = "completed", text = "Feitas" },
+    { key = "open",      pt = "Abertas", en = "Open" },
+    { key = "available", pt = "Disp.",   en = "Avail." },
+    { key = "locked",    pt = "Bloq.",   en = "Locked" },
+    { key = "completed", pt = "Feitas",  en = "Done" },
 }
 
 local function CurrentMapID()
@@ -82,13 +82,13 @@ function M:Refresh()
     end
 
     local all, counts = qdb:GetZoneQuests(mapID or 0)
-    U.zoneTitle:SetText((mapName or "Zona") .. format("  (%d/%d)", counts.completed, counts.total))
+    U.zoneTitle:SetText((mapName or Azaath.L("Zona", "Zone")) .. format("  (%d/%d)", counts.completed, counts.total))
 
     local pw = (U.panel and U.panel:GetWidth()) or PANEL_W
     local ph = (U.panel and U.panel:GetHeight()) or 610
     local pct = counts.total > 0 and (counts.completed / counts.total) or 0
     U.progFill:SetWidth(max(1, floor((pw - 36) * pct)))
-    U.progText:SetText(format("%d%% concluído · %d disp. · %d ativas",
+    U.progText:SetText(format(Azaath.L("%d%% concluído · %d disp. · %d ativas", "%d%% complete · %d avail. · %d active"),
         floor(pct * 100 + 0.5), counts.available, counts.active))
 
     for _, fb in ipairs(U.filterBtns) do
@@ -116,13 +116,13 @@ function M:Refresh()
             row.title:SetText(item.title)
             row.title:SetTextColor(col[1], col[2], col[3])
 
-            local label = isRep and "Repetível" or st.label
-            local sub = format("Nv. %d · %s", q.level or 0, label)
+            local label = isRep and Azaath.L("Repetível", "Repeatable") or Azaath.L(st.pt, st.en)
+            local sub = format(Azaath.L("Nv. %d · %s", "Lv. %d · %s"), q.level or 0, label)
             if item.status == "locked" then
                 local rtxt = item.reason == "level" and format("Req. %d", q.minLevel)
-                    or item.reason == "skill" and "Profissão"
-                    or item.reason == "rep" and "Reputação"
-                    or "Pré-req."
+                    or item.reason == "skill" and Azaath.L("Profissão", "Profession")
+                    or item.reason == "rep" and Azaath.L("Reputação", "Reputation")
+                    or Azaath.L("Pré-req.", "Prereq.")
                 sub = sub .. " (" .. rtxt .. ")"
             elseif q.sX and q.sX > 0 and q.sY and q.sY > 0 then
                 sub = sub .. format(" · (%.1f, %.1f)", q.sX, q.sY)
@@ -138,8 +138,8 @@ function M:Refresh()
     U.empty:SetShown(#shownList == 0)
     if #shownList == 0 then
         U.empty:SetText(counts.total == 0
-            and "Nenhuma missão registrada para esta zona."
-            or "Nenhuma missão neste filtro.")
+            and Azaath.L("Nenhuma missão registrada para esta zona.", "No quests recorded for this zone.")
+            or Azaath.L("Nenhuma missão neste filtro.", "No quests match this filter."))
     end
 end
 
@@ -165,7 +165,8 @@ function M:Build(f, v, mapApi)
     local hdr = p:CreateFontString(nil, "OVERLAY"); C.Font(hdr, 15)
     hdr:SetPoint("TOPLEFT", 16, -14)
     hdr:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    hdr:SetText("LOREMASTER DA ZONA")
+    hdr:SetText(Azaath.L("LOREMASTER DA ZONA", "ZONE LOREMASTER"))
+    U.hdr = hdr
     if C.PanelClose then C.PanelClose(p) end   -- X no canto, como nos outros painéis
 
     U.zoneTitle = p:CreateFontString(nil, "OVERLAY"); C.Font(U.zoneTitle, 13)
@@ -196,11 +197,12 @@ function M:Build(f, v, mapApi)
         b:SetSize(fw, 22)
         b:SetPoint("TOPLEFT", 16 + (idx - 1) * (fw + 4), -84)
         b.key = fd.key
+        b.def = fd
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints()
         b.txt = b:CreateFontString(nil, "OVERLAY"); C.Font(b.txt, 11)
         b.txt:SetPoint("CENTER")
-        b.txt:SetText(fd.text)
+        b.txt:SetText(Azaath.L(fd.pt, fd.en))
         b:SetScript("OnClick", function()
             U.filter = fd.key
             U.offset = 0
@@ -289,4 +291,11 @@ function M:Build(f, v, mapApi)
 
     U.panel = p
     side:HookScript("OnSizeChanged", function() if p:IsShown() then M:Refresh() end end)
+    Azaath:RegisterRelocalize(function()
+        if U.hdr then U.hdr:SetText(Azaath.L("LOREMASTER DA ZONA", "ZONE LOREMASTER")) end
+        for _, fb in ipairs(U.filterBtns or {}) do
+            if fb.def and fb.txt then fb.txt:SetText(Azaath.L(fb.def.pt, fb.def.en)) end
+        end
+        if p:IsShown() then M:Refresh() end
+    end)
 end

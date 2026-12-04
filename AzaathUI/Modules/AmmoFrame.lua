@@ -308,16 +308,16 @@ local function BuildFrame()
             pcall(GameTooltip.SetHyperlink, GameTooltip, self.currentLink)
             GameTooltip:AddLine(" ")
         else
-            GameTooltip:SetText("Munição")
+            GameTooltip:SetText(Azaath.L("Munição", "Ammo"))
         end
         local n = self.currentCount or 0
         local low = M.db and M.db.lowThreshold or 50
         if n <= low then
-            GameTooltip:AddLine(format("Restantes: |cffff6b5b%d|r (estoque baixo)", n), 1, 1, 1)
+            GameTooltip:AddLine(format(Azaath.L("Restantes: |cffff6b5b%d|r (estoque baixo)", "Remaining: |cffff6b5b%d|r (low stock)"), n), 1, 1, 1)
         else
-            GameTooltip:AddLine(format("Restantes: |cffe3c78b%d|r", n), 1, 1, 1)
+            GameTooltip:AddLine(format(Azaath.L("Restantes: |cffe3c78b%d|r", "Remaining: |cffe3c78b%d|r"), n), 1, 1, 1)
         end
-        GameTooltip:AddLine("Clique para abrir as bolsas", 0.65, 0.68, 0.72)
+        GameTooltip:AddLine(Azaath.L("Clique para abrir as bolsas", "Click to open bags"), 0.65, 0.68, 0.72)
         GameTooltip:Show()
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)

@@ -54,19 +54,19 @@ local function On(key) return Azaath.db and Azaath.db[key] and Azaath.db[key].en
 -- clique seguro (caminho preferido quando a janela do Azaath está desligada).
 -- `open`: o que fazer em Lua quando a janela do Azaath cuida disso.
 local MENU = {
-    { id = "character", label = "Personagem", micro = { "CharacterMicroButton" }, azaath = "sheet",
+    { id = "character", label = "Personagem", labelEN = "Character", micro = { "CharacterMicroButton" }, azaath = "sheet",
       open = function()
           local m = Module("Sheet")
           if m and m.Toggle and On("sheet") then m:Toggle() elseif ToggleCharacter then ToggleCharacter("PaperDollFrame") end
       end },
-    { id = "bags", label = "Mochilas", micro = { "MainMenuBarBackpackButton" }, azaath = "inventory",
+    { id = "bags", label = "Mochilas", labelEN = "Bags", micro = { "MainMenuBarBackpackButton" }, azaath = "inventory",
       open = function()
           local inv, sheet = Module("Inventory"), Module("Sheet")
           if inv and inv.Toggle and On("inventory") then inv:Toggle()
           elseif sheet and sheet.Toggle and On("sheet") then sheet:Toggle()
           elseif ToggleAllBags then ToggleAllBags() end
       end },
-    { id = "spellbook", label = "Grimório", micro = { "PlayerSpellsMicroButton", "SpellbookMicroButton" }, azaath = "spellbook",
+    { id = "spellbook", label = "Grimório", labelEN = "Grimoire", micro = { "PlayerSpellsMicroButton", "SpellbookMicroButton" }, azaath = "spellbook",
       open = function()
           local g, sb = Module("Grimoire"), Module("Spellbook")
           if g and g.IsActive and g:IsActive() then g:Toggle()
@@ -74,29 +74,29 @@ local MENU = {
           elseif PlayerSpellsUtil and PlayerSpellsUtil.ToggleSpellBookFrame then PlayerSpellsUtil.ToggleSpellBookFrame()
           elseif ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
       end },
-    { id = "talents", label = "Talentos", micro = { "PlayerSpellsMicroButton", "TalentMicroButton" }, azaath = "talents",
+    { id = "talents", label = "Talentos", labelEN = "Talents", micro = { "PlayerSpellsMicroButton", "TalentMicroButton" }, azaath = "talents",
       open = function()
           local t = Module("Talents")
           if t and t.Toggle and On("talents") then t:Toggle()
           elseif PlayerSpellsUtil and PlayerSpellsUtil.ToggleClassTalentFrame then PlayerSpellsUtil.ToggleClassTalentFrame()
           elseif ToggleTalentFrame then ToggleTalentFrame() end
       end },
-    { id = "quests", label = "Missões", micro = { "QuestLogMicroButton" },
+    { id = "quests", label = "Missões", labelEN = "Quests", micro = { "QuestLogMicroButton" },
       open = function()
           if ToggleQuestLog then ToggleQuestLog() return end
           local wm = Module("WorldMap")
           if wm and wm.Toggle and On("worldmap") then wm:Toggle() elseif ToggleWorldMap then ToggleWorldMap() end
       end },
-    { id = "fullmap", label = "Mapa-Múndi", micro = { "WorldMapMicroButton" }, azaath = "worldmap",
+    { id = "fullmap", label = "Mapa-Múndi", labelEN = "World Map", micro = { "WorldMapMicroButton" }, azaath = "worldmap",
       open = function()
           local wm = Module("WorldMap")
           if wm and wm.Toggle and On("worldmap") then wm:Toggle() elseif ToggleWorldMap then ToggleWorldMap() end
       end },
-    { id = "groupfinder", label = "Localizador", micro = { "LFDMicroButton", "LFGMicroButton" },
+    { id = "groupfinder", label = "Localizador", labelEN = "Group Finder", micro = { "LFDMicroButton", "LFGMicroButton" },
       open = function()
           if PVEFrame_ToggleFrame then PVEFrame_ToggleFrame() elseif ToggleLFDParentFrame then ToggleLFDParentFrame() end
       end },
-    { id = "gamemenu", label = "Menu do Jogo", micro = { "MainMenuMicroButton" },
+    { id = "gamemenu", label = "Menu do Jogo", labelEN = "Game Menu", micro = { "MainMenuMicroButton" },
       open = function()
           local gm = GameMenuFrame
           if gm then
@@ -120,10 +120,14 @@ local function MicroClick(act)
 end
 
 local GESTURES = {
-    { label = "Acenar", word = "OI", slash = "wave" }, { label = "Agradecer", word = "OBG", slash = "thank" },
-    { label = "Despedir", word = "TCHAU", slash = "bye" }, { label = "Torcer", word = "VIVA", slash = "cheer" },
-    { label = "Sentar", word = "SENTAR", slash = "sit" }, { label = "Dançar", word = "DANÇA", slash = "dance" },
-    { label = "Rir", word = "RIR", slash = "laugh" }, { label = "Reverência", word = "CURVAR", slash = "bow" },
+    { label = "Acenar", labelEN = "Wave", word = "OI", wordEN = "HI", slash = "wave" },
+    { label = "Agradecer", labelEN = "Thank", word = "OBG", wordEN = "THX", slash = "thank" },
+    { label = "Despedir", labelEN = "Bye", word = "TCHAU", wordEN = "BYE", slash = "bye" },
+    { label = "Torcer", labelEN = "Cheer", word = "VIVA", wordEN = "YAY", slash = "cheer" },
+    { label = "Sentar", labelEN = "Sit", word = "SENTAR", wordEN = "SIT", slash = "sit" },
+    { label = "Dançar", labelEN = "Dance", word = "DANÇA", wordEN = "DANCE", slash = "dance" },
+    { label = "Rir", labelEN = "Laugh", word = "RIR", wordEN = "HAHA", slash = "laugh" },
+    { label = "Reverência", labelEN = "Bow", word = "CURVAR", wordEN = "BOW", slash = "bow" },
 }
 
 local TAB_COLOR = {
@@ -213,16 +217,16 @@ local function BuildTabs()
     local tabs = {}
     local menu = {}
     for _, act in ipairs(MENU) do
-        menu[#menu + 1] = { kind = "menu", id = act.id, label = act.label, glyph = ART .. "Icon_" .. act.id,
+        menu[#menu + 1] = { kind = "menu", id = act.id, label = Azaath.L(act.label, act.labelEN), glyph = ART .. "Icon_" .. act.id,
             macro = MicroClick(act), open = act.open }
     end
-    tabs[1] = { name = "Menu", color = TAB_COLOR[1], slots = menu }
+    tabs[1] = { name = Azaath.L("Menu", "Menu"), color = TAB_COLOR[1], slots = menu }
 
     local gest = {}
     for _, g in ipairs(GESTURES) do
-        gest[#gest + 1] = { kind = "emote", id = g.slash, label = g.label, word = g.word, macro = "/" .. g.slash }
+        gest[#gest + 1] = { kind = "emote", id = g.slash, label = Azaath.L(g.label, g.labelEN), word = Azaath.L(g.word, g.wordEN), macro = "/" .. g.slash }
     end
-    tabs[2] = { name = "Gestos", color = TAB_COLOR[2], slots = gest }
+    tabs[2] = { name = Azaath.L("Gestos", "Emotes"), color = TAB_COLOR[2], slots = gest }
 
     local items = {}
     local saved = Saved()
@@ -235,9 +239,9 @@ local function BuildTabs()
     end
     if #items == 0 then
         local name, icon, q = ItemInfo(HEARTHSTONE)
-        items[1] = { kind = "item", id = HEARTHSTONE, label = name or "Pedra de Regresso", icon = icon or 134400, quality = q }
+        items[1] = { kind = "item", id = HEARTHSTONE, label = name or Azaath.L("Pedra de Regresso", "Hearthstone"), icon = icon or 134400, quality = q }
     end
-    tabs[3] = { name = "Consumíveis", color = TAB_COLOR[3], slots = items }
+    tabs[3] = { name = Azaath.L("Consumíveis", "Consumables"), color = TAB_COLOR[3], slots = items }
 
     local spells = {}
     local ss = SavedList("spells")
@@ -245,10 +249,10 @@ local function BuildTabs()
         local id = tonumber(ss[i])
         if id and id > 0 then
             local name, icon = SpellInfo(id)
-            spells[#spells + 1] = { kind = "spell", id = id, label = name or ("Feitiço #" .. id), icon = icon or 134400 }
+            spells[#spells + 1] = { kind = "spell", id = id, label = name or (Azaath.L("Feitiço #", "Spell #") .. id), icon = icon or 134400 }
         end
     end
-    tabs[4] = { name = "Habilidades", color = TAB_COLOR[4], slots = spells }
+    tabs[4] = { name = Azaath.L("Habilidades", "Abilities"), color = TAB_COLOR[4], slots = spells }
     return tabs
 end
 
@@ -812,14 +816,14 @@ local function Highlight(aim)
         View.name:SetText(e.label)
         local q = e.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality]
         if q and e.quality > 1 then View.name:SetTextColor(q.r, q.g, q.b) else View.name:SetTextColor(1, 1, 1) end
-        View.hint:SetText((e.kind == "item" or e.kind == "spell") and Unusable(e) and "indisponível agora" or "solte para usar")
+        View.hint:SetText((e.kind == "item" or e.kind == "spell") and Unusable(e) and Azaath.L("indisponível agora", "unavailable now") or Azaath.L("solte para usar", "release to use"))
         local _, _, a = Direction(aim, V.n)
         V.goalAngle = a
         if not V.wedgeAngle then V.wedgeAngle, V.needleAngle = a, a end
     else
         local empty = V.n == 0
-        View.name:SetText(empty and "Aba vazia" or "")
-        View.hint:SetText(empty and "vincule em /azaath > Câmera" or (#tabs > 1 and "roda do mouse: trocar aba" or ""))
+        View.name:SetText(empty and Azaath.L("Aba vazia", "Empty tab") or "")
+        View.hint:SetText(empty and Azaath.L("vincule em /azaath > Câmera", "bind in /azaath > Camera") or (#tabs > 1 and Azaath.L("roda do mouse: trocar aba", "mouse wheel: switch tab") or ""))
     end
     for i = 1, V.n do
         local s = View.slots[i]
@@ -959,7 +963,7 @@ local function KnownSpells()
         if not id or seen[id] then return end
         seen[id] = true
         if not name then name, icon = SpellInfo(id) end
-        out[#out + 1] = { id = id, name = name or ("Feitiço #" .. id), icon = icon or 134400, extra = group or "" }
+        out[#out + 1] = { id = id, name = name or (Azaath.L("Feitiço #", "Spell #") .. id), icon = icon or 134400, extra = group or "" }
     end
     local SB = C_SpellBook
     if SB and SB.GetNumSpellBookSkillLines and SB.GetSpellBookItemInfo then
@@ -995,17 +999,23 @@ end
 
 local MODES = {
     items = {
-        title = "CONSUMÍVEIS DO MENU RADIAL", list = "NAS SUAS MOCHILAS", color = TAB_COLOR[3],
+        title = "CONSUMÍVEIS DO MENU RADIAL", titleEN = "RADIAL MENU CONSUMABLES",
+        list = "NAS SUAS MOCHILAS", listEN = "IN YOUR BAGS", color = TAB_COLOR[3],
         help = "Escolha um espaço e clique num item da lista, arraste um item da mochila ou digite o número.",
+        helpEN = "Pick a slot and click an item below, drag an item from your bag, or enter its ID.",
         idLabel = "número do item (6948 = Pedra de Regresso)",
+        idLabelEN = "item ID (6948 = Hearthstone)",
         info = function(id) return ItemInfo(id) end, source = BagConsumables,
         tip = function(id) GameTooltip:SetItemByID(id) end,
         drop = function(kind, a) if kind == "item" then return a end end,
     },
     spells = {
-        title = "HABILIDADES DO MENU RADIAL", list = "NO SEU GRIMÓRIO", color = TAB_COLOR[4],
+        title = "HABILIDADES DO MENU RADIAL", titleEN = "RADIAL MENU ABILITIES",
+        list = "NO SEU GRIMÓRIO", listEN = "IN YOUR GRIMOIRE", color = TAB_COLOR[4],
         help = "Escolha um espaço e clique numa habilidade da lista (bênçãos, buffs, formas...), arraste do grimório ou digite o número.",
+        helpEN = "Pick a slot and click an ability below (blessings, buffs, forms...), drag from your grimoire, or enter its ID.",
         idLabel = "número do feitiço",
+        idLabelEN = "spell ID",
         info = function(id) return SpellInfo(id) end, source = KnownSpells,
         tip = function(id) if GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(id) end end,
         drop = function(kind, a, _, c) if kind == "spell" then return c or a end end,
@@ -1074,8 +1084,8 @@ local function BuildEditor()
         b:SetPoint("TOPLEFT", x, -78)
         modeButtons[mode] = b
     end
-    ModeButton("items", "Consumíveis", 24)
-    ModeButton("spells", "Habilidades", 182)
+    ModeButton("items", Azaath.L("Consumíveis", "Consumables"), 24)
+    ModeButton("spells", Azaath.L("Habilidades", "Abilities"), 182)
 
     local slotsF = {}
     for i = 1, MAX_SLOTS do
@@ -1110,8 +1120,8 @@ local function BuildEditor()
         b:SetScript("OnEnter", function(self)
             local id = tonumber(SavedList(e.mode)[i])
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if id then MODES[e.mode].tip(id) else GameTooltip:SetText("Espaço " .. i .. " vazio") end
-            GameTooltip:AddLine("Clique: escolher este espaço  |  botão direito: esvaziar", 0.7, 0.85, 1)
+            if id then MODES[e.mode].tip(id) else GameTooltip:SetText(Azaath.L("Espaço " .. i .. " vazio", "Slot " .. i .. " empty")) end
+            GameTooltip:AddLine(Azaath.L("Clique: escolher este espaço  |  botão direito: esvaziar", "Click: select slot  |  right-click: clear"), 0.7, 0.85, 1)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1160,12 +1170,16 @@ local function BuildEditor()
     function e.Refresh()
         local M = MODES[e.mode]
         local col = M.color
-        title:SetText(Spaced(M.title))
+        title:SetText(Spaced(Azaath.L(M.title, M.titleEN)))
         title:SetTextColor(col[1], col[2], col[3])
-        sub:SetText(M.help)
-        idLabel:SetText(M.idLabel)
-        listTitle:SetText(Spaced(M.list))
+        sub:SetText(Azaath.L(M.help, M.helpEN))
+        idLabel:SetText(Azaath.L(M.idLabel, M.idLabelEN))
+        listTitle:SetText(Spaced(Azaath.L(M.list, M.listEN)))
         listTitle:SetTextColor(col[1], col[2], col[3])
+        if modeButtons.items and modeButtons.items.text then modeButtons.items.text:SetText(Azaath.L("Consumíveis", "Consumables")) end
+        if modeButtons.spells and modeButtons.spells.text then modeButtons.spells.text:SetText(Azaath.L("Habilidades", "Abilities")) end
+        if bind and bind.text then bind.text:SetText(Azaath.L("Vincular", "Bind")) end
+        searchHint:SetText(Azaath.L("buscar...", "search..."))
         for mode, b in pairs(modeButtons) do
             local on = mode == e.mode
             local c = on and MODES[mode].color or C.gold
@@ -1184,7 +1198,7 @@ local function BuildEditor()
                 b.text:SetTextColor(C.cream[1], C.cream[2], C.cream[3])
             else
                 b.icon:Hide()
-                b.text:SetText("Espaço " .. i .. "\nvazio")
+                b.text:SetText(Azaath.L("Espaço " .. i .. "\nvazio", "Slot " .. i .. "\nempty"))
                 b.text:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
             end
             local on = i == e.selected

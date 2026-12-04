@@ -448,17 +448,17 @@ local function AddRewards(isComplete)
     local xp = Safe(Call(GetRewardXP)) or 0
     if nChoices + nRewards == 0 and money == 0 and xp == 0 then return end
 
-    AddHeader("Recompensas")
+    AddHeader(Azaath.L("Recompensas", "Rewards"))
     if nChoices > 0 then
-        AddParagraph(nChoices > 1 and "Escolha uma destas recompensas:" or "Você receberá:", COL.dim, 18)
+        AddParagraph(nChoices > 1 and Azaath.L("Escolha uma destas recompensas:", "Choose one of these rewards:") or Azaath.L("Você receberá:", "You will receive:"), COL.dim, 18)
         AddItems("choice", nChoices, isComplete and nChoices > 1)
     end
     if nRewards > 0 then
-        AddParagraph(nChoices > 0 and "Você também receberá:" or "Você receberá:", COL.dim, 18)
+        AddParagraph(nChoices > 0 and Azaath.L("Você também receberá:", "You will also receive:") or Azaath.L("Você receberá:", "You will receive:"), COL.dim, 18)
         AddItems("reward", nRewards, false)
     end
     if money > 0 then AddParagraph(Money(money), nil, 18) end
-    if xp > 0 then AddParagraph(Azaath.Thousands(xp) .. " de experiência", nil, 18) end
+    if xp > 0 then AddParagraph(Azaath.Thousands(xp) .. Azaath.L(" de experiência", " experience"), nil, 18) end
 end
 
 --------------------------------------------------------------------------------
@@ -620,7 +620,7 @@ local function SetRows(entries)
         if e.tint then SetColor(row.icon, e.tint) else row.icon:SetVertexColor(1, 1, 1) end
 
         local level = Safe(e.level)
-        row.level:SetText(level and format("Nível %d", level) or "")
+        row.level:SetText(level and format(Azaath.L("Nível %d", "Level %d"), level) or "")
         row.text:ClearAllPoints()
         row.text:SetPoint("LEFT", row, "LEFT", P(TEXT_OPT_X), 0)
         if level then
@@ -859,15 +859,15 @@ local function ShowDetail()
         AddParagraph(Call(GetQuestText))
         local objectives = Safe(Call(GetObjectiveText))
         if objectives and objectives ~= "" then
-            AddHeader("Objetivos")
+            AddHeader(Azaath.L("Objetivos", "Objectives"))
             AddParagraph(objectives)
         end
         AddRewards(false)
     end)
     currentView = ShowDetail
     Finish({
-        { text = "Aceitar missão", icon = ICON_QUEST, func = function() if AcceptQuest then AcceptQuest() end end },
-        LeaveEntry("Recusar", function() if DeclineQuest then DeclineQuest() end end),
+        { text = Azaath.L("Aceitar missão", "Accept Quest"), icon = ICON_QUEST, func = function() if AcceptQuest then AcceptQuest() end end },
+        LeaveEntry(Azaath.L("Recusar", "Decline"), function() if DeclineQuest then DeclineQuest() end end),
     })
 end
 
@@ -879,7 +879,7 @@ local function ShowProgress()
         local nItems = Safe(Call(GetNumQuestItems)) or 0
         local money = Safe(Call(GetQuestMoneyToGet)) or 0
         if nItems > 0 or money > 0 then
-            AddHeader("Itens necessários")
+            AddHeader(Azaath.L("Itens necessários", "Required Items"))
             if nItems > 0 then AddItems("required", nItems, false) end
             if money > 0 then AddParagraph(Money(money), nil, 18) end
         end
@@ -888,10 +888,10 @@ local function ShowProgress()
     local completable = Safe(Call(IsQuestCompletable))
     if completable == nil then completable = true end -- valor secreto: o servidor decide
     if completable then
-        entries[1] = { text = "Continuar", icon = ICON_QUEST,
+        entries[1] = { text = Azaath.L("Continuar", "Continue"), icon = ICON_QUEST,
             func = function() if CompleteQuest then CompleteQuest() end end }
     else
-        entries[1] = { text = "Missão ainda não concluída", icon = ICON_QUEST, desaturate = true, disabled = true }
+        entries[1] = { text = Azaath.L("Missão ainda não concluída", "Quest not yet completed"), icon = ICON_QUEST, desaturate = true, disabled = true }
     end
     entries[2] = LeaveEntry()
     currentView = ShowProgress
@@ -901,7 +901,7 @@ end
 local function CompleteWithReward()
     local n = Safe(Call(GetNumQuestChoices)) or 0
     if n > 1 and not selectedChoice then
-        UIErrorsFrame:AddMessage("Escolha uma recompensa primeiro.", 1, 0.3, 0.25)
+        UIErrorsFrame:AddMessage(Azaath.L("Escolha uma recompensa primeiro.", "Choose a reward first."), 1, 0.3, 0.25)
         return
     end
     Call(GetQuestReward, selectedChoice or 1)
@@ -916,7 +916,7 @@ local function ShowComplete()
     end)
     currentView = ShowComplete
     Finish({
-        { text = "Concluir missão", icon = ICON_QUEST, func = CompleteWithReward },
+        { text = Azaath.L("Concluir missão", "Complete Quest"), icon = ICON_QUEST, func = CompleteWithReward },
         LeaveEntry(),
     })
 end

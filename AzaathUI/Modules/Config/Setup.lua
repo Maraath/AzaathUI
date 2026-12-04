@@ -1197,7 +1197,7 @@ local function BuildHeader()
     for _, lang in ipairs({ "enUS", "ptBR" }) do
         local b = U.Button(h, L("ui.langShort." .. lang), 40, function()
             Azaath.db.config.lang = lang
-            if U.Relocalize then U.Relocalize() end
+            if U.Relocalize then U.Relocalize() elseif Azaath.RelocalizeAll then Azaath.RelocalizeAll() end
             Localize()
         end)
         b:SetHeight(26)

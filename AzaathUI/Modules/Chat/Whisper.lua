@@ -59,7 +59,7 @@ end
 local function PlayerSelfName()
     local n = _G.UnitName and _G.UnitName("player")
     if SafeStr(n) then return n end
-    return "Você"
+    return Azaath.L("Você", "You")
 end
 
 local function IsChatLocked()
@@ -197,7 +197,8 @@ local function OpenNewWhisperPrompt()
         t:SetFont(media.fontTitleB, 12, "")
         t:SetPoint("TOPLEFT", 12, -11)
         t:SetTextColor(c.gold[1], c.gold[2], c.gold[3])
-        t:SetText("NOVO SUSSURRO")
+        t:SetText(Azaath.L("NOVO SUSSURRO", "NEW WHISPER"))
+        f.title = t
 
         local eb = CreateFrame("EditBox", nil, f)
         eb:SetSize(256, 26)
@@ -236,7 +237,8 @@ local function OpenNewWhisperPrompt()
         local ot = okBtn:CreateFontString(nil, "OVERLAY")
         ot:SetFont(media.fontBold, 11, "")
         ot:SetPoint("CENTER")
-        ot:SetText("Abrir")
+        ot:SetText(Azaath.L("Abrir", "Open"))
+        f.okText = ot
         okBtn:SetScript("OnClick", Submit)
 
         local cancelBtn = CreateFrame("Button", nil, f)
@@ -251,11 +253,15 @@ local function OpenNewWhisperPrompt()
         local ct = cancelBtn:CreateFontString(nil, "OVERLAY")
         ct:SetFont(media.font, 11, "")
         ct:SetPoint("CENTER")
-        ct:SetText("Cancelar")
+        ct:SetText(Azaath.L("Cancelar", "Cancel"))
+        f.cancelText = ct
         cancelBtn:SetScript("OnClick", function() f:Hide() end)
 
         newWhisperDlg = f
     end
+    if newWhisperDlg.title then newWhisperDlg.title:SetText(Azaath.L("NOVO SUSSURRO", "NEW WHISPER")) end
+    if newWhisperDlg.okText then newWhisperDlg.okText:SetText(Azaath.L("Abrir", "Open")) end
+    if newWhisperDlg.cancelText then newWhisperDlg.cancelText:SetText(Azaath.L("Cancelar", "Cancel")) end
     newWhisperDlg.eb:SetText("")
     newWhisperDlg:Show()
     newWhisperDlg:Raise()
@@ -341,14 +347,15 @@ local function FindNewestUnreadKey()
 end
 
 local WHISPER_SOUNDS = {
-    { key = "ping",     label = "Ping de Notificação (Padrão)", kit = "MAP_PING",                 fallback = 3175 },
-    { key = "ready",    label = "Sino Duplo (Ready Check)",     kit = "READY_CHECK",              fallback = 8960 },
-    { key = "bell",     label = "Sino Dourado",                 kit = "IG_QUEST_LIST_COMPLETE",   fallback = 878  },
-    { key = "tutorial", label = "Chime Suave",                  kit = "TUTORIAL_POPUP",           fallback = 7355 },
-    { key = "raid",     label = "Alerta Forte",                 kit = "RAID_WARNING",             fallback = 8959 },
-    { key = "azaath",   label = "Alerta Azaath (.ogg)",         file = "Rotation\\Alert.ogg" },
+    { key = "ping",     pt = "Ping de Notificação (Padrão)", en = "Notification Ping (Default)", kit = "MAP_PING",                 fallback = 3175 },
+    { key = "ready",    pt = "Sino Duplo (Ready Check)",     en = "Double Chime (Ready Check)",  kit = "READY_CHECK",              fallback = 8960 },
+    { key = "bell",     pt = "Sino Dourado",                 en = "Golden Bell",                 kit = "IG_QUEST_LIST_COMPLETE",   fallback = 878  },
+    { key = "tutorial", pt = "Chime Suave",                  en = "Soft Chime",                  kit = "TUTORIAL_POPUP",           fallback = 7355 },
+    { key = "raid",     pt = "Alerta Forte",                 en = "Strong Alert",                kit = "RAID_WARNING",             fallback = 8959 },
+    { key = "azaath",   pt = "Alerta Azaath (.ogg)",         en = "Azaath Alert (.ogg)",         file = "Rotation\\Alert.ogg" },
 }
 C.WHISPER_SOUNDS = WHISPER_SOUNDS
+if C.SyncChatLocale then C.SyncChatLocale() end
 
 local function PlayWhisperAlertSound(overrideKey)
     if not overrideKey and M.db and M.db.whisperSound == false then return end
@@ -853,7 +860,7 @@ local function EnsureMsgBlock(idx)
             if type(link) ~= "string" then return end
             if link:sub(1, #URL_PREFIX) == URL_PREFIX then
                 _G.GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-                _G.GameTooltip:SetText("Clique para copiar link", 1, 0.85, 0.4)
+                _G.GameTooltip:SetText(Azaath.L("Clique para copiar link", "Click to copy link"), 1, 0.85, 0.4)
                 _G.GameTooltip:AddLine(HexDecode(link:sub(#URL_PREFIX + 1)), 0.7, 0.85, 1, true)
                 _G.GameTooltip:Show()
                 return
@@ -886,7 +893,7 @@ local function EnsureMsgBlock(idx)
     copyBtn:SetScript("OnEnter", function(self)
         ct:SetTextColor(1, 0.88, 0.45)
         _G.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        _G.GameTooltip:SetText("Copiar mensagem")
+        _G.GameTooltip:SetText(Azaath.L("Copiar mensagem", "Copy message"))
         _G.GameTooltip:Show()
     end)
     copyBtn:SetScript("OnLeave", function()
@@ -894,7 +901,7 @@ local function EnsureMsgBlock(idx)
         _G.GameTooltip:Hide()
     end)
     copyBtn:SetScript("OnClick", function(self)
-        if self.rawText then ShowCopyDialog(self.rawText, "COPIAR MENSAGEM") end
+        if self.rawText then ShowCopyDialog(self.rawText, Azaath.L("COPIAR MENSAGEM", "COPY MESSAGE")) end
     end)
     copyBtn:Hide()
     block.copyBtn = copyBtn
@@ -920,7 +927,8 @@ local function EnsureMsgBlock(idx)
     local rt = retryBtn:CreateFontString(nil, "OVERLAY")
     rt:SetFont(media.fontBold, 10, "")
     rt:SetPoint("RIGHT")
-    rt:SetText("Reenviar")
+    rt:SetText(Azaath.L("Reenviar", "Retry"))
+    block.retryText = rt
     rt:SetTextColor(1.0, 0.82, 0.35)
     retryBtn:SetScript("OnClick", function(self)
         if self.conv and self.msg then AttemptOutgoing(self.conv, self.msg) end
@@ -949,9 +957,9 @@ end
 local function RefreshHeader(conv)
     if not ui.hdrName then return end
     if not conv then
-        ui.hdrName:SetText("Selecione uma conversa")
+        ui.hdrName:SetText(Azaath.L("Selecione uma conversa", "Select a conversation"))
         ui.hdrName:SetTextColor(0.65, 0.70, 0.78)
-        ui.hdrSub:SetText("Clique em + para iniciar um sussurro")
+        ui.hdrSub:SetText(Azaath.L("Clique em + para iniciar um sussurro", "Click + to start a whisper"))
         ui.hdrActionBar:Hide()
         ui.input:Disable()
         ui.sendBtn:Disable()
@@ -976,7 +984,7 @@ local function RefreshHeader(conv)
     ui.hdrName:SetText(prefix .. ConvDisplayName(conv))
     ui.hdrName:SetTextColor(nr, ng, nb)
 
-    local sub = (conv.kind == "BNET") and "Battle.net" or "Sussurro WoW"
+    local sub = (conv.kind == "BNET") and "Battle.net" or Azaath.L("Sussurro WoW", "WoW Whisper")
     if conv.kind == "WOW" and C.GetPlayerInfo then
         local pInfo = C.GetPlayerInfo(conv.target or conv.displayName, conv.guid)
         if pInfo and pInfo.className then
@@ -1029,7 +1037,7 @@ local function LayoutMsgBlock(block, msg, conv, y)
         block.body:SetTextColor(0.95, 0.98, 1.0)
         block.meta:SetPoint("TOPRIGHT", block.bubble, "TOPRIGHT", 0, topOff - 1)
         block.meta:SetJustifyH("RIGHT")
-        block.meta:SetText(string.format("|cff64748b%s|r  Você", date("%H:%M", msg.at or time())))
+        block.meta:SetText(string.format("|cff64748b%s|r  " .. Azaath.L("Você", "You"), date("%H:%M", msg.at or time())))
         block.meta:SetTextColor(0.90, 0.78, 0.44)
         block.copyBtn:SetPoint("TOPRIGHT", block.bubble, "TOPLEFT", -3, -2)
     else
@@ -1052,7 +1060,7 @@ local function LayoutMsgBlock(block, msg, conv, y)
 
     local statusH = 0
     if out and msg.status == "failed" then
-        block.status:SetText(msg.failure == "offline" and "Offline" or (msg.failure == "ignored" and "Ignorado" or "Falhou"))
+        block.status:SetText(msg.failure == "offline" and Azaath.L("Offline", "Offline") or (msg.failure == "ignored" and Azaath.L("Ignorado", "Ignored") or Azaath.L("Falhou", "Failed")))
         block.status:ClearAllPoints()
         block.status:SetPoint("TOPRIGHT", block.bubble, "BOTTOMRIGHT", -60, -2)
         block.status:Show()
@@ -1238,7 +1246,8 @@ function C.CreateWhisperView(parentContainer)
     leftTitle:SetFont(media.fontTitleB, 10, "")
     leftTitle:SetPoint("LEFT", 6, 0)
     leftTitle:SetTextColor(c.gold[1], c.gold[2], c.gold[3])
-    leftTitle:SetText("CONVERSAS")
+    leftTitle:SetText(Azaath.L("CONVERSAS", "CONVERSATIONS"))
+    ui.leftTitle = leftTitle
 
     local newBtn = CreateFrame("Button", nil, leftHdr)
     newBtn:SetSize(18, 18)
@@ -1257,7 +1266,7 @@ function C.CreateWhisperView(parentContainer)
     newBtn:SetScript("OnClick", OpenNewWhisperPrompt)
     newBtn:SetScript("OnEnter", function(self)
         _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        _G.GameTooltip:SetText("Novo Sussurro")
+        _G.GameTooltip:SetText(Azaath.L("Novo Sussurro", "New Whisper"))
         _G.GameTooltip:Show()
     end)
     newBtn:SetScript("OnLeave", function() _G.GameTooltip:Hide() end)
@@ -1278,7 +1287,7 @@ function C.CreateWhisperView(parentContainer)
     emptyLeft:SetPoint("CENTER", 0, 0)
     emptyLeft:SetWidth(120)
     emptyLeft:SetTextColor(0.45, 0.50, 0.58)
-    emptyLeft:SetText("Sem sussurros")
+    emptyLeft:SetText(Azaath.L("Sem sussurros", "No whispers"))
     ui.emptyLeft = emptyLeft
 
     local vDiv = root:CreateTexture(nil, "BORDER")
@@ -1338,7 +1347,7 @@ function C.CreateWhisperView(parentContainer)
             self:SetBackdropBorderColor(c.gold[1], c.gold[2], c.gold[3], 1)
             lbl:SetTextColor(1, 1, 1)
             _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            _G.GameTooltip:SetText(tip)
+            _G.GameTooltip:SetText(type(tip) == "function" and tip() or tip)
             _G.GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function(self)
@@ -1350,14 +1359,14 @@ function C.CreateWhisperView(parentContainer)
         return b
     end
 
-    ui.hdrCopy = MakeHdrBtn(-60, "C", "Copiar nome", function()
+    ui.hdrCopy = MakeHdrBtn(-60, "C", function() return Azaath.L("Copiar nome", "Copy name") end, function()
         local conv = GetConv(W.activeKey)
         if conv then
             local n = (conv.kind == "BNET") and (conv.battleTag or conv.displayName) or (conv.target or conv.displayName)
-            ShowCopyDialog(n, "COPIAR NOME")
+            ShowCopyDialog(n, Azaath.L("COPIAR NOME", "COPY NAME"))
         end
     end)
-    ui.hdrFriend = MakeHdrBtn(-40, "+", "Adicionar amigo", function()
+    ui.hdrFriend = MakeHdrBtn(-40, "+", function() return Azaath.L("Adicionar amigo", "Add friend") end, function()
         local conv = GetConv(W.activeKey)
         if not conv or conv.kind ~= "WOW" then return end
         local n = conv.target or conv.displayName
@@ -1371,7 +1380,7 @@ function C.CreateWhisperView(parentContainer)
             pcall(_G.C_FriendList.AddFriend, n)
         end
     end)
-    ui.hdrInvite = MakeHdrBtn(-20, "G", "Convidar para grupo", function()
+    ui.hdrInvite = MakeHdrBtn(-20, "G", function() return Azaath.L("Convidar para grupo", "Invite to group") end, function()
         local conv = GetConv(W.activeKey)
         if not conv then return end
         if conv.kind == "BNET" then
@@ -1385,7 +1394,7 @@ function C.CreateWhisperView(parentContainer)
             pcall(_G.C_PartyInfo.InviteUnit, conv.target)
         end
     end)
-    ui.hdrIgnore = MakeHdrBtn(0, "!", "Ignorar jogador", function()
+    ui.hdrIgnore = MakeHdrBtn(0, "!", function() return Azaath.L("Ignorar jogador", "Ignore player") end, function()
         local conv = GetConv(W.activeKey)
         if not conv or conv.kind ~= "WOW" then return end
         local n = conv.target or conv.displayName
@@ -1423,9 +1432,10 @@ function C.CreateWhisperView(parentContainer)
     local st = sendBtn:CreateFontString(nil, "OVERLAY")
     st:SetFont(media.fontBold, 11, "")
     st:SetPoint("CENTER")
-    st:SetText("Enviar")
+    st:SetText(Azaath.L("Enviar", "Send"))
     st:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
     ui.sendBtn = sendBtn
+    ui.sendText = st
 
     local inputWrap = CreateFrame("Frame", nil, comp)
     inputWrap:SetPoint("TOPLEFT", 2, -3)
@@ -1451,7 +1461,7 @@ function C.CreateWhisperView(parentContainer)
     ph:SetFont(media.font, 11, "")
     ph:SetPoint("LEFT", 2, 0)
     ph:SetTextColor(0.42, 0.48, 0.56, 0.8)
-    ph:SetText("Escrever sussurro...")
+    ph:SetText(Azaath.L("Escrever sussurro...", "Write a whisper..."))
     input.ph = ph
 
     ui.msgScroll = CreateSlimScroll(right)
@@ -1546,8 +1556,21 @@ function C.CreateWhisperView(parentContainer)
     emptyRight:SetFont(media.font, 12, "")
     emptyRight:SetPoint("CENTER", ui.msgScroll, "CENTER", 0, 0)
     emptyRight:SetTextColor(0.45, 0.50, 0.58)
-    emptyRight:SetText("Nenhuma conversa aberta")
+    emptyRight:SetText(Azaath.L("Nenhuma conversa aberta", "No open conversation"))
     ui.emptyRight = emptyRight
+
+    C.RefreshWhisperLocale = function()
+        if ui.leftTitle then ui.leftTitle:SetText(Azaath.L("CONVERSAS", "CONVERSATIONS")) end
+        if ui.emptyLeft then ui.emptyLeft:SetText(Azaath.L("Sem sussurros", "No whispers")) end
+        if ui.emptyRight then ui.emptyRight:SetText(Azaath.L("Nenhuma conversa aberta", "No open conversation")) end
+        if ui.sendText then ui.sendText:SetText(Azaath.L("Enviar", "Send")) end
+        if ui.input and ui.input.ph then ui.input.ph:SetText(Azaath.L("Escrever sussurro...", "Write a whisper...")) end
+        for _, blk in ipairs(ui.msgBlocks or {}) do
+            if blk.retryText then blk.retryText:SetText(Azaath.L("Reenviar", "Retry")) end
+        end
+        RefreshMessages()
+        if C.UpdateWhisperToast then C.UpdateWhisperToast() end
+    end
 
     root:Hide()
     RefreshConversations()
@@ -1833,12 +1856,12 @@ local function EnsureToast()
         local conv = self.targetKey and GetConv(self.targetKey)
         if conv then
             _G.GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            _G.GameTooltip:SetText("Sussurro de " .. ConvDisplayName(conv), c.gold[1], c.gold[2], c.gold[3])
+            _G.GameTooltip:SetText(Azaath.L("Sussurro de ", "Whisper from ") .. ConvDisplayName(conv), c.gold[1], c.gold[2], c.gold[3])
             local last = conv.messages and conv.messages[#conv.messages]
             if last and last.text then
                 _G.GameTooltip:AddLine(ReadableText(last.text), 0.92, 0.94, 0.98, true)
             end
-            _G.GameTooltip:AddLine("Clique para abrir a conversa", 0.55, 0.84, 1.0)
+            _G.GameTooltip:AddLine(Azaath.L("Clique para abrir a conversa", "Click to open conversation"), 0.55, 0.84, 1.0)
             _G.GameTooltip:Show()
         end
     end)
@@ -1906,10 +1929,10 @@ function C.UpdateWhisperToast(isNewIncoming)
         f.accentBar:SetVertexColor(c.gold[1], c.gold[2], c.gold[3], 0.95)
     end
 
-    f.label:SetText("|cffb89d64SUSSURRO|r |cff64748b·|r |cff" .. nameHex .. ConvDisplayName(conv) .. "|r")
+    f.label:SetText(Azaath.L("|cffb89d64SUSSURRO|r |cff64748b·|r |cff", "|cffb89d64WHISPER|r |cff64748b·|r |cff") .. nameHex .. ConvDisplayName(conv) .. "|r")
 
     local last = conv.messages and conv.messages[#conv.messages]
-    local snip = (last and last.text) and ReadableText(last.text) or "Clique para responder"
+    local snip = (last and last.text) and ReadableText(last.text) or Azaath.L("Clique para responder", "Click to reply")
     f.preview:SetText(snip)
 
     f.badgeTxt:SetText(total > 9 and "9+" or tostring(total))
@@ -2045,7 +2068,7 @@ function C.InitWhisperCore()
             if base and CanAccess(text) then
                 local conv = GetOrCreateConv("wow:" .. base:lower(), "WOW", base, base)
                 if SafeStr(guid) then conv.guid = guid end
-                local tag = (event == "CHAT_MSG_DND") and "[Não Perturbe]" or "[Ausente]"
+                local tag = (event == "CHAT_MSG_DND") and Azaath.L("[Não Perturbe]", "[DND]") or Azaath.L("[Ausente]", "[AFK]")
                 AddMessage(conv, "in", tag .. " " .. tostring(text or ""), lineID)
             end
         elseif event == "PLAYER_REGEN_ENABLED" or event == "ADDON_RESTRICTION_STATE_CHANGED" then
@@ -2063,7 +2086,7 @@ function C.InitWhisperCore()
             local base = StripRealm(playerName)
             local conv = base and GetConv("wow:" .. base:lower())
             if conv then
-                AddMessage(conv, "in", "[Mensagem filtrada pelo cliente]", lineID)
+                AddMessage(conv, "in", Azaath.L("[Mensagem filtrada pelo cliente]", "[Message filtered by client]"), lineID)
             end
         else
             local text, playerName, _, _, _, _, _, _, _, _, lineID, guid, bnSenderID = ...

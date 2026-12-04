@@ -913,17 +913,17 @@ end
 function M:Test(kind)
     kind = (type(kind) == "string" and kind ~= "") and kind:lower() or "showcase"
     if kind == "green" then
-        LC.Celebrate({ kind = "green", id = 4726, name = "Manto do Brigadeiro-Chefe (Teste)", icon = "Interface\\Icons\\INV_Misc_Cape_02", test = true, previewPrices = true })
+        LC.Celebrate({ kind = "green", id = 4726, name = LC.L("Manto do Brigadeiro-Chefe (Teste)", "High-Marshal's Cloak (Test)"), icon = "Interface\\Icons\\INV_Misc_Cape_02", test = true, previewPrices = true })
     elseif kind == "rare" then
-        LC.Celebrate({ kind = "rare", id = 7717, name = "Assoladora / Ravager (Teste)", icon = "Interface\\Icons\\INV_Weapon_Halberd_05", test = true, previewPrices = true })
+        LC.Celebrate({ kind = "rare", id = 7717, name = LC.L("Assoladora / Ravager (Teste)", "Ravager (Test)"), icon = "Interface\\Icons\\INV_Weapon_Halberd_05", test = true, previewPrices = true })
     elseif kind == "epic" then
-        LC.Celebrate({ kind = "epic", id = 19364, name = "Ashkandi, Espada Larga da Irmandade (Teste)", icon = "Interface\\Icons\\INV_Sword_50", test = true, previewPrices = true })
+        LC.Celebrate({ kind = "epic", id = 19364, name = LC.L("Ashkandi, Espada Larga da Irmandade (Teste)", "Ashkandi, Greatsword of the Brotherhood (Test)"), icon = "Interface\\Icons\\INV_Sword_50", test = true, previewPrices = true })
     elseif kind == "legendary" then
-        LC.Celebrate({ kind = "legendary", id = 19019, name = "Trovofúria, Lâmina Abençoada do Vento (Teste)", icon = "Interface\\Icons\\INV_Sword_39", test = true, previewPrices = true })
+        LC.Celebrate({ kind = "legendary", id = 19019, name = LC.L("Trovofúria, Lâmina Abençoada do Vento (Teste)", "Thunderfury, Blessed Blade of the Windseeker (Test)"), icon = "Interface\\Icons\\INV_Sword_39", test = true, previewPrices = true })
     elseif kind == "bloated" then
         LC.Celebrate({
             kind = "bloated", id = 13881,
-            name = "Guelra-Rubra Inchado (Teste)", icon = "Interface\\Icons\\INV_Misc_Fish_02",
+            name = LC.L("Guelra-Rubra Inchado (Teste)", "Bloated Redgill (Test)"), icon = "Interface\\Icons\\INV_Misc_Fish_02",
             headline = LC.L("NOVO PEIXE INCHADO!", "NEW BLOATED FISH JACKPOT!"),
             subtitle = LC.L("NOVA ESPÉCIE!  3/10 DESCOBERTOS  ·  5 PESCADOS", "NEW SPECIES!  3/10 DISCOVERED  ·  5 CAUGHT"),
             test = true,
@@ -932,16 +932,16 @@ function M:Test(kind)
         LC.Celebrate({
             kind = "jackpot", headline = LC.L("JACKPOT DUPLO ÉPICO!", "DOUBLE EPIC JACKPOT!"), test = true,
             items = {
-                { id = 19364, name = "Lâmina Épica (Teste)", icon = "Interface\\Icons\\INV_Sword_50", kind = "epic" },
-                { id = 7717,  name = "Elmo Raro (Teste)",    icon = "Interface\\Icons\\INV_Helmet_06", kind = "rare" },
+                { id = 19364, name = LC.L("Lâmina Épica (Teste)", "Epic Blade (Test)"), icon = "Interface\\Icons\\INV_Sword_50", kind = "epic" },
+                { id = 7717,  name = LC.L("Elmo Raro (Teste)", "Rare Helm (Test)"),    icon = "Interface\\Icons\\INV_Helmet_06", kind = "rare" },
             },
         })
     elseif kind == "rarekill" then
-        LC.Celebrate({ kind = "rare_kill", name = "Lorde Sombrio de Azaath (Teste)", subtitle = LC.L("Inimigo raro eliminado", "Rare enemy defeated"), icon = "Interface\\Icons\\Ability_Warrior_BattleShout", test = true })
+        LC.Celebrate({ kind = "rare_kill", name = LC.L("Lorde Sombrio de Azaath (Teste)", "Dark Lord of Azaath (Test)"), subtitle = LC.L("Inimigo raro eliminado", "Rare enemy defeated"), icon = "Interface\\Icons\\Ability_Warrior_BattleShout", test = true })
     elseif kind == "skill" then
         CelebrateSkill(186, 300, nil, true)
     elseif kind == "record" then
-        LC.Celebrate({ kind = "fish", headline = LC.L("NOVO RECORDE PESSOAL!", "NEW PERSONAL RECORD!"), name = "40 Pound Redgill (Teste)", subtitle = LC.L("Recorde anterior: 37 lb", "Previous best: 37 lb"), icon = "Interface\\Icons\\INV_Misc_MonsterHead_02", test = true })
+        LC.Celebrate({ kind = "fish", headline = LC.L("NOVO RECORDE PESSOAL!", "NEW PERSONAL RECORD!"), name = LC.L("40 Pound Redgill (Teste)", "40 Pound Redgill (Test)"), subtitle = LC.L("Recorde anterior: 37 lb", "Previous best: 37 lb"), icon = "Interface\\Icons\\INV_Misc_MonsterHead_02", test = true })
     else
         M:Test("epic")
         M:Test("bloated")

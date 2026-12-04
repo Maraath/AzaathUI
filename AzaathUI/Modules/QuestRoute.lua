@@ -255,14 +255,14 @@ local function BuildLoremasterSteps(mapID, cx, cy, w, h, logMap)
             if ql.done then
                 if q and q.eMap == mapID and q.eX and q.eY then tx, ty = q.eX, q.eY
                 elseif ac then tx, ty = ac.x, ac.y end
-                detail = "Missão pronta para entregar"
+                detail = Azaath.L("Missão pronta para entregar", "Quest ready to turn in")
             else
                 local ox, oy, idx, otxt = ResolveObjectiveTarget(qid, mapID, cx, cy, w, h)
                 objIdx, objText = idx, otxt
                 if ox and oy then tx, ty = ox, oy
                 elseif ac then tx, ty = ac.x, ac.y
                 elseif q and q.sMap == mapID and q.sX and q.sX > 0 and q.sY and q.sY > 0 then tx, ty = q.sX, q.sY end
-                detail = objText or "Completar objetivo"
+                detail = objText or Azaath.L("Completar objetivo", "Complete objective")
             end
             if tx and ty then
                 seen[qid] = true
@@ -296,13 +296,13 @@ local function BuildLoremasterSteps(mapID, cx, cy, w, h, logMap)
                 local dx = ((qx - cx) / 100) * w
                 local dy = ((qy - cy) / 100) * h
                 local yds = sqrt(dx * dx + dy * dy)
-                local lvlTxt = (q.level and q.level > 0) and format("Nv. %d · ", q.level) or ""
+                local lvlTxt = (q.level and q.level > 0) and format(Azaath.L("Nv. %d · ", "Lv. %d · "), q.level) or ""
                 candidates[#candidates + 1] = {
                     questID = q.id,
                     skipKey = q.id,
                     title   = item.title,
                     kind    = "pickup",
-                    detail  = lvlTxt .. "Pegar missão disponível",
+                    detail  = lvlTxt .. Azaath.L("Pegar missão disponível", "Pick up available quest"),
                     mapID   = mapID,
                     x       = qx,
                     y       = qy,
@@ -407,7 +407,7 @@ local function FindNearestTaxi(mapID, cx, cy)
                 local d2 = (x - (cx or 50)) ^ 2 + (y - (cy or 50)) ^ 2
                 if d2 < bestD2 then
                     bestD2 = d2
-                    best = { name = n.name or "Mestre de Voo", x = x, y = y, mapID = mapID }
+                    best = { name = n.name or Azaath.L("Mestre de Voo", "Flight Master"), x = x, y = y, mapID = mapID }
                 end
             end
         end
@@ -434,9 +434,9 @@ local function BuildTravelSteps(pMapID, px, py, destStep)
         if fm then
             out[#out + 1] = {
                 questID = 0, skipKey = key, kind = "fly",
-                title  = "Voar para " .. toName,
-                detail = "Fale com " .. fm.name,
-                note   = "Vá ao Mestre de Voo (" .. fm.name .. ") e voe para " .. toName,
+                title  = Azaath.L("Voar para ", "Fly to ") .. toName,
+                detail = Azaath.L("Fale com ", "Speak with ") .. fm.name,
+                note   = format(Azaath.L("Vá ao Mestre de Voo (%s) e voe para %s", "Go to Flight Master (%s) and fly to %s"), fm.name, toName),
                 mapID  = fromMap, x = fm.x, y = fm.y, yards = 0,
             }
         end
@@ -446,32 +446,32 @@ local function BuildTravelSteps(pMapID, px, py, destStep)
     if pCont == 13 and dCont == 12 then
         if pFac == "Horde" then
             if pMapID ~= 1420 and pMapID ~= 1434 and pMapID ~= 1458 then
-                AddFlight(pMapID, "Clareiras de Tirisfal", "tr:fly:tirisfal")
+                AddFlight(pMapID, Azaath.L("Clareiras de Tirisfal", "Tirisfal Glades"), "tr:fly:tirisfal")
             end
             if not skipped["tr:zep:org"] then
                 local zm = (pMapID == 1434) and 1434 or 1420
                 local zx, zy = (zm == 1434) and 31.4 or 60.6, (zm == 1434) and 30.1 or 58.8
                 out[#out + 1] = {
                     questID = 0, skipKey = "tr:zep:org", kind = "zep",
-                    title  = "Pegar Zepelim para Orgrimmar",
-                    detail = "Torre do Zepelim em " .. ZoneName(zm),
-                    note   = "Suba na torre e pegue o zepelim até Durotar / Orgrimmar",
+                    title  = Azaath.L("Pegar Zepelim para Orgrimmar", "Take Zeppelin to Orgrimmar"),
+                    detail = Azaath.L("Torre do Zepelim em ", "Zeppelin Tower in ") .. ZoneName(zm),
+                    note   = Azaath.L("Suba na torre e pegue o zepelim até Durotar / Orgrimmar", "Go up the tower and take the zeppelin to Durotar / Orgrimmar"),
                     mapID  = zm, x = zx, y = zy, yards = 0,
                 }
             end
         else
             if pMapID ~= 1437 then
-                AddFlight(pMapID, "Porto de Menethil (Pantanal)", "tr:fly:menethil")
+                AddFlight(pMapID, Azaath.L("Porto de Menethil (Pantanal)", "Menethil Harbor (Wetlands)"), "tr:fly:menethil")
             end
             local northKal = (dMap == 1438 or dMap == 1439 or dMap == 1440 or dMap == 1448 or dMap == 1452)
             local bx, by = northKal and 4.6 or 9.4, northKal and 57.1 or 59.6
-            local destDock = northKal and "Auberdine (Costa Negra)" or "Theramore (Pântano Vadeoso)"
+            local destDock = northKal and Azaath.L("Auberdine (Costa Negra)", "Auberdine (Darkshore)") or Azaath.L("Theramore (Pântano Vadeoso)", "Theramore (Dustwallow Marsh)")
             if not skipped["tr:boat:kal"] then
                 out[#out + 1] = {
                     questID = 0, skipKey = "tr:boat:kal", kind = "boat",
-                    title  = "Barco para " .. destDock,
-                    detail = "Píer de Porto de Menethil (Pantanal)",
-                    note   = "Pegue o barco no píer de Porto de Menethil até " .. destDock,
+                    title  = Azaath.L("Barco para ", "Boat to ") .. destDock,
+                    detail = Azaath.L("Píer de Porto de Menethil (Pantanal)", "Menethil Harbor Pier (Wetlands)"),
+                    note   = Azaath.L("Pegue o barco no píer de Porto de Menethil até ", "Take the boat at Menethil Harbor pier to ") .. destDock,
                     mapID  = 1437, x = bx, y = by, yards = 0,
                 }
             end
@@ -485,9 +485,9 @@ local function BuildTravelSteps(pMapID, px, py, destStep)
             if not skipped["tr:zep:ek"] then
                 out[#out + 1] = {
                     questID = 0, skipKey = "tr:zep:ek", kind = "zep",
-                    title  = "Pegar Zepelim para Reinos do Leste",
-                    detail = "Torre do Zepelim fora de Orgrimmar",
-                    note   = "Pegue o zepelim em Durotar para Clareiras de Tirisfal ou Grom'gol",
+                    title  = Azaath.L("Pegar Zepelim para Reinos do Leste", "Take Zeppelin to Eastern Kingdoms"),
+                    detail = Azaath.L("Torre do Zepelim fora de Orgrimmar", "Zeppelin Tower outside Orgrimmar"),
+                    note   = Azaath.L("Pegue o zepelim em Durotar para Clareiras de Tirisfal ou Grom'gol", "Take the zeppelin from Durotar to Tirisfal Glades or Grom'gol"),
                     mapID  = 1411, x = 50.8, y = 13.8, yards = 0,
                 }
             end
@@ -495,20 +495,20 @@ local function BuildTravelSteps(pMapID, px, py, destStep)
             if pMapID == 1438 and not skipped["tr:boat:rut"] then
                 out[#out + 1] = {
                     questID = 0, skipKey = "tr:boat:rut", kind = "boat",
-                    title  = "Barco para Auberdine (Costa Negra)",
-                    detail = "Vila de Rut'theran (Teldrassil)",
-                    note   = "Pegue o barco em Vila de Rut'theran para Auberdine",
+                    title  = Azaath.L("Barco para Auberdine (Costa Negra)", "Boat to Auberdine (Darkshore)"),
+                    detail = Azaath.L("Vila de Rut'theran (Teldrassil)", "Rut'theran Village (Teldrassil)"),
+                    note   = Azaath.L("Pegue o barco em Vila de Rut'theran para Auberdine", "Take the boat at Rut'theran Village to Auberdine"),
                     mapID  = 1438, x = 54.9, y = 96.8, yards = 0,
                 }
             elseif pMapID ~= 1439 then
-                AddFlight(pMapID, "Auberdine (Costa Negra)", "tr:fly:aub")
+                AddFlight(pMapID, Azaath.L("Auberdine (Costa Negra)", "Auberdine (Darkshore)"), "tr:fly:aub")
             end
             if not skipped["tr:boat:men"] then
                 out[#out + 1] = {
                     questID = 0, skipKey = "tr:boat:men", kind = "boat",
-                    title  = "Barco para Porto de Menethil (Pantanal)",
-                    detail = "Píer de Auberdine (Costa Negra)",
-                    note   = "Pegue o barco em Auberdine até Porto de Menethil",
+                    title  = Azaath.L("Barco para Porto de Menethil (Pantanal)", "Boat to Menethil Harbor (Wetlands)"),
+                    detail = Azaath.L("Píer de Auberdine (Costa Negra)", "Auberdine Pier (Darkshore)"),
+                    note   = Azaath.L("Pegue o barco em Auberdine até Porto de Menethil", "Take the boat at Auberdine to Menethil Harbor"),
                     mapID  = 1439, x = 32.4, y = 43.8, yards = 0,
                 }
             end
@@ -520,20 +520,20 @@ local function BuildTravelSteps(pMapID, px, py, destStep)
     if pMapID == 1438 and dMap ~= 1438 and not skipped["tr:boat:rut"] then
         out[#out + 1] = {
             questID = 0, skipKey = "tr:boat:rut", kind = "boat",
-            title  = "Barco para Auberdine (Costa Negra)",
-            detail = "Vila de Rut'theran (Teldrassil)",
-            note   = "Pegue o barco no píer de Vila de Rut'theran para sair de Teldrassil",
+            title  = Azaath.L("Barco para Auberdine (Costa Negra)", "Boat to Auberdine (Darkshore)"),
+            detail = Azaath.L("Vila de Rut'theran (Teldrassil)", "Rut'theran Village (Teldrassil)"),
+            note   = Azaath.L("Pegue o barco no píer de Vila de Rut'theran para sair de Teldrassil", "Take the boat at Rut'theran Village pier to leave Teldrassil"),
             mapID  = 1438, x = 54.9, y = 96.8, yards = 0,
         }
         return out
     elseif dMap == 1438 and pMapID ~= 1438 then
-        if pMapID ~= 1439 then AddFlight(pMapID, "Auberdine (Costa Negra)", "tr:fly:aub") end
+        if pMapID ~= 1439 then AddFlight(pMapID, Azaath.L("Auberdine (Costa Negra)", "Auberdine (Darkshore)"), "tr:fly:aub") end
         if not skipped["tr:boat:tel"] then
             out[#out + 1] = {
                 questID = 0, skipKey = "tr:boat:tel", kind = "boat",
-                title  = "Barco para Teldrassil (Rut'theran)",
-                detail = "Píer de Auberdine (Costa Negra)",
-                note   = "Pegue o barco em Auberdine até Vila de Rut'theran",
+                title  = Azaath.L("Barco para Teldrassil (Rut'theran)", "Boat to Teldrassil (Rut'theran)"),
+                detail = Azaath.L("Píer de Auberdine (Costa Negra)", "Auberdine Pier (Darkshore)"),
+                note   = Azaath.L("Pegue o barco em Auberdine até Vila de Rut'theran", "Take the boat at Auberdine to Rut'theran Village"),
                 mapID  = 1439, x = 33.2, y = 40.1, yards = 0,
             }
         end

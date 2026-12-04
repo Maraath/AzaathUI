@@ -97,17 +97,23 @@ local SCHOOL_ICONS = {
 
 -- Textos localizados para falhas / defesas
 local MISS_TEXTS = {
-    ["ABSORB"]  = "Absorvido",
-    ["BLOCK"]   = "Bloqueado",
-    ["DEFLECT"] = "Desviado",
-    ["DODGE"]   = "Esquiva",
-    ["EVADE"]   = "Evadiu",
-    ["IMMUNE"]  = "Imune",
-    ["MISS"]    = "Errou",
-    ["PARRY"]   = "Aparado",
-    ["REFLECT"] = "Refletido",
-    ["RESIST"]  = "Resistido",
+    ["ABSORB"]  = { "Absorvido", "Absorbed" },
+    ["BLOCK"]   = { "Bloqueado", "Blocked" },
+    ["DEFLECT"] = { "Desviado",  "Deflected" },
+    ["DODGE"]   = { "Esquiva",   "Dodge" },
+    ["EVADE"]   = { "Evadiu",    "Evade" },
+    ["IMMUNE"]  = { "Imune",     "Immune" },
+    ["MISS"]    = { "Errou",     "Miss" },
+    ["PARRY"]   = { "Aparado",   "Parry" },
+    ["REFLECT"] = { "Refletido", "Reflected" },
+    ["RESIST"]  = { "Resistido", "Resisted" },
 }
+
+local function MissLabel(key)
+    local t = MISS_TEXTS[key]
+    if t then return Azaath.L(t[1], t[2]) end
+    return key or Azaath.L("Errou", "Miss")
+end
 
 --------------------------------------------------------------------------------
 -- Pool de Frames de Texto Flutuante
@@ -1444,7 +1450,7 @@ local function OnUnitCombat(unit, action, descriptor, damage, damageType)
             destGUID   = guid,
         })
     elseif MISS_TEXTS[action] and cfg and cfg.showMiss then
-        local missText = MISS_TEXTS[action] or action or "Errou"
+        local missText = MissLabel(action)
         QueueHit("target", {
             trace    = traceEntry,
             text     = missText,
@@ -1579,7 +1585,7 @@ local function OnCombatLogEvent(...)
     -- Falhas / Defesas no Ataque Corpo a Corpo
     elseif e_event == "SWING_MISSED" and cfg.showMiss then
         local missType = p12
-        local missText = MISS_TEXTS[missType] or missType or "Errou"
+        local missText = MissLabel(missType)
         M:SpawnText({
             text     = missText,
             critical = false,
@@ -1591,7 +1597,7 @@ local function OnCombatLogEvent(...)
     -- Falhas / Defesas em Feitiços e Tiros
     elseif (e_event == "SPELL_MISSED" or e_event == "RANGE_MISSED") and cfg.showMiss then
         local missType = p15 or p12
-        local missText = MISS_TEXTS[missType] or missType or "Errou"
+        local missText = MissLabel(missType)
         M:SpawnText({
             text     = missText,
             critical = false,
@@ -1923,7 +1929,7 @@ function M:OnEnable()
     SilenceBlizzardCombatText()
 
     if _G.DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffFA7A14[Azaath CombatText]|r Versão 1.2.0 carregada.")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffFA7A14[Azaath CombatText]|r " .. Azaath.L("Versão 1.2.0 carregada.", "Version 1.2.0 loaded."))
     end
 end
 
@@ -1999,6 +2005,6 @@ SLASH_AZAATHDEBUG1 = "/azctdebug"
 SlashCmdList["AZAATHDEBUG"] = function()
     debugMode = not debugMode
     if _G.DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffFA7A14[Azaath CombatText]|r Debug " .. (debugMode and "|cff55ff55ATIVADO|r" or "|cffff5555DESATIVADO|r"))
+        DEFAULT_CHAT_FRAME:AddMessage("|cffFA7A14[Azaath CombatText]|r Debug " .. (debugMode and Azaath.L("|cff55ff55ATIVADO|r", "|cff55ff55ON|r") or Azaath.L("|cffff5555DESATIVADO|r", "|cffff5555OFF|r")))
     end
 end

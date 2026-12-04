@@ -58,20 +58,20 @@ local DIFF_ORDER = { "optimal", "medium", "easy", "trivial" }
 -- Profissões reconhecidas (PT-BR e EN-US + skillLineID e spellID base)
 local KNOWN_PROFESSIONS = {
     -- Primárias
-    { id = "alchemy",        skillLineID = 171, spellID = 2259, primary = true,  verb = "TRANSMUTAR", keys = { "alquimia", "alchemy" },                   spells = { "Alquimia", "Alchemy" },                 icon = "Interface\\Icons\\Trade_Alchemy" },
-    { id = "blacksmithing",  skillLineID = 164, spellID = 2018, primary = true,  verb = "FORJAR",     keys = { "ferraria", "blacksmithing" },               spells = { "Ferraria", "Blacksmithing" },         icon = "Interface\\Icons\\Trade_BlackSmithing" },
-    { id = "enchanting",     skillLineID = 333, spellID = 7411, primary = true,  verb = "ENCANTAR",   keys = { "encantamento", "enchanting" },            spells = { "Encantamento", "Enchanting" },      icon = "Interface\\Icons\\Trade_Engraving" },
-    { id = "engineering",    skillLineID = 202, spellID = 4036, primary = true,  verb = "MONTAR",     keys = { "engenharia", "engineering" },             spells = { "Engenharia", "Engineering" },       icon = "Interface\\Icons\\Trade_Engineering" },
-    { id = "leatherworking", skillLineID = 165, spellID = 2108, primary = true,  verb = "COSTURAR",   keys = { "couraria", "leatherworking" },            spells = { "Couraria", "Leatherworking" },      icon = "Interface\\Icons\\Trade_LeatherWorking" },
-    { id = "tailoring",      skillLineID = 197, spellID = 3908, primary = true,  verb = "TECER",      keys = { "alfaiataria", "tailoring" },              spells = { "Alfaiataria", "Tailoring" },        icon = "Interface\\Icons\\Trade_Tailoring" },
-    { id = "mining",         skillLineID = 186, spellID = 2656, primary = true,  verb = "FUNDIR",     keys = { "mineração", "mineracao", "mining" },      spells = { "Fundição", "Fundir", "Smelting" },  icon = "Interface\\Icons\\Trade_Mining" },
-    { id = "herbalism",      skillLineID = 182, spellID = nil,  primary = true,  verb = "COLETAR",    keys = { "herborismo", "herbalism" },               spells = {},                                      icon = "Interface\\Icons\\Trade_Herbalism" },
-    { id = "skinning",       skillLineID = 393, spellID = nil,  primary = true,  verb = "ESFOLAR",    keys = { "esfolamento", "skinning" },               spells = {},                                      icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01" },
+    { id = "alchemy",        skillLineID = 171, spellID = 2259, primary = true,  verb = "TRANSMUTAR", enVerb = "TRANSMUTE",   keys = { "alquimia", "alchemy" },                   spells = { "Alquimia", "Alchemy" },                 icon = "Interface\\Icons\\Trade_Alchemy" },
+    { id = "blacksmithing",  skillLineID = 164, spellID = 2018, primary = true,  verb = "FORJAR",     enVerb = "FORGE",       keys = { "ferraria", "blacksmithing" },               spells = { "Ferraria", "Blacksmithing" },         icon = "Interface\\Icons\\Trade_BlackSmithing" },
+    { id = "enchanting",     skillLineID = 333, spellID = 7411, primary = true,  verb = "ENCANTAR",   enVerb = "ENCHANT",     keys = { "encantamento", "enchanting" },            spells = { "Encantamento", "Enchanting" },      icon = "Interface\\Icons\\Trade_Engraving" },
+    { id = "engineering",    skillLineID = 202, spellID = 4036, primary = true,  verb = "MONTAR",     enVerb = "ENGINEER",    keys = { "engenharia", "engineering" },             spells = { "Engenharia", "Engineering" },       icon = "Interface\\Icons\\Trade_Engineering" },
+    { id = "leatherworking", skillLineID = 165, spellID = 2108, primary = true,  verb = "COSTURAR",   enVerb = "LEATHERWORK", keys = { "couraria", "leatherworking" },            spells = { "Couraria", "Leatherworking" },      icon = "Interface\\Icons\\Trade_LeatherWorking" },
+    { id = "tailoring",      skillLineID = 197, spellID = 3908, primary = true,  verb = "TECER",      enVerb = "TAILOR",      keys = { "alfaiataria", "tailoring" },              spells = { "Alfaiataria", "Tailoring" },        icon = "Interface\\Icons\\Trade_Tailoring" },
+    { id = "mining",         skillLineID = 186, spellID = 2656, primary = true,  verb = "FUNDIR",     enVerb = "SMELT",       keys = { "mineração", "mineracao", "mining" },      spells = { "Fundição", "Fundir", "Smelting" },  icon = "Interface\\Icons\\Trade_Mining" },
+    { id = "herbalism",      skillLineID = 182, spellID = nil,  primary = true,  verb = "COLETAR",    enVerb = "GATHER",      keys = { "herborismo", "herbalism" },               spells = {},                                      icon = "Interface\\Icons\\Trade_Herbalism" },
+    { id = "skinning",       skillLineID = 393, spellID = nil,  primary = true,  verb = "ESFOLAR",    enVerb = "SKIN",        keys = { "esfolamento", "skinning" },               spells = {},                                      icon = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01" },
     -- Secundárias
-    { id = "cooking",        skillLineID = 185, spellID = 2550, primary = false, verb = "COZINHAR",   keys = { "culinária", "culinaria", "cooking" },     spells = { "Culinária", "Cooking" },          icon = "Interface\\Icons\\INV_Misc_Food_15" },
-    { id = "firstaid",       skillLineID = 129, spellID = 3273, primary = false, verb = "PREPARAR",   keys = { "primeiros socorros", "first aid" },       spells = { "Primeiros Socorros", "First Aid" }, icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
-    { id = "fishing",        skillLineID = 356, spellID = nil,  primary = false, verb = "PESCAR",     keys = { "pesca", "fishing" },                      spells = {},                                      icon = "Interface\\Icons\\Trade_Fishing" },
-    { id = "poisons",        skillLineID = 40,  spellID = 2842, primary = false, verb = "PREPARAR",   keys = { "venenos", "poisons" },                    spells = { "Venenos", "Poisons" },              icon = "Interface\\Icons\\Trade_BrewPoison" },
+    { id = "cooking",        skillLineID = 185, spellID = 2550, primary = false, verb = "COZINHAR",   enVerb = "COOK",        keys = { "culinária", "culinaria", "cooking" },     spells = { "Culinária", "Cooking" },          icon = "Interface\\Icons\\INV_Misc_Food_15" },
+    { id = "firstaid",       skillLineID = 129, spellID = 3273, primary = false, verb = "PREPARAR",   enVerb = "CRAFT",       keys = { "primeiros socorros", "first aid" },       spells = { "Primeiros Socorros", "First Aid" }, icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
+    { id = "fishing",        skillLineID = 356, spellID = nil,  primary = false, verb = "PESCAR",     enVerb = "FISH",        keys = { "pesca", "fishing" },                      spells = {},                                      icon = "Interface\\Icons\\Trade_Fishing" },
+    { id = "poisons",        skillLineID = 40,  spellID = 2842, primary = false, verb = "PREPARAR",   enVerb = "BREW",        keys = { "venenos", "poisons" },                    spells = { "Venenos", "Poisons" },              icon = "Interface\\Icons\\Trade_BrewPoison" },
 }
 
 local state = {
@@ -456,7 +456,7 @@ local function ScanTradeSkillModern()
                 index      = recipeID,
                 recipeID   = recipeID,
                 mode       = "modern",
-                name       = rInfo.name or ("Receita #" .. recipeID),
+                name       = rInfo.name or (Azaath.L("Receita #", "Recipe #") .. recipeID),
                 header     = catName,
                 diff       = diff,
                 numAvail   = numAvail,
@@ -495,7 +495,7 @@ local function ScanTradeSkill()
         profName, rank, maxRank = GetTradeSkillLine()
     end
     if not profName or profName == "" or profName == "UNKNOWN" then
-        profName = state.activeProf or "Ofício"
+        profName = state.activeProf or Azaath.L("Ofício", "Profession")
     end
 
     -- Expande cabeçalhos para enxergar todas as receitas no índice
@@ -511,7 +511,7 @@ local function ScanTradeSkill()
     wipe(state.liveByName)
 
     total = GetNumTradeSkills() or 0
-    local curHeader = "Geral"
+    local curHeader = Azaath.L("Geral", "General")
     for i = 1, total do
         local name, sType, numAvail = GetTradeSkillInfo(i)
         if sType == "header" then
@@ -574,7 +574,7 @@ local function ScanCraft()
     for i = 1, total do
         local name, subSpell, cType, numAvail = GetCraftInfo(i)
         if cType == "header" then
-            curHeader = name or "Encantamentos"
+            curHeader = name or Azaath.L("Encantamentos", "Enchanting")
         elseif name then
             local displayName = (subSpell and subSpell ~= "") and (name .. " (" .. subSpell .. ")") or name
             local numR = GetCraftNumReagents and GetCraftNumReagents(i) or 0
@@ -583,7 +583,7 @@ local function ScanCraft()
                 local rName, rTex, rCount, pCount = GetCraftReagentInfo(i, r)
                 local rLink = GetCraftReagentItemLink and GetCraftReagentItemLink(i, r)
                 tinsert(reagents, {
-                    name = rName or "Reagente",
+                    name = rName or Azaath.L("Reagente", "Reagent"),
                     texture = rTex,
                     count = rCount or 1,
                     playerCount = pCount or 0,
@@ -718,16 +718,27 @@ local CRAFT_ATLAS = {
 local SND = MEDIA_ROOT .. "Sounds\\Crafting\\"
 
 local LANES = {
-    { key = "ready",  title = "PRONTAS PARA CRIAR", desc = "Você tem todos os materiais" },
-    { key = "skill",  title = "SOBEM SUA PERÍCIA",  desc = "Receitas laranja e amarelas" },
-    { key = "almost", title = "FALTA POUCO",        desc = "Falta só 1 material" },
-    { key = "fav",    title = "FAVORITAS",          desc = "Fixadas por você" },
+    { key = "ready",  ptTitle = "PRONTAS PARA CRIAR", enTitle = "READY TO CRAFT", ptDesc = "Você tem todos os materiais",    enDesc = "You have all reagents" },
+    { key = "skill",  ptTitle = "SOBEM SUA PERÍCIA",  enTitle = "SKILL UP",       ptDesc = "Receitas laranja e amarelas",    enDesc = "Orange & yellow recipes" },
+    { key = "almost", ptTitle = "FALTA POUCO",        enTitle = "ALMOST READY",   ptDesc = "Falta só 1 material",            enDesc = "Missing only 1 reagent" },
+    { key = "fav",    ptTitle = "FAVORITAS",          enTitle = "FAVORITES",      ptDesc = "Fixadas por você",               enDesc = "Pinned by you" },
 }
 local DIFF_LABEL = { optimal = "Sempre sobe", medium = "Provável", easy = "Raro", trivial = "Não sobe" }
+local DIFF_LABEL_EN = { optimal = "Guaranteed", medium = "Likely", easy = "Rare", trivial = "No skill-up" }
 local KIND_LABEL = {
     food = "frigideira", armor = "couro e cota", weapon = "bigorna",
     potion = "frasco borbulhando", bandage = "tecido rasgando", generic = "brilho arcano",
 }
+local KIND_LABEL_EN = {
+    food = "frying pan", armor = "leather & mail", weapon = "anvil",
+    potion = "bubbling flask", bandage = "tearing cloth", generic = "arcane glow",
+}
+local function DiffText(diff)
+    return Azaath.IsPT() and (DIFF_LABEL[diff] or "Não sobe") or (DIFF_LABEL_EN[diff] or "No skill-up")
+end
+local function KindText(kind)
+    return Azaath.IsPT() and KIND_LABEL[kind] or KIND_LABEL_EN[kind]
+end
 local KIND_FILE = {
     food = "CraftFood", armor = "CraftArmor", weapon = "CraftWeapon",
     potion = "CraftPotion", bandage = "CraftBandage", generic = "CraftGeneric",
@@ -1163,7 +1174,7 @@ local function GetCard(i)
         else
             GameTooltip:AddLine(self.rec.name, 1, 1, 1)
         end
-        GameTooltip:AddLine("Clique direito: favoritar", COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
+        GameTooltip:AddLine(Azaath.L("Clique direito: favoritar", "Right-click: favorite"), COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
         GameTooltip:Show()
     end)
     c:SetScript("OnLeave", function(self)
@@ -1196,7 +1207,7 @@ local function FillCard(c, rec)
     c.icon.icon:SetTexture(rec.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     c.name:SetText(rec.name)
     H.AtlasTex(c.gem, H.GEM[rec.diff] or "GemTrivial")
-    c.diff:SetText(DIFF_LABEL[rec.diff] or "Não sobe")
+    c.diff:SetText(DiffText(rec.diff))
     c.diff:SetTextColor(dc[1], dc[2], dc[3])
     c.star:SetShown(IsFavorite(rec.name))
 
@@ -1206,7 +1217,7 @@ local function FillCard(c, rec)
         if m == 4 and n > 4 then
             row:Show()
             row.icon:Hide(); row.ring:Hide()
-            row.name:SetText(format("+%d outros materiais", n - 3))
+            row.name:SetText(format(Azaath.L("+%d outros materiais", "+%d more materials"), n - 3))
             row.name:SetTextColor(COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
             row.count:SetText("")
         elseif rg then
@@ -1229,13 +1240,13 @@ local function FillCard(c, rec)
 
     local avail = rec.numAvail or 0
     if avail > 0 then
-        c.foot:SetText(format("PODE CRIAR x%d", avail))
+        c.foot:SetText(format(Azaath.L("PODE CRIAR x%d", "CAN CRAFT x%d"), avail))
         c.foot:SetTextColor(0.04, 0.08, 0.10)
         c.foot:SetShadowOffset(0, 0)
         c.footBg:SetWidth(c.foot:GetStringWidth() + 22)
         c.footBg:Show()
     else
-        c.foot:SetText("Faltam materiais")
+        c.foot:SetText(Azaath.L("Faltam materiais", "Missing reagents"))
         c.foot:SetTextColor(COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
         c.foot:SetShadowOffset(1.5, -1.5)
         c.footBg:Hide()
@@ -1280,12 +1291,12 @@ local function LayoutDecks()
             t.category = e.title
             t:ClearAllPoints()
             t:SetPoint("TOPLEFT", ui.shelf, "TOPLEFT", (i - 1) * (TILE_W + TILE_GAP), 0)
-            t.name:SetText(e.title or "Todas")
+            t.name:SetText(e.title or Azaath.L("Todas", "All"))
             t.icon.icon:SetTexture(e.title and (e.list[1] and e.list[1].icon) or profIcon or "Interface\\Icons\\INV_Misc_Book_09")
             t.count:SetText(tostring(#e.list))
             local ready = 0
             for _, rec in ipairs(e.list) do if (rec.numAvail or 0) > 0 then ready = ready + 1 end end
-            t.ready:SetText(ready == 1 and "1 PRONTA" or (ready .. " PRONTAS"))
+            t.ready:SetText(ready == 1 and Azaath.L("1 PRONTA", "1 READY") or (ready .. Azaath.L(" PRONTAS", " READY")))
             t.readyBg:SetWidth(t.ready:GetStringWidth() + 10)
             t.ready:SetShown(ready > 0)
             t.readyBg:SetShown(ready > 0)
@@ -1309,8 +1320,8 @@ local function LayoutDecks()
         for _, g in ipairs(groups) do if g.title == state.category then list = g.list end end
     end
     list = SortList(list or entries[1].list)
-    ui.catTitle:SetText(state.category or "Todas as receitas")
-    ui.catSub:SetText(format("%d %s  ·  favoritas e prontas primeiro", #list, #list == 1 and "receita" or "receitas"))
+    ui.catTitle:SetText(state.category or Azaath.L("Todas as receitas", "All recipes"))
+    ui.catSub:SetText(format(Azaath.L("%d %s  ·  favoritas e prontas primeiro", "%d %s  ·  favorites and ready first"), #list, #list == 1 and Azaath.L("receita", "recipe") or Azaath.L("receitas", "recipes")))
 
     -- Cartas
     local cols = 4
@@ -1334,9 +1345,9 @@ local function LayoutDecks()
     ui.deckEmpty:SetShown(empty)
     if empty then
         if #state.liveRecipes == 0 then
-            ui.deckEmpty:SetText("Nenhuma receita carregada.\nClique no medalhão de um ofício à esquerda.")
+            ui.deckEmpty:SetText(Azaath.L("Nenhuma receita carregada.\nClique no medalhão de um ofício à esquerda.", "No recipes loaded.\nClick a profession medallion on the left."))
         else
-            ui.deckEmpty:SetText("Nenhuma receita neste filtro.")
+            ui.deckEmpty:SetText(Azaath.L("Nenhuma receita neste filtro.", "No recipes match this filter."))
         end
     end
 end
@@ -1352,17 +1363,17 @@ local function RefreshHeader()
         end
     end
     -- string.upper não converte letras acentuadas (UTF-8)
-    local title = string.upper(state.activeProf or "Ofícios")
+    local title = string.upper(state.activeProf or Azaath.L("Ofícios", "Professions"))
     for lo, hi in pairs(H.ACCENTS) do title = title:gsub(lo, hi) end
     ui.profTitle:SetText(title)
     if prof then
-        local mode = state.activeMode == "cached" and "  ·  receitas salvas (abra o ofício para criar)" or ""
+        local mode = state.activeMode == "cached" and Azaath.L("  ·  receitas salvas (abra o ofício para criar)", "  ·  saved recipes (open profession to craft)") or ""
         ui.profRank:SetText(format("%d / %d%s", prof.rank, prof.maxRank, mode))
         local ratio = prof.maxRank > 0 and min(1, prof.rank / prof.maxRank) or 0
         ui.profBarFill:SetWidth(max(2, 420 * ratio))
         ui.profBarTick:SetPoint("LEFT", ui.profBarBg, "LEFT", 420 * ratio - 1, 0)
     else
-        ui.profRank:SetText(#state.professions == 0 and "Nenhum ofício aprendido" or "")
+        ui.profRank:SetText(#state.professions == 0 and Azaath.L("Nenhum ofício aprendido", "No professions learned") or "")
         ui.profBarFill:SetWidth(2)
     end
 
@@ -1421,18 +1432,18 @@ local function RefreshAltar()
     local qr, qg, qb = GetItemQualityColorSafe(rec.link)
     ui.altarTitle:SetText(rec.name)
     ui.altarTitle:SetTextColor(qr, qg, qb)
-    ui.altarSub:SetText((rec.header or "Receita") .. ((rec.desc and rec.desc ~= "") and ("  ·  " .. rec.desc) or ""))
+    ui.altarSub:SetText((rec.header or Azaath.L("Receita", "Recipe")) .. ((rec.desc and rec.desc ~= "") and ("  ·  " .. rec.desc) or ""))
 
     local tags = {}
     local dc = DIFF_COLORS[rec.diff] or DIFF_COLORS.trivial
-    tinsert(tags, { "Perícia: " .. string.lower(DIFF_LABEL[rec.diff] or "não sobe"), dc })
+    tinsert(tags, { Azaath.L("Perícia: ", "Skill: ") .. string.lower(DiffText(rec.diff)), dc })
     if rec.maxMade and rec.maxMade > (rec.minMade or 1) then
-        tinsert(tags, { format("Gera %d-%d", rec.minMade or 1, rec.maxMade) })
+        tinsert(tags, { format(Azaath.L("Gera %d-%d", "Makes %d-%d"), rec.minMade or 1, rec.maxMade) })
     else
-        tinsert(tags, { format("Gera %d", rec.minMade or 1) })
+        tinsert(tags, { format(Azaath.L("Gera %d", "Makes %d"), rec.minMade or 1) })
     end
-    if rec.tools and rec.tools ~= "" then tinsert(tags, { "Requer: " .. rec.tools, COL_WARN }) end
-    tinsert(tags, { "Som: " .. KIND_LABEL[H.CraftKind(rec)], COL_GOLD })
+    if rec.tools and rec.tools ~= "" then tinsert(tags, { Azaath.L("Requer: ", "Requires: ") .. rec.tools, COL_WARN }) end
+    tinsert(tags, { Azaath.L("Som: ", "Sound: ") .. (KindText(H.CraftKind(rec)) or ""), COL_GOLD })
     SetTags(tags)
 
     ui.core.icon:SetTexture(rec.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -1607,16 +1618,16 @@ local function RefreshCraftBar()
     ui.qtyLabel:SetText(tostring(state.craftQty))
 
     if c.active then
-        ui.craftBtn.label:SetText("CRIANDO...")
+        ui.craftBtn.label:SetText(Azaath.L("CRIANDO...", "CRAFTING..."))
         ui.craftBtn:SetAlpha(0.7)
         ui.stopBtn:SetAlpha(1)
     else
         ui.stopBtn:SetAlpha(0.35)
         if state.activeMode == "cached" then
-            ui.craftBtn.label:SetText("ABRIR OFÍCIO")
+            ui.craftBtn.label:SetText(Azaath.L("ABRIR OFÍCIO", "OPEN CRAFT"))
             ui.craftBtn:SetAlpha(0.95)
         else
-            ui.craftBtn.label:SetText((def and def.verb) or "CRIAR")
+            ui.craftBtn.label:SetText((def and (Azaath.IsPT() and def.verb or def.enVerb)) or Azaath.L("CRIAR", "CRAFT"))
             local can = rec and (rec.numAvail or 0) > 0
             ui.craftBtn:SetAlpha(can and 1 or 0.42)
         end
@@ -1626,8 +1637,8 @@ local function RefreshCraftBar()
     H.UpdatePips()
     ui.prog:SetAlpha(c.active and 1 or 0.85)
     if not c.active then
-        ui.progLeft:SetText(c.result or "PRONTO PARA CRIAR")
-        ui.progRight:SetText(rec and format("%d na fila", state.craftQty) or "")
+        ui.progLeft:SetText(c.result or Azaath.L("PRONTO PARA CRIAR", "READY TO CRAFT"))
+        ui.progRight:SetText(rec and format(Azaath.L("%d na fila", "%d queued"), state.craftQty) or "")
         local full = c.result and c.total and c.total > 0 and c.done >= c.total
         H.SetFill(full and 1 or 0)
     end
@@ -1645,9 +1656,9 @@ local function UpdateProgress()
     end
     -- barra = item atual (enche a cada unidade); a fila está nos losangos
     H.SetFill(cast)
-    ui.progLeft:SetText("CRIANDO  ·  " .. (c.name or ""))
-    local txt = format("%d de %d", min(c.total, c.done + 1), c.total)
-    if left then txt = txt .. format("  ·  %.1f s", left):gsub("%.", ",") end
+    ui.progLeft:SetText(Azaath.L("CRIANDO  ·  ", "CRAFTING  ·  ") .. (c.name or ""))
+    local txt = format(Azaath.L("%d de %d", "%d of %d"), min(c.total, c.done + 1), c.total)
+    if left then txt = txt .. (Azaath.IsPT() and format("  ·  %.1f s", left):gsub("%.", ",") or format("  ·  %.1f s", left)) end
     ui.progRight:SetText(txt)
 end
 
@@ -1915,11 +1926,11 @@ local function DoCraftSelected()
     local rec = H.SelectedRec()
     if not rec then return end
     if state.activeMode == "cached" then
-        print("|cffe3c78b[AzaathUI]|r Clique no medalhão do ofício (à esquerda) para abri-lo e criar este item.")
+        print(Azaath.L("|cffe3c78b[AzaathUI]|r Clique no medalhão do ofício (à esquerda) para abri-lo e criar este item.", "|cffe3c78b[AzaathUI]|r Click the profession medallion on the left to open it and craft this item."))
         return
     end
     if (rec.numAvail or 0) <= 0 then
-        print("|cffe3c78b[AzaathUI]|r Faltam materiais para " .. rec.name .. ".")
+        print(Azaath.L("|cffe3c78b[AzaathUI]|r Faltam materiais para ", "|cffe3c78b[AzaathUI]|r Missing reagents for ") .. rec.name .. ".")
         return
     end
     local qty = max(1, min(state.craftQty, rec.numAvail or 1))
@@ -1940,7 +1951,7 @@ local function DoCraftSelected()
     -- Se nenhuma conjuração começar (ex.: sem fogueira), libera a barra
     if C_Timer and C_Timer.After then
         C_Timer.After(1.2, function()
-            if c.active and c.done == 0 and not c.castStart then FinishCraft("NÃO FOI POSSÍVEL CRIAR") end
+            if c.active and c.done == 0 and not c.castStart then FinishCraft(Azaath.L("NÃO FOI POSSÍVEL CRIAR", "UNABLE TO CRAFT")) end
         end)
     end
 end
@@ -1975,14 +1986,14 @@ function M:OnPlayerCast(event)
         H.UpdatePips()
         if c.done >= c.total then
             -- fila terminou: corta o som do ofício e toca a fanfarra coral
-            FinishCraft(format("CONCLUÍDO  ·  %d de %d", c.done, c.total))
+            FinishCraft(format(Azaath.L("CONCLUÍDO  ·  %d de %d", "COMPLETED  ·  %d of %d"), c.done, c.total))
             H.PlaySound("CraftDone")
         else
             H.PlaySound("CraftUnitEpic") -- nome novo: o jogo guarda o som antigo até reiniciar
         end
     elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
         if c.castStart or c.done > 0 then
-            FinishCraft(format("INTERROMPIDO  ·  %d de %d", c.done, c.total))
+            FinishCraft(format(Azaath.L("INTERROMPIDO  ·  %d de %d", "INTERRUPTED  ·  %d of %d"), c.done, c.total))
         end
     end
 end
@@ -1997,9 +2008,9 @@ local function ShowMedTooltip(med)
     GameTooltip:AddLine(med.prof.name, COL_GOLD[1], COL_GOLD[2], COL_GOLD[3])
     GameTooltip:AddLine(format("%d / %d", med.prof.rank, med.prof.maxRank), 0.85, 0.90, 0.95)
     if med.prof.hasWindow then
-        GameTooltip:AddLine("Clique para abrir receitas", COL_AZAATH[1], COL_AZAATH[2], COL_AZAATH[3])
+        GameTooltip:AddLine(Azaath.L("Clique para abrir receitas", "Click to open recipes"), COL_AZAATH[1], COL_AZAATH[2], COL_AZAATH[3])
     else
-        GameTooltip:AddLine("Perícia de coleta (sem receitas)", COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
+        GameTooltip:AddLine(Azaath.L("Perícia de coleta (sem receitas)", "Gathering skill (no recipes)"), COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
     end
     GameTooltip:Show()
 end
@@ -2009,7 +2020,7 @@ local function StopCraftAction()
     local TS = _G.C_TradeSkillUI
     if TS and TS.StopRecipeRepeat then pcall(TS.StopRecipeRepeat) end
     local c = state.craft
-    if c.active then FinishCraft(format("PARADO  ·  %d de %d", c.done, c.total)) end
+    if c.active then FinishCraft(format(Azaath.L("PARADO  ·  %d de %d", "STOPPED  ·  %d of %d"), c.done, c.total)) end
 end
 
 local function DetachSecure()
@@ -2383,13 +2394,13 @@ local function BuildMain(art)
     for i, def in ipairs(LANES) do
         local lane = H.Panel(art, laneW, 76, "WideN", 0.72)
         lane:SetPoint("TOPLEFT", art, "TOPLEFT", X_MAIN + (i - 1) * (laneW + 12), -184)
-        lane.key = def.key
+        lane.key, lane.def = def.key, def
         lane.title = H.Txt(lane, F.CB, 14, COL_CREAM)
         lane.title:SetPoint("TOPLEFT", 16, -16)
         lane.desc = H.Txt(lane, F.B, 12, COL_MUTED)
         lane.desc:SetPoint("TOPLEFT", lane.title, "BOTTOMLEFT", 0, -8)
-        lane.desc:SetText(def.desc)
-        lane.title:SetText(def.title)
+        lane.desc:SetText(Azaath.L(def.ptDesc, def.enDesc))
+        lane.title:SetText(Azaath.L(def.ptTitle, def.enTitle))
         lane.num = H.Txt(lane, F.C, 30, COL_GOLD, "RIGHT")
         lane.num:SetPoint("RIGHT", -18, 0)
         lane:SetScript("OnClick", function(self)
@@ -2411,8 +2422,9 @@ local function BuildMain(art)
     H.Skin(sb, "Search", 0.47)
     sb:SetTextInsets(20, 20, 0, 0)
     local ph = H.Txt(sb, F.B, 13, COL_DIM)
+    sb.ph = ph
     ph:SetPoint("LEFT", 20, 0)
-    ph:SetText("Buscar receita, item ou reagente...")
+    ph:SetText(Azaath.L("Buscar receita, item ou reagente...", "Search recipe, item, or reagent..."))
     sb:SetScript("OnTextChanged", function(self)
         local txt = self:GetText() or ""
         ph:SetShown(txt == "")
@@ -2435,8 +2447,9 @@ local function BuildMain(art)
         gem:SetPoint("LEFT", 0, 0)
 
         local lbl = H.Txt(b, F.B, 12, COL_MUTED)
+        b.diffKey, b.lbl = d, lbl
         lbl:SetPoint("LEFT", gem, "RIGHT", 6, 0)
-        lbl:SetText(DIFF_LABEL[d])
+        lbl:SetText(DiffText(d))
         b:SetWidth(lbl:GetStringWidth() + 22)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 16, 0) else b:SetPoint("LEFT", sb, "RIGHT", 24, 0) end
         b:SetScript("OnClick", function()
@@ -2515,7 +2528,7 @@ local function BuildAltarView(parent)
     ui.altarEmpty:SetPoint("TOP", v, "TOP", 0, -260)
     ui.altarEmpty:SetWidth(500)
     ui.altarEmpty:SetWordWrap(true)
-    ui.altarEmpty:SetText("Escolha uma carta para colocá-la no altar")
+    ui.altarEmpty:SetText(Azaath.L("Escolha uma carta para colocá-la no altar", "Select a recipe card to place it on the altar"))
 
     local body = CreateFrame("Frame", nil, v)
     body:SetAllPoints()
@@ -2535,7 +2548,7 @@ local function BuildAltarView(parent)
         ui.tags[i] = t
     end
 
-    local back = H.Pill(body, 96, 26, "< VOLTAR", F.B, 11, COL_AZAATH, "PillN", 0.58)
+    local back = H.Pill(body, 96, 26, Azaath.L("< VOLTAR", "< BACK"), F.B, 11, COL_AZAATH, "PillN", 0.58)
     back:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -6)
     back:SetScript("OnClick", function()
         local prev = tremove(state.history)
@@ -2596,7 +2609,7 @@ local function BuildAltarView(parent)
         node.count:SetPoint("TOP", node.name, "BOTTOM", 0, -2)
         node.hint = H.Txt(node, F.B, 10, COL_AZAATH, "CENTER")
         node.hint:SetPoint("TOP", node.count, "BOTTOM", 0, -1)
-        node.hint:SetText("clique: ver receita")
+        node.hint:SetText(Azaath.L("clique: ver receita", "click: view recipe"))
         local okL, line = pcall(body.CreateLine, body, nil, "BORDER")
         if okL and line then
             line:SetThickness(2)
@@ -2654,9 +2667,9 @@ local function BuildBagView(parent)
             if inv then
                 GameTooltip:SetInventoryItem("player", inv)
             else
-                GameTooltip:AddLine(bag == 0 and "Mochila" or "Bolsa vazia", 1, 1, 1)
+                GameTooltip:AddLine(bag == 0 and Azaath.L("Mochila", "Backpack") or Azaath.L("Bolsa vazia", "Empty bag"), 1, 1, 1)
             end
-            GameTooltip:AddLine("Clique: mostrar só esta bolsa", COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
+            GameTooltip:AddLine(Azaath.L("Clique: mostrar só esta bolsa", "Click: filter by this bag"), COL_MUTED[1], COL_MUTED[2], COL_MUTED[3])
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2665,12 +2678,15 @@ local function BuildBagView(parent)
 
     ui.bagChips = {}
     local chipDefs = {
-        { "recipe", "Usados na receita" }, { "mats", "Materiais de ofício" },
-        { "made", "Criados por você" }, { "all", "Tudo" },
+        { "recipe", "Usados na receita",   "Used in recipe" },
+        { "mats",   "Materiais de ofício", "Trade goods" },
+        { "made",   "Criados por você",    "Crafted by you" },
+        { "all",    "Tudo",                "All" },
     }
     local prev
     for _, cd in ipairs(chipDefs) do
-        local chip = H.Pill(v, 10, 26, cd[2], F.B, 12, COL_MUTED, "PillN", 0.6)
+        local chip = H.Pill(v, 10, 26, Azaath.L(cd[2], cd[3]), F.B, 12, COL_MUTED, "PillN", 0.6)
+        chip.loc = cd
         chip:SetWidth(chip.label:GetStringWidth() + 26)
         if prev then chip:SetPoint("LEFT", prev, "RIGHT", 8, 0) else chip:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -88) end
         chip:SetScript("OnClick", function()
@@ -2716,12 +2732,12 @@ local function BuildBagView(parent)
         s.newTxt = H.Txt(s, F.CB, 9, { 0.10, 0.07, 0.02 }, "CENTER")
         s.newTxt:SetShadowOffset(0, 0)
         s.newTxt:SetPoint("CENTER", s.newBg, "CENTER", 0, 0)
-        s.newTxt:SetText("NOVO")
+        s.newTxt:SetText(Azaath.L("NOVO", "NEW"))
         s:SetScript("OnEnter", function(self)
             if not (self.bag and self.link) then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetBagItem(self.bag, self.slot)
-            GameTooltip:AddLine("Clique: receitas que usam este item", COL_AZAATH[1], COL_AZAATH[2], COL_AZAATH[3])
+            GameTooltip:AddLine(Azaath.L("Clique: receitas que usam este item", "Click: recipes using this item"), COL_AZAATH[1], COL_AZAATH[2], COL_AZAATH[3])
             GameTooltip:Show()
         end)
         s:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2739,8 +2755,9 @@ local function BuildBagView(parent)
     end
 
     local hint = H.Txt(v, F.B, 12, COL_MUTED)
+    ui.bagHint = hint
     hint:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6)
-    hint:SetText("Clique num item para ver as receitas que o usam")
+    hint:SetText(Azaath.L("Clique num item para ver as receitas que o usam", "Click an item to see recipes that use it"))
     ui.bagMoney = H.Txt(v, F.CB, 14, COL_CREAM, "RIGHT")
     ui.bagMoney:SetPoint("TOPRIGHT", grid, "BOTTOMRIGHT", -10, -6)
 end
@@ -2777,8 +2794,8 @@ local function BuildAltar(art)
         t:SetScript("OnClick", function() ShowPanel(key) end)
         return t
     end
-    ui.tabAltar = Tab("altar", "ALTAR", 0)
-    ui.tabBag = Tab("bag", "MOCHILA", 110)
+    ui.tabAltar = Tab("altar", Azaath.L("ALTAR", "ALTAR"), 0)
+    ui.tabBag = Tab("bag", Azaath.L("MOCHILA", "BAGS"), 110)
 
     local content = CreateFrame("Frame", nil, panel)
     content:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -52)
@@ -2864,7 +2881,8 @@ local function BuildAltar(art)
         state.craftQty = min(999, state.craftQty + 1)
         RefreshAltar(); RefreshCraftBar()
     end)
-    local maxB = H.Pill(act, 54, 46, "MÁX", F.B, 12, COL_AZAATH, "BtnDark", 0.5)
+    local maxB = H.Pill(act, 54, 46, Azaath.L("MÁX", "MAX"), F.B, 12, COL_AZAATH, "BtnDark", 0.5)
+    ui.maxBtn = maxB
     maxB:SetPoint("LEFT", plus, "RIGHT", 8, 0)
     maxB:SetScript("OnClick", function()
         local rec = H.SelectedRec()
@@ -2881,7 +2899,7 @@ local function BuildAltar(art)
         local l = rec and (rec.recipeLink or rec.link)
         if l and ChatEdit_InsertLink then ChatEdit_InsertLink(l) end
     end)
-    local fav = H.Pill(act, 96, 46, "FAVORITAR", F.B, 11, COL_MUTED, "BtnDark", 0.5)
+    local fav = H.Pill(act, 96, 46, Azaath.L("FAVORITAR", "FAVORITE"), F.B, 11, COL_MUTED, "BtnDark", 0.5)
     fav:SetPoint("RIGHT", link, "LEFT", -8, 0)
     fav:SetScript("OnClick", function()
         if state.selectedRecipe then
@@ -2902,8 +2920,9 @@ local function BuildAltar(art)
     sq:SetPoint("LEFT", 14, 0)
     sq:SetColorTexture(1, 0.55, 0.48, 1)
     local stxt = H.Txt(stop, F.CB, 13, { 1, 0.62, 0.55 }, "LEFT")
+    stop.text = stxt
     stxt:SetPoint("LEFT", sq, "RIGHT", 8, 0)
-    stxt:SetText("PARAR")
+    stxt:SetText(Azaath.L("PARAR", "STOP"))
     stop:SetScript("OnEnter", function(self) AttachSecure(self, "stop") end)
     stop:SetScript("OnHide", function(self)
         if ui.secureOverlay and ui.secureOverlay.owner == self then DetachSecure() end
@@ -2914,7 +2933,7 @@ local function BuildAltar(art)
     end)
     ui.stopBtn = stop
 
-    local craft = H.Pill(act, 10, 46, "CRIAR", F.C, 17, { 0.10, 0.07, 0.02 }, "BtnGold", 0.47)
+    local craft = H.Pill(act, 10, 46, Azaath.L("CRIAR", "CRAFT"), F.C, 17, { 0.10, 0.07, 0.02 }, "BtnGold", 0.47)
     craft:SetPoint("LEFT", maxB, "RIGHT", 10, 0)
     craft:SetPoint("RIGHT", stop, "LEFT", -8, 0)
     craft.label:SetShadowOffset(0, 0)
@@ -2971,6 +2990,32 @@ function M:BuildPage(pg, cw, ch)
 
     ui.art = art
     pg.professions = true
+
+    Azaath:RegisterRelocalize(function()
+        for _, lane in ipairs(ui.lanes or {}) do
+            if lane.def then
+                lane.title:SetText(Azaath.L(lane.def.ptTitle, lane.def.enTitle))
+                lane.desc:SetText(Azaath.L(lane.def.ptDesc, lane.def.enDesc))
+            end
+        end
+        if ui.searchBox and ui.searchBox.ph then ui.searchBox.ph:SetText(Azaath.L("Buscar receita, item ou reagente...", "Search recipe, item, or reagent...")) end
+        for _, b in ipairs(ui.diffChips or {}) do
+            if b.diffKey and b.lbl then b.lbl:SetText(DiffText(b.diffKey)) end
+        end
+        if ui.altarEmpty then ui.altarEmpty:SetText(Azaath.L("Escolha uma carta para colocá-la no altar", "Select a recipe card to place it on the altar")) end
+        if ui.backBtn then ui.backBtn.label:SetText(Azaath.L("< VOLTAR", "< BACK")) end
+        for _, node in ipairs(ui.nodes or {}) do if node.hint then node.hint:SetText(Azaath.L("clique: ver receita", "click: view recipe")) end end
+        for _, chip in pairs(ui.bagChips or {}) do
+            if chip.loc then chip.label:SetText(Azaath.L(chip.loc[2], chip.loc[3])); chip:SetWidth(chip.label:GetStringWidth() + 26) end
+        end
+        for _, s in ipairs(ui.bagSlots or {}) do if s.newTxt then s.newTxt:SetText(Azaath.L("NOVO", "NEW")) end end
+        if ui.bagHint then ui.bagHint:SetText(Azaath.L("Clique num item para ver as receitas que o usam", "Click an item to see recipes that use it")) end
+        if ui.tabBag then ui.tabBag.label:SetText(Azaath.L("MOCHILA", "BAGS")) end
+        if ui.maxBtn then ui.maxBtn.label:SetText(Azaath.L("MÁX", "MAX")) end
+        if ui.favBtn then ui.favBtn.label:SetText(Azaath.L("FAVORITAR", "FAVORITE")) end
+        if ui.stopBtn and ui.stopBtn.text then ui.stopBtn.text:SetText(Azaath.L("PARAR", "STOP")) end
+        M:RefreshView()
+    end)
 end
 
 --------------------------------------------------------------------------------

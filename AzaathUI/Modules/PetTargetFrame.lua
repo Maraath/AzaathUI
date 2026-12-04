@@ -327,7 +327,7 @@ local function UpdateIdentity(s)
     if not okL or lvl == nil or Azaath.IsSecret(lvl) then
         pcall(s.levelText.SetFormattedText, s.levelText, "%s", lvl)
     elseif lvl > 0 then
-        local suffix = CLASSIFICATION_SUFFIX[class or ""] or ""
+        local suffix = (class == "worldboss") and Azaath.L(" Chefe", " Boss") or (CLASSIFICATION_SUFFIX[class or ""] or "")
         pcall(s.levelText.SetText, s.levelText, lvl .. suffix)
         local dc = GetQuestDifficultyColor and GetQuestDifficultyColor(lvl)
         if dc then
@@ -370,7 +370,7 @@ local function UpdateHealth(s)
     end
 
     if UnitIsDeadOrGhost("pettarget") then
-        pcall(s.healthText.SetText, s.healthText, "Morto")
+        pcall(s.healthText.SetText, s.healthText, Azaath.L("Morto", "Dead"))
     elseif not UnitIsConnected("pettarget") then
         pcall(s.healthText.SetText, s.healthText, "Offline")
     elseif Azaath.AnySecret(cur, maxV) then

@@ -153,8 +153,9 @@ local function Build(parent)
     box.none = box:CreateFontString(nil, "OVERLAY"); Font(box.none, 12)
     box.none:SetPoint("CENTER"); box.none:SetWidth(W - 60)
     box.none:SetTextColor(0.6, 0.6, 0.6)
-    box.none:SetText("Sem retrato ainda.\nChegue perto do raro uma vez para registrar.")
+    box.none:SetText(Azaath.L("Sem retrato ainda.\nChegue perto do raro uma vez para registrar.", "No portrait yet.\nGet close to the rare once to record it."))
     U.box = box
+    U.boxNone = box.none
 
     -- drops
     f.dropsTitle = f:CreateFontString(nil, "OVERLAY"); Font(f.dropsTitle, 14, true)
@@ -174,13 +175,13 @@ local function Build(parent)
     f.empty = f:CreateFontString(nil, "OVERLAY"); Font(f.empty, 13)
     f.empty:SetPoint("TOPLEFT", U.list, "TOPLEFT", 2, -4); f.empty:SetWidth(W - 40); f.empty:SetJustifyH("LEFT")
     f.empty:SetTextColor(0.7, 0.7, 0.7)
-    f.empty:SetText("Nenhum drop próprio: só loot aleatório do mundo (itens comuns e verdes do nível).")
+    f.empty:SetText(Azaath.L("Nenhum drop próprio: só loot aleatório do mundo (itens comuns e verdes do nível).", "No unique drops: world random loot only (common and green items of its level)."))
 
     -- botões
-    U.follow = Button(f, "SEGUIR", 150)
+    U.follow = Button(f, Azaath.L("SEGUIR", "TRACK"), 150)
     U.follow:SetPoint("BOTTOMLEFT", 16, 14)
     U.follow:SetScript("OnClick", function() if U.onFollow then U.onFollow() end end)
-    U.hide = Button(f, "ESCONDER DO MAPA", 150)
+    U.hide = Button(f, Azaath.L("ESCONDER DO MAPA", "HIDE FROM MAP"), 150)
     U.hide:SetPoint("BOTTOMRIGHT", -16, 14)
     U.hide:SetScript("OnClick", function()
         local R = Azaath:GetModule("MapRares")
@@ -245,9 +246,11 @@ function M:FillDrops()
         local e = d[off + i]
         if e then
             local name, q = e.name, e.q
-            if not name or name == "" then
+            if not Azaath.IsPT() or not name or name == "" then
                 local gn, _, gq = Safe(GetItemInfo, e.id)
-                name, q = gn or ("Item " .. e.id), gq or q
+                if gn and gn ~= "" then name = gn end
+                q = gq or q
+                if not name or name == "" then name = "Item " .. e.id end
             end
             local c = QUALITY[q or 1] or QUALITY[1]
             r.itemID, r.itemName = e.id, name
@@ -267,7 +270,7 @@ function M:FillDrops()
     f.dropsTitle:SetText(n > 0 and ("DROPS (" .. n .. ")") or "DROPS")
     f.more:ClearAllPoints()
     f.more:SetPoint("TOPRIGHT", U.list, "BOTTOMRIGHT", 0, -2)
-    f.more:SetText(n > ROWS and ("roda do mouse: mais itens  ·  " .. (off + 1) .. "-" .. math.min(n, off + ROWS) .. " de " .. n) or "Shift+clique: link no chat")
+    f.more:SetText(n > ROWS and (Azaath.L("roda do mouse: mais itens  ·  ", "scroll: more items  ·  ") .. (off + 1) .. "-" .. math.min(n, off + ROWS) .. Azaath.L(" de ", " of ") .. n) or Azaath.L("Shift+clique: link no chat", "Shift+click: link in chat"))
 end
 
 function M:Refresh()
@@ -275,23 +278,23 @@ function M:Refresh()
     local id, f = U.id, U.f
     if not (R and id and f) then return end
     local info = R:Info(id)
-    f.title:SetText(info and info.name or ("Raro " .. id))
-    local sub = info and ("Nível " .. info.level .. (info.elite and "  ·  Raro de elite" or "  ·  Raro")) or "Raro"
+    f.title:SetText(info and info.name or (Azaath.L("Raro ", "Rare ") .. id))
+    local sub = info and (Azaath.L("Nível ", "Level ") .. info.level .. (info.elite and Azaath.L("  ·  Raro de elite", "  ·  Rare Elite") or Azaath.L("  ·  Raro", "  ·  Rare"))) or Azaath.L("Raro", "Rare")
     if info and info.respawn > 0 then sub = sub .. "  ·  Respawn ~" .. R.Ago(info.respawn) end
     f.sub:SetText(sub)
     local st = R:State()
     local left = R:RespawnLeft(id)
     local seen = R:SeenRecently(id)
     if seen then
-        f.state:SetText("Visto há pouco por você"); f.state:SetTextColor(0.45, 0.95, 0.55)
+        f.state:SetText(Azaath.L("Visto há pouco por você", "Recently seen by you")); f.state:SetTextColor(0.45, 0.95, 0.55)
     elseif left then
-        f.state:SetText("Morto  ·  renasce em ~" .. R.Ago(left)); f.state:SetTextColor(0.95, 0.45, 0.4)
+        f.state:SetText(Azaath.L("Morto  ·  renasce em ~", "Dead  ·  respawns in ~") .. R.Ago(left)); f.state:SetTextColor(0.95, 0.45, 0.4)
     elseif st.killed[id] then
-        f.state:SetText("Morto há " .. R.Ago(time() - st.killed[id]) .. "  ·  já pode ter renascido"); f.state:SetTextColor(0.9, 0.75, 0.4)
+        f.state:SetText(Azaath.L("Morto há ", "Dead ") .. R.Ago(time() - st.killed[id]) .. Azaath.L("  ·  já pode ter renascido", " ago  ·  may have respawned")); f.state:SetTextColor(0.9, 0.75, 0.4)
     else
-        f.state:SetText("Sem registro de morte"); f.state:SetTextColor(0.6, 0.6, 0.6)
+        f.state:SetText(Azaath.L("Sem registro de morte", "No death recorded")); f.state:SetTextColor(0.6, 0.6, 0.6)
     end
-    U.hide.fs:SetText(st.hide[id] and "MOSTRAR NO MAPA" or "ESCONDER DO MAPA")
+    U.hide.fs:SetText(st.hide[id] and Azaath.L("MOSTRAR NO MAPA", "SHOW ON MAP") or Azaath.L("ESCONDER DO MAPA", "HIDE FROM MAP"))
     U.follow:SetShown(U.onFollow ~= nil)
     -- drops
     local list = {}
@@ -326,3 +329,10 @@ end
 function M:IsShown(id)
     return U.f and U.f:IsShown() and (not id or U.id == id)
 end
+
+Azaath:RegisterRelocalize(function()
+    if U.boxNone then U.boxNone:SetText(Azaath.L("Sem retrato ainda.\nChegue perto do raro uma vez para registrar.", "No portrait yet.\nGet close to the rare once to record it.")) end
+    if U.f and U.f.empty then U.f.empty:SetText(Azaath.L("Nenhum drop próprio: só loot aleatório do mundo (itens comuns e verdes do nível).", "No unique drops: world random loot only (common and green items of its level).")) end
+    if U.follow and U.follow.fs then U.follow.fs:SetText(Azaath.L("SEGUIR", "TRACK")) end
+    if U.f and U.f:IsShown() then M:Refresh() end
+end)

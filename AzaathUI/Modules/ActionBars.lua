@@ -1878,7 +1878,7 @@ local function CreateLeaveButton(mainBar, size, azLayout)
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip_SetDefaultAnchor(GameTooltip, self)
-        GameTooltip:SetText(LEAVE_VEHICLE or "Sair do veículo")
+        GameTooltip:SetText(LEAVE_VEHICLE or Azaath.L("Sair do veículo", "Leave Vehicle"))
     end)
     b:SetScript("OnLeave", Button_OnLeave)
     b:Hide()
@@ -1982,8 +1982,8 @@ local function CreateBagButton(anchor, size)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         local free, total = FreeBagSlots()
-        GameTooltip:AddLine("Inventário", c.cream[1], c.cream[2], c.cream[3])
-        GameTooltip:AddLine(format("%d de %d espaços livres", free, total), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(Azaath.L("Inventário", "Inventory"), c.cream[1], c.cream[2], c.cream[3])
+        GameTooltip:AddLine(format(Azaath.L("%d de %d espaços livres", "%d of %d free slots"), free, total), 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", Button_OnLeave)
@@ -2577,6 +2577,6 @@ function M:OnEnable()
     end
     -- Frames seguros só podem ser criados/posicionados fora de combate.
     if not Azaath:RunOutOfCombat(function() self:Build() end) then
-        Azaath:Print("em combate: as barras de ação serão criadas ao sair do combate.")
+        Azaath:Print(Azaath.L("em combate: as barras de ação serão criadas ao sair do combate.", "in combat: action bars will be created after leaving combat."))
     end
 end

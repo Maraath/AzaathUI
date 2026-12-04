@@ -41,9 +41,7 @@ A.RETRIES = 3      -- pedidos repetidos sem resposta antes de encerrar
 local function AH() return _G.C_AuctionHouse end
 
 function A.IsPT()
-    local cfg = Azaath.ConfigUI
-    if cfg and cfg.LangCode then return cfg.LangCode() == "ptBR" end
-    return _G.GetLocale and _G.GetLocale() == "ptBR"
+    return Azaath.IsPT()
 end
 function A.L(pt, en) return A.IsPT() and pt or en end
 

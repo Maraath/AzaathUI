@@ -58,15 +58,15 @@ local QUALITY_NAMES = {
 }
 
 local ORIGIN_FILTERS = {
-    { key = 0, text = "Todas Origens",  w = 152 },
-    { key = 1, text = "Mundo Aberto",   w = 150 },
-    { key = 2, text = "Masmorra/Raide", w = 172 },
-    { key = 4, text = "Craftável",      w = 126 },
-    { key = 8, text = "Quests",         w = 70 },
+    { key = 0, text = "Todas Origens",  pt = "Todas Origens",  en = "All Sources",  w = 152 },
+    { key = 1, text = "Mundo Aberto",   pt = "Mundo Aberto",   en = "Open World",   w = 150 },
+    { key = 2, text = "Masmorra/Raide", pt = "Masmorra/Raide", en = "Dungeon/Raid", w = 172 },
+    { key = 4, text = "Craftável",      pt = "Craftável",      en = "Craftable",    w = 126 },
+    { key = 8, text = "Quests",         pt = "Quests",         en = "Quests",       w = 70 },
 }
 
 local LEVEL_FILTERS = {
-    { key = "all",   text = "Nv: Todos", w = 142 },
+    { key = "all",   text = "Nv: Todos", pt = "Nv: Todos", en = "Lv: All", w = 142 },
     { key = "1-20",  text = "1–20",      w = 86 },
     { key = "21-40", text = "21–40",     w = 96 },
     { key = "41-59", text = "41–59",     w = 96 },
@@ -74,10 +74,10 @@ local LEVEL_FILTERS = {
 }
 
 local QUALITY_FILTERS = {
-    { q = 0, text = "Todas",    gem = "GemTrivial", col = { 0.78, 0.84, 0.88 }, w = 106 },
-    { q = 2, text = "Incomum+", gem = "GemEasy",    col = { 0.28, 0.94, 0.44 }, w = 132 },
-    { q = 3, text = "Raro+",    gem = "GemTrivial", col = { 0.28, 0.68, 1.00 }, tint = { 0.25, 0.68, 1.00 }, w = 106 },
-    { q = 4, text = "Épico",    gem = "GemTrivial", col = { 0.80, 0.48, 1.00 }, tint = { 0.80, 0.42, 1.00 }, w = 104 },
+    { q = 0, text = "Todas",    pt = "Todas",    en = "All",       gem = "GemTrivial", col = { 0.78, 0.84, 0.88 }, w = 106 },
+    { q = 2, text = "Incomum+", pt = "Incomum+", en = "Uncommon+", gem = "GemEasy",    col = { 0.28, 0.94, 0.44 }, w = 132 },
+    { q = 3, text = "Raro+",    pt = "Raro+",    en = "Rare+",     gem = "GemTrivial", col = { 0.28, 0.68, 1.00 }, tint = { 0.25, 0.68, 1.00 }, w = 106 },
+    { q = 4, text = "Épico",    pt = "Épico",    en = "Epic",      gem = "GemTrivial", col = { 0.80, 0.48, 1.00 }, tint = { 0.80, 0.42, 1.00 }, w = 104 },
 }
 
 -- Atlas de CraftFrames / CraftRings (idêntico a Professions.lua)
@@ -274,18 +274,18 @@ end
 local function SourcePlace(src)
     if src.area and _G.C_Map and _G.C_Map.GetAreaInfo then
         local name = Safe(_G.C_Map.GetAreaInfo, src.area)
-        if type(name) == "string" and name ~= "" then return "Masmorra / Raide  ·  " .. name end
+        if type(name) == "string" and name ~= "" then return Azaath.L("Masmorra / Raide  ·  ", "Dungeon / Raid  ·  ") .. name end
     end
-    return "Masmorra / Raide"
+    return Azaath.L("Masmorra / Raide", "Dungeon / Raid")
 end
 
 local function MapName(mapID)
-    if not mapID or mapID == 0 then return "Masmorra / Raide" end
+    if not mapID or mapID == 0 then return Azaath.L("Masmorra / Raide", "Dungeon / Raid") end
     if _G.C_Map and _G.C_Map.GetMapInfo then
         local info = Safe(_G.C_Map.GetMapInfo, mapID)
         if info and info.name then return info.name end
     end
-    return "Mapa " .. mapID
+    return Azaath.L("Mapa ", "Map ") .. mapID
 end
 
 local STAT_NAMES = {
@@ -298,6 +298,14 @@ local STAT_NAMES = {
 
 local function FormatFallbackStats(statsStr, inline)
     if not statsStr or statsStr == "" then return nil end
+    local pt = Azaath.IsPT()
+    local names = pt and STAT_NAMES or {
+        armor = "Armor", str = "Strength", agi = "Agility", sta = "Stamina",
+        int = "Intellect", spi = "Spirit", ap = "Attack Power", rap = "Ranged AP",
+        sp = "Spell Power", heal = "Healing", crit = "% Crit", scrit = "% Spell Crit",
+        hit = "% Hit", shit = "% Spell Hit", dodge = "% Dodge", parry = "% Parry",
+        block = "% Block", def = "Defense", mpr = "MP5", hpr = "HP5",
+    }
     local out = {}
     local dmin, dmax, spd
     for tok in statsStr:gmatch("%S+") do
@@ -306,15 +314,16 @@ local function FormatFallbackStats(statsStr, inline)
         elseif k == "dmax" then dmax = tonumber(v)
         elseif k == "speed" then spd = tonumber(v)
         elseif k == "armor" then
-            out[#out + 1] = inline and (v .. " Armadura") or ("|cffffffff" .. v .. " de Armadura|r")
-        elseif k and STAT_NAMES[k] then
-            local txt = "+" .. v .. " " .. STAT_NAMES[k]
+            local aStr = pt and (v .. " Armadura") or (v .. " Armor")
+            out[#out + 1] = inline and aStr or ("|cffffffff" .. (pt and (v .. " de Armadura") or aStr) .. "|r")
+        elseif k and names[k] then
+            local txt = "+" .. v .. " " .. names[k]
             out[#out + 1] = inline and txt or ("|cff32e66a" .. txt .. "|r")
         end
     end
     if dmin and dmax then
-        local sStr = spd and format(" (Vel. %.2fs)", spd / 1000) or ""
-        local dmg = (inline and "" or "|cffffffff") .. "Dano: " .. dmin .. "–" .. dmax .. sStr .. (inline and "" or "|r")
+        local sStr = spd and format(pt and " (Vel. %.2fs)" or " (Spd %.2fs)", spd / 1000) or ""
+        local dmg = (inline and "" or "|cffffffff") .. (pt and "Dano: " or "Damage: ") .. dmin .. "–" .. dmax .. sStr .. (inline and "" or "|r")
         table.insert(out, 1, dmg)
     end
     if #out == 0 then return nil end
@@ -351,7 +360,7 @@ local function ShowItemTooltip(owner, entry)
         local qc = QUALITY_COLORS[meta.quality] or QUALITY_COLORS[1]
         GameTooltip:AddLine(ItemName(entry, meta), qc[1], qc[2], qc[3])
         if (entry.iLvl or 0) > 0 or (entry.reqLevel or 0) > 0 then
-            GameTooltip:AddLine(format("iLvl %d · Req. Nível %d", entry.iLvl or 0, entry.reqLevel or 0), 0.94, 0.78, 0.38)
+            GameTooltip:AddLine(format(Azaath.L("iLvl %d · Req. Nível %d", "iLvl %d · Req. Level %d"), entry.iLvl or 0, entry.reqLevel or 0), 0.94, 0.78, 0.38)
         end
         local fb = FormatFallbackStats(entry.stats, false)
         if fb then
@@ -361,7 +370,7 @@ local function ShowItemTooltip(owner, entry)
         end
         for k, s in ipairs(entry.list or {}) do
             if k > 3 then break end
-            local ch = s.vendor and "Loja" or (s.kind == "world_boe" and "BoE") or (s.chance and s.chance > 0 and format("%.1f%%", s.chance) or "?")
+            local ch = s.vendor and Azaath.L("Loja", "Vendor") or (s.kind == "world_boe" and "BoE") or (s.chance and s.chance > 0 and format("%.1f%%", s.chance) or "?")
             GameTooltip:AddLine(format("%s (%s)", s.name, ch), 0.68, 0.74, 0.80)
         end
     end
@@ -920,7 +929,7 @@ local function BuildTopBar(art)
     glass:SetSize(18, 18)
     glass:SetPoint("LEFT", 14, 0)
     glass:SetVertexColor(0.66, 0.74, 0.80)
-    local ph = Lbl(sb, "Buscar equipamento, chefe, zona ou receita...", U.fonts.B, 15, C.MUTED)
+    local ph = Lbl(sb, Azaath.L("Buscar equipamento, chefe, zona ou receita...", "Search gear, boss, zone, or recipe..."), U.fonts.B, 15, C.MUTED)
     ph:SetPoint("LEFT", 38, 0)
     sb.placeholder = ph
     sb:SetScript("OnTextChanged", function(self)
@@ -937,7 +946,7 @@ local function BuildTopBar(art)
     U.searchBox = sb
 
     -- escopo
-    local zone = GlassPill(art, 152, 44, "Todo o Mundo", 15, false)
+    local zone = GlassPill(art, 152, 44, Azaath.L("Todo o Mundo", "All World"), 15, false)
     zone:SetPoint("TOPLEFT", 518, -G.top)
     local globe = zone:CreateTexture(nil, "ARTWORK")
     SetIcon(globe, ICON.globe)
@@ -960,9 +969,9 @@ local function BuildTopBar(art)
     U.btns.origin = {}
     local ox = 686
     for i, d in ipairs(ORIGIN_FILTERS) do
-        local b = GlassPill(art, d.w or 150, 44, d.text, 15, false)
+        local b = GlassPill(art, d.w or 150, 44, Azaath.L(d.pt, d.en), 15, false)
         b:SetPoint("TOPLEFT", ox, -G.top)
-        b.val = d.key
+        b.val, b.def = d.key, d
         b:SetScript("OnClick", function(self)
             PlayClick()
             U.origin = self.val
@@ -974,14 +983,15 @@ local function BuildTopBar(art)
     end
 
     -- nível
-    local lvl = Lbl(art, "NÍVEL:", U.fonts.C, 15, C.goldHi)
+    local lvl = Lbl(art, Azaath.L("NÍVEL:", "LEVEL:"), U.fonts.C, 15, C.goldHi)
+    U.lvlLabel = lvl
     lvl:SetPoint("TOPLEFT", G.sideX, -(G.row2 + 6))
     U.btns.level = {}
     local lx = 108
     for i, d in ipairs(LEVEL_FILTERS) do
-        local b = GlassPill(art, d.w, G.row2h, d.text, 14, false)
+        local b = GlassPill(art, d.w, G.row2h, d.pt and Azaath.L(d.pt, d.en) or d.text, 14, false)
         b:SetPoint("TOPLEFT", lx, -G.row2)
-        b.val = d.key
+        b.val, b.def = d.key, d
         b:SetScript("OnClick", function(self)
             PlayClick()
             U.level = self.val
@@ -993,14 +1003,15 @@ local function BuildTopBar(art)
     end
 
     -- raridade
-    local rar = Lbl(art, "RARIDADE:", U.fonts.C, 15, C.goldHi)
+    local rar = Lbl(art, Azaath.L("RARIDADE:", "RARITY:"), U.fonts.C, 15, C.goldHi)
+    U.rarLabel = rar
     rar:SetPoint("TOPLEFT", 660, -(G.row2 + 6))
     U.btns.qual = {}
     local qx = 790
     for i, d in ipairs(QUALITY_FILTERS) do
-        local b = GlassPill(art, d.w, G.row2h, d.text, 14, false)
+        local b = GlassPill(art, d.w, G.row2h, Azaath.L(d.pt, d.en), 14, false)
         b:SetPoint("TOPLEFT", qx, -G.row2)
-        b.val = d.q
+        b.val, b.def = d.q, d
         b.col = d.col
         local gem = b:CreateTexture(nil, "ARTWORK")
         H.AtlasTex(gem, d.gem)
@@ -1061,7 +1072,8 @@ local function BuildSidebar(art)
     st:SetSize(16, 16)
     st:SetPoint("LEFT", 14, 0)
     st:SetVertexColor(0.98, 0.88, 0.64)
-    local stTxt = Lbl(saved, "Itens salvos", U.fonts.B, 16, C.cream)
+    local stTxt = Lbl(saved, Azaath.L("Itens salvos", "Saved items"), U.fonts.B, 16, C.cream)
+    U.savedTxt = stTxt
     stTxt:SetPoint("LEFT", st, "RIGHT", 8, 0)
     saved:SetScript("OnClick", function()
         PlayClick()
@@ -1097,7 +1109,8 @@ local function BuildSidebar(art)
     allRow.hl:SetTexCoord(0, UV.row[1], 0, UV.row[2])
     allRow.hl:SetAllPoints()
     allRow.hl:Hide()
-    local allLbl = Lbl(allRow, "Todas as categorias", U.fonts.B, 16, { 0.90, 0.93, 0.96 })
+    local allLbl = Lbl(allRow, Azaath.L("Todas as categorias", "All categories"), U.fonts.B, 16, { 0.90, 0.93, 0.96 })
+    U.allLbl = allLbl
     allLbl:SetPoint("LEFT", 18, 0)
     local allN = Lbl(allRow, "", U.fonts.B, 15, C.MUTED, "RIGHT")
     allN:SetPoint("RIGHT", -11, 0)
@@ -1256,7 +1269,7 @@ local function CreateCard(art)
     c.favStar:SetSize(12, 12)
     c.favStar:SetPoint("BOTTOMLEFT", 13, 12)
     c.favStar:SetVertexColor(0.59, 0.66, 0.73)
-    c.favTxt = Lbl(c, "Favoritar", U.fonts.B, 13, { 0.81, 0.85, 0.89 })
+    c.favTxt = Lbl(c, Azaath.L("Favoritar", "Favorite"), U.fonts.B, 13, { 0.81, 0.85, 0.89 })
     c.favTxt:SetPoint("LEFT", c.favStar, "RIGHT", 6, 0)
 
     c.tag = GlassBox(c, 80, 23, "BACKGROUND", 3)
@@ -1305,13 +1318,13 @@ local function CreateCard(art)
 end
 
 local function BuildCatalog(art)
-    local t = Lbl(art, "ESPÓLIO", U.fonts.CB, 21, C.cream)
+    local t = Lbl(art, Azaath.L("ESPÓLIO", "RELIQUARY"), U.fonts.CB, 21, C.cream)
     t:SetPoint("TOPLEFT", G.centerX, -G.headY)
     U.title = t
     U.titleCount = Lbl(art, "", U.fonts.B, 15, { 0.50, 0.83, 0.94 })
     U.titleCount:SetPoint("LEFT", t, "RIGHT", 13, -2)
 
-    U.sortBtn = GlassPill(art, 156, 34, "MAIOR %", 14, false)
+    U.sortBtn = GlassPill(art, 156, 34, Azaath.L("MAIOR %", "HIGHEST %"), 14, false)
     U.sortBtn:SetPoint("TOPLEFT", 1240, -(G.headY + 2))
     local chev = U.sortBtn:CreateTexture(nil, "ARTWORK")
     SetIcon(chev, ICON.chevron)
@@ -1346,7 +1359,7 @@ local function BuildCatalog(art)
         U.cards[i] = CreateCard(art)
     end
 
-    U.emptyList = Lbl(art, "Nenhuma relíquia encontrada com estes filtros.", U.fonts.C, 18, C.MUTED, "CENTER")
+    U.emptyList = Lbl(art, Azaath.L("Nenhuma relíquia encontrada com estes filtros.", "No items found matching these filters."), U.fonts.C, 18, C.MUTED, "CENTER")
     U.emptyList:SetPoint("TOPLEFT", G.centerX + 20, -520)
     U.emptyList:SetWidth(600)
     U.emptyList:SetWordWrap(true)
@@ -1400,7 +1413,7 @@ local function BuildDetail(art)
     U.cardMsg:Hide()
 
     -- ONDE OBTER
-    DoDivider(f, "ONDE OBTER", G.srcY - 14)
+    U.srcDiv = DoDivider(f, Azaath.L("ONDE OBTER", "WHERE TO OBTAIN"), G.srcY - 14)
     local srcBox = GlassBox(f, G.detailW - 28, G.srcH, "ARTWORK", 3)
     U.srcBox = srcBox
     srcBox:SetPoint("TOPLEFT", G.detailX - G.panelX + 14, -G.srcY)
@@ -1429,7 +1442,7 @@ local function BuildDetail(art)
     U.srcL2:SetWordWrap(false)
 
     -- CHANCE DE DROP
-    DoDivider(f, "CHANCE DE DROP", G.chanceY - 14)
+    U.chanceDiv = DoDivider(f, Azaath.L("CHANCE DE DROP", "DROP CHANCE"), G.chanceY - 14)
     local chanceBox = GlassBox(f, G.detailW - 28, G.chanceH, "ARTWORK", 3)
     chanceBox:SetPoint("TOPLEFT", G.detailX - G.panelX + 14, -G.chanceY)
     U.chanceRing = chanceBox:CreateTexture(nil, "ARTWORK", nil, 4)
@@ -1473,7 +1486,7 @@ local function BuildDetail(art)
     tb.hl:SetPoint("BOTTOMRIGHT", 10, -10)
     tb.hl:SetAlpha(0.30)
     tb.hl:Hide()
-    tb.txt = Lbl(tb, "PROVADOR 3D", U.fonts.C, 16, { 0.96, 0.90, 0.75 }, "CENTER")
+    tb.txt = Lbl(tb, Azaath.L("PROVADOR 3D", "3D DRESSING ROOM"), U.fonts.C, 16, { 0.96, 0.90, 0.75 }, "CENTER")
     tb.txt:SetPoint("CENTER", tb, "CENTER", 13, 0)
     local ti = tb:CreateTexture(nil, "ARTWORK", nil, 2)
     SetIcon(ti, ICON.box)
@@ -1547,7 +1560,8 @@ local function BuildTryOn(art)
     Azaath.Gradient(bg, "VERTICAL", 0.031, 0.067, 0.110, 0.985, 0.024, 0.051, 0.086, 0.99)
     NineSlice(st, TEX.panel, 128, 128, 1, 1, 6, "BORDER", 1)
 
-    local hdr = Lbl(st, "PROVADOR 3D", U.fonts.C, 18, C.goldHi, "CENTER")
+    local hdr = Lbl(st, Azaath.L("PROVADOR 3D", "3D DRESSING ROOM"), U.fonts.C, 18, C.goldHi, "CENTER")
+    st.hdr = hdr
     hdr:SetPoint("TOP", 0, -16)
     st.itemSub = Lbl(st, "", U.fonts.SB, 15, C.goldHi, "CENTER")
     st.itemSub:SetPoint("TOP", hdr, "BOTTOM", 0, -6)
@@ -1628,7 +1642,7 @@ local function BuildTryOn(art)
         end
     end
 
-    st.noEquip = Lbl(st, "Visualização disponível apenas para armas e armaduras", U.fonts.B, 12, C.MUTED, "CENTER")
+    st.noEquip = Lbl(st, Azaath.L("Visualização disponível apenas para armas e armaduras", "Preview only available for weapons and armor"), U.fonts.B, 12, C.MUTED, "CENTER")
     st.noEquip:SetPoint("TOP", st.itemSub, "BOTTOM", 0, -6)
     st.noEquip:Hide()
 
@@ -1642,10 +1656,11 @@ local function BuildTryOn(art)
     bar:SetSize(412, 36)
 
     local rotL = GlassPill(bar, 44, 34, "<", 14, false); rotL:SetPoint("LEFT", 0, 0)
-    local spin = GlassPill(bar, 90, 34, "GIRAR", 11, false); spin:SetPoint("LEFT", rotL, "RIGHT", 8, 0)
+    local spin = GlassPill(bar, 90, 34, Azaath.L("GIRAR", "SPIN"), 11, false); spin:SetPoint("LEFT", rotL, "RIGHT", 8, 0)
     local rotR = GlassPill(bar, 44, 34, ">", 14, false); rotR:SetPoint("LEFT", spin, "RIGHT", 8, 0)
-    local only = GlassPill(bar, 104, 34, "SÓ A PEÇA", 11, false); only:SetPoint("LEFT", rotR, "RIGHT", 10, 0)
-    local close = GlassPill(bar, 96, 34, "FECHAR", 11, false); close:SetPoint("LEFT", only, "RIGHT", 8, 0)
+    local only = GlassPill(bar, 104, 34, Azaath.L("SÓ A PEÇA", "ITEM ONLY"), 11, false); only:SetPoint("LEFT", rotR, "RIGHT", 10, 0)
+    local close = GlassPill(bar, 96, 34, Azaath.L("FECHAR", "CLOSE"), 11, false); close:SetPoint("LEFT", only, "RIGHT", 8, 0)
+    st.spinBtn, st.closeBtn = spin, close
     U.tryOnly = only
 
     rotL:SetScript("OnClick", function()
@@ -1682,13 +1697,21 @@ end
 -- Pintura (filtros, árvore, cards, detalhe)
 --------------------------------------------------------------------------------
 local function TranslateQuality(q)
-    local n = QUALITY_NAMES[q] or ""
-    if n == "Épico" then return "ÉPICO" end
-    if n == "Raro" then return "RARO" end
-    if n == "Incomum" then return "INCOMUM" end
-    if n == "Comum" then return "COMUM" end
-    if n == "Lendário" then return "LENDÁRIO" end
-    return Azaath.Upper(n)
+    if Azaath.IsPT() then
+        local n = QUALITY_NAMES[q] or ""
+        if n == "Épico" then return "ÉPICO" end
+        if n == "Raro" then return "RARO" end
+        if n == "Incomum" then return "INCOMUM" end
+        if n == "Comum" then return "COMUM" end
+        if n == "Lendário" then return "LENDÁRIO" end
+        return Azaath.Upper(n)
+    else
+        if q == 5 then return "LEGENDARY"
+        elseif q == 4 then return "EPIC"
+        elseif q == 3 then return "RARE"
+        elseif q == 2 then return "UNCOMMON"
+        else return "COMMON" end
+    end
 end
 
 function PaintTree()
@@ -1799,24 +1822,24 @@ function PaintCards()
             local pct = (ch or 0) / 100
             SetRing(c.ring, pct)
             if src and src.vendor and not src.chance then
-                c.pct:SetText("LOJA")
+                c.pct:SetText(Azaath.L("LOJA", "VENDOR"))
                 c.cap:SetText("")
             elseif src and src.kind == "craft" and not src.chance then
                 c.pct:SetText("100%")
-                c.cap:SetText("OFÍCIO")
+                c.cap:SetText(Azaath.L("OFÍCIO", "CRAFT"))
             else
                 c.pct:SetText(format("%.1f%%", (src and src.chance) or 0))
                 c.cap:SetText(TranslateQuality(meta.quality))
             end
             c.pct:SetTextColor(0.90, 0.96, 1)
             -- local da fonte
-            local tag, tagCol = "MUNDO", C.cyanHi
+            local tag, tagCol = Azaath.L("MUNDO", "WORLD"), C.cyanHi
             if src then
-                if src.kind == "craft" then tag, tagCol = "OFÍCIO", C.goldHi
-                elseif src.kind == "quest" then tag, tagCol = "MISSÃO", { 0.40, 0.90, 0.55 }
-                elseif src.vendor then tag, tagCol = "LOJA", C.cyanHi
-                elseif src.kind == "instance" then tag, tagCol = "MASMORRA", { 0.62, 0.72, 0.80 }
-                elseif src.kind == "recipe" then tag, tagCol = "RECEITA", C.goldHi end
+                if src.kind == "craft" then tag, tagCol = Azaath.L("OFÍCIO", "CRAFT"), C.goldHi
+                elseif src.kind == "quest" then tag, tagCol = Azaath.L("MISSÃO", "QUEST"), { 0.40, 0.90, 0.55 }
+                elseif src.vendor then tag, tagCol = Azaath.L("LOJA", "VENDOR"), C.cyanHi
+                elseif src.kind == "instance" then tag, tagCol = Azaath.L("MASMORRA", "DUNGEON"), { 0.62, 0.72, 0.80 }
+                elseif src.kind == "recipe" then tag, tagCol = Azaath.L("RECEITA", "RECIPE"), C.goldHi end
             end
             local locName = (src and src.name) or ""
             if src and src.kind == "instance" and src.map then locName = MapName(src.map) end
@@ -1828,6 +1851,7 @@ function PaintCards()
 
             local idr = Azaath:GetModule("ItemDrops")
             local fav = idr and idr:IsFavorite(it.id)
+            c.favTxt:SetText(Azaath.L("Favoritar", "Favorite"))
             c.favStar:SetVertexColor(fav and 0.97 or 0.55, fav and 0.87 or 0.62, fav and 0.64 or 0.69)
             local sel = U.selectedID == it.id
             c.isSelected = sel
@@ -1857,8 +1881,8 @@ function PaintCards()
         U.emptyList:SetWidth(G.centerW - 40)
     end
     U.emptyList:SetShown(#list == 0)
-    local totTxt = (U.lastTotal and U.lastTotal > #list) and format("%d+ de %d itens", #list, U.lastTotal)
-        or format("%d %s", #list, #list == 1 and "item" or "itens")
+    local totTxt = (U.lastTotal and U.lastTotal > #list) and format(Azaath.L("%d+ de %d itens", "%d+ of %d items"), #list, U.lastTotal)
+        or format("%d %s", #list, #list == 1 and "item" or Azaath.L("itens", "items"))
     U.titleCount:SetText("· " .. totTxt)
 
     if U.wheel then
@@ -1924,7 +1948,7 @@ function PaintDetail(entry)
         if _G.C_Item and _G.C_Item.RequestLoadItemDataByID then
             Safe(_G.C_Item.RequestLoadItemDataByID, entry.id)
         end
-        U.cardMsg:SetText("Carregando o item…")
+        U.cardMsg:SetText(Azaath.L("Carregando o item…", "Loading item…"))
         U.cardMsg:Show()
     else
         U.cardMsg:Hide()
@@ -1967,39 +1991,39 @@ end
 function PaintSources(entry)
     local src = entry and entry.list and entry.list[1]
     if not src then
-        U.srcName:SetText("Fonte não registrada")
-        U.srcL1:SetText("O banco ainda não conhece a origem deste item.")
+        U.srcName:SetText(Azaath.L("Fonte não registrada", "Unknown source"))
+        U.srcL1:SetText(Azaath.L("O banco ainda não conhece a origem deste item.", "Database has no recorded source for this item."))
         U.srcL2:SetText("")
         U.srcTag:Hide()
         U.srcIcon:SetTexture(nil)
         return
     end
     U.srcTag:Show()
-    U.srcName:SetText(src.name or "Fonte desconhecida")
+    U.srcName:SetText(src.name or Azaath.L("Fonte desconhecida", "Unknown source"))
     local dent = (src.map and src.map > 0) and MapName(src.map) or nil
     local areaName = (src.area and src.area > 0) and Safe(_G.C_Map.GetAreaInfo, src.area) or nil
     if src.kind == "craft" then
-        U.srcL1:SetText("Ofício" .. (src.sub and (": " .. src.sub) or ""))
+        U.srcL1:SetText(Azaath.L("Ofício", "Profession") .. (src.sub and (": " .. src.sub) or ""))
         U.srcL2:SetText(src.name or "")
     elseif src.vendor then
-        U.srcL1:SetText("Vendedor" .. (dent and (": " .. dent) or ""))
+        U.srcL1:SetText(Azaath.L("Vendedor", "Vendor") .. (dent and (": " .. dent) or ""))
         U.srcL2:SetText(areaName or "")
     elseif src.kind == "quest" then
-        U.srcL1:SetText("Missão" .. (dent and (": " .. dent) or ""))
+        U.srcL1:SetText(Azaath.L("Missão", "Quest") .. (dent and (": " .. dent) or ""))
         U.srcL2:SetText(areaName or "")
     elseif src.kind == "instance" then
-        U.srcL1:SetText("Masmorra: " .. (dent or "local não registrado") .. (areaName and (" — " .. areaName) or ""))
+        U.srcL1:SetText(Azaath.L("Masmorra: ", "Dungeon: ") .. (dent or Azaath.L("local não registrado", "unrecorded location")) .. (areaName and (" — " .. areaName) or ""))
         local info = dent and src.map and Safe(_G.C_Map.GetMapInfo, src.map) or nil
         local parentID = info and info.parentMapID
         U.srcL2:SetText((parentID and parentID > 0 and MapName(parentID)) or areaName or "")
     else
-        U.srcL1:SetText("Mundo Aberto" .. (dent and (": " .. dent) or ""))
+        U.srcL1:SetText(Azaath.L("Mundo Aberto", "Open World") .. (dent and (": " .. dent) or ""))
         U.srcL2:SetText(areaName or "")
     end
-    local tag = "Chance " .. format("%.1f%%", src.chance or 0)
-    if src.vendor then tag = "À venda"
-    elseif src.kind == "craft" then tag = "Craftável"
-    elseif src.kind == "quest" then tag = "Recompensa" end
+    local tag = Azaath.L("Chance ", "Chance ") .. format("%.1f%%", src.chance or 0)
+    if src.vendor then tag = Azaath.L("À venda", "For sale")
+    elseif src.kind == "craft" then tag = Azaath.L("Craftável", "Craftable")
+    elseif src.kind == "quest" then tag = Azaath.L("Recompensa", "Reward") end
     U.srcTagTxt:SetText(tag)
     local tagW = max(76, U.srcTagTxt:GetStringWidth() + 24)
     U.srcTag:SetWidth(tagW)
@@ -2018,20 +2042,20 @@ function PaintSources(entry)
 end
 
 local function ChanceLabel(pct)
-    if not pct or pct <= 0 then return "Chance não registrada", "Sem amostra no banco" end
-    if pct >= 80 then return "Queda Garantida", "Praticamente sempre"
-    elseif pct >= 40 then return "Queda Comum", "1 em ~" .. max(1, math.floor(100 / pct)) .. " abates"
-    elseif pct >= 15 then return "Queda Incomum", "1 em ~" .. max(1, math.floor(100 / pct)) .. " abates"
-    elseif pct >= 5 then return "Queda Rara", "1 em ~" .. max(1, math.floor(100 / pct)) .. " abates"
-    else return "Queda Muito Rara", "1 em ~" .. max(2, math.floor(100 / max(0.1, pct))) .. " abates" end
+    if not pct or pct <= 0 then return Azaath.L("Chance não registrada", "Unrecorded drop rate"), Azaath.L("Sem amostra no banco", "No sample data available") end
+    if pct >= 80 then return Azaath.L("Queda Garantida", "Guaranteed Drop"), Azaath.L("Praticamente sempre", "Almost always")
+    elseif pct >= 40 then return Azaath.L("Queda Comum", "Common Drop"), format(Azaath.L("1 em ~%d abates", "1 in ~%d kills"), max(1, math.floor(100 / pct)))
+    elseif pct >= 15 then return Azaath.L("Queda Incomum", "Uncommon Drop"), format(Azaath.L("1 em ~%d abates", "1 in ~%d kills"), max(1, math.floor(100 / pct)))
+    elseif pct >= 5 then return Azaath.L("Queda Rara", "Rare Drop"), format(Azaath.L("1 em ~%d abates", "1 in ~%d kills"), max(1, math.floor(100 / pct)))
+    else return Azaath.L("Queda Muito Rara", "Very Rare Drop"), format(Azaath.L("1 em ~%d abates", "1 in ~%d kills"), max(2, math.floor(100 / max(0.1, pct)))) end
 end
 
 function UpdateChance(entry)
     local src = entry and entry.list and entry.list[1]
     local pct = (src and src.chance) or 0
     if src and src.vendor then
-        U.chancePct:SetText("LOJA")
-        U.chanceLabel:SetText("À venda")
+        U.chancePct:SetText(Azaath.L("LOJA", "VENDOR"))
+        U.chanceLabel:SetText(Azaath.L("À venda", "For sale"))
         U.chanceSub:SetText(src.name or "")
         U.chanceBar:SetWidth(0)
         U.chanceBar:Hide()
@@ -2046,8 +2070,8 @@ function UpdateChance(entry)
     local pctFrac = (pct or 0) / 100
     if src and src.kind == "craft" and not src.chance then
         U.chancePct:SetText("100%")
-        U.chanceLabel:SetText("Craftável")
-        U.chanceSub:SetText("Receita de ofício")
+        U.chanceLabel:SetText(Azaath.L("Craftável", "Craftable"))
+        U.chanceSub:SetText(Azaath.L("Receita de ofício", "Profession recipe"))
         SetRing(U.chanceRing, 1)
         U.chanceBar:SetWidth(U.chanceBar.maxW or 100)
         return
@@ -2078,11 +2102,11 @@ UpdateTryOn = function(entry, meta)
     if st.aura then st.aura:SetVertexColor(qc[1], qc[2], qc[3], 0.24) end
     local eq = GetEquippedInSlot(entry)
     if eq and eq.name then
-        st.cmpText:SetText("Equipado no slot: " .. eq.name .. ((eq.iLvl and eq.iLvl > 0) and (" (iLvl " .. eq.iLvl .. ")") or ""))
+        st.cmpText:SetText(Azaath.L("Equipado no slot: ", "Equipped in slot: ") .. eq.name .. ((eq.iLvl and eq.iLvl > 0) and (" (iLvl " .. eq.iLvl .. ")") or ""))
     elseif IsEquippable(entry) then
-        st.cmpText:SetText("Equipado no slot: nenhum item equipado")
+        st.cmpText:SetText(Azaath.L("Equipado no slot: nenhum item equipado", "Equipped in slot: empty"))
     else
-        st.cmpText:SetText("Item não equipável no modelo 3D")
+        st.cmpText:SetText(Azaath.L("Item não equipável no modelo 3D", "Item cannot be previewed on 3D model"))
     end
     if U.tryOnly then U.tryOnly:SetOn(U.onlyPiece) end
     local m = st.model
@@ -2138,7 +2162,7 @@ UpdateTryOn = function(entry, meta)
                     self:SetScript("OnUpdate", nil)
                 elseif tries >= 10 then
                     self:SetScript("OnUpdate", nil)
-                    st.cmpText:SetText("O jogo não consegue vestir este item no modelo 3D")
+                    st.cmpText:SetText(Azaath.L("O jogo não consegue vestir este item no modelo 3D", "Game cannot display this item on the 3D model"))
                 else
                     Request()
                 end
@@ -2172,11 +2196,11 @@ function UpdateFilterVisuals()
         mapID = Safe(_G.C_Map.GetBestMapForUnit, "player") or 0
     end
     U.zoneBtn:SetOn(U.zoneOnly)
-    U.zoneBtn.label:SetText(U.zoneOnly and ("Zona: " .. MapName(mapID)) or "Todo o Mundo")
+    U.zoneBtn.label:SetText(U.zoneOnly and (Azaath.L("Zona: ", "Zone: ") .. MapName(mapID)) or Azaath.L("Todo o Mundo", "All World"))
     for _, b in ipairs(U.btns.origin) do b:SetOn(b.val == U.origin) end
     for _, b in ipairs(U.btns.level) do b:SetOn(b.val == U.level) end
     for _, b in ipairs(U.btns.qual) do b:SetOn(b.val == U.minQuality) end
-    local label = U.sortMode == "chanceAsc" and "MENOR %" or (U.sortMode == "name" and "NOME (A–Z)" or "MAIOR %")
+    local label = U.sortMode == "chanceAsc" and Azaath.L("MENOR %", "LOWEST %") or (U.sortMode == "name" and Azaath.L("NOME (A–Z)", "NAME (A–Z)") or Azaath.L("MAIOR %", "HIGHEST %"))
     U.sortBtn.label:SetText(label)
     return mapID
 end
@@ -2275,6 +2299,34 @@ function M:BuildPage(parent, cw, ch)
 
     -- largura disponível da barra de chance (mesma da barra de trás)
     U.chanceBar.maxW = G.detailW - 28 - 104
+
+    Azaath:RegisterRelocalize(function()
+        if U.searchBox and U.searchBox.placeholder then
+            U.searchBox.placeholder:SetText(Azaath.L("Buscar equipamento, chefe, zona ou receita...", "Search gear, boss, zone, or recipe..."))
+        end
+        if U.lvlLabel then U.lvlLabel:SetText(Azaath.L("NÍVEL:", "LEVEL:")) end
+        if U.rarLabel then U.rarLabel:SetText(Azaath.L("RARIDADE:", "RARITY:")) end
+        for _, grp in ipairs({ U.btns.origin, U.btns.level, U.btns.qual }) do
+            for _, b in ipairs(grp or {}) do
+                if b.def and b.def.pt then b.label:SetText(Azaath.L(b.def.pt, b.def.en)) end
+            end
+        end
+        if U.savedTxt then U.savedTxt:SetText(Azaath.L("Itens salvos", "Saved items")) end
+        if U.allLbl then U.allLbl:SetText(Azaath.L("Todas as categorias", "All categories")) end
+        if U.title then U.title:SetText(Azaath.L("ESPÓLIO", "RELIQUARY")) end
+        if U.emptyList then U.emptyList:SetText(Azaath.L("Nenhuma relíquia encontrada com estes filtros.", "No items found matching these filters.")) end
+        if U.srcDiv then U.srcDiv:SetText(Azaath.L("ONDE OBTER", "WHERE TO OBTAIN")) end
+        if U.chanceDiv then U.chanceDiv:SetText(Azaath.L("CHANCE DE DROP", "DROP CHANCE")) end
+        if U.tryBtn and U.tryBtn.txt then U.tryBtn.txt:SetText(Azaath.L("PROVADOR 3D", "3D DRESSING ROOM")) end
+        if U.tryOnStage then
+            if U.tryOnStage.hdr then U.tryOnStage.hdr:SetText(Azaath.L("PROVADOR 3D", "3D DRESSING ROOM")) end
+            if U.tryOnStage.noEquip then U.tryOnStage.noEquip:SetText(Azaath.L("Visualização disponível apenas para armas e armaduras", "Preview only available for weapons and armor")) end
+            if U.tryOnStage.spinBtn then U.tryOnStage.spinBtn.label:SetText(Azaath.L("GIRAR", "SPIN")) end
+            if U.tryOnStage.onlyBtn then U.tryOnStage.onlyBtn.label:SetText(Azaath.L("SÓ A PEÇA", "ITEM ONLY")) end
+            if U.tryOnStage.closeBtn then U.tryOnStage.closeBtn.label:SetText(Azaath.L("FECHAR", "CLOSE")) end
+        end
+        M:Refresh()
+    end)
 
     local ev = CreateFrame("Frame", nil, parent)
     local pendingPaint, wait, searchWait = false, 0, 0

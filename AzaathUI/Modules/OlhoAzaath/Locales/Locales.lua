@@ -20,11 +20,16 @@ local function Client()
     return ALIAS[code] or code
 end
 
-local picked -- textos do idioma escolhido; nil = o do cliente
+local function AddonLang()
+    if Azaath.LangCode then return Azaath.LangCode() end
+    return Client()
+end
+
+local picked -- textos do idioma escolhido; nil = segue o idioma do AzaathUI
 
 ns.L = setmetatable({}, {
     __index = function(_, key)
-        local own = picked or LOCALES[Client()] or LOCALES.enUS
+        local own = picked or LOCALES[AddonLang()] or LOCALES.enUS
         local v = own[key]
         if v == nil then v = LOCALES.enUS and LOCALES.enUS[key] end
         if v == nil then return key end

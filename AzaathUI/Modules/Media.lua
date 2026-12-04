@@ -36,11 +36,11 @@ local FONT_ORDER = {
 }
 
 local BAR_CATALOG = {
-    flat       = { path = "Interface\\Buttons\\WHITE8X8",              label = "Flat (Liso)" },
-    hudfill    = { path = MEDIA .. "UnitFrames\\HudFill",              label = "Azaath HUD" },
-    healthfill = { path = MEDIA .. "UnitFrames\\HealthFill",           label = "Azaath Degradê" },
-    powerfill  = { path = MEDIA .. "UnitFrames\\PowerFill",            label = "Azaath Escovado" },
-    glass      = { path = MEDIA .. "UnitFrames\\ClassicGlassH",        label = "Vidro Clássico" },
+    flat       = { path = "Interface\\Buttons\\WHITE8X8",              label = "Flat (Liso)",     labelEN = "Flat" },
+    hudfill    = { path = MEDIA .. "UnitFrames\\HudFill",              label = "Azaath HUD",      labelEN = "Azaath HUD" },
+    healthfill = { path = MEDIA .. "UnitFrames\\HealthFill",           label = "Azaath Degradê",  labelEN = "Azaath Gradient" },
+    powerfill  = { path = MEDIA .. "UnitFrames\\PowerFill",            label = "Azaath Escovado", labelEN = "Azaath Brushed" },
+    glass      = { path = MEDIA .. "UnitFrames\\ClassicGlassH",        label = "Vidro Clássico",  labelEN = "Classic Glass" },
 }
 
 local BAR_ORDER = { "flat", "hudfill", "healthfill", "powerfill", "glass" }
@@ -158,7 +158,7 @@ function Azaath:GetStatusBarOptions()
     for _, k in ipairs(BAR_ORDER) do
         local e = BAR_CATALOG[k]
         if e then
-            map[k] = e.label
+            map[k] = Azaath.L and Azaath.L(e.label, e.labelEN or e.label) or e.label
             order[#order + 1] = k
         end
     end

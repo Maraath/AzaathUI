@@ -33,28 +33,31 @@ local function SetIDs()
 end
 
 local function CollectSets()
-    local list = {}
-    for _, id in ipairs(SetIDs()) do
-        local name, icon, _, isEquipped, numItems, numEquipped, _, numLost = Call(ES.GetEquipmentSetInfo, id)
-        if name then
-            local sid = id
-            list[#list + 1] = {
-                name = name, icon = icon,
-                value = isEquipped and "|cff34d399EQUIPADO|r"
-                    or format("%d / %d", Num(numEquipped, 0), Num(numItems, 0)) .. ((Num(numLost, 0) > 0) and " |cffff6050(ausente)|r" or ""),
-                selected = selected.sets == sid,
-                onClick = function() selected.sets = sid; selected.deleteSet = nil; U.dirty = true end,
-            }
+        local list = {}
+        for _, id in ipairs(SetIDs()) do
+            local name, icon, _, isEquipped, numItems, numEquipped, _, numLost = Call(ES.GetEquipmentSetInfo, id)
+            if name then
+                local sid = id
+                list[#list + 1] = {
+                    name = name, icon = icon,
+                    value = isEquipped and Azaath.L("|cff34d399EQUIPADO|r", "|cff34d399EQUIPPED|r")
+                        or format("%d / %d", Num(numEquipped, 0), Num(numItems, 0)) .. ((Num(numLost, 0) > 0) and Azaath.L(" |cffff6050(ausente)|r", " |cffff6050(missing)|r") or ""),
+                    selected = selected.sets == sid,
+                    onClick = function() selected.sets = sid; selected.deleteSet = nil; U.dirty = true end,
+                }
+            end
         end
-    end
-    return list
+        return list
 end
 
 local function BuildSets(page, x, w, h)
     local c, media = Azaath.colors, Azaath.media
     local sets = {}
     page.sets = sets
-    sets.list = NewList(page, x, 0, w, h - 84, "Nenhum conjunto de arsenal registrado.\nEquipe seus itens e salve um novo conjunto abaixo.", 120)
+    sets.list = NewList(page, x, 0, w, h - 84, Azaath.L(
+        "Nenhum conjunto de arsenal registrado.\nEquipe seus itens e salve um novo conjunto abaixo.",
+        "No equipment sets saved.\nEquip your items and save a new set below."
+    ), 120)
 
     local inputWrap = CreateFrame("Frame", nil, page)
     inputWrap:SetSize(w - 134, 28)
@@ -77,8 +80,9 @@ local function BuildSets(page, x, w, h)
     sets.input:SetMaxLetters(32)
 
     local ph = CreateText(sets.input, media.font, 12, c.dim)
+    sets.ph = ph
     ph:SetPoint("LEFT", sets.input, "LEFT", 8, 0)
-    ph:SetText("Digite o nome do novo conjunto...")
+    ph:SetText(Azaath.L("Digite o nome do novo conjunto...", "Enter new set name..."))
     sets.input:SetScript("OnTextChanged", function(self) Show(ph, (self:GetText() or "") == "") end)
     sets.input:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
 
@@ -92,21 +96,21 @@ local function BuildSets(page, x, w, h)
         U.dirty = true
     end
     sets.input:SetScript("OnEnterPressed", Create)
-    local create = MakeButton(page, "Criar", 122, Create)
-    create:SetPoint("LEFT", inputWrap, "RIGHT", 12, 0)
+    sets.create = MakeButton(page, Azaath.L("Criar", "Create"), 122, Create)
+    sets.create:SetPoint("LEFT", inputWrap, "RIGHT", 12, 0)
 
     local btnW = floor((w - 16) / 3)
-    sets.equip = MakeButton(page, "Equipar", btnW, function()
+    sets.equip = MakeButton(page, Azaath.L("Equipar", "Equip"), btnW, function()
         if selected.sets and not InCombatLockdown() then Call(ES.UseEquipmentSet, selected.sets) end
     end)
     sets.equip:SetPoint("TOPLEFT", page, "TOPLEFT", x, -(h - 36))
 
-    sets.save = MakeButton(page, "Salvar", btnW, function()
+    sets.save = MakeButton(page, Azaath.L("Salvar", "Save"), btnW, function()
         if selected.sets then Call(ES.SaveEquipmentSet, selected.sets); U.dirty = true end
     end)
     sets.save:SetPoint("LEFT", sets.equip, "RIGHT", 8, 0)
 
-    sets.delete = MakeButton(page, "Excluir", btnW, function()
+    sets.delete = MakeButton(page, Azaath.L("Excluir", "Delete"), btnW, function()
         if not selected.sets then return end
         if selected.deleteSet == selected.sets then
             Call(ES.DeleteEquipmentSet, selected.sets)
@@ -127,13 +131,13 @@ local function UpdateSets()
     sets.equip:SetEnabledLook(has and not InCombatLockdown())
     sets.save:SetEnabledLook(has)
     sets.delete:SetEnabledLook(has)
-    sets.delete.text:SetText(Azaath.Tracked(selected.deleteSet and selected.deleteSet == selected.sets and "Confirmar!" or "Excluir"))
+    sets.delete.text:SetText(Azaath.Tracked(selected.deleteSet and selected.deleteSet == selected.sets and Azaath.L("Confirmar!", "Confirm!") or Azaath.L("Excluir", "Delete")))
 end
 
 local function CollectTitles()
     local list = {}
     local currentTitle = Call(_G.GetCurrentTitle) or -1
-    list[1] = { name = "Sem título ativo", selected = currentTitle <= 0,
+    list[1] = { name = Azaath.L("Sem título ativo", "No active title"), selected = currentTitle <= 0,
                 onClick = function() Call(_G.SetCurrentTitle, -1); U.dirty = true end }
     for i = 1, Call(_G.GetNumTitles) or 0 do
         if Call(_G.IsTitleKnown, i) then
@@ -146,7 +150,7 @@ local function CollectTitles()
             end
         end
     end
-    if #list == 1 then list[2] = { name = "Nenhum título conquistado ainda.", dim = true } end
+    if #list == 1 then list[2] = { name = Azaath.L("Nenhum título conquistado ainda.", "No titles earned yet."), dim = true } end
     return list
 end
 
@@ -690,12 +694,12 @@ local function BuildCharacterPage(page, cw, ch)
     -- 2. MODELO 3D DO HERÓI (pisa no centro do altar)
     --==========================================================================
     local HERO_POSES = {
-        { id = 0,   label = "GUARDIÃO" },
-        { id = 26,  label = "COMBATE" },
-        { id = 52,  label = "CONJURAÇÃO" },
-        { id = 74,  label = "GRITO DE GUERRA" },
-        { id = 66,  label = "SAUDAÇÃO" },
-        { id = 69,  label = "VITÓRIA" },
+        { id = 0,   pt = "GUARDIÃO",        en = "GUARDIAN", label = Azaath.L("GUARDIÃO", "GUARDIAN") },
+        { id = 26,  pt = "COMBATE",         en = "COMBAT",   label = Azaath.L("COMBATE", "COMBAT") },
+        { id = 52,  pt = "CONJURAÇÃO",      en = "CASTING",  label = Azaath.L("CONJURAÇÃO", "CASTING") },
+        { id = 74,  pt = "GRITO DE GUERRA", en = "WARCRY",   label = Azaath.L("GRITO DE GUERRA", "WARCRY") },
+        { id = 66,  pt = "SAUDAÇÃO",        en = "SALUTE",   label = Azaath.L("SAUDAÇÃO", "SALUTE") },
+        { id = 69,  pt = "VITÓRIA",         en = "VICTORY",  label = Azaath.L("VITÓRIA", "VICTORY") },
     }
     U.HERO_POSES = HERO_POSES
 
@@ -901,8 +905,10 @@ local function BuildCharacterPage(page, cw, ch)
         poseText:SetPoint("CENTER", poseBar, "CENTER", 0, 0)
         local function UpdatePoseLabel()
             local p = HERO_POSES[U.model.poseIdx or 1] or HERO_POSES[1]
-            poseText:SetText(Azaath.Tracked("POSE: " .. p.label))
+            p.label = Azaath.IsPT() and p.pt or p.en
+            poseText:SetText(Azaath.Tracked(Azaath.L("POSE: ", "POSE: ") .. p.label))
         end
+        U.UpdatePoseLabel = UpdatePoseLabel
         UpdatePoseLabel()
         local function CyclePose(dir)
             local n = #HERO_POSES
@@ -1149,7 +1155,29 @@ local function BuildCharacterPage(page, cw, ch)
 
     BuildAttributes(subPages.attributes)
     BuildSets(subPages.sets, innerX, innerW, innerH)
-    subPages.titles.list = NewList(subPages.titles, innerX, 0, innerW, innerH - 8, "Nenhum título conquistado.")
+    subPages.titles.list = NewList(subPages.titles, innerX, 0, innerW, innerH - 8, Azaath.L("Nenhum título conquistado.", "No titles earned."))
+    Azaath:RegisterRelocalize(function()
+        local pt = Azaath.IsPT()
+        for _, p in ipairs(HERO_POSES) do p.label = pt and p.pt or p.en end
+        if U.UpdatePoseLabel then U.UpdatePoseLabel() end
+        for i, b in ipairs(U.subButtons or {}) do
+            local def = SUBTABS[i]
+            if def and b.text then b.text:SetText(Azaath.Upper(def.label)) end
+        end
+        local s = subPages.sets and subPages.sets.sets
+        if s then
+            if s.ph then s.ph:SetText(Azaath.L("Digite o nome do novo conjunto...", "Enter new set name...")) end
+            if s.create and s.create.text then s.create.text:SetText(Azaath.Tracked(Azaath.L("Criar", "Create"))) end
+            if s.equip and s.equip.text then s.equip.text:SetText(Azaath.Tracked(Azaath.L("Equipar", "Equip"))) end
+            if s.save and s.save.text then s.save.text:SetText(Azaath.Tracked(Azaath.L("Salvar", "Save"))) end
+            if s.list and s.list.empty then
+                s.list.empty:SetText(Azaath.L("Nenhum conjunto de arsenal registrado.\nEquipe seus itens e salve um novo conjunto abaixo.", "No equipment sets saved.\nEquip your items and save a new set below."))
+            end
+        end
+        if subPages.titles and subPages.titles.list and subPages.titles.list.empty then
+            subPages.titles.list.empty:SetText(Azaath.L("Nenhum título conquistado.", "No titles earned."))
+        end
+    end)
 
     -- Grilhões da Constelação Alquímica (mesmos da aba de Talentos): ligam as
     -- esferas por fora da borda de cada uma; ouro em volta do Vigor, ciano no resto
@@ -1336,14 +1364,14 @@ local function UpdateCharacterPage()
 
     local footer = U.frame and U.frame.modernFooter
     if footer then
-        footer.duraLabel:SetText(format("INTEGRIDADE  |cffffffff%d%%|r", duraPct))
+        footer.duraLabel:SetText(format(Azaath.L("INTEGRIDADE  |cffffffff%d%%|r", "DURABILITY  |cffffffff%d%%|r"), duraPct))
         local cost = _G.GetRepairAllCost and GetRepairAllCost() or 0
         if cost and cost > 0 then
-            footer.repairLabel:SetText("REPARO  " .. Azaath.FormatMoney(cost))
+            footer.repairLabel:SetText(Azaath.L("REPARO  ", "REPAIR  ") .. Azaath.FormatMoney(cost))
         else
-            footer.repairLabel:SetText("ARSENAL INTACTO")
+            footer.repairLabel:SetText(Azaath.L("ARSENAL INTACTO", "GEAR INTACT"))
         end
-        footer.bagLabel:SetText(format("BOLSAS  |cff38bdf8%d / %d|r LIVRES", free, total))
+        footer.bagLabel:SetText(format(Azaath.L("BOLSAS  |cff38bdf8%d / %d|r LIVRES", "BAGS  |cff38bdf8%d / %d|r FREE"), free, total))
     end
 
     if U.currentSub == "attributes" then

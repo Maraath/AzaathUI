@@ -25,26 +25,27 @@ local CONTENT_W = WIN_W - PAD * 2
 local CONTENT_H = WIN_H - HEADER_H - NAV_H - PAD - 8
 
 local MAIN_TABS = {
-    { key = "character",   label = "Santuário" },
-    { key = "spellbook",   label = "Grimório" },
-    { key = "talents",     label = "Talentos" },
-    { key = "professions", label = "Profissões" },
-    { key = "drops",       label = "Relicário" },
-    { key = "dungeons",    label = "Masmorras" },
+    { key = "character",   pt = "Santuário",  en = "Sanctuary" },
+    { key = "spellbook",   pt = "Grimório",   en = "Grimoire" },
+    { key = "talents",     pt = "Talentos",   en = "Talents" },
+    { key = "professions", pt = "Profissões", en = "Professions" },
+    { key = "drops",       pt = "Relicário",  en = "Reliquary" },
+    { key = "dungeons",    pt = "Masmorras",  en = "Dungeons" },
 }
 
 local EXTRA_TABS = {
-    { key = "reputation", label = "Reputação" },
-    { key = "skills",     label = "Perícias" },
-    { key = "pvp",        label = "Gladiador" },
-    { key = "currency",   label = "Tesouro" },
-    { key = "stats",      label = "Crônicas" },
+    { key = "reputation", pt = "Reputação", en = "Reputation" },
+    { key = "skills",     pt = "Perícias",  en = "Skills" },
+    { key = "pvp",        pt = "Gladiador", en = "Gladiator" },
+    { key = "currency",   pt = "Tesouro",   en = "Treasury" },
+    { key = "stats",      pt = "Crônicas",  en = "Chronicles" },
 }
 
 local mob = {
     W = WIN_W, H = WIN_H, CW = CONTENT_W, CH = CONTENT_H,
     builders = {},
     refreshers = {},
+    relocalizers = {},
     pages = {},
 }
 U.mob = mob
@@ -197,7 +198,8 @@ local function MakeSearchBox(parent, w, h, placeholder, onChange)
     eb:SetAutoFocus(false); eb:SetFont(Azaath.media.font, 11.5, ""); eb:SetTextColor(0.96, 0.95, 0.90)
 
     local ph = MakeText(eb, Azaath.media.font, 11, { 0.52, 0.58, 0.66 }, "LEFT", false)
-    ph:SetPoint("LEFT", 2, 0); ph:SetText(placeholder or "Buscar...")
+    ph:SetPoint("LEFT", 2, 0); ph:SetText(placeholder or Azaath.L("Buscar...", "Search..."))
+    f.ph = ph
 
     local clr = CreateFrame("Button", nil, f)
     clr:SetSize(18, 18); clr:SetPoint("RIGHT", -6, 0)
@@ -476,9 +478,11 @@ local function BuildMobileAltar(page, leftW, slots)
     local function UpdatePoseLabel()
         local poses = U.HERO_POSES
         local p = poses and poses[model.poseIdx or 1]
-        poseTxt:SetText("POSE: " .. (p and p.label or "GUARDIÃO"))
+        local lbl = p and (Azaath.IsPT() and (p.pt or p.label) or (p.en or p.label)) or Azaath.L("GUARDIÃO", "GUARDIAN")
+        poseTxt:SetText("POSE: " .. lbl)
     end
     UpdatePoseLabel()
+    mob.UpdatePoseLabel = UpdatePoseLabel
     local function PoseArrow(side, dir)
         local a = CreateFrame("Button", nil, poseBar); a:SetSize(22, 22); a:SetPoint(side, 0, 0)
         local t = a:CreateTexture(nil, "OVERLAY"); t:SetTexture(INV_MEDIA .. "Arrow"); t:SetSize(10, 10); t:SetPoint("CENTER")
@@ -566,11 +570,12 @@ local function BuildMobileCodexAttr(sp, bw)
     local Num, Display = U.Num, U.Display
     local codex = {}
 
+    if U.SyncAttrTables then U.SyncAttrTables() end
     -- 1. Sinais Vitais no topo em largura total (y=0 .. -66)
-    MakeCodexHeader(sp, 0, -2, bw, "SINAIS VITAIS")
+    codex.hdrVitals = MakeCodexHeader(sp, 0, -2, bw, Azaath.L("SINAIS VITAIS", "VITALS"))
     local vitCol = floor((bw - 16) * 0.5)
     codex.hpLbl = MakeText(sp, media.fontBold, 11.5, { 0.86, 0.90, 0.94 }, "LEFT", false)
-    codex.hpLbl:SetPoint("TOPLEFT", 2, -18); codex.hpLbl:SetText("VITALIDADE")
+    codex.hpLbl:SetPoint("TOPLEFT", 2, -18); codex.hpLbl:SetText(Azaath.L("VITALIDADE", "HEALTH"))
     codex.hpVal = MakeText(sp, media.fontBold, 12, { 0.97, 0.99, 1.0 }, "RIGHT", false)
     codex.hpVal:SetPoint("TOPRIGHT", sp, "TOPLEFT", vitCol - 2, -18)
     codex.hpBar = MakeCodexFill(sp, 2, -34, vitCol - 10, 13, 6, SHEET_MEDIA .. "AttrFillHealth", SHEET_MEDIA .. "AttrFillHealthCap", true)
@@ -587,7 +592,7 @@ local function BuildMobileCodexAttr(sp, bw)
     codex.journey = MakeText(jBtn, media.fontBold, 11, { 0.76, 0.82, 0.88 }, "CENTER", false)
     codex.journey:SetPoint("CENTER")
     jBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText("Jornada", 0.38, 0.92, 1.0)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(Azaath.L("Jornada", "Journey"), 0.38, 0.92, 1.0)
         if self.xpTip then GameTooltip:AddLine(self.xpTip, 0.92, 0.95, 1.0, true) end
         if self.duraTip then GameTooltip:AddLine(self.duraTip, 0.45, 0.95, 0.68, true) end
         GameTooltip:Show()
@@ -597,7 +602,7 @@ local function BuildMobileCodexAttr(sp, bw)
 
     -- 2. Meio: Constelação Alquímica (esquerda: 318w) + Selo Elemental (direita: 212w)
     local constW = 318
-    MakeCodexHeader(sp, 0, -71, constW, "CONSTELAÇÃO ALQUÍMICA")
+    codex.hdrConst = MakeCodexHeader(sp, 0, -71, constW, Azaath.L("CONSTELAÇÃO ALQUÍMICA", "ALCHEMICAL CONSTELLATION"))
     local constLayer = CreateFrame("Frame", nil, sp)
     constLayer:SetPoint("TOPLEFT", 0, -85); constLayer:SetSize(constW, 158)
     constLayer:SetFrameLevel(sp:GetFrameLevel() + 1)
@@ -606,11 +611,11 @@ local function BuildMobileCodexAttr(sp, bw)
 
     local PCX, PCY, PR = 158, 70, 44
     local CONST_PTS = {
-        { id = 1, label = "FORÇA",     r = 17, gold = true,  la = "LEFT",   lp = "LEFT",  rp = "RIGHT",  lx = 7,  ly = 0 },
-        { id = 3, label = "VIGOR",     r = 15, gold = true,  la = "LEFT",   lp = "LEFT",  rp = "RIGHT",  lx = 7,  ly = 0 },
-        { id = 4, label = "INTELECTO", r = 15, gold = false, la = "CENTER", lp = "TOP",   rp = "BOTTOM", lx = 0,  ly = -5 },
-        { id = 5, label = "ESPÍRITO",  r = 15, gold = false, la = "CENTER", lp = "TOP",   rp = "BOTTOM", lx = 0,  ly = -5 },
-        { id = 2, label = "AGILIDADE", r = 15, gold = false, la = "RIGHT",  lp = "RIGHT", rp = "LEFT",   lx = -7, ly = 0 },
+        { id = 1, pt = "FORÇA",     en = "STRENGTH",  r = 17, gold = true,  la = "LEFT",   lp = "LEFT",  rp = "RIGHT",  lx = 7,  ly = 0 },
+        { id = 3, pt = "VIGOR",     en = "STAMINA",   r = 15, gold = true,  la = "LEFT",   lp = "LEFT",  rp = "RIGHT",  lx = 7,  ly = 0 },
+        { id = 4, pt = "INTELECTO", en = "INTELLECT", r = 15, gold = false, la = "CENTER", lp = "TOP",   rp = "BOTTOM", lx = 0,  ly = -5 },
+        { id = 5, pt = "ESPÍRITO",  en = "SPIRIT",    r = 15, gold = false, la = "CENTER", lp = "TOP",   rp = "BOTTOM", lx = 0,  ly = -5 },
+        { id = 2, pt = "AGILIDADE", en = "AGILITY",   r = 15, gold = false, la = "RIGHT",  lp = "RIGHT", rp = "LEFT",   lx = -7, ly = 0 },
     }
     for i, pt in ipairs(CONST_PTS) do
         local ang = -math.pi * 0.5 + (i - 1) * (math.pi * 2 / 5)
@@ -652,11 +657,11 @@ local function BuildMobileCodexAttr(sp, bw)
         n.val = MakeText(n, media.fontBold, pt.gold and 14 or 13, pt.gold and { 1.0, 0.92, 0.64 } or { 0.94, 0.98, 1.0 }, "CENTER", false)
         n.val:SetPoint("CENTER", 0, 0)
         local lbl = MakeText(orbLayer, media.fontBold, 11.5, { 0.90, 0.94, 0.98 }, pt.la, false)
-        lbl:SetPoint(pt.lp, n, pt.rp, pt.lx, pt.ly); lbl:SetText(pt.label)
-        n.def, n.pt = def, pt
+        lbl:SetPoint(pt.lp, n, pt.rp, pt.lx, pt.ly); lbl:SetText(Azaath.L(pt.pt, pt.en))
+        n.def, n.pt, n.lbl = def, pt, lbl
         n:SetScript("OnEnter", function(self)
             glow:Show()
-            GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(pt.label, 1, 1, 1)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(Azaath.L(pt.pt, pt.en), 1, 1, 1)
             if def and def.desc then GameTooltip:AddLine(def.desc, c.cream[1], c.cream[2], c.cream[3], true) end
             if self.tooltipBonus then GameTooltip:AddLine(" "); GameTooltip:AddLine(self.tooltipBonus, 0.38, 0.90, 1.0, true) end
             GameTooltip:Show()
@@ -680,7 +685,7 @@ local function BuildMobileCodexAttr(sp, bw)
 
     -- Selo Elemental em linhas nítidas à direita da Constelação (ícone elemental + nome + valor)
     local ex, ew = constW + 10, bw - constW - 10
-    MakeCodexHeader(sp, ex, -71, ew, "SELO ELEMENTAL")
+    codex.hdrElem = MakeCodexHeader(sp, ex, -71, ew, Azaath.L("SELO ELEMENTAL", "ELEMENTAL SEAL"))
     codex.resists = {}
     for i, r in ipairs(U.RESIST_ORBS or {}) do
         local row = CreateFrame("Frame", nil, sp)
@@ -696,14 +701,15 @@ local function BuildMobileCodexAttr(sp, bw)
         rim:SetSize(28, 28); rim:SetPoint("CENTER", orb, "CENTER"); rim:SetVertexColor(r.color[1], r.color[2], r.color[3], 0.95)
         local lbl = MakeText(row, media.fontBold, 11.5, { 0.88, 0.92, 0.96 }, "LEFT", false)
         lbl:SetPoint("LEFT", orb, "RIGHT", 9, 0); lbl:SetText(r.label)
+        row.lbl = lbl
         row.val = MakeText(row, media.fontBold, 12.5, { 0.96, 0.98, 1.0 }, "RIGHT", false)
         row.val:SetPoint("RIGHT", -12, 0)
         row.def = r
         row:SetScript("OnEnter", function(self)
             if self.skin then self.skin:Apply("WideA") end
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:SetText("Resistência a " .. r.label .. ": " .. (self.total or 0), r.color[1], r.color[2], r.color[3])
-            GameTooltip:AddLine("Mitiga o dano mágico recebido de feitiços e efeitos de " .. r.label .. ".", 0.9, 0.9, 0.95, true)
+            GameTooltip:SetText(format(Azaath.L("Resistência a %s: %d", "%s Resistance: %d"), r.label, self.total or 0), r.color[1], r.color[2], r.color[3])
+            GameTooltip:AddLine(format(Azaath.L("Mitiga o dano mágico recebido de feitiços e efeitos de %s.", "Mitigates magical damage taken from %s spells and effects."), r.label), 0.9, 0.9, 0.95, true)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function(self) if self.skin then self.skin:Apply("WideN") end; GameTooltip:Hide() end)
@@ -727,7 +733,7 @@ local function BuildMobileCodexAttr(sp, bw)
         b.key = t.key
         codex.pills[i] = b
     end
-    codex.teleHdr = MakeCodexHeader(sp, 0, -279, bw, "TELEMETRIA DE COMBATE OFENSIVA")
+    codex.teleHdr = MakeCodexHeader(sp, 0, -279, bw, (U.TELE_HEADERS and U.TELE_HEADERS[M.db.telemetry or "offense"]) or Azaath.L("TELEMETRIA DE COMBATE OFENSIVA", "OFFENSIVE COMBAT TELEMETRY"))
 
     local colW = floor((bw - 10) * 0.5)
     codex.heroes = {}
@@ -809,29 +815,29 @@ local function BuildMobileCodexAttr(sp, bw)
             codex.pwBar:SetFillColor(min(1, col[1] * 1.25), min(1, col[2] * 1.25), min(1, col[3] * 1.25))
         end
         if U.SetVital then U.SetVital(codex.pwBar, pcur, pmax) end
-        local pname = (not Azaath.IsSecret(ptoken) and ptoken and _G[ptoken]) or "Recurso"
+        local pname = (not Azaath.IsSecret(ptoken) and ptoken and _G[ptoken]) or Azaath.L("Recurso", "Resource")
         codex.pwLbl:SetText(Azaath.Upper(pname))
         codex.pwVal:SetText(Azaath.IsSecret(pcur) and pcur or Azaath.Thousands(pcur or 0))
 
         local level, xmax = UnitLevel("player") or 0, UnitXPMax("player")
         local xpL, xpV, xpT
         if Azaath.API.MaxLevel() <= level or not xmax or Azaath.IsSecret(xmax) or xmax <= 0 then
-            xpL, xpV, xpT = "NÍVEL", "MÁX", "Nível máximo alcançado"
+            xpL, xpV, xpT = Azaath.L("NÍVEL", "LEVEL"), Azaath.L("MÁX", "MAX"), Azaath.L("Nível máximo alcançado", "Maximum level reached")
         else
             local xp = UnitXP("player") or 0
-            if Azaath.IsSecret(xp) then xpL, xpV, xpT = "EXP", "", "Experiência atual"
+            if Azaath.IsSecret(xp) then xpL, xpV, xpT = "EXP", "", Azaath.L("Experiência atual", "Current experience")
             else
                 local rested = Num(_G.GetXPExhaustion and _G.GetXPExhaustion(), 0)
                 local pct = floor(xp / xmax * 100)
-                xpL = rested > 0 and "DESCANSADO" or "EXP"
+                xpL = rested > 0 and Azaath.L("DESCANSADO", "RESTED") or "EXP"
                 xpV = format("%d%%", rested > 0 and min(150, floor(rested / xmax * 100 + 0.5)) or pct)
-                xpT = format("Experiência: %s / %s (%d%%)", Azaath.Thousands(xp), Azaath.Thousands(xmax), pct)
+                xpT = format(Azaath.L("Experiência: %s / %s (%d%%)", "Experience: %s / %s (%d%%)"), Azaath.Thousands(xp), Azaath.Thousands(xmax), pct)
             end
         end
         local cm = U.Char and U.Char()
         local dPct = floor(((cm and cm.Durability and cm.Durability()) or 1) * 100 + 0.5)
-        codex.journey:SetText(format("%s |cffffffff%s|r  ·  INTEGRIDADE |cffffffff%d%%|r", xpL, xpV, dPct))
-        codex.journeyBtn.xpTip, codex.journeyBtn.duraTip = xpT, format("Integridade: %d%%", dPct)
+        codex.journey:SetText(format(Azaath.L("%s |cffffffff%s|r  ·  INTEGRIDADE |cffffffff%d%%|r", "%s |cffffffff%s|r  ·  DURABILITY |cffffffff%d%%|r"), xpL, xpV, dPct))
+        codex.journeyBtn.xpTip, codex.journeyBtn.duraTip = xpT, format(Azaath.L("Integridade: %d%%", "Durability: %d%%"), dPct)
     end
 
     function codex.RefreshStats()
@@ -844,7 +850,7 @@ local function BuildMobileCodexAttr(sp, bw)
                 local bonus = (pos or 0) + (neg or 0)
                 n.val:SetText(floor(stat + 0.5))
                 local base = floor(stat - bonus + 0.5)
-                n.tooltipBonus = bonus ~= 0 and format("Base: %d   ·   Bônus: %s%d", base, bonus > 0 and "+" or "", floor(bonus + 0.5)) or format("Base: %d", base)
+                n.tooltipBonus = bonus ~= 0 and format(Azaath.L("Base: %d   ·   Bônus: %s%d", "Base: %d   ·   Bonus: %s%d"), base, bonus > 0 and "+" or "", floor(bonus + 0.5)) or format("Base: %d", base)
             end
         end
         for _, r in ipairs(codex.resists) do
@@ -875,6 +881,23 @@ local function BuildMobileCodexAttr(sp, bw)
         end
         codex.RefreshVitals()
     end
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        if U.SyncAttrTables then U.SyncAttrTables() end
+        codex.hdrVitals:SetText(Azaath.L("SINAIS VITAIS", "VITALS"))
+        codex.hpLbl:SetText(Azaath.L("VITALIDADE", "HEALTH"))
+        codex.hdrConst:SetText(Azaath.L("CONSTELAÇÃO ALQUÍMICA", "ALCHEMICAL CONSTELLATION"))
+        codex.hdrElem:SetText(Azaath.L("SELO ELEMENTAL", "ELEMENTAL SEAL"))
+        for _, n in ipairs(codex.attrNodes) do
+            if n.lbl and n.pt then n.lbl:SetText(Azaath.L(n.pt.pt, n.pt.en)) end
+        end
+        for _, r in ipairs(codex.resists) do
+            if r.lbl and r.def then r.lbl:SetText(r.def.label) end
+        end
+        for i, t in ipairs(tTabs) do
+            if codex.pills[i] then codex.pills[i].text:SetText(t.label) end
+        end
+        codex.RefreshStats()
+    end
     return codex
 end
 
@@ -886,14 +909,14 @@ local function BuildMobileCodexSets(sp, bw, bh)
     local rows = {}
     local empty = MakeText(sp, media.font, 11.5, c.dim, "CENTER", true)
     empty:SetPoint("CENTER", sc.holder, "CENTER", 0, 10); empty:SetWidth(bw - 40)
-    empty:SetText("Nenhum conjunto de arsenal registrado.\nEquipe seus itens e salve um novo conjunto abaixo.")
+    empty:SetText(Azaath.L("Nenhum conjunto de arsenal registrado.\nEquipe seus itens e salve um novo conjunto abaixo.", "No equipment sets saved.\nEquip your items and save a new set below."))
 
     local input = CreateFrame("Frame", nil, sp)
     input:SetSize(bw - 104, 26); input:SetPoint("BOTTOMLEFT", 0, 36)
     if H and H.Skin then input.skin = H.Skin(input, "Search", 26 / 70, "BACKGROUND", 1) end
     local eb = CreateFrame("EditBox", nil, input); eb:SetPoint("TOPLEFT", 10, -2); eb:SetPoint("BOTTOMRIGHT", -10, 2)
     eb:SetAutoFocus(false); eb:SetFont(media.font, 11, ""); eb:SetTextColor(0.96, 0.95, 0.90); eb:SetMaxLetters(32)
-    local ph = MakeText(eb, media.font, 10.5, c.dim, "LEFT", false); ph:SetPoint("LEFT", 2, 0); ph:SetText("Nome do novo conjunto...")
+    local ph = MakeText(eb, media.font, 10.5, c.dim, "LEFT", false); ph:SetPoint("LEFT", 2, 0); ph:SetText(Azaath.L("Nome do novo conjunto...", "New set name..."))
     eb:SetScript("OnTextChanged", function(self) ph:SetShown((self:GetText() or "") == "") end)
     eb:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
 
@@ -923,7 +946,7 @@ local function BuildMobileCodexSets(sp, bw, bh)
         if bEq then
             local has = U.selected and U.selected.sets ~= nil
             bEq:SetEnabledLook(has and not InCombatLockdown()); bSv:SetEnabledLook(has); bDel:SetEnabledLook(has)
-            bDel.text:SetText((U.selected and U.selected.deleteSet and U.selected.deleteSet == U.selected.sets) and "Confirmar!" or "Excluir")
+            bDel.text:SetText((U.selected and U.selected.deleteSet and U.selected.deleteSet == U.selected.sets) and Azaath.L("Confirmar!", "Confirm!") or Azaath.L("Excluir", "Delete"))
         end
     end
 
@@ -934,22 +957,31 @@ local function BuildMobileCodexSets(sp, bw, bh)
         eb:SetText(""); eb:ClearFocus(); Refresh()
     end
     eb:SetScript("OnEnterPressed", CreateSet)
-    local bNew = MakeAzaathButton(sp, "Criar", 96, 26, CreateSet, true); bNew:SetPoint("BOTTOMRIGHT", 0, 36)
+    local bNew = MakeAzaathButton(sp, Azaath.L("Criar", "Create"), 96, 26, CreateSet, true); bNew:SetPoint("BOTTOMRIGHT", 0, 36)
 
     local btnW = floor((bw - 12) / 3)
-    bEq = MakeAzaathButton(sp, "Equipar", btnW, 26, function()
+    bEq = MakeAzaathButton(sp, Azaath.L("Equipar", "Equip"), btnW, 26, function()
         if U.selected and U.selected.sets and not InCombatLockdown() and ES then Call(ES.UseEquipmentSet, U.selected.sets) end
     end); bEq:SetPoint("BOTTOMLEFT", 0, 2)
-    bSv = MakeAzaathButton(sp, "Salvar", btnW, 26, function()
+    bSv = MakeAzaathButton(sp, Azaath.L("Salvar", "Save"), btnW, 26, function()
         if U.selected and U.selected.sets and ES then Call(ES.SaveEquipmentSet, U.selected.sets); Refresh() end
     end); bSv:SetPoint("LEFT", bEq, "RIGHT", 6, 0)
-    bDel = MakeAzaathButton(sp, "Excluir", btnW, 26, function()
+    bDel = MakeAzaathButton(sp, Azaath.L("Excluir", "Delete"), btnW, 26, function()
         local sel = U.selected
         if not (sel and sel.sets and ES) then return end
         if sel.deleteSet == sel.sets then Call(ES.DeleteEquipmentSet, sel.sets); sel.sets, sel.deleteSet = nil, nil
         else sel.deleteSet = sel.sets end
         Refresh()
     end); bDel:SetPoint("LEFT", bSv, "RIGHT", 6, 0)
+
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        empty:SetText(Azaath.L("Nenhum conjunto de arsenal registrado.\nEquipe seus itens e salve um novo conjunto abaixo.", "No equipment sets saved.\nEquip your items and save a new set below."))
+        ph:SetText(Azaath.L("Nome do novo conjunto...", "New set name..."))
+        bNew.text:SetText(Azaath.L("Criar", "Create"))
+        bEq.text:SetText(Azaath.L("Equipar", "Equip"))
+        bSv.text:SetText(Azaath.L("Salvar", "Save"))
+        Refresh()
+    end
 
     return Refresh
 end
@@ -1002,9 +1034,9 @@ local function BuildMobileCharacter(page)
     cardTex:SetVertexColor(0.92, 0.96, 1.0, 0.88)
 
     local subDefs = U.SUBTABS or {
-        { key = "attributes", label = "Atributos & Combate" },
-        { key = "sets", label = "Arsenal Salvo" },
-        { key = "titles", label = "Títulos" },
+        { key = "attributes", pt = "Atributos & Combate", en = "Attributes & Combat" },
+        { key = "sets",       pt = "Arsenal Salvo",       en = "Equipment Sets" },
+        { key = "titles",     pt = "Títulos",             en = "Titles" },
     }
     local subBtns, subPages = {}, {}
     local subW = floor((rightW - 16) / #subDefs)
@@ -1012,9 +1044,9 @@ local function BuildMobileCharacter(page)
     for i, d in ipairs(subDefs) do
         local b = CreateFrame("Button", nil, rightBox)
         b:SetSize(subW, 30); b:SetPoint("TOPLEFT", 8 + (i - 1) * subW, -6)
-        b.key = d.key
+        b.key, b.def = d.key, d
         b.txt = MakeText(b, fontCinzel, 11, { 0.62, 0.68, 0.74 }, "CENTER", false); b.txt:SetPoint("CENTER", 0, 1)
-        b.txt:SetText(Azaath.Upper(d.label))
+        b.txt:SetText(Azaath.Upper(d.label or Azaath.L(d.pt, d.en)))
         b.flare = b:CreateTexture(nil, "ARTWORK"); b.flare:SetTexture(SHEET_MEDIA .. "NavFlare"); b.flare:SetBlendMode("ADD")
         b.flare:SetSize(subW + 30, 18); b.flare:SetPoint("CENTER", b, "CENTER", 0, -11); b.flare:Hide()
         b.chev = b:CreateTexture(nil, "ARTWORK", nil, 1); b.chev:SetTexture(SHEET_MEDIA .. "NavChevron"); b.chev:SetBlendMode("ADD")
@@ -1063,7 +1095,7 @@ local function BuildMobileCharacter(page)
                 free = free + (nf or 0)
             end
         end
-        statusLine:SetText(format("INTEGRIDADE  |cffffffff%d%%|r   ·   BOLSAS  |cff38bdf8%d / %d|r LIVRES", duraPct, free, total))
+        statusLine:SetText(format(Azaath.L("INTEGRIDADE  |cffffffff%d%%|r   ·   BOLSAS  |cff38bdf8%d / %d|r LIVRES", "DURABILITY  |cffffffff%d%%|r   ·   BAGS  |cff38bdf8%d / %d|r FREE"), duraPct, free, total))
 
         local activeSub = mob.charSub or "attributes"
         for _, b in ipairs(subBtns) do
@@ -1075,6 +1107,13 @@ local function BuildMobileCharacter(page)
         if activeSub == "attributes" then codexAttr.RefreshStats()
         elseif activeSub == "sets" then refreshSets()
         elseif activeSub == "titles" then refreshTitles() end
+    end
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        if mob.UpdatePoseLabel then mob.UpdatePoseLabel() end
+        for _, b in ipairs(subBtns) do
+            local d = b.def
+            if d and b.txt then b.txt:SetText(Azaath.Upper(d.label or Azaath.L(d.pt, d.en))) end
+        end
     end
 end
 mob.builders.character = BuildMobileCharacter
@@ -1161,20 +1200,20 @@ local function BuildMobileWindow()
     mob.infoText = MakeText(hdr, fontCinzel, 9.5, { 0.72, 0.76, 0.82 }, "LEFT", false)
     mob.infoText:SetPoint("TOPLEFT", pf, "RIGHT", 12, -3)
 
-    local function IconBtn(tex, tip, onClick)
+    local function IconBtn(tex, ptTip, enTip, onClick)
         local b = CreateFrame("Button", nil, hdr)
         b:SetSize(26, 26)
         local bbg = b:CreateTexture(nil, "BACKGROUND"); bbg:SetTexture(INV_MEDIA .. "SlotRound"); bbg:SetAllPoints(b); bbg:SetVertexColor(0.05, 0.08, 0.12, 0.92)
         local rim = b:CreateTexture(nil, "BORDER"); rim:SetTexture(MEDIA_ROOT .. "MapUI\\Rim"); rim:SetAllPoints(b); rim:SetVertexColor(0.80, 0.75, 0.62, 0.90)
         local ico = b:CreateTexture(nil, "ARTWORK"); ico:SetTexture(tex); ico:SetSize(13, 13); ico:SetPoint("CENTER"); ico:SetVertexColor(0.76, 0.86, 0.94)
-        b:SetScript("OnEnter", function(self) ico:SetVertexColor(1, 1, 1); GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(tip); GameTooltip:Show() end)
+        b:SetScript("OnEnter", function(self) ico:SetVertexColor(1, 1, 1); GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(Azaath.L(ptTip, enTip)); GameTooltip:Show() end)
         b:SetScript("OnLeave", function() ico:SetVertexColor(0.76, 0.86, 0.94); GameTooltip:Hide() end)
         b:SetScript("OnClick", function() Azaath.PlaySound("igMainMenuOptionCheckBoxOn"); onClick() end)
         return b
     end
-    local btnClose = IconBtn(MEDIA_ROOT .. "MapUI\\Close", "Fechar", function() M:Close() end)
+    local btnClose = IconBtn(MEDIA_ROOT .. "MapUI\\Close", "Fechar", "Close", function() M:Close() end)
     btnClose:SetPoint("RIGHT", -2, 0)
-    local btnMax = IconBtn(MEDIA_ROOT .. "MapUI\\Maximize", "Tela cheia", function() U.ToggleSanctuaryWindow() end)
+    local btnMax = IconBtn(MEDIA_ROOT .. "MapUI\\Maximize", "Tela cheia", "Fullscreen", function() U.ToggleSanctuaryWindow() end)
     btnMax:SetPoint("RIGHT", btnClose, "LEFT", -6, 0)
 
     local orb = CreateFrame("Frame", nil, hdr)
@@ -1184,7 +1223,7 @@ local function BuildMobileWindow()
     mob.ilvlText = MakeText(orb, fontCinzel, 14, { 0.82, 0.95, 0.98 }, "CENTER", false)
     mob.ilvlText:SetPoint("CENTER", 0, 0)
     orb:EnableMouse(true)
-    orb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Poder de Item"); GameTooltip:Show() end)
+    orb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(Azaath.L("Poder de Item", "Item Level")); GameTooltip:Show() end)
     orb:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Barra de navegação no estilo NavLine + NavFlare + NavChevron
@@ -1200,15 +1239,11 @@ local function BuildMobileWindow()
     horizon:SetHeight(3); horizon:SetPoint("LEFT", 8, -10); horizon:SetPoint("RIGHT", -8, -10); horizon:SetVertexColor(1, 1, 1, 0.24)
 
     mob.tabBtns = {}
-    local nx = 0
     for i, def in ipairs(MAIN_TABS) do
         local t = CreateFrame("Button", nil, navCluster)
-        t.key = def.key
+        t.key, t.def = def.key, def
         t.text = MakeText(t, fontCinzel, 11.5, { 0.62, 0.68, 0.74 }, "CENTER", false)
         t.text:SetPoint("CENTER", 0, 2)
-        t.text:SetText(Azaath.Upper(def.label))
-        local tw = floor((t.text:GetStringWidth() or 70) + 32)
-        t:SetSize(tw, NAV_H); t:SetPoint("LEFT", nx, 0); nx = nx + tw
 
         t.flare = t:CreateTexture(nil, "ARTWORK", nil, 1)
         t.flare:SetTexture(SHEET_MEDIA .. "NavFlare"); t.flare:SetBlendMode("ADD")
@@ -1223,13 +1258,22 @@ local function BuildMobileWindow()
         t:SetScript("OnLeave", function(self) if U.current ~= self.key then self.text:SetTextColor(0.62, 0.68, 0.74) end end)
         mob.tabBtns[i] = t
     end
-    navCluster:SetWidth(max(1, nx))
+    local function LayoutMobTabs()
+        local nx = 0
+        for _, t in ipairs(mob.tabBtns) do
+            t.text:SetText(Azaath.Upper(Azaath.L(t.def.pt, t.def.en)))
+            local tw = floor((t.text:GetStringWidth() or 70) + 32)
+            t:SetSize(tw, NAV_H); t:ClearAllPoints(); t:SetPoint("LEFT", nx, 0); nx = nx + tw
+        end
+        navCluster:SetWidth(max(1, nx))
+    end
+    LayoutMobTabs()
 
-    local moreBtn = MakeAzaathButton(nav, "Outras  v", 88, 24, function()
-        local items = { title = "Abrir em Tela Cheia" }
+    local moreBtn = MakeAzaathButton(nav, Azaath.L("Outras  v", "More  v"), 88, 24, function()
+        local items = { title = Azaath.L("Abrir em Tela Cheia", "Open Fullscreen") }
         for _, def in ipairs(EXTRA_TABS) do
             items[#items + 1] = {
-                text = def.label,
+                text = Azaath.L(def.pt, def.en),
                 func = function()
                     M.db.tab = def.key; M.db.windowMode = false
                     U.MobileClose(true)
@@ -1240,6 +1284,14 @@ local function BuildMobileWindow()
         Azaath:ShowMenu(items)
     end)
     moreBtn:SetPoint("RIGHT", 0, 2)
+
+    Azaath:RegisterRelocalize(function()
+        LayoutMobTabs()
+        moreBtn.text:SetText(Azaath.L("Outras  v", "More  v"))
+        for _, fn in ipairs(mob.relocalizers) do pcall(fn) end
+        U.mobileDirty = true
+        U.MobileRefresh()
+    end)
 
     -- Área de conteúdo
     local content = CreateFrame("Frame", nil, f)
@@ -1280,7 +1332,7 @@ function U.MobileRefresh(onlyTab)
 
     if mob.portrait and _G.SetPortraitTexture then pcall(SetPortraitTexture, mob.portrait, "player") end
     mob.nameText:SetText(Azaath.Upper(UnitName("player") or ""))
-    mob.infoText:SetText(Azaath.Upper(format("NÍVEL %d %s %s", UnitLevel("player") or 0, UnitRace("player") or "", UnitClass("player") or "")))
+    mob.infoText:SetText(Azaath.Upper(format(Azaath.L("NÍVEL %d %s %s", "LEVEL %d %s %s"), UnitLevel("player") or 0, UnitRace("player") or "", UnitClass("player") or "")))
     local cm = U.Char and U.Char()
     mob.ilvlText:SetText(tostring(cm and cm.AverageItemLevel and cm.AverageItemLevel() or 0))
 

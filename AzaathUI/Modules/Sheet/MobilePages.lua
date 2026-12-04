@@ -130,7 +130,7 @@ local function BuildMobileGrimoire(page)
     local totalsTxt = MakeText(stage, media.fontTitleB, 10, { 0.86, 0.80, 0.68 }, "LEFT", false)
     totalsTxt:SetPoint("TOPLEFT", stage, "TOPLEFT", 12, -8)
 
-    local search = MakeSearchBox(stage, 196, 22, "Filtrar magia...", function(txt)
+    local search = MakeSearchBox(stage, 196, 22, Azaath.L("Filtrar magia...", "Filter spells..."), function(txt)
         query = (txt or ""):lower()
         if schools[selSchool] then subPage[schools[selSchool].key] = 1 end
         RefreshAll(false)
@@ -368,7 +368,7 @@ local function BuildMobileGrimoire(page)
         for _, b in ipairs(medals) do
             local on = b:IsShown() and b.sp == selSpell
             local n = on and tonumber((b.sp.rank or ""):match("%d+"))
-            b.rank:SetText(n and format("(Grau %d)", n) or "")
+            b.rank:SetText(n and format(Azaath.L("(Grau %d)", "(Rank %d)"), n) or "")
         end
     end
 
@@ -383,8 +383,8 @@ local function BuildMobileGrimoire(page)
         local lay, totalPgs = BuildFilteredLayout(s)
         local p = min(totalPgs, max(1, subPage[s.key] or 1))
         subPage[s.key] = p
-        lTitle:SetText(format("CAPÍTULO %s · %s", ROMAN[selSchool] or tostring(selSchool), Azaath.Upper(s.name or "")))
-        lSub:SetText(format("%d Feitiços  ·  Técnicas de %s", #(s.actives or {}), s.name or ""))
+        lTitle:SetText(format(Azaath.L("CAPÍTULO %s · %s", "CHAPTER %s · %s"), ROMAN[selSchool] or tostring(selSchool), Azaath.Upper(s.name or "")))
+        lSub:SetText(format(Azaath.L("%d Feitiços  ·  Técnicas de %s", "%d Spells  ·  %s Techniques"), #(s.actives or {}), s.name or ""))
         if flL then
             local w = (lTitle:GetStringWidth() or 180) / S
             local x0, x1 = 507 - w * 0.5 - 8, 507 + w * 0.5 + 8
@@ -444,11 +444,11 @@ local function BuildMobileGrimoire(page)
             rHolder:Hide(); rDiag:Hide(); rDiagGlow:Hide(); return
         end
         if gm and gm.ParseTooltip and not sp.desc then gm.ParseTooltip(sp) end
-        rKind:SetText(format("%s · %s", Azaath.Upper(s.name or ""), sp.passive and "PASSIVA" or "TÉCNICA"))
+        rKind:SetText(format("%s · %s", Azaath.Upper(s.name or ""), sp.passive and Azaath.L("PASSIVA", "PASSIVE") or Azaath.L("TÉCNICA", "TECHNIQUE")))
         local nsz = 22; rName:SetFont(media.fontTitleB, nsz, ""); rName:SetText(Azaath.Upper(sp.name or ""))
         while nsz > 13.5 and (rName:GetStringWidth() or 0) > 260 * S do nsz = nsz - 1; rName:SetFont(media.fontTitleB, nsz, ""); rName:SetText(Azaath.Upper(sp.name or "")) end
         local rn = tonumber((sp.rank or ""):match("%d+"))
-        rGrau:SetText(rn and format("GRAU %d", rn) or (sp.passive and "SEMPRE ATIVA" or Azaath.Upper((sp.rank ~= "" and sp.rank) or "SEM GRAUS")))
+        rGrau:SetText(rn and format(Azaath.L("GRAU %d", "RANK %d"), rn) or (sp.passive and Azaath.L("SEMPRE ATIVA", "ALWAYS ACTIVE") or Azaath.Upper((sp.rank ~= "" and sp.rank) or Azaath.L("SEM GRAUS", "UNRANKED"))))
         At(rGem, rightF, 868 - ((rGrau:GetStringWidth() or 40) / S) * 0.5 - 9, 225.5)
         rIcon:SetTexture(sp.icon or 134400); rHolder:Show(); rDiag:Show(); rDiagGlow:Show()
 
@@ -532,7 +532,7 @@ local function BuildMobileGrimoire(page)
         if selSchool > #schools then selSchool = 1 end
         local actTot, pasTot = 0, 0
         for _, sc in ipairs(schools) do actTot = actTot + #(sc.actives or {}); pasTot = pasTot + #(sc.passives or {}) end
-        totalsTxt:SetText(format("FEITIÇOS  %d   ·   PASSIVAS  %d", actTot, pasTot))
+        totalsTxt:SetText(format(Azaath.L("FEITIÇOS  %d   ·   PASSIVAS  %d", "SPELLS  %d   ·   PASSIVES  %d"), actTot, pasTot))
         for i, b in ipairs(tabs) do
             local s = schools[i]
             local show = s and true or false
@@ -636,6 +636,10 @@ local function BuildMobileGrimoire(page)
     end)
 
     mob.refreshers.spellbook = function() RefreshAll(false) end
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        if search.ph then search.ph:SetText(Azaath.L("Filtrar magia...", "Filter spells...")) end
+        RefreshAll(false)
+    end
 end
 mob.builders.spellbook = BuildMobileGrimoire
 
@@ -661,12 +665,12 @@ local function BuildMobileTalents(page)
     local oRim = orbHdr:CreateTexture(nil, "OVERLAY"); oRim:SetTexture(SHEET_MEDIA .. "SlotBezel"); oRim:SetSize(30, 30); oRim:SetPoint("CENTER")
     local freeTxt = MakeText(topBar, fontCinzel, 11.5, c.gold, "RIGHT", false); freeTxt:SetPoint("RIGHT", orbHdr, "LEFT", -8, 0)
 
-    local btnApply = MakeButton(topBar, "Selar", 76, 25, function()
+    local btnApply = MakeButton(topBar, Azaath.L("Selar", "Apply"), 76, 25, function()
         local TU = Azaath.TalentsUI
         if TU and TU.ApplyAll then TU.ApplyAll() end
         if mob.refreshers.talents then mob.refreshers.talents() end
     end, true)
-    local btnUndo = MakeButton(topBar, "Purificar", 82, 25, function()
+    local btnUndo = MakeButton(topBar, Azaath.L("Purificar", "Reset"), 82, 25, function()
         local TU = Azaath.TalentsUI
         if TU and TU.UndoAll then TU.UndoAll() end
         if mob.refreshers.talents then mob.refreshers.talents() end
@@ -767,9 +771,9 @@ local function BuildMobileTalents(page)
     local dRank = MakeText(detBox, fontCinzel, 11.5, { 0.48, 0.92, 1.0 }, "CENTER", false)
     dRank:SetPoint("TOP", detBox, "TOP", 0, -177)
 
-    local pillKind = MakePill(detBox, "PASSIVA", floor((detW - 28) / 2), 22)
+    local pillKind = MakePill(detBox, Azaath.L("PASSIVA", "PASSIVE"), floor((detW - 28) / 2), 22)
     pillKind:SetPoint("TOPLEFT", 11, -197); pillKind:EnableMouse(false)
-    local pillState = MakePill(detBox, "DISPONÍVEL", floor((detW - 28) / 2), 22)
+    local pillState = MakePill(detBox, Azaath.L("DISPONÍVEL", "AVAILABLE"), floor((detW - 28) / 2), 22)
     pillState:SetPoint("TOPRIGHT", -11, -197); pillState:EnableMouse(false)
 
     local descPanel = MakePanel(detBox, detW - 20, 198, "CardN", 0.30, 0.78)
@@ -783,7 +787,7 @@ local function BuildMobileTalents(page)
     dDesc:SetPoint("TOP", dReq, "BOTTOM", 0, -6); dDesc:SetWidth(detScroll.w - 4); dDesc:SetSpacing(3)
 
     local btnW2 = floor((detW - 26) / 2)
-    local btnAdd = MakeButton(detBox, "Infundir (+1)", btnW2, 28, function()
+    local btnAdd = MakeButton(detBox, Azaath.L("Infundir (+1)", "Learn (+1)"), btnW2, 28, function()
         local TU = Azaath.TalentsUI
         if TU and TU.ImbueNode and TU.selKey then
             if TU.ImbueNode(TU.selKey) then iconPopT = 0; embFlash:SetAlpha(0.95) end
@@ -791,7 +795,7 @@ local function BuildMobileTalents(page)
         if mob.refreshers.talents then mob.refreshers.talents() end
     end, true)
     btnAdd:SetPoint("BOTTOMLEFT", 10, 11)
-    local btnRem = MakeButton(detBox, "Retirar (-1)", btnW2, 28, function()
+    local btnRem = MakeButton(detBox, Azaath.L("Retirar (-1)", "Refund (-1)"), btnW2, 28, function()
         local TU = Azaath.TalentsUI
         if TU and TU.RefundNode and TU.selKey then TU.RefundNode(TU.selKey) end
         if mob.refreshers.talents then mob.refreshers.talents() end
@@ -878,7 +882,7 @@ local function BuildMobileTalents(page)
         if numGroups > 1 then btnSpec.text:SetText("Spec " .. ((TU.specMode == 2) and "II" or "I")); btnSpec:SetActive(true) end
 
         local unspent, staged = td and td.unspent or 0, td and td.staged or 0
-        freeTxt:SetText(format("Essências: %d", unspent))
+        freeTxt:SetText(format(Azaath.L("Essências: %d", "Points: %d"), unspent))
         btnUndo:SetShown(staged > 0); btnApply:SetShown(staged > 0)
         btnApply:SetEnabledLook(not InCombatLockdown())
         oGlow:SetAlpha(unspent > 0 and 0.90 or 0.25)
@@ -927,8 +931,8 @@ local function BuildMobileTalents(page)
                     self.hover = true
                     if self.rec then
                         GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.rec.name or "", 1, 1, 1)
-                        GameTooltip:AddLine(format("Grau %d / %d", self.rec.rank or 0, self.rec.max or 1), 0.74, 0.80, 0.86)
-                        GameTooltip:AddLine("Clique: selecionar  ·  Duplo-clique: +1  ·  Dir.: -1", 0.55, 0.92, 1.0)
+                        GameTooltip:AddLine(format(Azaath.L("Grau %d / %d", "Rank %d / %d"), self.rec.rank or 0, self.rec.max or 1), 0.74, 0.80, 0.86)
+                        GameTooltip:AddLine(Azaath.L("Clique: selecionar  ·  Duplo-clique: +1  ·  Dir.: -1", "Click: select  ·  Double-click: +1  ·  Right: -1"), 0.55, 0.92, 1.0)
                         GameTooltip:Show()
                     end
                 end)
@@ -998,7 +1002,7 @@ local function BuildMobileTalents(page)
             emb:Show(); dIcon:SetTexture(sel.icon or 134400)
             local tc = TREE_COLS[sel.tab] or tCol
             local tnm = (tabs[sel.tab] and tabs[sel.tab].name) or ""
-            dKind:SetText(format("%s  ·  CÍRCULO %d", Azaath.Upper(tnm), sel.tier or 1))
+            dKind:SetText(format(Azaath.L("%s  ·  CÍRCULO %d", "%s  ·  TIER %d"), Azaath.Upper(tnm), sel.tier or 1))
             dName:SetText(Azaath.Upper(sel.name or ""))
             embRays:SetVertexColor(tc[1], tc[2], tc[3], 0.52); embHalo:SetVertexColor(tc[1], tc[2], tc[3], 0.58)
             embRim:SetVertexColor(tc[1], tc[2], tc[3], 0.92); embRing:SetVertexColor(tc[1], tc[2], tc[3], 0.85)
@@ -1019,20 +1023,20 @@ local function BuildMobileTalents(page)
                 else pips[i]:Hide(); pipGlows[i]:Hide() end
             end
 
-            dRank:SetText(format("GRAU %d DE %d", sel.rank or 0, sel.max or 1))
-            pillKind:Show(); pillKind.text:SetText((sel.passive ~= false) and "PASSIVA" or "ATIVA"); pillKind:SetActive(true, { 0.96, 0.82, 0.38 })
+            dRank:SetText(format(Azaath.L("GRAU %d DE %d", "RANK %d OF %d"), sel.rank or 0, sel.max or 1))
+            pillKind:Show(); pillKind.text:SetText((sel.passive ~= false) and Azaath.L("PASSIVA", "PASSIVE") or Azaath.L("ATIVA", "ACTIVE")); pillKind:SetActive(true, { 0.96, 0.82, 0.38 })
             pillState:Show()
-            if (sel.rank or 0) >= (sel.max or 1) then pillState.text:SetText("MÁXIMO"); pillState:SetActive(true, { 1, 0.82, 0.32 })
-            elseif sel.canBuy then pillState.text:SetText("DISPONÍVEL"); pillState:SetActive(true, tc)
-            elseif sel.available then pillState.text:SetText("SEM ESSÊNCIAS"); pillState:SetActive(false)
-            else pillState.text:SetText("BLOQUEADO"); pillState:SetActive(false) end
+            if (sel.rank or 0) >= (sel.max or 1) then pillState.text:SetText(Azaath.L("MÁXIMO", "MAXED")); pillState:SetActive(true, { 1, 0.82, 0.32 })
+            elseif sel.canBuy then pillState.text:SetText(Azaath.L("DISPONÍVEL", "AVAILABLE")); pillState:SetActive(true, tc)
+            elseif sel.available then pillState.text:SetText(Azaath.L("SEM ESSÊNCIAS", "NO POINTS")); pillState:SetActive(false)
+            else pillState.text:SetText(Azaath.L("BLOQUEADO", "LOCKED")); pillState:SetActive(false) end
 
             local reason = (not sel.available and TU.LockReason) and TU.LockReason(sel) or ""
             dReq:SetText(reason)
             local cur, nxt = "", nil
             if TU.DescFor then cur, nxt = TU.DescFor(sel) end
             local body = cur or ""
-            if nxt and nxt ~= "" then body = body .. "\n\n|cff6be6ffPróximo grau:|r\n" .. nxt end
+            if nxt and nxt ~= "" then body = body .. Azaath.L("\n\n|cff6be6ffPróximo grau:|r\n", "\n\n|cff6be6ffNext rank:|r\n") .. nxt end
             dDesc:SetText(body)
             dDesc:ClearAllPoints()
             if reason ~= "" then dDesc:SetPoint("TOP", dReq, "BOTTOM", 0, -8) else dDesc:SetPoint("TOPLEFT", 2, 0) end
@@ -1041,7 +1045,7 @@ local function BuildMobileTalents(page)
             local canRem = TU.CanRemovePoint and select(1, TU.CanRemovePoint(sel)) or ((sel.rank or 0) > (sel.baseRank or 0))
             btnRem:SetEnabledLook(canRem and not InCombatLockdown())
         else
-            emb:Hide(); dKind:SetText("CRISOL DE AZAATH"); dName:SetText("Selecione um talento"); dRank:SetText("")
+            emb:Hide(); dKind:SetText(Azaath.L("CRISOL DE AZAATH", "CRUCIBLE OF AZAATH")); dName:SetText(Azaath.L("Selecione um talento", "Select a talent")); dRank:SetText("")
             for i = 1, 5 do pips[i]:Hide(); pipGlows[i]:Hide() end
             pillKind:Hide(); pillState:Hide(); dReq:SetText(""); dDesc:SetText("")
             btnAdd:SetEnabledLook(false); btnRem:SetEnabledLook(false)
@@ -1093,6 +1097,13 @@ local function BuildMobileTalents(page)
     end)
 
     mob.refreshers.talents = Refresh
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        btnApply.text:SetText(Azaath.L("Selar", "Apply"))
+        btnUndo.text:SetText(Azaath.L("Purificar", "Reset"))
+        btnAdd.text:SetText(Azaath.L("Infundir (+1)", "Learn (+1)"))
+        btnRem.text:SetText(Azaath.L("Retirar (-1)", "Refund (-1)"))
+        Refresh()
+    end
 end
 mob.builders.talents = BuildMobileTalents
 
@@ -1114,12 +1125,12 @@ local function BuildMobileProfessions(page)
     pbg:SetTexCoord(0.05, 0.90, 0.08, 0.92); pbg:SetAlpha(0.35)
 
     local topBar = CreateFrame("Frame", nil, page); topBar:SetPoint("TOPLEFT", 0, 0); topBar:SetSize(CW, 30)
-    local chkAvail = MakePill(topBar, "Criáveis", 74, 24, function(self)
+    local chkAvail = MakePill(topBar, Azaath.L("Criáveis", "Craftable"), 74, 24, function(self)
         onlyAvail = not onlyAvail; self:SetActive(onlyAvail)
         if mob.refreshers.professions then mob.refreshers.professions() end
     end)
     chkAvail:SetPoint("RIGHT", 0, 0)
-    local search = MakeSearchBox(topBar, 175, 24, "Buscar receita...", function(txt)
+    local search = MakeSearchBox(topBar, 175, 24, Azaath.L("Buscar receita...", "Search recipe..."), function(txt)
         query = (txt or ""):lower(); if mob.refreshers.professions then mob.refreshers.professions() end
     end)
     search:SetPoint("RIGHT", chkAvail, "LEFT", -6, 0)
@@ -1150,7 +1161,7 @@ local function BuildMobileProfessions(page)
     dSub:SetPoint("TOPLEFT", dName, "BOTTOMLEFT", 0, -3)
     local dDesc = MakeText(dc, media.font, 11.5, c.cream, "LEFT", true)
     dDesc:SetPoint("TOPLEFT", dMed or dIcon, "BOTTOMLEFT", 0, -10); dDesc:SetWidth(detScroll.w - 22)
-    local reagHdr = MakeText(dc, media.fontTitleB, 11, c.gold, "LEFT", false); reagHdr:SetText("MATERIAIS NECESSÁRIOS")
+    local reagHdr = MakeText(dc, media.fontTitleB, 11, c.gold, "LEFT", false); reagHdr:SetText(Azaath.L("MATERIAIS NECESSÁRIOS", "REQUIRED REAGENTS"))
 
     local btnMinus = MakeButton(detBox, "-", 28, 26, function() qty = max(1, qty - 1); if mob.refreshers.professions then mob.refreshers.professions() end end)
     btnMinus:SetPoint("BOTTOMLEFT", 10, 10)
@@ -1158,7 +1169,7 @@ local function BuildMobileProfessions(page)
     qtyTxt:SetPoint("LEFT", btnMinus, "RIGHT", 6, 0); qtyTxt:SetWidth(30)
     local btnPlus = MakeButton(detBox, "+", 28, 26, function() qty = qty + 1; if mob.refreshers.professions then mob.refreshers.professions() end end)
     btnPlus:SetPoint("LEFT", qtyTxt, "RIGHT", 6, 0)
-    local btnCraft = MakeButton(detBox, "Criar", 140, 26, function()
+    local btnCraft = MakeButton(detBox, Azaath.L("Criar", "Craft"), 140, 26, function()
         local pm = Azaath:GetModule("Professions")
         local st = pm and pm.GetMobileState and pm:GetMobileState()
         local rec = st and st.selectedRecipe and st.liveByName[st.selectedRecipe]
@@ -1232,7 +1243,7 @@ local function BuildMobileProfessions(page)
             if dMed then dMed:Show() end
             dIcon:SetTexture(sel.icon or 134400); dIcon:Show()
             dName:SetText(sel.name or "")
-            dSub:SetText((st.activeMode == "cached") and "Clique na profissão acima para abrir" or format("Disponível: %d", sel.numAvail or 0))
+            dSub:SetText((st.activeMode == "cached") and Azaath.L("Clique na profissão acima para abrir", "Click a profession above to open") or format(Azaath.L("Disponível: %d", "Available: %d"), sel.numAvail or 0))
             dDesc:SetText(sel.desc or "")
             local ry = 74 + (dDesc:GetStringHeight() or 0) + 12
             reagHdr:ClearAllPoints(); reagHdr:SetPoint("TOPLEFT", 10, -ry); reagHdr:Show(); ry = ry + 20
@@ -1262,20 +1273,32 @@ local function BuildMobileProfessions(page)
             btnCraft:SetEnabledLook(st.activeMode ~= "cached" and (sel.numAvail or 0) > 0 and not InCombatLockdown())
         else
             if dMed then dMed:Hide() else dIcon:Hide() end
-            dName:SetText("Selecione uma receita"); dSub:SetText(""); dDesc:SetText(""); reagHdr:Hide()
+            dName:SetText(Azaath.L("Selecione uma receita", "Select a recipe")); dSub:SetText(""); dDesc:SetText(""); reagHdr:Hide()
             for _, rr in ipairs(reagRows) do rr:Hide() end
             qtyTxt:SetText("1"); btnCraft:SetEnabledLook(false)
         end
     end
 
     mob.refreshers.professions = Refresh
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        chkAvail.text:SetText(Azaath.L("Criáveis", "Craftable"))
+        if search.ph then search.ph:SetText(Azaath.L("Buscar receita...", "Search recipe...")) end
+        reagHdr:SetText(Azaath.L("MATERIAIS NECESSÁRIOS", "REQUIRED REAGENTS"))
+        btnCraft.text:SetText(Azaath.L("Criar", "Craft"))
+        Refresh()
+    end
 end
 mob.builders.professions = BuildMobileProfessions
 
 --------------------------------------------------------------------------------
 -- 5. Drops (DropPanel + CardN/CardA + SlotBezel + DropCodexOuro)
 --------------------------------------------------------------------------------
-local QUAL_OPTS = { { 0, "Qualidade: Todas" }, { 2, "Incomum+" }, { 3, "Raro+" }, { 4, "Épico+" } }
+local QUAL_OPTS = {
+    { 0, "Qualidade: Todas", "Quality: All" },
+    { 2, "Incomum+",         "Uncommon+" },
+    { 3, "Raro+",            "Rare+" },
+    { 4, "Épico+",           "Epic+" },
+}
 
 local function BuildMobileDrops(page)
     local c, media = Azaath.colors, Azaath.media
@@ -1285,26 +1308,28 @@ local function BuildMobileDrops(page)
     local itemRows, srcRows = {}, {}
 
     local topBar = CreateFrame("Frame", nil, page); topBar:SetPoint("TOPLEFT", 0, 0); topBar:SetSize(CW, 30)
-    local search = MakeSearchBox(topBar, 200, 24, "Buscar item ou local...", function(txt)
+    local search = MakeSearchBox(topBar, 200, 24, Azaath.L("Buscar item ou local...", "Search item or zone..."), function(txt)
         query = txt or ""; if mob.refreshers.drops then mob.refreshers.drops() end
     end)
     search:SetPoint("LEFT", 0, 0)
 
     local fBtns = {}
     local fDefs = {
-        { label = "Todos",    fn = function() origin = 0; favOnly = false; zoneOnly = false end },
-        { label = "Zona",     fn = function() zoneOnly = not zoneOnly end },
-        { label = "Masmorra", fn = function() origin = (origin == 2) and 0 or 2; favOnly = false end },
-        { label = "Craft",    fn = function() origin = (origin == 4) and 0 or 4; favOnly = false end },
-        { label = "Salvos",   fn = function() favOnly = not favOnly end },
+        { pt = "Todos",    en = "All",     fn = function() origin = 0; favOnly = false; zoneOnly = false end },
+        { pt = "Zona",     en = "Zone",    fn = function() zoneOnly = not zoneOnly end },
+        { pt = "Masmorra", en = "Dungeon", fn = function() origin = (origin == 2) and 0 or 2; favOnly = false end },
+        { pt = "Craft",    en = "Craft",   fn = function() origin = (origin == 4) and 0 or 4; favOnly = false end },
+        { pt = "Salvos",   en = "Saved",   fn = function() favOnly = not favOnly end },
     }
     local fx = 208
     for i, d in ipairs(fDefs) do
-        local b = MakePill(topBar, d.label, 84, 24, function() d.fn(); if mob.refreshers.drops then mob.refreshers.drops() end end)
-        b:SetPoint("LEFT", fx, 0); fBtns[i] = b; fx = fx + 88
+        local b = MakePill(topBar, Azaath.L(d.pt, d.en), 84, 24, function() d.fn(); if mob.refreshers.drops then mob.refreshers.drops() end end)
+        b.loc = d; b:SetPoint("LEFT", fx, 0); fBtns[i] = b; fx = fx + 88
     end
-    local qBtn = MakeButton(topBar, QUAL_OPTS[1][2], 136, 24, function(self)
-        qIdx = (qIdx % #QUAL_OPTS) + 1; self.text:SetText(QUAL_OPTS[qIdx][2])
+    local qBtn = MakeButton(topBar, Azaath.IsPT() and QUAL_OPTS[1][2] or QUAL_OPTS[1][3], 136, 24, function(self)
+        qIdx = (qIdx % #QUAL_OPTS) + 1
+        local qo = QUAL_OPTS[qIdx]
+        self.text:SetText(Azaath.IsPT() and qo[2] or qo[3])
         if mob.refreshers.drops then mob.refreshers.drops() end
     end)
     qBtn:SetPoint("RIGHT", 0, 0)
@@ -1338,7 +1363,7 @@ local function BuildMobileDrops(page)
     end)
 
     local srcHdr = MakeText(detBox, media.fontTitleB, 11, c.gold, "LEFT", false)
-    srcHdr:SetPoint("TOPLEFT", 14, -74); srcHdr:SetText("FONTES DE OBTENÇÃO")
+    srcHdr:SetPoint("TOPLEFT", 14, -74); srcHdr:SetText(Azaath.L("FONTES DE OBTENÇÃO", "DROP SOURCES"))
     local srcScroll = MakeScroll(detBox, detW - 22, CH - 140, 40); srcScroll.holder:SetPoint("TOPLEFT", 11, -94)
 
     local function Refresh()
@@ -1397,7 +1422,7 @@ local function BuildMobileDrops(page)
             local qc = qcTbl[meta.quality or e.quality] or c.cream
             r.name:SetTextColor(qc[1], qc[2], qc[3])
             r.name:SetText((sd and sd.ItemName and sd.ItemName(e, meta)) or idrops:DisplayName(e) or ("Item #" .. e.id))
-            r.sub:SetText(format("iLvl %d  ·  %d fonte(s)", meta.iLvl or e.iLvl or 0, #(e.list or {})))
+            r.sub:SetText(format(Azaath.L("iLvl %d  ·  %d fonte(s)", "iLvl %d  ·  %d source(s)"), meta.iLvl or e.iLvl or 0, #(e.list or {})))
             local fav = idrops:IsFavorite(e.id)
             r.favTex:SetVertexColor(fav and 1 or 0.45, fav and 0.85 or 0.50, fav and 0.35 or 0.58, fav and 1 or 0.35)
             local isSel = (selEntry == e)
@@ -1414,7 +1439,7 @@ local function BuildMobileDrops(page)
             dIcon:SetTexture(meta.icon or 134400)
             dName:SetTextColor(qc[1], qc[2], qc[3])
             dName:SetText((sd and sd.ItemName and sd.ItemName(selEntry, meta)) or idrops:DisplayName(selEntry) or "")
-            dSub:SetText(format("iLvl %d  ·  Clique no cabeçalho para linkar", meta.iLvl or selEntry.iLvl or 0))
+            dSub:SetText(format(Azaath.L("iLvl %d  ·  Clique no cabeçalho para linkar", "iLvl %d  ·  Click header to link in chat"), meta.iLvl or selEntry.iLvl or 0))
             local srcs = selEntry.list or {}
             local sy = 0
             for i, s in ipairs(srcs) do
@@ -1430,7 +1455,7 @@ local function BuildMobileDrops(page)
                     sr.loc = MakeText(sr, media.font, 10, { 0.55, 0.82, 0.96 }, "LEFT", false)
                     sr.loc:SetPoint("TOPLEFT", sr.name, "BOTTOMLEFT", 0, -2); sr.loc:SetWidth(srcScroll.w - 135)
                     sr.pct = MakeText(sr, media.fontBold, 11, c.gold, "RIGHT", false); sr.pct:SetPoint("TOPRIGHT", -10, -6)
-                    sr.btn = MakeButton(sr, "Chefe", 66, 20, function(self)
+                    sr.btn = MakeButton(sr, Azaath.L("Chefe", "Boss"), 66, 20, function(self)
                         local dg = Azaath:GetModule("SheetDungeons")
                         if self.src and self.src.key and dg and dg:HasBoss(self.src.key) then
                             U.MobileSelectTab("dungeons")
@@ -1445,9 +1470,9 @@ local function BuildMobileDrops(page)
                     H.SkillIconTex(sr.ico, s.kind == "craft" and "hammer" or (s.kind == "quest" and "book" or "star"))
                 end
                 sr.name:SetText(s.name or "?")
-                local place = (s.kind == "craft" and (s.sub or "Profissão")) or (s.vendor and "Vendedor")
+                local place = (s.kind == "craft" and (s.sub or Azaath.L("Profissão", "Profession"))) or (s.vendor and Azaath.L("Vendedor", "Vendor"))
                     or (s.map and s.map > 0 and sd and sd.MapName and format("%s (%.1f, %.1f)", sd.MapName(s.map), s.x or 0, s.y or 0))
-                    or (sd and sd.SourcePlace and sd.SourcePlace(s)) or "Masmorra / Mundo"
+                    or (sd and sd.SourcePlace and sd.SourcePlace(s)) or Azaath.L("Masmorra / Mundo", "Dungeon / World")
                 sr.loc:SetText(place)
                 sr.pct:SetText(s.kind == "craft" and "100%" or (s.chance and s.chance > 0 and format("%.1f%%", s.chance) or "?"))
                 local dg = Azaath:GetModule("SheetDungeons")
@@ -1459,13 +1484,22 @@ local function BuildMobileDrops(page)
             srcScroll:Update(sy)
         else
             if dMed then dMed:Hide() else dIcon:Hide() end
-            dName:SetText("Selecione um item"); dSub:SetText("")
+            dName:SetText(Azaath.L("Selecione um item", "Select an item")); dSub:SetText("")
             for _, sr in ipairs(srcRows) do sr:Hide() end
             srcScroll:Update(0)
         end
     end
 
     mob.refreshers.drops = Refresh
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        if search.ph then search.ph:SetText(Azaath.L("Buscar item ou local...", "Search item or zone...")) end
+        for _, b in ipairs(fBtns) do b.text:SetText(Azaath.L(b.loc.pt, b.loc.en)) end
+        local qo = QUAL_OPTS[qIdx]
+        qBtn.text:SetText(Azaath.IsPT() and qo[2] or qo[3])
+        srcHdr:SetText(Azaath.L("FONTES DE OBTENÇÃO", "DROP SOURCES"))
+        for _, sr in ipairs(srcRows) do if sr.btn then sr.btn.text:SetText(Azaath.L("Chefe", "Boss")) end end
+        Refresh()
+    end
 end
 mob.builders.drops = BuildMobileDrops
 
@@ -1484,12 +1518,12 @@ local function BuildMobileDungeons(page)
         local dd = dg and dg.GetMobileData and dg:GetMobileData()
         if dd then dd.SetFilter(flt); selDungeon, selBoss = nil, nil; if mob.refreshers.dungeons then mob.refreshers.dungeons() end end
     end
-    local fAll = MakePill(topBar, "Todas", 76, 24, function() SetFilter("all") end)
-    local fDung = MakePill(topBar, "Masmorras", 92, 24, function() SetFilter("dungeon") end)
-    local fRaid = MakePill(topBar, "Raides", 76, 24, function() SetFilter("raid") end)
+    local fAll = MakePill(topBar, Azaath.L("Todas", "All"), 76, 24, function() SetFilter("all") end)
+    local fDung = MakePill(topBar, Azaath.L("Masmorras", "Dungeons"), 92, 24, function() SetFilter("dungeon") end)
+    local fRaid = MakePill(topBar, Azaath.L("Raides", "Raids"), 76, 24, function() SetFilter("raid") end)
     fAll:SetPoint("LEFT", 0, 0); fDung:SetPoint("LEFT", fAll, "RIGHT", 4, 0); fRaid:SetPoint("LEFT", fDung, "RIGHT", 4, 0)
 
-    local search = MakeSearchBox(topBar, 220, 24, "Buscar masmorra ou chefe...", function(txt)
+    local search = MakeSearchBox(topBar, 220, 24, Azaath.L("Buscar masmorra ou chefe...", "Search dungeon or boss..."), function(txt)
         local dg = Azaath:GetModule("SheetDungeons")
         local dd = dg and dg.GetMobileData and dg:GetMobileData()
         if dd then dd.SetQuery(txt or "") end
@@ -1501,8 +1535,8 @@ local function BuildMobileDungeons(page)
     local col2 = MakePanel(page, 232, CH - 38, "DropPanel", 0.42, 0.88); col2:SetPoint("TOPLEFT", 264, -38)
     local col3 = MakePanel(page, CW - 504, CH - 38, "DropPanel", 0.42, 0.90); col3:SetPoint("TOPRIGHT", 0, -38)
 
-    local mLoot = MakePill(col3, "Saques", 104, 24, function() mode = "loot"; if mob.refreshers.dungeons then mob.refreshers.dungeons() end end)
-    local mQuest = MakePill(col3, "Missões", 104, 24, function() mode = "quests"; if mob.refreshers.dungeons then mob.refreshers.dungeons() end end)
+    local mLoot = MakePill(col3, Azaath.L("Saques", "Loot"), 104, 24, function() mode = "loot"; if mob.refreshers.dungeons then mob.refreshers.dungeons() end end)
+    local mQuest = MakePill(col3, Azaath.L("Missões", "Quests"), 104, 24, function() mode = "quests"; if mob.refreshers.dungeons then mob.refreshers.dungeons() end end)
     mLoot:SetPoint("TOPLEFT", 10, -10); mQuest:SetPoint("LEFT", mLoot, "RIGHT", 6, 0)
 
     local s1 = MakeScroll(col1, 240, CH - 54, 44); s1.holder:SetPoint("TOPLEFT", 8, -8)
@@ -1547,7 +1581,7 @@ local function BuildMobileDungeons(page)
                 r.art:SetTexture(d.artFid); r.art:SetTexCoord(0.05, 0.65, 0.15, 0.65); r.art:SetAlpha(0.42); r.art:Show()
             else r.art:Hide() end
             r.name:SetText(dd.DName(d))
-            r.sub:SetText(format("Nv %s  ·  %s", d.level or "?", dd.DLoc(d)))
+            r.sub:SetText(format(Azaath.L("Nv %s  ·  %s", "Lv %s  ·  %s"), d.level or "?", dd.DLoc(d)))
             local isSel = (selDungeon == d)
             if r.skin then r.skin:Apply(isSel and "WideA" or "WideN", true, not isSel) end
             r:Show(); y1 = y1 + 46
@@ -1628,7 +1662,7 @@ local function BuildMobileDungeons(page)
             for i = #items + 1, #lRows do lRows[i]:Hide() end
         else
             local qList = dd.DungeonQuests(selDungeon) or {}
-            local pt = GetLocale and GetLocale() == "ptBR"
+            local pt = Azaath.IsPT()
             for i, v in ipairs(qList) do
                 local r = lRows[i]
                 if not r then
@@ -1673,5 +1707,14 @@ local function BuildMobileDungeons(page)
         end
     end
     mob.refreshers.dungeons = Refresh
+    mob.relocalizers[#mob.relocalizers + 1] = function()
+        fAll.text:SetText(Azaath.L("Todas", "All"))
+        fDung.text:SetText(Azaath.L("Masmorras", "Dungeons"))
+        fRaid.text:SetText(Azaath.L("Raides", "Raids"))
+        if search.ph then search.ph:SetText(Azaath.L("Buscar masmorra ou chefe...", "Search dungeon or boss...")) end
+        mLoot.text:SetText(Azaath.L("Saques", "Loot"))
+        mQuest.text:SetText(Azaath.L("Missões", "Quests"))
+        Refresh()
+    end
 end
 mob.builders.dungeons = BuildMobileDungeons

@@ -109,10 +109,10 @@ local FLIP_TIME = 0.8
 
 -- Mesa de Runas
 local BARS = {
-    { label = "BARRA 1", bind = "ACTIONBUTTON%d" },
-    { label = "BARRA 2", bind = "MULTIACTIONBAR1BUTTON%d", base = 60 },
-    { label = "BARRA 3", bind = "MULTIACTIONBAR2BUTTON%d", base = 48 },
-    { label = "LATERAL", bind = "MULTIACTIONBAR3BUTTON%d", base = 24 },
+    { pt = "BARRA 1", en = "BAR 1", bind = "ACTIONBUTTON%d" },
+    { pt = "BARRA 2", en = "BAR 2", bind = "MULTIACTIONBAR1BUTTON%d", base = 60 },
+    { pt = "BARRA 3", en = "BAR 3", bind = "MULTIACTIONBAR2BUTTON%d", base = 48 },
+    { pt = "LATERAL", en = "SIDE",  bind = "MULTIACTIONBAR3BUTTON%d", base = 24 },
 }
 -- Mesa no estilo do livro: folha (GrimMesa) em x 1040..1360, y 574..748
 local MESA_BOX = { 1040, 574, 320, 174 }
@@ -618,8 +618,8 @@ local function RenderLeft(reveal)
         return
     end
     local p = CurrentPage(s)
-    left.title:SetText(format("CAPÍTULO %s · %s", ROMAN[selSchool] or tostring(selSchool), Upper(s.name)))
-    left.sub:SetText(format("%d Feitiços  ·  Técnicas de %s", #s.actives, s.name or ""))
+    left.title:SetText(format(Azaath.L("CAPÍTULO %s · %s", "CHAPTER %s · %s"), ROMAN[selSchool] or tostring(selSchool), Upper(s.name)))
+    left.sub:SetText(format(Azaath.L("%d Feitiços  ·  Técnicas de %s", "%d Spells  ·  %s Techniques"), #s.actives, s.name or ""))
 
     -- floreios do título acompanham a largura do texto
     if left.flL then
@@ -861,12 +861,12 @@ local function RenderRight(reveal)
         return
     end
     ParseTooltip(sp)
-    right.kind:SetText(format("%s · %s", Upper(s.name), sp.passive and "PASSIVA" or "TÉCNICA"))
+    right.kind:SetText(format("%s · %s", Upper(s.name), sp.passive and Azaath.L("PASSIVA", "PASSIVE") or Azaath.L("TÉCNICA", "TECHNIQUE")))
     -- nome sem espaçamento entre letras: fica bem maior e mais legível (o
     -- entrelace do Tracked obrigava a encolher a letra para caber na página)
     FitText(right.name, Azaath.media.fontTitleB, Upper(sp.name), 310, 26, 15)
     local n = RankNumber(sp.rank)
-    right.grau:SetText(n and format("GRAU %d", n) or (sp.passive and "SEMPRE ATIVA" or Upper((sp.rank ~= "" and sp.rank) or "SEM GRAUS")))
+    right.grau:SetText(n and format(Azaath.L("GRAU %d", "RANK %d"), n) or (sp.passive and Azaath.L("SEMPRE ATIVA", "ALWAYS ACTIVE") or Upper((sp.rank ~= "" and sp.rank) or Azaath.L("SEM GRAUS", "UNRANKED"))))
     local gw = right.grau:GetStringWidth() or 40
     At(right.gem, rightF, 868 - gw / 2 - 9, 225)
     right.icon:SetTexture(sp.icon)
@@ -903,7 +903,7 @@ local function BuildMesa()
 
     -- título em tinta com floreios, como os capítulos
     mesa.title = Text(mesaF, media.fontTitleB, 12, INK)
-    mesa.title:SetText("MESA DE RUNAS")
+    mesa.title:SetText(Azaath.L("MESA DE RUNAS", "RUNE TABLE"))
     At(mesa.title, mesaF, 1200, 594)
     if mesaF.CreateLine then
         local w = mesa.title:GetStringWidth() or 110
@@ -929,7 +929,8 @@ local function BuildMesa()
         t.text = Text(t, media.fontCinzel or media.fontTitleB, 10, CREAM)
         t.text:SetShadowOffset(1, -1); t.text:SetShadowColor(0, 0, 0, 0.85)
         t.text:SetPoint("CENTER", t, "CENTER", 6, 0)
-        t.text:SetText(bar.label)
+        t.text:SetText(Azaath.L(bar.pt, bar.en))
+        t.barDef = bar
         t.lit = (i == mesaBar) and 1 or 0
         t:SetScript("OnClick", function()
             if mesaBar == i then return end
@@ -1040,7 +1041,7 @@ local function UpdateTotals()
             if not (bindMap[sp.name] and bindMap[sp.name].key) then nokey = nokey + 1 end
         end
     end
-    mesa.totals:SetText(format("FEITIÇOS  %d        PASSIVAS  %d        |cffc09068SEM ATALHO  %d|r", act, pas, nokey))
+    mesa.totals:SetText(format(Azaath.L("FEITIÇOS  %d        PASSIVAS  %d        |cffc09068SEM ATALHO  %d|r", "SPELLS  %d        PASSIVES  %d        |cffc09068UNBOUND  %d|r"), act, pas, nokey))
 end
 
 --------------------------------------------------------------------------------
@@ -1557,4 +1558,13 @@ function M:OnEnable()
         keyOwner = CreateFrame("Frame")
         UpdateKeyBinding()
     end
+    Azaath:RegisterRelocalize(function()
+        if mesaF then
+            if mesa.title then mesa.title:SetText(Azaath.L("MESA DE RUNAS", "RUNE TABLE")) end
+            for _, t in ipairs(mesa.tabs or {}) do
+                if t.barDef and t.text then t.text:SetText(Azaath.L(t.barDef.pt, t.barDef.en)) end
+            end
+            M:Refresh()
+        end
+    end)
 end

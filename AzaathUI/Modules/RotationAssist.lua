@@ -708,17 +708,17 @@ end
 SLASH_AZAATHROT1 = "/azrot"
 SlashCmdList.AZAATHROT = function(msg)
     msg = (msg or ""):lower()
-    if not M.isWarrior then Azaath:Print("Assistente de rotação: só para Guerreiro por enquanto.") return end
+    if not M.isWarrior then Azaath:Print(Azaath.L("Assistente de rotação: só para Guerreiro por enquanto.", "Rotation assist: Warrior only for now.")) return end
     local ab = Azaath:GetModule("ActionBars")
     local buttons = (ab and ab.buttons) or {}
-    if msg == "efeitos" then -- ouve os 5 efeitos gerados, um a cada 2,6 s
+    if msg == "efeitos" or msg == "sfx" then -- ouve os 5 efeitos gerados, um a cada 2,6 s
         for i, d in ipairs(R.sfx) do C_Timer.After((i - 1) * 2.6, function() R.Play(d.file) end) end
-        Azaath:Print("Rotação: tocando os efeitos (Golpe Heroico, Subjugar, Executar, Cutilada, Batida, Brado de Batalha, Intimidador, Desmoralizador).")
+        Azaath:Print(Azaath.L("Rotação: tocando os efeitos (Golpe Heroico, Subjugar, Executar, Cutilada, Batida, Brado de Batalha, Intimidador, Desmoralizador).", "Rotation: playing effects (Heroic Strike, Overpower, Execute, Cleave, Slam, Battle Shout, Intimidating Shout, Demoralizing Shout)."))
         return
     end
-    if msg == "vozes" then -- ouve as vozes configuradas (variação sorteada, ambiente atual), uma a cada 2,8 s
+    if msg == "vozes" or msg == "voices" then -- ouve as vozes configuradas (variação sorteada, ambiente atual), uma a cada 2,8 s
         if #R.castSounds == 0 then
-            Azaath:Print("Rotação: nenhuma voz configurada.")
+            Azaath:Print(Azaath.L("Rotação: nenhuma voz configurada.", "Rotation: no voices configured."))
             return
         end
         local was = M.db.castSounds
@@ -730,7 +730,7 @@ SlashCmdList.AZAATHROT = function(msg)
                 M.db.castSounds = was
             end)
         end
-        Azaath:Print("Rotação: tocando as vozes (" .. (R.EnvSuffix() == "In" and "lugar fechado" or "ao ar livre") .. ").")
+        Azaath:Print(Azaath.L("Rotação: tocando as vozes (", "Rotation: playing voices (") .. (R.EnvSuffix() == "In" and Azaath.L("lugar fechado", "indoors") or Azaath.L("ao ar livre", "outdoors")) .. ").")
         return
     end
     if msg == "coro" or msg == "grito" then -- ouvir os sons: /azrot coro · /azrot grito
@@ -749,26 +749,26 @@ SlashCmdList.AZAATHROT = function(msg)
         local was = M.db.sound; M.db.sound = true; R.lastOn.__test = nil
         PlayAlert("__test"); M.db.sound = was
         R.testUntil = GetTime() + 5
-        Azaath:Print("Assistente de rotação: teste aceso por 5 s.")
+        Azaath:Print(Azaath.L("Assistente de rotação: teste aceso por 5 s.", "Rotation assist: test lit for 5s."))
         return
     end
-    Azaath:Print(format("Rotação: ligado=%s som=%s brado=%s | aura do Brado=%s (estimativa %.0fs)",
+    Azaath:Print(format(Azaath.L("Rotação: ligado=%s som=%s brado=%s | aura do Brado=%s (estimativa %.0fs)", "Rotation: enabled=%s sound=%s shout=%s | Shout aura=%s (est. %.0fs)"),
         tostring(M.db.enabled), tostring(M.db.sound), tostring(M.db.shout),
         Show(ReadShoutAura()), math.max(0, R.shoutExpire - GetTime())))
     do -- efeitos em você (nome e ID), para conferir os IDs do Forever
         local list = {}
         for i = 1, 40 do
             local ok, au = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
-            if not ok or Azaath.IsSecret(au) then list[#list + 1] = "SECRETO"; break end
+            if not ok or Azaath.IsSecret(au) then list[#list + 1] = Azaath.L("SECRETO", "SECRET"); break end
             if not au then break end
             list[#list + 1] = Show(au.name) .. "=" .. Show(au.spellId)
         end
-        Azaath:Print("  efeitos: " .. table.concat(list, ", "))
+        Azaath:Print(Azaath.L("  efeitos: ", "  buffs: ") .. table.concat(list, ", "))
         DiagLog("efeitos: " .. table.concat(list, ", "))
     end
-    Azaath:Print("  silenciar originais: " .. (MuteSoundFile and "disponível" or "SEM MuteSoundFile neste cliente")
-        .. " | mudos agora: " .. (next(R.muteUntil) and "sim" or "não"))
-    Azaath:Print("  efeito Vitorioso=" .. Show(ReadVictorious()) .. format(" (resta %.0fs)", math.max(0, R.victoryExpire - GetTime())))
+    Azaath:Print(Azaath.L("  silenciar originais: ", "  mute originals: ") .. (MuteSoundFile and Azaath.L("disponível", "available") or Azaath.L("SEM MuteSoundFile neste cliente", "NO MuteSoundFile on this client"))
+        .. Azaath.L(" | mudos agora: ", " | muted now: ") .. (next(R.muteUntil) and Azaath.L("sim", "yes") or Azaath.L("não", "no")))
+    Azaath:Print(Azaath.L("  efeito Vitorioso=", "  Victorious aura=") .. Show(ReadVictorious()) .. format(Azaath.L(" (resta %.0fs)", " (%.0fs left)"), math.max(0, R.victoryExpire - GetTime())))
     local found = 0
     for i = 1, #buttons do
         local b = buttons[i]
@@ -777,13 +777,13 @@ SlashCmdList.AZAATHROT = function(msg)
         if k then
             found = found + 1
             local u, nm = IsUsableAction(b.action)
-            Azaath:Print(format("  %s [%s] botão %s: usável=%s semRecurso=%s proc=%s",
+            Azaath:Print(format(Azaath.L("  %s [%s] botão %s: usável=%s semRecurso=%s proc=%s", "  %s [%s] button %s: usable=%s noPower=%s proc=%s"),
                 n, k, tostring(b.action), Show(u), Show(nm), tostring(R.procs[n] or false)))
         end
     end
     if found == 0 then
         local list = {}
         for n, k in pairs(R.names) do list[#list + 1] = n .. "(" .. k .. ")" end
-        Azaath:Print("  Nenhuma habilidade acompanhada nas barras. Conhecidas: " .. table.concat(list, ", "))
+        Azaath:Print(Azaath.L("  Nenhuma habilidade acompanhada nas barras. Conhecidas: ", "  No tracked abilities on bars. Known: ") .. table.concat(list, ", "))
     end
 end

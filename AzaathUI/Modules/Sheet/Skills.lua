@@ -103,10 +103,25 @@ local function SkillGroup(header)
     if s:find("armadura") or s:find("armor") then return "ARMADURAS" end
     if s:find("classe") or s:find("class") then return "CLASSE" end
     if s:find("ngua") or s:find("language") then return "LÍNGUAS" end
-    return Azaath.Upper(header or "OUTRAS")
+    return Azaath.Upper(header or Azaath.L("OUTRAS", "OTHER"))
 end
 
-local SKL_TIERS = { { 75, "Aprendiz" }, { 150, "Artífice" }, { 225, "Especialista" }, { 300, "Artesão" }, { 375, "Mestre" }, { 450, "Grão-Mestre" } }
+local SKL_TIERS = {
+    { 75, "Aprendiz", "Apprentice" },
+    { 150, "Artífice", "Journeyman" },
+    { 225, "Especialista", "Expert" },
+    { 300, "Artesão", "Artisan" },
+    { 375, "Mestre", "Master" },
+    { 450, "Grão-Mestre", "Grand Master" },
+}
+local function TierName(t) return Azaath.IsPT() and t[2] or t[3] end
+local function DomainLabel(gname)
+    if gname == "ARMADURAS" then return Azaath.L("ARMADURAS", "ARMOR")
+    elseif gname == "CLASSE" then return Azaath.L("CLASSE", "CLASS")
+    elseif gname == "LÍNGUAS" then return Azaath.L("LÍNGUAS", "LANGUAGES")
+    end
+    return gname or ""
+end
 local function SkillTier(maxRank)
     for i, t in ipairs(SKL_TIERS) do if maxRank <= t[1] then return i end end
     return #SKL_TIERS
@@ -443,15 +458,20 @@ local function BuildPage(page)
     --==========================================================================
     local NV = R.nav
     S.nav = {}
-    local NAVDEF = { { "arsenal", "sword", "Arsenal" }, { "oficios", "pick", "Ofícios" }, { "dominios", "star", "Domínios" } }
+    local NAVDEF = {
+        { "arsenal", "sword", "Arsenal", "Arsenal" },
+        { "oficios", "pick", "Ofícios", "Crafts" },
+        { "dominios", "star", "Domínios", "Masteries" },
+    }
     local nx0 = R.W / 2 - (NV.w * 3 + NV.gap * 2) / 2
     for i, def in ipairs(NAVDEF) do
         local c = Card(ui, NV.w, NV.h)
         At(c, nx0 + (i - 1) * (NV.w + NV.gap), NV.y, "TOPLEFT")
         c.key = def[1]
+        c.loc = def
         c.em = Emblem(c.ct, 50, NV.h / 2, 30)
         c.title = Txt(c.ct, fontCB, 22, SKL_GOLD2)
-        c.title:SetText(Azaath.Tracked(def[3]))
+        c.title:SetText(Azaath.Tracked(Azaath.IsPT() and def[3] or def[4]))
         c.title:SetPoint("LEFT", c, "TOPLEFT", 98, -34)
         c.sub = Txt(c.ct, media.font, 16, { 0.81, 0.89, 0.92 })
         c.sub:SetPoint("LEFT", c, "TOPLEFT", 98, -63)
@@ -525,9 +545,9 @@ local function BuildPage(page)
         return c
     end
     local TIPS = {
-        { "mace", "Use a arma para treinar", "Golpes em inimigos do seu nível dão pontos." },
-        { "star", "O teto sobe com o nível", "Teto = 5 × seu nível: +5 a cada nível." },
-        { "shield", "Defesa treina apanhando", "Receber golpes de inimigos do seu nível treina a Defesa." },
+        { "mace",   { "Use a arma para treinar", "Use your weapon to train" },       { "Golpes em inimigos do seu nível dão pontos.", "Landing hits on level-appropriate enemies raises skill." } },
+        { "star",   { "O teto sobe com o nível", "Skill cap scales with level" },    { "Teto = 5 × seu nível: +5 a cada nível.", "Cap = 5 × your level: +5 per level." } },
+        { "shield", { "Defesa treina apanhando", "Defense trains by taking hits" },  { "Receber golpes de inimigos do seu nível treina a Defesa.", "Taking hits from level-appropriate enemies trains Defense." } },
     }
     local tipW = (w0 - 40) / 3
     for i, tip in ipairs(TIPS) do
@@ -540,12 +560,13 @@ local function BuildPage(page)
         local em = Emblem(ct, 44, 48, 26)
         em:Set(tip[1], 0.6, false, 0.08)
         local t = Txt(ct, media.fontBold, 18, { 0.89, 0.93, 0.95 })
-        t:SetText(tip[2])
+        t:SetText(Azaath.L(tip[2][1], tip[2][2]))
         t:SetPoint("LEFT", b, "TOPLEFT", 84, -34)
         local d = Txt(ct, media.font, 15, SKL_DIM)
-        d:SetText(tip[3])
+        d:SetText(Azaath.L(tip[3][1], tip[3][2]))
         d:SetPoint("LEFT", b, "TOPLEFT", 84, -62)
         d:SetWidth(tipW - 96)
+        b.tipDef, b.titleFs, b.descFs = tip, t, d
         A.tips[i] = b
     end
 
@@ -671,10 +692,10 @@ local function BuildPage(page)
     D.empty:SetWordWrap(true)
     D.empty:SetWidth(DP.w - 80)
     D.empty:SetPoint("CENTER", D, "TOPLEFT", dcx, -320)
-    D.empty:SetText("Selecione uma perícia para ver os detalhes.")
+    D.empty:SetText(Azaath.L("Selecione uma perícia para ver os detalhes.", "Select a skill to view details."))
     D.btns = {}
     for k = 1, 2 do
-        local b = MakeButton(D.ct, "Abandonar", 160, function(self) if self.onAct then self.onAct() end end)
+        local b = MakeButton(D.ct, Azaath.L("Abandonar", "Unlearn"), 160, function(self) if self.onAct then self.onAct() end end)
         b:Hide()
         D.btns[k] = b
     end
@@ -696,8 +717,9 @@ local function BuildPage(page)
         local maxL = (Azaath.API and Azaath.API.MaxLevel and Azaath.API.MaxLevel()) or 60
         local ranked = e.max > 1
         D.em:Set(e.icon, ranked and e.ratio or 1, e.kind == "weapon" and e.rank <= 1, 0.25)
-        local kind = e.kind == "weapon" and "Perícia com armas" or e.kind == "craft" and (e.primary and "Profissão" or "Perícia secundária")
-            or ("Domínio  ·  " .. (e.group or ""))
+        local kind = e.kind == "weapon" and Azaath.L("Perícia com armas", "Weapon Skill")
+            or e.kind == "craft" and (e.primary and Azaath.L("Profissão", "Profession") or Azaath.L("Perícia secundária", "Secondary Skill"))
+            or (Azaath.L("Domínio  ·  ", "Mastery  ·  ") .. DomainLabel(e.group))
         D.kind:SetText(Azaath.Tracked(kind))
         D.name:SetText(e.name)
         if ranked then
@@ -718,27 +740,28 @@ local function BuildPage(page)
         local facts, line = {}, ""
         local left = e.max - e.rank
         if e.kind == "weapon" then
-            line = e.rank <= 1 and "Ainda não treinada: aprenda com um mestre de armas."
-                or left == 1 and format("Falta 1 ponto para o teto do nível %d", L)
-                or left > 0 and format("Faltam %d pontos para o teto do nível %d", left, L)
-                or format("No teto do nível %d: suba de nível para avançar", L)
-            facts[#facts + 1] = { "Teto atual", format("%d  (nível %d)", e.max, L) }
-            if L < maxL then facts[#facts + 1] = { "Próximo teto", format("%d no nível %d", WeaponCap(L + 1), L + 1) } end
-            if e.mod ~= 0 then facts[#facts + 1] = { "Bônus", format("%+d de equipamento e talentos", e.mod) } end
+            line = e.rank <= 1 and Azaath.L("Ainda não treinada: aprenda com um mestre de armas.", "Not yet trained: learn from a weapon master.")
+                or left == 1 and format(Azaath.L("Falta 1 ponto para o teto do nível %d", "1 point remaining to level %d cap"), L)
+                or left > 0 and format(Azaath.L("Faltam %d pontos para o teto do nível %d", "%d points remaining to level %d cap"), left, L)
+                or format(Azaath.L("No teto do nível %d: suba de nível para avançar", "At level %d cap: level up to advance"), L)
+            facts[#facts + 1] = { Azaath.L("Teto atual", "Current cap"), format(Azaath.L("%d  (nível %d)", "%d  (level %d)"), e.max, L) }
+            if L < maxL then facts[#facts + 1] = { Azaath.L("Próximo teto", "Next cap"), format(Azaath.L("%d no nível %d", "%d at level %d"), WeaponCap(L + 1), L + 1) } end
+            if e.mod ~= 0 then facts[#facts + 1] = { Azaath.L("Bônus", "Bonus"), format(Azaath.L("%+d de equipamento e talentos", "%+d from gear and talents"), e.mod) } end
         elseif e.kind == "craft" then
             local ti = SkillTier(e.max)
             local nt = SKL_TIERS[ti + 1]
-            line = left > 0 and format("Faltam %d pontos para o teto de %s", left, SKL_TIERS[ti][2])
-                or (nt and format("No teto de %s: procure um treinador", SKL_TIERS[ti][2]) or "Domínio máximo deste ofício")
-            facts[#facts + 1] = { "Faixa", SKL_TIERS[ti][2] .. format("  (até %d)", e.max) }
+            local curT = TierName(SKL_TIERS[ti])
+            line = left > 0 and format(Azaath.L("Faltam %d pontos para o teto de %s", "%d points remaining to %s cap"), left, curT)
+                or (nt and format(Azaath.L("No teto de %s: procure um treinador", "At %s cap: visit a trainer"), curT) or Azaath.L("Domínio máximo deste ofício", "Maximum mastery in this craft"))
+            facts[#facts + 1] = { Azaath.L("Faixa", "Tier"), curT .. format(Azaath.L("  (até %d)", "  (up to %d)"), e.max) }
             if nt then
-                facts[#facts + 1] = { "Próxima faixa", format("%s  (até %d)", nt[2], nt[1]) }
-                facts[#facts + 1] = { "Treinar", e.rank >= e.max - 25 and "Disponível agora" or format("a partir de %d", e.max - 25) }
+                facts[#facts + 1] = { Azaath.L("Próxima faixa", "Next tier"), format(Azaath.L("%s  (até %d)", "%s  (up to %d)"), TierName(nt), nt[1]) }
+                facts[#facts + 1] = { Azaath.L("Treinar", "Train"), e.rank >= e.max - 25 and Azaath.L("Disponível agora", "Available now") or format(Azaath.L("a partir de %d", "from skill %d"), e.max - 25) }
             end
-            if e.mod ~= 0 then facts[#facts + 1] = { "Bônus", format("%+d", e.mod) } end
+            if e.mod ~= 0 then facts[#facts + 1] = { Azaath.L("Bônus", "Bonus"), format("%+d", e.mod) } end
         else
-            line = (not ranked or left <= 0) and "Completa: nada a treinar" or format("Faltam %d pontos", left)
-            facts[#facts + 1] = { "Estado", (not ranked or left <= 0) and "Dominada" or "Em progresso" }
+            line = (not ranked or left <= 0) and Azaath.L("Completa: nada a treinar", "Complete: nothing to train") or format(Azaath.L("Faltam %d pontos", "%d points remaining"), left)
+            facts[#facts + 1] = { Azaath.L("Estado", "Status"), (not ranked or left <= 0) and Azaath.L("Dominada", "Mastered") or Azaath.L("Em progresso", "In progress") }
         end
         D.line:SetText(line)
         for k, f in ipairs(D.facts) do
@@ -749,7 +772,7 @@ local function BuildPage(page)
         if e.abandonable then
             local confirming = selected.abandon == e.name
             local b1, b2 = D.btns[1], D.btns[2]
-            b1.text:SetText(Azaath.Tracked(confirming and "Confirmar" or "Abandonar"))
+            b1.text:SetText(Azaath.Tracked(confirming and Azaath.L("Confirmar", "Confirm") or Azaath.L("Abandonar", "Unlearn")))
             b1.onAct = function()
                 if confirming then
                     Call((SI and SI.AbandonSkill) or _G.AbandonSkill, e.idx)
@@ -763,12 +786,12 @@ local function BuildPage(page)
             b1:SetPoint("CENTER", D, "BOTTOMLEFT", dcx + (confirming and -88 or 0), 50)
             b1:Show()
             if confirming then
-                b2.text:SetText(Azaath.Tracked("Cancelar"))
+                b2.text:SetText(Azaath.Tracked(Azaath.L("Cancelar", "Cancel")))
                 b2.onAct = function() selected.abandon = nil; U.dirty = true end
                 b2:ClearAllPoints()
                 b2:SetPoint("CENTER", D, "BOTTOMLEFT", dcx + 88, 50)
                 b2:Show()
-                D.desc:SetText("|cffff6050Confirmar desaprende " .. e.name .. ". Todo o progresso será perdido.|r")
+                D.desc:SetText(format(Azaath.L("|cffff6050Confirmar desaprende %s. Todo o progresso será perdido.|r", "|cffff6050Confirming will unlearn %s. All progress will be lost.|r"), e.name))
             end
         end
     end
@@ -783,10 +806,10 @@ local function BuildPage(page)
     local function FillArsenal(m, selName)
         local L = Num(UnitLevel("player"), 1)
         local maxL = (Azaath.API and Azaath.API.MaxLevel and Azaath.API.MaxLevel()) or 60
-        local capNote = m.cap > 0 and (format("Teto atual: %d (5 × nível %d)", m.cap, L)
-            .. (L < maxL and format("   ·   no nível %d sobe para %d", L + 1, WeaponCap(L + 1)) or "")) or ""
+        local capNote = m.cap > 0 and (format(Azaath.L("Teto atual: %d (5 × nível %d)", "Current cap: %d (5 × level %d)"), m.cap, L)
+            .. (L < maxL and format(Azaath.L("   ·   no nível %d sobe para %d", "   ·   at level %d rises to %d"), L + 1, WeaponCap(L + 1)) or "")) or ""
         local y = P.y + 40
-        A.h1:Set(x0, y, w0, "Em treino", #m.weapons, capNote)
+        A.h1:Set(x0, y, w0, Azaath.L("Em treino", "In training"), #m.weapons, capNote)
         local cy = y + 30
         for i, e in ipairs(m.weapons) do
             local c = ArsenalCard(i)
@@ -801,14 +824,14 @@ local function BuildPage(page)
             Color(c.val, e.ratio >= 0.95 and SKL_GOLD2 or { 1, 1, 1 })
             c.maxv:SetText("/ " .. e.max)
             c.bar:Set(e.ratio)
-            local st, sc = "TREINANDO", SKL_CYAN
-            if e.ratio >= 0.95 then st, sc = "QUASE NO TETO", SKL_GOLD2
-            elseif e.ratio < 0.5 then st, sc = "COMEÇANDO", { 0.47, 0.72, 0.84 } end
+            local st, sc = Azaath.L("TREINANDO", "TRAINING"), SKL_CYAN
+            if e.ratio >= 0.95 then st, sc = Azaath.L("QUASE NO TETO", "NEAR CAP"), SKL_GOLD2
+            elseif e.ratio < 0.5 then st, sc = Azaath.L("COMEÇANDO", "BEGINNING"), { 0.47, 0.72, 0.84 } end
             local left = e.max - e.rank
-            if left <= 0 then st, sc = "NO TETO", SKL_GOLD2 end
+            if left <= 0 then st, sc = Azaath.L("NO TETO", "AT CAP"), SKL_GOLD2 end
             c.status:SetText(Azaath.Tracked(st))
             Color(c.status, sc)
-            c.left:SetText(left <= 0 and "suba de nível" or left == 1 and "falta 1" or ("faltam " .. left))
+            c.left:SetText(left <= 0 and Azaath.L("suba de nível", "level up") or left == 1 and Azaath.L("falta 1", "1 left") or format(Azaath.L("faltam %d", "%d left"), left))
             Color(c.left, e.ratio >= 0.95 and SKL_GOLD2 or SKL_DIM)
             MarkSel(c, e.name == selName)
             Show(c, yy + AC.h <= PB)
@@ -819,7 +842,7 @@ local function BuildPage(page)
             y = cy + 40
         end
         if #m.untrained > 0 and y + 28 + UC.h <= PB then
-            A.h2:Set(x0, y, w0, "Não treinadas", #m.untrained, "aprenda com um mestre de armas nas capitais")
+            A.h2:Set(x0, y, w0, Azaath.L("Não treinadas", "Untrained"), #m.untrained, Azaath.L("aprenda com um mestre de armas nas capitais", "learn from weapon masters in capital cities"))
             local per = 5
             local uw = (w0 - (per - 1) * 16) / per
             for i, e in ipairs(m.untrained) do
@@ -840,7 +863,7 @@ local function BuildPage(page)
             y = y + 28 + math.ceil(#m.untrained / per) * (UC.h + 16) - 16 + 40
         end
         if y + 26 + 96 <= PB then
-            A.h3:Set(x0, y, w0, "Como funciona")
+            A.h3:Set(x0, y, w0, Azaath.L("Como funciona", "How it works"))
             for i, b in ipairs(A.tips) do
                 At(b, x0 + (i - 1) * (tipW + 20), y + 26, "TOPLEFT")
                 b:Show()
@@ -850,7 +873,7 @@ local function BuildPage(page)
 
     local function FillCrafts(m, selName)
         local n = #m.crafts
-        O.h1:Set(x0, P.y + 40, w0, "Ofícios", n, "suba a faixa com um treinador quando chegar perto do teto")
+        O.h1:Set(x0, P.y + 40, w0, Azaath.L("Ofícios", "Crafts"), n, Azaath.L("suba a faixa com um treinador quando chegar perto do teto", "visit a trainer to advance when near the cap"))
         local rows = max(1, math.ceil(n / 2))
         local avail = PB - (P.y + 70)
         local s = min(1, (avail - (rows - 1) * OC.gap) / rows / OC.h)
@@ -864,11 +887,11 @@ local function BuildPage(page)
             c:SetPoint("TOPLEFT", art, "TOPLEFT", (gx0 + col * (cw + OC.gap)) / s, -(P.y + 70 + row * (ch + OC.gap)) / s)
             c.entry = e
             c.em:Set(e.icon, e.ratio, false, e.name == selName and 0.28 or 0.16)
-            c.tag:SetText(Azaath.Tracked(e.primary and "Profissão" or "Secundária"))
+            c.tag:SetText(Azaath.Tracked(e.primary and Azaath.L("Profissão", "Profession") or Azaath.L("Secundária", "Secondary")))
             Color(c.tag, e.primary and SKL_GOLD or { 0.54, 0.64, 0.68 })
             c.name:SetText(e.name)
             local ti = SkillTier(e.max)
-            c.tier:SetText(SKL_TIERS[ti][2])
+            c.tier:SetText(TierName(SKL_TIERS[ti]))
             c.val:SetText(tostring(e.rank))
             c.maxv:SetText("/ " .. e.max)
             c.bar:Set(e.ratio)
@@ -879,7 +902,7 @@ local function BuildPage(page)
                 local tier = SKL_TIERS[t]
                 local done, cur = t < ti, t == ti
                 st.line:SetVertexColor(done and 0.85 or cur and 0.5 or 0.47, done and 0.71 or cur and 0.88 or 0.63, done and 0.42 or cur and 1 or 0.69, (done or cur) and 0.9 or 0.25)
-                st.name:SetText(tier[2])
+                st.name:SetText(TierName(tier))
                 st.name:SetFont(cur and media.fontBold or media.font, cur and 16 or 15, "")
                 Color(st.name, done and SKL_GOLD2 or cur and SKL_CYAN or { 0.37, 0.47, 0.52 })
                 st.cap:SetText(tostring(tier[1]))
@@ -887,23 +910,23 @@ local function BuildPage(page)
             local nt = SKL_TIERS[ti + 1]
             local left = e.max - e.rank
             if nt and e.rank >= e.max - 25 then
-                c.next:SetText("Pronto para treinar " .. nt[2] .. " com um treinador")
+                c.next:SetText(format(Azaath.L("Pronto para treinar %s com um treinador", "Ready to train %s with a trainer"), TierName(nt)))
                 Color(c.next, SKL_GOLD2)
             elseif nt then
-                c.next:SetText(format("Faltam %d pontos  ·  %s a partir de %d", left, nt[2], e.max - 25))
+                c.next:SetText(format(Azaath.L("Faltam %d pontos  ·  %s a partir de %d", "%d points left  ·  %s from %d"), left, TierName(nt), e.max - 25))
                 Color(c.next, { 0.73, 0.79, 0.82 })
             else
-                c.next:SetText(left > 0 and format("Faltam %d pontos", left) or "Domínio máximo")
+                c.next:SetText(left > 0 and format(Azaath.L("Faltam %d pontos", "%d points left"), left) or Azaath.L("Domínio máximo", "Maximum mastery"))
                 Color(c.next, { 0.73, 0.79, 0.82 })
             end
             MarkSel(c, e.name == selName, e.primary and { 0.85, 0.71, 0.42, 0.5 } or { 0.47, 0.76, 0.86, 0.24 })
             c:Show()
         end
-        if n == 0 then O.h1:Set(x0, P.y + 40, w0, "Ofícios", 0, "nenhum ofício aprendido: procure um treinador nas cidades") end
+        if n == 0 then O.h1:Set(x0, P.y + 40, w0, Azaath.L("Ofícios", "Crafts"), 0, Azaath.L("nenhum ofício aprendido: procure um treinador nas cidades", "no crafts learned: visit a trainer in major cities")) end
     end
 
     local function FillDomains(m, selName)
-        Dm.h1:Set(x0, P.y + 40, w0, "Domínios", m.mastered, "perícias já completas: não precisam de treino")
+        Dm.h1:Set(x0, P.y + 40, w0, Azaath.L("Domínios", "Masteries"), m.mastered, Azaath.L("perícias já completas: não precisam de treino", "completed skills: no training needed"))
         local colH = { 0, 0, 0 }
         local ii = 0
         local EMB = { CLASSE = "star", ARMADURAS = "armor", ["LÍNGUAS"] = "book" }
@@ -917,8 +940,8 @@ local function BuildPage(page)
             g:SetHeight(h)
             At(g, gx, gy, "TOPLEFT")
             g.em:Set(EMB[gname] or "star", 0.97, false, 0.12)
-            g.title:SetText(Azaath.Tracked(gname))
-            g.count:SetText(#list == 1 and "1 completa" or (#list .. " completas"))
+            g.title:SetText(Azaath.Tracked(DomainLabel(gname)))
+            g.count:SetText(#list == 1 and Azaath.L("1 completa", "1 mastered") or format(Azaath.L("%d completas", "%d mastered"), #list))
             Show(g, gy + 120 <= PB)
             for k, e in ipairs(list) do
                 ii = ii + 1
@@ -968,11 +991,15 @@ local function BuildPage(page)
             if SKL_TIERS[SkillTier(e.max) + 1] and e.rank >= e.max - 25 then ready = ready + 1 end
         end
         local subs = {
-            format("%d em treino  ·  %d não treinadas", #m.weapons, #m.untrained),
-            format("%d %s  ·  %d %s", prim, prim == 1 and "profissão" or "profissões", #m.crafts - prim, (#m.crafts - prim) == 1 and "secundária" or "secundárias"),
-            format("%d %s", m.mastered, m.mastered == 1 and "perícia completa" or "perícias completas"),
+            format(Azaath.L("%d em treino  ·  %d não treinadas", "%d training  ·  %d untrained"), #m.weapons, #m.untrained),
+            format("%d %s  ·  %d %s", prim, prim == 1 and Azaath.L("profissão", "profession") or Azaath.L("profissões", "professions"), #m.crafts - prim, (#m.crafts - prim) == 1 and Azaath.L("secundária", "secondary") or Azaath.L("secundárias", "secondary")),
+            format("%d %s", m.mastered, m.mastered == 1 and Azaath.L("perícia completa", "skill mastered") or Azaath.L("perícias completas", "skills mastered")),
         }
-        local badges = { near > 0 and format("%d quase no teto", near) or nil, ready > 0 and format("%d pode treinar", ready) or nil, nil }
+        local badges = {
+            near > 0 and format(Azaath.L("%d quase no teto", "%d near cap"), near) or nil,
+            ready > 0 and format(Azaath.L("%d pode treinar", "%d ready to train"), ready) or nil,
+            nil,
+        }
         for i, c in ipairs(S.nav) do
             local on = c.key == state.page
             c.em:Set(c.icon, on and 0.75 or 0.3, not on, on and 0.22 or 0)
@@ -1001,6 +1028,20 @@ local function BuildPage(page)
         else FillDomains(m, selName) end
         FillDetail(sel)
     end
+
+    Azaath:RegisterRelocalize(function()
+        for _, c in ipairs(S.nav or {}) do
+            if c.loc and c.title then c.title:SetText(Azaath.Tracked(Azaath.IsPT() and c.loc[3] or c.loc[4])) end
+        end
+        for _, b in ipairs(A.tips or {}) do
+            if b.tipDef then
+                b.titleFs:SetText(Azaath.L(b.tipDef[2][1], b.tipDef[2][2]))
+                b.descFs:SetText(Azaath.L(b.tipDef[3][1], b.tipDef[3][2]))
+            end
+        end
+        D.empty:SetText(Azaath.L("Selecione uma perícia para ver os detalhes.", "Select a skill to view details."))
+        S:Refresh()
+    end)
 
     --==========================================================================
     -- Animação: brasas da bigorna e o contorno do cartão selecionado pulsando
@@ -1042,8 +1083,9 @@ function M.BuildSkillsTab(page, cw, ch)
     local ok, err = pcall(M.BuildSkillsPage, page)
     if not ok then
         page.skills = nil
-        if Azaath.LogError then Azaath.LogError("Perícias: " .. tostring(err)) end
+        if Azaath.LogError then Azaath.LogError(Azaath.L("Perícias: ", "Skills: ") .. tostring(err)) end
         ListPage(page, cw, ch, CollectSkills, SkillDetail,
-            "Nenhuma perícia registrada.", "Selecione uma perícia para inspecionar seu domínio.")
+            Azaath.L("Nenhuma perícia registrada.", "No skills recorded."),
+            Azaath.L("Selecione uma perícia para inspecionar seu domínio.", "Select a skill to inspect its mastery."))
     end
 end

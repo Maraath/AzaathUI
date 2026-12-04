@@ -1359,7 +1359,7 @@ Build = function(tt)
     -- comparação: menor e com a aba "Equipado" (o jogo desenha a dele fora das linhas)
     local ttName = tt:GetName() or ""
     local compare = COMPARE_PARENT[ttName] ~= nil
-    if compare then d.equipped = d.equipped or _G.CURRENTLY_EQUIPPED or "Equipado" end
+    if compare then d.equipped = d.equipped or _G.CURRENTLY_EQUIPPED or Azaath.L("Equipado", "Equipped") end
     if c.closeBtn then
         local isRef = (tt == _G.ItemRefTooltip)
         c.closeBtn:SetShown(isRef)

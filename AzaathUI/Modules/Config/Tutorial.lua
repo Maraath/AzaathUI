@@ -1584,7 +1584,7 @@ function T.BuildHeader()
     for _, lang in ipairs({ "enUS", "ptBR" }) do
         local b = T.Btn(h, nil, 44, function()
             Azaath.db.config.lang = lang
-            if U.Relocalize then U.Relocalize() end
+            if U.Relocalize then U.Relocalize() elseif Azaath.RelocalizeAll then Azaath.RelocalizeAll() end
             Localize()
         end, nil, 26)
         b.text:SetText(lang == "ptBR" and "PT" or "EN")

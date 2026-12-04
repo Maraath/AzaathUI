@@ -218,6 +218,20 @@ local TREE_PT = {
     WarlockCurses = "Suplício", WarlockSummoning = "Demonologia", WarlockDestruction = "Destruição",
     DruidBalance = "Equilíbrio", DruidFeralCombat = "Combate Feral", DruidRestoration = "Restauração",
 }
+local TREE_EN = {
+    WarriorArms = "Arms", WarriorFury = "Fury", WarriorProtection = "Protection",
+    PaladinHoly = "Holy", PaladinProtection = "Protection", PaladinCombat = "Retribution",
+    HunterBeastMastery = "Beast Mastery", HunterMarksmanship = "Marksmanship", HunterSurvival = "Survival",
+    RogueAssassination = "Assassination", RogueCombat = "Combat", RogueSubtlety = "Subtlety",
+    PriestDiscipline = "Discipline", PriestHoly = "Holy", PriestShadow = "Shadow",
+    ShamanElementalCombat = "Elemental", ShamanEnhancement = "Enhancement", ShamanRestoration = "Restoration",
+    MageArcane = "Arcane", MageFire = "Fire", MageFrost = "Frost",
+    WarlockCurses = "Affliction", WarlockSummoning = "Demonology", WarlockDestruction = "Destruction",
+    DruidBalance = "Balance", DruidFeralCombat = "Feral Combat", DruidRestoration = "Restoration",
+}
+local function TreeTitle(key)
+    return Azaath.IsPT() and TREE_PT[key] or TREE_EN[key]
+end
 
 -- Ícone de cada senda (ícones do próprio jogo)
 local TREE_ICON = {
@@ -248,7 +262,7 @@ local CLASS_TREES = {
 }
 local function ClassTreeName(cls, t)
     local list = cls and CLASS_TREES[cls]
-    return list and list[t] and TREE_PT[list[t]] or nil
+    return list and list[t] and TreeTitle(list[t]) or nil
 end
 
 local function TraitsConfigFor(treeID)
@@ -375,7 +389,7 @@ local function ReadTraitsTree()
                 end
             end
             local icon = tr.icon or TREE_ICON[tr.bg]
-            tabMeta[ti] = { name = TREE_PT[tr.bg] or tr.name, icon = icon and ("Interface\\Icons\\" .. icon) }
+            tabMeta[ti] = { name = TreeTitle(tr.bg) or tr.name, icon = icon and ("Interface\\Icons\\" .. icon) }
         end
         for _, x in ipairs(raw) do
             local ref = x.spell and bySpell[x.spell]
@@ -395,7 +409,7 @@ local function ReadTraitsTree()
     -- da tela; nesse caso vale a dedução pela posição para todos
     if mapped > 0 and mapped < #raw * 0.9 then
         for _, x in ipairs(raw) do x.tab, x.tier, x.col, x.ref = nil, nil, nil, nil end
-        traitsInfo.mapped = mapped .. " de " .. #raw .. " (mapa desatualizado, usando posição)"
+        traitsInfo.mapped = mapped .. Azaath.L(" de ", " of ") .. #raw .. Azaath.L(" (mapa desatualizado, usando posição)", " (outdated map, using positions)")
         mapped = 0
     end
 
@@ -429,7 +443,7 @@ local function ReadTraitsTree()
                 for _, x in ipairs(members) do
                     x.col, x.tier = colOf(x.n.posX or 0), rowOf(x.n.posY or 0)
                 end
-                tabMeta[t] = { name = ClassTreeName(cls, t) or ("Senda " .. t), icon = members[1].icon }
+                tabMeta[t] = { name = ClassTreeName(cls, t) or (Azaath.L("Senda ", "Path ") .. t), icon = members[1].icon }
             end
         end
     end
@@ -450,7 +464,7 @@ local function ReadTraitsTree()
             local key = "n" .. x.id
             local rec = {
                 key = key, tab = x.tab, idx = x.ref and x.ref.i or x.id, node = x.id, entry = x.entry, spell = x.spell,
-                name = x.name or (x.ref and x.ref.t.name) or ("Talento " .. x.id),
+                name = x.name or (x.ref and x.ref.t.name) or (Azaath.L("Talento ", "Talent ") .. x.id),
                 icon = x.icon or (x.ref and x.ref.t.icon and ("Interface\\Icons\\" .. x.ref.t.icon))
                     or "Interface\\Icons\\INV_Misc_QuestionMark",
                 tier = x.tier, col = x.col, rank = min(cur, n.maxRanks), baseRank = min(base, n.maxRanks), max = n.maxRanks,
@@ -461,7 +475,7 @@ local function ReadTraitsTree()
             local info = data.tabs[x.tab]
             if not info then
                 local meta = tabMeta[x.tab] or {}
-                info = { tab = x.tab, name = meta.name or ClassTreeName(cls, x.tab) or ("Senda " .. x.tab), icon = meta.icon or rec.icon, nodes = {} }
+                info = { tab = x.tab, name = meta.name or ClassTreeName(cls, x.tab) or (Azaath.L("Senda ", "Path ") .. x.tab), icon = meta.icon or rec.icon, nodes = {} }
                 data.tabs[x.tab] = info
             end
             info.nodes[#info.nodes + 1] = rec
@@ -473,7 +487,7 @@ local function ReadTraitsTree()
     -- as três sendas sempre existem (selos), mesmo vazias
     for t = 1, 3 do
         if not data.tabs[t] then
-            data.tabs[t] = { tab = t, name = (tabMeta[t] and tabMeta[t].name) or ClassTreeName(cls, t) or ("Senda " .. t), icon = tabMeta[t] and tabMeta[t].icon, nodes = {} }
+            data.tabs[t] = { tab = t, name = (tabMeta[t] and tabMeta[t].name) or ClassTreeName(cls, t) or (Azaath.L("Senda ", "Path ") .. t), icon = tabMeta[t] and tabMeta[t].icon, nodes = {} }
         end
     end
 
@@ -568,7 +582,7 @@ local function CanRemovePoint(rec)
         if o ~= rec and o.rank > 0 then
             for _, pr in ipairs(o.prereqs) do
                 if pr.parentKey == rec.key and rec.rank == rec.max then
-                    return false, format("%s depende deste talento no máximo.", o.name)
+                    return false, format(Azaath.L("%s depende deste talento no máximo.", "%s requires this talent at max rank."), o.name)
                 end
             end
             if o.tier > rec.tier then
@@ -577,7 +591,7 @@ local function CanRemovePoint(rec)
                     if q.tier < o.tier then below = below + q.rank end
                 end
                 if below - 1 < o.reqPoints then
-                    return false, format("%s precisa destes pontos para continuar liberado.", o.name)
+                    return false, format(Azaath.L("%s precisa destes pontos para continuar liberado.", "%s requires these points to stay unlocked."), o.name)
                 end
             end
         end

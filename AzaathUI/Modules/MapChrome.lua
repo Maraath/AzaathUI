@@ -476,7 +476,8 @@ local function BuildFrame(f)
             end
             local titleTxt = (bf.TitleContainer and bf.TitleContainer.TitleText) or bf.TitleText
             if titleTxt then
-                titleTxt:SetText("Mapa e Registro de Missões")
+                titleTxt:SetText(Azaath.L("Mapa e Registro de Missões", "Map & Quest Log"))
+                U.blizzTitleTxt = titleTxt
             end
             if bf.CloseButton then
                 bf.CloseButton:SetScript("OnClick", function() if api and api.Close then api.Close() end end)
@@ -600,7 +601,7 @@ local function BuildFrame(f)
 
         local bWorld = MakeNavPill(nav, false, true)
         bWorld:SetPoint("LEFT", nav, "LEFT", 6, 0)
-        bWorld.fs:SetText("Mundo")
+        bWorld.fs:SetText(Azaath.L("Mundo", "World"))
         bWorld:SetWidth(66)
         bWorld:SetScript("OnClick", function() drop:Hide(); if api and api.ShowMap then api.ShowMap(api.WORLD) end end)
 
@@ -638,7 +639,7 @@ local function BuildFrame(f)
         bUp:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
         bUp:SetScript("OnClick", function() drop:Hide(); if api and api.GoUp then api.GoUp() end end)
         bUp:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Subir um nível"); GameTooltip:Show()
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(Azaath.L("Subir um nível", "Go up one level")); GameTooltip:Show()
         end)
         bUp:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -650,7 +651,7 @@ local function BuildFrame(f)
         bMe:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
         bMe:SetScript("OnClick", function() drop:Hide(); if api and api.FocusPlayer then api.FocusPlayer() end end)
         bMe:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Centralizar em mim"); GameTooltip:Show()
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(Azaath.L("Centralizar em mim", "Center on me")); GameTooltip:Show()
         end)
         bMe:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -716,7 +717,7 @@ local function BuildFrame(f)
     end)
     db:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText(SideOpen() and "Recolher painel" or "Abrir Registro de Missões")
+        GameTooltip:SetText(SideOpen() and Azaath.L("Recolher painel", "Collapse panel") or Azaath.L("Abrir Registro de Missões", "Open Quest Log"))
         GameTooltip:Show()
     end)
     db:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -753,8 +754,8 @@ local function BuildFrame(f)
         b:SetScript("OnEnter", function(self)
             zb:SetAlpha(1)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-            GameTooltip:SetText(tip)
-            GameTooltip:AddLine("A roda do mouse também ajusta o zoom", 0.7, 0.7, 0.7)
+            GameTooltip:SetText(type(tip) == "function" and tip() or tip)
+            GameTooltip:AddLine(Azaath.L("A roda do mouse também ajusta o zoom", "Mouse wheel also adjusts zoom"), 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function()
@@ -764,10 +765,10 @@ local function BuildFrame(f)
         return b
     end
 
-    U.zoomIn = MakeZoomBtn("TOP", "Plus.tga", "Aproximar", function()
+    U.zoomIn = MakeZoomBtn("TOP", "Plus.tga", function() return Azaath.L("Aproximar", "Zoom in") end, function()
         if api and api.ZoomIn then api.ZoomIn() end
     end)
-    U.zoomOut = MakeZoomBtn("BOTTOM", "Minus.tga", "Afastar", function()
+    U.zoomOut = MakeZoomBtn("BOTTOM", "Minus.tga", function() return Azaath.L("Afastar", "Zoom out") end, function()
         if api and api.ZoomOut then api.ZoomOut() end
     end)
     U.zoomBox = zb
@@ -783,8 +784,8 @@ local function BuildFrame(f)
     rg:RegisterForClicks("RightButtonUp")
     rg:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-        GameTooltip:SetText("Arraste para redimensionar o mapa")
-        GameTooltip:AddLine("Clique direito: tamanho padrão", 0.7, 0.7, 0.7)
+        GameTooltip:SetText(Azaath.L("Arraste para redimensionar o mapa", "Drag to resize map"))
+        GameTooltip:AddLine(Azaath.L("Clique direito: tamanho padrão", "Right-click: default size"), 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     rg:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -867,8 +868,8 @@ local function BuildFrame(f)
         local last = chain[#chain]
         local lo, hi
         if last and last.mapID then lo, hi = M.MapLevels(last.mapID) end
-        if lo then GameTooltip:AddLine("Nível " .. (lo == hi and lo or (lo .. " - " .. hi)), 0.85, 0.71, 0.42) end
-        if U.parentMap then GameTooltip:AddLine("Clique para voltar a " .. (chain[#chain - 1].name or ""), 0.7, 0.72, 0.72) end
+        if lo then GameTooltip:AddLine(Azaath.L("Nível ", "Level ") .. (lo == hi and lo or (lo .. " - " .. hi)), 0.85, 0.71, 0.42) end
+        if U.parentMap then GameTooltip:AddLine(Azaath.L("Clique para voltar a ", "Click to return to ") .. (chain[#chain - 1].name or ""), 0.7, 0.72, 0.72) end
         GameTooltip:Show()
     end)
     tb:SetScript("OnLeave", function() Color(false); GameTooltip:Hide() end)
@@ -888,7 +889,7 @@ function M:SetBreadcrumb(chain)
     local ZONE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
     if info and info.mapType and info.mapType >= ZONE then lo, hi = M.MapLevels(last.mapID) end
     if lo then
-        U.titleLvText = "NÍVEL " .. (lo == hi and lo or (lo .. " - " .. hi))
+        U.titleLvText = Azaath.L("NÍVEL ", "LEVEL ") .. (lo == hi and lo or (lo .. " - " .. hi))
         U.titleLvColor = M.LevelColor(lo, hi)
     else
         U.titleLvText, U.titleLvColor = nil, nil
@@ -899,18 +900,18 @@ function M:SetBreadcrumb(chain)
         local zone = U.chain[3]
         nav.contID = cont and cont.mapID or nil
         nav.zoneID = zone and zone.mapID or nil
-        nav.bCont.fs:SetText(cont and cont.name or "Continente")
+        nav.bCont.fs:SetText(cont and cont.name or Azaath.L("Continente", "Continent"))
         nav.bCont:SetWidth(max(120, min(190, (nav.bCont.fs:GetStringWidth() or 80) + 32)))
         if cont then
             nav.bZone:Show()
-            nav.bZone.fs:SetText(zone and zone.name or "Todas as zonas")
+            nav.bZone.fs:SetText(zone and zone.name or Azaath.L("Todas as zonas", "All zones"))
             nav.bZone:SetWidth(max(130, min(220, (nav.bZone.fs:GetStringWidth() or 90) + 32)))
         else
             nav.bZone:Hide()
         end
         if lo then
             local c = U.titleLvColor
-            nav.lvTxt:SetText("Nível " .. (lo == hi and lo or (lo .. " - " .. hi)))
+            nav.lvTxt:SetText(Azaath.L("Nível ", "Level ") .. (lo == hi and lo or (lo .. " - " .. hi)))
             if c then nav.lvTxt:SetTextColor(c[1], c[2], c[3]) end
             nav.lvTxt:Show()
         else
@@ -932,8 +933,8 @@ end
 ---------------------------------------------------------------------------
 local function UnexploredState()
     local db = DB()
-    if db.revealAll then return "Coloridas" end
-    return db.showUnexplored and "Escuras" or "Ocultas"
+    if db.revealAll then return Azaath.L("Coloridas", "Colored") end
+    return db.showUnexplored and Azaath.L("Escuras", "Darkened") or Azaath.L("Ocultas", "Hidden")
 end
 
 local function CheckRow(panel, i)
@@ -1013,12 +1014,12 @@ local function MenuItems(which)
     local db = DB()
     if which == "filters" then
         return {
-            { label = "Mestres de voo", get = function() return db.poiTaxi ~= false end, set = function(on) db.poiTaxi = on end },
-            { label = "Masmorras e raides", get = function() return db.poiDungeons ~= false end, set = function(on) db.poiDungeons = on end },
-            { label = "Missões", get = function() return db.poiQuests ~= false end, set = function(on) db.poiQuests = on end },
-            { label = "Pins de quest", get = function() return db.blizzQuestPins and true or false end, set = function(on) db.blizzQuestPins = on end },
-            { label = "Áreas das missões", get = function() return db.questAreas ~= false end, set = function(on) db.questAreas = on end },
-            { label = "Caminho mágico",
+            { label = Azaath.L("Mestres de voo", "Flight Masters"), get = function() return db.poiTaxi ~= false end, set = function(on) db.poiTaxi = on end },
+            { label = Azaath.L("Masmorras e raides", "Dungeons & Raids"), get = function() return db.poiDungeons ~= false end, set = function(on) db.poiDungeons = on end },
+            { label = Azaath.L("Missões", "Quests"), get = function() return db.poiQuests ~= false end, set = function(on) db.poiQuests = on end },
+            { label = Azaath.L("Pins de quest", "Quest pins"), get = function() return db.blizzQuestPins and true or false end, set = function(on) db.blizzQuestPins = on end },
+            { label = Azaath.L("Áreas das missões", "Quest areas"), get = function() return db.questAreas ~= false end, set = function(on) db.questAreas = on end },
+            { label = Azaath.L("Caminho mágico", "Magic Path"),
               get = function()
                   local qn = Azaath:GetModule("QuestNav")
                   return not (qn and qn.db and qn.db.magicPath == false)
@@ -1027,11 +1028,11 @@ local function MenuItems(which)
                   local qn = Azaath:GetModule("QuestNav")
                   if qn and qn.SetMagicPathEnabled then qn:SetMagicPathEnabled(on) end
               end },
-            { label = "Estilo da rota", cycle = true,
+            { label = Azaath.L("Estilo da rota", "Route style"), cycle = true,
               get = function()
                   local qn = Azaath:GetModule("QuestNav")
                   local st = qn and qn.db and qn.db.routeStyle or "balanced"
-                  return st == "roads" and "Estradas" or st == "fastest" and "Mais curta" or "Equilibrada"
+                  return st == "roads" and Azaath.L("Estradas", "Roads") or st == "fastest" and Azaath.L("Mais curta", "Fastest") or Azaath.L("Equilibrada", "Balanced")
               end,
               set = function()
                   local qn = Azaath:GetModule("QuestNav")
@@ -1039,7 +1040,7 @@ local function MenuItems(which)
                   local st = qn.db and qn.db.routeStyle or "balanced"
                   qn:SetRouteStyle(st == "balanced" and "roads" or st == "roads" and "fastest" or "balanced")
               end },
-            { label = "Usar voos na rota",
+            { label = Azaath.L("Usar voos na rota", "Use flights in route"),
               get = function()
                   local qn = Azaath:GetModule("QuestNav")
                   return not (qn and qn.db and qn.db.useTaxi == false)
@@ -1048,40 +1049,40 @@ local function MenuItems(which)
                   local qn = Azaath:GetModule("QuestNav")
                   if qn and qn.db then qn.db.useTaxi = on; if qn.SetRouteStyle then qn:SetRouteStyle(qn.db.routeStyle) end end
               end },
-            { label = "Evitar trecho à frente", action = true,
+            { label = Azaath.L("Evitar trecho à frente", "Avoid segment ahead"), action = true,
               set = function()
                   local qn = Azaath:GetModule("QuestNav")
                   if qn and qn.AvoidAhead then qn:AvoidAhead() end
               end },
-            { label = "Limpar trechos evitados", action = true,
+            { label = Azaath.L("Limpar trechos evitados", "Clear avoided spots"), action = true,
               set = function()
                   local qn = Azaath:GetModule("QuestNav")
                   if qn and qn.ClearAvoidSpots then qn:ClearAvoidSpots() end
               end },
-            { label = "Grupo", get = function() return db.poiGroup ~= false end, set = function(on) db.poiGroup = on end },
-            { label = "Raros", get = function() return db.poiRares ~= false end, set = function(on) db.poiRares = on end },
-            { label = "Aviso de raros", get = function() return db.rareAlert ~= false end, set = function(on) db.rareAlert = on end },
-            { label = "Mostrar raros escondidos", get = function()
+            { label = Azaath.L("Grupo", "Group"), get = function() return db.poiGroup ~= false end, set = function(on) db.poiGroup = on end },
+            { label = Azaath.L("Raros", "Rares"), get = function() return db.poiRares ~= false end, set = function(on) db.poiRares = on end },
+            { label = Azaath.L("Aviso de raros", "Rare alerts"), get = function() return db.rareAlert ~= false end, set = function(on) db.rareAlert = on end },
+            { label = Azaath.L("Mostrar raros escondidos", "Show hidden rares"), get = function()
                 local h = db.rares and db.rares.hide
                 return not (h and next(h))
             end, set = function() if db.rares then db.rares.hide = {} end end },
             { gap = true },
-            { label = "Nomes", get = function() return db.showNames ~= false end, set = function(on) db.showNames = on; api.Labels() end },
-            { label = "Terreno", get = function() return db.terrain and true or false end,
+            { label = Azaath.L("Nomes", "Names"), get = function() return db.showNames ~= false end, set = function(on) db.showNames = on; api.Labels() end },
+            { label = Azaath.L("Terreno", "Terrain"), get = function() return db.terrain and true or false end,
               set = function(on) db.terrain = on; api.ShowMap(api.PlayerMap() or api.WORLD) end },
-            { label = "Inexploradas", cycle = true, get = UnexploredState, set = function()
+            { label = Azaath.L("Inexploradas", "Unexplored"), cycle = true, get = UnexploredState, set = function()
                 if db.revealAll then db.showUnexplored, db.revealAll = true, false
                 elseif db.showUnexplored then db.showUnexplored, db.revealAll = false, false
                 else db.showUnexplored, db.revealAll = true, true end
             end },
-        }, "Filtros do mapa"
+        }, Azaath.L("Filtros do mapa", "Map Filters")
     elseif which == "gather" then
         local G = Azaath:GetModule("MapGather")
         local items = {
-            { label = "Ervas", get = function() return db.gatherHerb ~= false end, set = function(on) db.gatherHerb = on end },
-            { label = "Minérios", get = function() return db.gatherOre ~= false end, set = function(on) db.gatherOre = on end },
-            { label = "Só o que sei colher", get = function() return db.gatherOnlyKnown and true end, set = function(on) db.gatherOnlyKnown = on end },
-            { label = "Usar dados do GatherLite", get = function() return db.gatherLite ~= false end,
+            { label = Azaath.L("Ervas", "Herbs"), get = function() return db.gatherHerb ~= false end, set = function(on) db.gatherHerb = on end },
+            { label = Azaath.L("Minérios", "Ore"), get = function() return db.gatherOre ~= false end, set = function(on) db.gatherOre = on end },
+            { label = Azaath.L("Só o que sei colher", "Only gatherable skills"), get = function() return db.gatherOnlyKnown and true end, set = function(on) db.gatherOnlyKnown = on end },
+            { label = Azaath.L("Usar dados do GatherLite", "Use GatherLite data"), get = function() return db.gatherLite ~= false end,
               set = function(on) db.gatherLite = on; if G then G:Invalidate() end end },
             { gap = true },
         }
@@ -1092,22 +1093,22 @@ local function MenuItems(which)
                     set = function(on) db.gatherHide[t.name] = (not on) or nil end }
             end
         end
-        return items, "Coleta"
+        return items, Azaath.L("Coleta", "Gathering")
     else
         return {
             -- interiores: automático = subterrâneos (cidades, cavernas, minas) + a construção onde você está
-            { label = "Interiores", cycle = true,
+            { label = Azaath.L("Interiores", "Interiors"), cycle = true,
               get = function()
                   local m = db.interiors or "auto"
-                  return m == "all" and "Todos" or m == "off" and "Nenhum" or "Automático"
+                  return m == "all" and Azaath.L("Todos", "All") or m == "off" and Azaath.L("Nenhum", "None") or Azaath.L("Automático", "Auto")
               end,
               set = function()
                   local m = db.interiors or "auto"
                   db.interiors = m == "auto" and "all" or m == "all" and "off" or "auto"
               end },
-            { label = "Rota entre as missões", get = function() return db.multiRoute ~= false end, set = function(on) db.multiRoute = on end },
-            { label = "Lembrar último zoom", get = function() return db.rememberZoom ~= false end, set = function(on) db.rememberZoom = on end },
-        }, "Configurações do mapa"
+            { label = Azaath.L("Rota entre as missões", "Multi-quest route"), get = function() return db.multiRoute ~= false end, set = function(on) db.multiRoute = on end },
+            { label = Azaath.L("Lembrar último zoom", "Remember last zoom"), get = function() return db.rememberZoom ~= false end, set = function(on) db.rememberZoom = on end },
+        }, Azaath.L("Configurações do mapa", "Map Settings")
     end
 end
 
@@ -1180,15 +1181,15 @@ local function BuildButtons(f)
     local st = GetStyle()
     local function Toggle(key) M:SetActive(U.active == key and nil or key) end
     local list = {
-        { key = "quests", icon = "ExpBtnQuests", tip = "Missões ativas" },
-        { key = "loremaster", icon = "ExpBtnLore", tip = "Loremaster da zona (todas as missões)" },
-        { key = "gather", icon = "ExpBtnGather", tip = "Coleta: ervas e minérios" },
-        { key = "filters", icon = "ExpBtnFilter", tip = "Filtros do mapa" },
-        { key = "settings", icon = "ExpBtnSettings", tip = "Configurações do mapa" },
-        { key = "center", icon = "ExpBtnCenter", tip = "Centralizar em mim", click = function() api.FocusPlayer() end },
-        { win = true, icon = "ExpWinMax", tip = function() return api.IsMaximized() and "Janela" or "Tela cheia" end,
+        { key = "quests", icon = "ExpBtnQuests", tip = function() return Azaath.L("Missões ativas", "Active Quests") end },
+        { key = "loremaster", icon = "ExpBtnLore", tip = function() return Azaath.L("Loremaster da zona (todas as missões)", "Zone Loremaster (all quests)") end },
+        { key = "gather", icon = "ExpBtnGather", tip = function() return Azaath.L("Coleta: ervas e minérios", "Gathering: herbs & ore") end },
+        { key = "filters", icon = "ExpBtnFilter", tip = function() return Azaath.L("Filtros do mapa", "Map Filters") end },
+        { key = "settings", icon = "ExpBtnSettings", tip = function() return Azaath.L("Configurações do mapa", "Map Settings") end },
+        { key = "center", icon = "ExpBtnCenter", tip = function() return Azaath.L("Centralizar em mim", "Center on me") end, click = function() api.FocusPlayer() end },
+        { win = true, icon = "ExpWinMax", tip = function() return api.IsMaximized() and Azaath.L("Janela", "Windowed") or Azaath.L("Tela cheia", "Fullscreen") end,
           click = function() api.SetMaximized(not api.IsMaximized()) end },
-        { win = true, icon = "ExpWinClose", tip = "Fechar", click = function() api.Close() end },
+        { win = true, icon = "ExpWinClose", tip = function() return Azaath.L("Fechar", "Close") end, click = function() api.Close() end },
     }
     U.buttons, U.btnByKey = {}, {}
     for i, it in ipairs(list) do
@@ -1580,6 +1581,15 @@ function M:Build(f, v, mapApi)
         if sp == nil then sp = "quests" end
         M:SetActive(sp or nil)
         Layout()
+    end)
+    Azaath:RegisterRelocalize(function()
+        if U.blizzTitleTxt then U.blizzTitleTxt:SetText(Azaath.L("Mapa e Registro de Missões", "Map & Quest Log")) end
+        if U.blizzNav and U.blizzNav.bWorld and U.blizzNav.bWorld.fs then U.blizzNav.bWorld.fs:SetText(Azaath.L("Mundo", "World")) end
+        if U.chain then M:SetBreadcrumb(U.chain) end
+        if U.active and (U.active == "filters" or U.active == "gather" or U.active == "settings") and U.menu and U.menu:IsShown() then
+            local items, title = MenuItems(U.active)
+            FillMenu(U.menu, title, items)
+        end
     end)
 end
 

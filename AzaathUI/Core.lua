@@ -22,6 +22,42 @@ local InCombatLockdown = InCombatLockdown
 Azaath.version = Azaath.API.GetAddOnMetadata(ADDON_NAME, "Version") or "dev"
 
 --------------------------------------------------------------------------------
+-- Global Localization (ptBR / enUS) — driven by Azaath.db.config.lang
+--------------------------------------------------------------------------------
+function Azaath.LangCode()
+    local cfg = Azaath.db and Azaath.db.config
+    local lang = cfg and cfg.lang
+    if lang == "ptBR" or lang == "enUS" then return lang end
+    return (_G.GetLocale and _G.GetLocale() == "ptBR") and "ptBR" or "enUS"
+end
+
+function Azaath.IsPT()
+    return Azaath.LangCode() == "ptBR"
+end
+
+function Azaath.L(pt, en)
+    return Azaath.IsPT() and pt or en
+end
+
+local relocalizeCallbacks = {}
+function Azaath:RegisterRelocalize(fn)
+    if type(fn) ~= "function" then return end
+    for _, existing in ipairs(relocalizeCallbacks) do
+        if existing == fn then return end
+    end
+    relocalizeCallbacks[#relocalizeCallbacks + 1] = fn
+end
+
+function Azaath.RelocalizeAll()
+    for _, fn in ipairs(relocalizeCallbacks) do
+        local ok, err = pcall(fn)
+        if not ok and Azaath.LogError then
+            Azaath.LogError("AzaathUI relocalize: " .. tostring(err))
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
 -- Valores padrão (mesclados no AzaathUIDB sem sobrescrever o que o jogador já salvou)
 --------------------------------------------------------------------------------
 Azaath.defaults = {
@@ -969,9 +1005,9 @@ function Azaath.FormatMoney(copper)
     copper = copper or 0
     local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
     local parts = {}
-    if g > 0 then parts[#parts + 1] = format("|cffffd700%s|r ouro", Azaath.Thousands(g)) end
-    if s > 0 then parts[#parts + 1] = format("|cffc7c7cf%d|r prata", s) end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = format("|cffeda55f%d|r cobre", c) end
+    if g > 0 then parts[#parts + 1] = format("|cffffd700%s|r %s", Azaath.Thousands(g), Azaath.L("ouro", "gold")) end
+    if s > 0 then parts[#parts + 1] = format("|cffc7c7cf%d|r %s", s, Azaath.L("prata", "silver")) end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = format("|cffeda55f%d|r %s", c, Azaath.L("cobre", "copper")) end
     return table.concat(parts, "  ")
 end
 
@@ -1186,9 +1222,9 @@ end
 local function ErrWarn(e)
     if errStats.warned >= ERR_WARN_MAX then return end
     errStats.warned = errStats.warned + 1
-    local text = ("|cffff8080%d erros de Lua|r de %s: "):format(e.count, e.addon) .. tostring(e.msg)
+    local text = (Azaath.L("|cffff8080%d erros de Lua|r de %s: ", "|cffff8080%d Lua errors|r from %s: ")):format(e.count, e.addon) .. tostring(e.msg)
     local function show()
-        Azaath:Print(text .. "  (|cffe3c78b/azaath erros|r para o relatório)")
+        Azaath:Print(text .. Azaath.L("  (|cffe3c78b/azaath erros|r para o relatório)", "  (|cffe3c78b/azaath errors|r for report)"))
     end
     if _G.C_Timer and _G.C_Timer.After then pcall(_G.C_Timer.After, 0, show) else pcall(show) end
 end
@@ -1220,8 +1256,8 @@ end
 
 -- Texto puro (uma linha por item), usado no chat e na caixa de copiar.
 local function ErrReport(detail)
-    local lines = { ("AzaathUI: %d erro(s) de Lua nesta sessão, em %d tipo(s)%s"):format(
-        errStats.total, #errStats.list, errStats.started and (" (desde " .. errStats.started .. ")") or "") }
+    local lines = { (Azaath.L("AzaathUI: %d erro(s) de Lua nesta sessão, em %d tipo(s)%s", "AzaathUI: %d Lua error(s) this session, across %d type(s)%s")):format(
+        errStats.total, #errStats.list, errStats.started and (Azaath.L(" (desde ", " (since ") .. errStats.started .. ")") or "") }
     local list = {}
     for i = 1, #errStats.list do list[i] = errStats.list[i] end
     table.sort(list, function(a, b) return (a.count or 0) > (b.count or 0) end)
@@ -1234,10 +1270,10 @@ local function ErrReport(detail)
     local log = Azaath.db and Azaath.db.errorLog
     if type(log) == "table" and #log > 0 then
         lines[#lines + 1] = ""
-        lines[#lines + 1] = "Erros tratados pelo addon (AzaathUIDB.errorLog, últimos " .. #log .. "):"
+        lines[#lines + 1] = Azaath.L("Erros tratados pelo addon (AzaathUIDB.errorLog, últimos ", "Errors handled by the addon (AzaathUIDB.errorLog, last ") .. #log .. "):"
         for i = math.max(1, #log - 9), #log do lines[#lines + 1] = "    " .. tostring(log[i]) end
     end
-    if errStats.total == 0 then lines[#lines + 1] = "Nenhum erro de Lua desde o login. Bom sinal." end
+    if errStats.total == 0 then lines[#lines + 1] = Azaath.L("Nenhum erro de Lua desde o login. Bom sinal.", "No Lua errors since login. Good sign.") end
     return table.concat(lines, "\n")
 end
 
@@ -1266,7 +1302,7 @@ local function ErrCopyBox(text)
         title:SetFont(Azaath.media.fontTitleB, 13, "")
         title:SetTextColor(0.89, 0.78, 0.55)
         title:SetPoint("TOPLEFT", 14, -10)
-        title:SetText("AzaathUI — relatório de erros (Ctrl+C copia)")
+        f.title = title
 
         local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", 2, 2)
@@ -1283,6 +1319,7 @@ local function ErrCopyBox(text)
         Azaath.errReportBox = f
         tinsert(UISpecialFrames, "AzaathUIErrorReport") -- fecha com ESC
     end
+    if f.title then f.title:SetText(Azaath.L("AzaathUI — relatório de erros (Ctrl+C copia)", "AzaathUI — error report (Ctrl+C to copy)")) end
     f.text:SetText(text)
     f:Show()
     f.text:HighlightText()
@@ -1408,7 +1445,7 @@ function Azaath:SetUIShown(show)
         end
     end)
     if not ranNow then
-        self:Print("em combate: a alteração será aplicada ao sair do combate.")
+        self:Print(Azaath.L("em combate: a alteração será aplicada ao sair do combate.", "in combat: the change will apply after leaving combat."))
     end
 end
 
@@ -2141,9 +2178,9 @@ events:SetScript("OnEvent", function(self, event, arg1)
             SafeCall(mod, "OnEnable")
         end
 
-        Azaath:Print("v%s carregado. Digite |cffe3c78b/azaath|r para ver os comandos.", Azaath.version)
+        Azaath:Print(Azaath.L("v%s carregado. Digite |cffe3c78b/azaath|r para ver os comandos.", "v%s loaded. Type |cffe3c78b/azaath|r to view commands."), Azaath.version)
         if Azaath.dbWasReset then
-            Azaath:Print("o layout padrão mudou nesta versão: suas configurações foram redefinidas.")
+            Azaath:Print(Azaath.L("o layout padrão mudou nesta versão: suas configurações foram redefinidas.", "the default layout changed in this version: your settings have been reset."))
         end
         ScheduleScaleRefresh()
 
@@ -2179,14 +2216,14 @@ commands.rl = commands.reload
 
 commands.toggle = function()
     Azaath:SetUIShown(not Azaath.db.enabled)
-    Azaath:Print("interface %s.", Azaath.db.enabled and "|cff80ff80visível|r" or "|cffff8080oculta|r")
+    Azaath:Print(Azaath.L("interface %s.", "interface %s."), Azaath.db.enabled and Azaath.L("|cff80ff80visível|r", "|cff80ff80shown|r") or Azaath.L("|cffff8080oculta|r", "|cffff8080hidden|r"))
 end
 
 commands.compass = function()
     local compass = Azaath:GetModule("Compass")
     if compass then
         compass:SetEnabled(not Azaath.db.compass.enabled)
-        Azaath:Print("bússola %s.", Azaath.db.compass.enabled and "ativada" or "desativada")
+        Azaath:Print(Azaath.L("bússola %s.", "compass %s."), Azaath.db.compass.enabled and Azaath.L("ativada", "enabled") or Azaath.L("desativada", "disabled"))
     end
 end
 
@@ -2246,7 +2283,7 @@ commands.damage = function()
     if ct and ct.Test then
         ct:Test()
     else
-        Azaath:Print("Módulo de dano flutuante (CombatText) não encontrado. Reinicie o cliente do World of Warcraft para indexar os novos arquivos.")
+        Azaath:Print(Azaath.L("Módulo de dano flutuante (CombatText) não encontrado. Reinicie o cliente do World of Warcraft para indexar os novos arquivos.", "Floating combat text module (CombatText) not found. Restart your World of Warcraft client to index new files."))
     end
 end
 commands.test = commands.damage
@@ -2310,7 +2347,7 @@ commands.blizz = function(arg)
     if arg and arg ~= "" then
         local key = BLIZZ_KEYS[arg]
         if not key then
-            Azaath:Print("parte desconhecida '%s'. Use: actionbars, player, target, pet, minimap, buffs.", arg)
+            Azaath:Print(Azaath.L("parte desconhecida '%s'. Use: actionbars, player, target, pet, minimap, buffs.", "unknown part '%s'. Use: actionbars, player, target, pet, minimap, buffs."), arg)
             return
         end
         hb[key] = not hb[key]
@@ -2329,7 +2366,7 @@ commands.cd = function(arg)
     if Azaath.DebugCooldowns then
         Azaath.DebugCooldowns(arg or "")
     else
-        Azaath:Print("barras de ação do AzaathUI desligadas.")
+        Azaath:Print(Azaath.L("barras de ação do AzaathUI desligadas.", "AzaathUI action bars are disabled."))
     end
 end
 
@@ -2384,21 +2421,21 @@ commands.perf = function()
         table.sort(cpu, function(a, b) return a.ms > b.ms end)
     end
 
-    Azaath:Print("desempenho (%s, %s FPS):", out.at, tostring(out.fps or "?"))
+    Azaath:Print(Azaath.L("desempenho (%s, %s FPS):", "performance (%s, %s FPS):"), out.at, tostring(out.fps or "?"))
     if out.memMB then
-        DEFAULT_CHAT_FRAME:AddMessage(("%sMemória Lua|r: %.1f MB (todos os addons: %.1f MB)"):format(c, out.memMB, total))
+        DEFAULT_CHAT_FRAME:AddMessage((Azaath.L("%sMemória Lua|r: %.1f MB (todos os addons: %.1f MB)", "%sLua Memory|r: %.1f MB (all addons: %.1f MB)")):format(c, out.memMB, total))
     end
     if out.cpuSession then
         local frameMs = out.fps and out.fps > 0 and 1000 / out.fps or nil
-        DEFAULT_CHAT_FRAME:AddMessage(("%sCPU|r: %.2f ms/quadro agora, %.2f na sessão, pico %.1f ms%s"):format(c,
+        DEFAULT_CHAT_FRAME:AddMessage((Azaath.L("%sCPU|r: %.2f ms/quadro agora, %.2f na sessão, pico %.1f ms%s", "%sCPU|r: %.2f ms/frame now, %.2f session, peak %.1f ms%s")):format(c,
             out.cpuRecent or 0, out.cpuSession, out.cpuPeak or 0,
-            frameMs and (" (%.1f%% do quadro)"):format((out.cpuRecent or out.cpuSession) / frameMs * 100) or ""))
+            frameMs and (Azaath.L(" (%.1f%% do quadro)", " (%.1f%% of frame)")):format((out.cpuRecent or out.cpuSession) / frameMs * 100) or ""))
         if out.cpuAllSession then
-            DEFAULT_CHAT_FRAME:AddMessage(("%sCPU de todos os addons|r: %.2f ms/quadro agora, %.2f na sessão"):format(c,
+            DEFAULT_CHAT_FRAME:AddMessage((Azaath.L("%sCPU de todos os addons|r: %.2f ms/quadro agora, %.2f na sessão", "%sAll addons CPU|r: %.2f ms/frame now, %.2f session")):format(c,
                 out.cpuAllRecent or 0, out.cpuAllSession))
         end
     else
-        DEFAULT_CHAT_FRAME:AddMessage(c .. "CPU|r: o cliente não expõe o perfilador de addons.")
+        DEFAULT_CHAT_FRAME:AddMessage(c .. Azaath.L("CPU|r: o cliente não expõe o perfilador de addons.", "CPU|r: client does not expose the addon profiler."))
     end
     out.memTop, out.cpuTop = {}, {}
     for i = 1, math.min(6, #mem) do
@@ -2407,8 +2444,8 @@ commands.perf = function()
     for i = 1, math.min(6, #cpu) do
         out.cpuTop[i] = ("%s %.3f ms"):format(cpu[i].name, cpu[i].ms)
     end
-    if #out.memTop > 0 then DEFAULT_CHAT_FRAME:AddMessage(c .. "Mais memória|r: " .. table.concat(out.memTop, ", ")) end
-    if #out.cpuTop > 0 then DEFAULT_CHAT_FRAME:AddMessage(c .. "Mais CPU (média da sessão)|r: " .. table.concat(out.cpuTop, ", ")) end
+    if #out.memTop > 0 then DEFAULT_CHAT_FRAME:AddMessage(c .. Azaath.L("Mais memória|r: ", "Top memory|r: ") .. table.concat(out.memTop, ", ")) end
+    if #out.cpuTop > 0 then DEFAULT_CHAT_FRAME:AddMessage(c .. Azaath.L("Mais CPU (média da sessão)|r: ", "Top CPU (session avg)|r: ") .. table.concat(out.cpuTop, ", ")) end
 
     if AzaathUIDB then
         AzaathUIDB.perf = AzaathUIDB.perf or {}
@@ -2426,59 +2463,60 @@ commands.erros = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "ligar" then
         local ok = _G.SetCVar and pcall(_G.SetCVar, "scriptErrors", "1")
-        Azaath:Print(ok and "exibição de erros de Lua ativada (o jogo volta ao normal ao sair)."
-            or "não consegui ativar; use /console scriptErrors 1.")
+        Azaath:Print(ok and Azaath.L("exibição de erros de Lua ativada (o jogo volta ao normal ao sair).", "Lua error display enabled (resets on exit).")
+            or Azaath.L("não consegui ativar; use /console scriptErrors 1.", "could not enable; use /console scriptErrors 1."))
         return
     end
     if arg == "off" or arg == "desligar" then
         if _G.SetCVar then pcall(_G.SetCVar, "scriptErrors", "0") end
-        Azaath:Print("exibição de erros de Lua desativada.")
+        Azaath:Print(Azaath.L("exibição de erros de Lua desativada.", "Lua error display disabled."))
         return
     end
-    if arg == "limpar" then
+    if arg == "limpar" or arg == "clear" then
         wipe(errStats.list)
         errByKey = {}
         errStats.total, errStats.warned = 0, 0
         if type(Azaath.db) == "table" then Azaath.db.errorLog = {} end
-        Azaath:Print("censo de erros zerado.")
+        Azaath:Print(Azaath.L("censo de erros zerado.", "error log cleared."))
         return
     end
-    if arg == "copiar" then
+    if arg == "copiar" or arg == "copy" then
         local text = ErrReport(true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         ErrCopyBox(text)
-        Azaath:Print("relatório aberto: o texto já vem selecionado, Ctrl+C copia.")
+        Azaath:Print(Azaath.L("relatório aberto: o texto já vem selecionado, Ctrl+C copia.", "report opened: text is selected, press Ctrl+C to copy."))
         return
     end
-    local text = ErrReport(arg == "tudo" or arg == "detalhe")
+    local text = ErrReport(arg == "tudo" or arg == "detalhe" or arg == "all" or arg == "detail")
     for line in text:gmatch("[^\n]+") do Azaath:Print((line:gsub("|", "||"))) end
-    Azaath:Print("para copiar tudo: |cffe3c78b/azaath erros copiar|r. O relatório fica salvo em AzaathUIDB.errors.")
+    Azaath:Print(Azaath.L("para copiar tudo: |cffe3c78b/azaath erros copiar|r. O relatório fica salvo em AzaathUIDB.errors.", "to copy all: |cffe3c78b/azaath errors copy|r. Report is saved in AzaathUIDB.errors."))
 end
 commands.errors = commands.erros
 
 commands.help = function()
-    Azaath:Print("comandos:")
+    local L = Azaath.L
+    Azaath:Print(L("comandos:", "commands:"))
     local c = "|cffe3c78b"
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath|r ou |cffe3c78b/azaath config|r - abre o painel de configuração")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath tutorial|r - tutorial ilustrado: passeio por todas as abas, barras, placas, quadros e mochila")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath setup|r - assistente de configuração (módulos Addon/Blizzard, skin, barras, escala)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath edit|r ou |cffe3c78b/azaath layout|r - modo de edição (mover e redimensionar todos os elementos)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reload|r - recarrega a interface")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath toggle|r - mostra/esconde a interface AzaathUI")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath compass|r - liga/desliga a bússola")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath damage|r - dispara teste de dano Azaath (normal e crítico)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath cast [luz|fogo|gelo|arcano|sombra|vil|natureza]|r - conjuração de teste (posição e efeitos)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath loot|r - mostra notificações de saque de teste (posicionamento)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath celebrate [tipo]|r - testa os cards de celebração (epic, legendary, bloated, jackpot, rarekill, skill)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath saques|r (ou |cffe3c78b/saques|r) - abre as Crônicas de Saque, Pesca e Rolagens")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath olho [comando]|r - abre o Estúdio do Olho de Azaath ou executa subcomando (/olho help)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath char|r - abre a ficha do personagem (tecla C)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath bag|r - abre a mochila com o equipamento (tecla B)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath map|r - abre o mapa-múndi Azaath (tecla M)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath blizz [actionbars|player|target|pet|minimap|buffs]|r - restaura/oculta frames da Blizzard (recarrega)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath perf|r - mostra a memória e a CPU que o AzaathUI usa")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath erros|r [tudo|copiar|on|off|limpar] - erros de Lua da sessão, por addon (/azaath erros copiar copia o texto)")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath cd [nome]|r - diagnóstico da recarga dos botões das barras")
-    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reset|r - volta as configurações DESTE personagem ao padrão (recarrega)")
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath|r " .. L("ou", "or") .. " |cffe3c78b/azaath config|r - " .. L("abre o painel de configuração", "opens the configuration panel"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath tutorial|r - " .. L("tutorial ilustrado: passeio por todas as abas, barras, placas, quadros e mochila", "illustrated tutorial: tour of all tabs, bars, nameplates, frames and bag"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath setup|r - " .. L("assistente de configuração (módulos Addon/Blizzard, skin, barras, escala)", "setup assistant (Addon/Blizzard modules, skin, bars, scale)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath edit|r " .. L("ou", "or") .. " |cffe3c78b/azaath layout|r - " .. L("modo de edição (mover e redimensionar todos os elementos)", "edit mode (move and resize all elements)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reload|r - " .. L("recarrega a interface", "reloads the interface"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath toggle|r - " .. L("mostra/esconde a interface AzaathUI", "shows/hides the AzaathUI interface"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath compass|r - " .. L("liga/desliga a bússola", "toggles the compass"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath damage|r - " .. L("dispara teste de dano Azaath (normal e crítico)", "triggers Azaath damage test (normal and critical)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. L("/azaath cast [luz|fogo|gelo|arcano|sombra|vil|natureza]|r - conjuração de teste (posição e efeitos)", "/azaath cast [holy|fire|frost|arcane|shadow|fel|nature]|r - test cast (position and effects)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath loot|r - " .. L("mostra notificações de saque de teste (posicionamento)", "shows test loot notifications (positioning)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. L("/azaath celebrate [tipo]|r - testa os cards de celebração (epic, legendary, bloated, jackpot, rarekill, skill)", "/azaath celebrate [type]|r - tests celebration cards (epic, legendary, bloated, jackpot, rarekill, skill)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath saques|r (" .. L("ou", "or") .. " |cffe3c78b/saques|r) - " .. L("abre as Crônicas de Saque, Pesca e Rolagens", "opens Loot, Fishing & Rolls Chronicles"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath olho [" .. L("comando", "command") .. "]|r - " .. L("abre o Estúdio do Olho de Azaath ou executa subcomando (/olho help)", "opens Eye of Azaath Studio or runs subcommand (/olho help)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath char|r - " .. L("abre a ficha do personagem (tecla C)", "opens the character sheet (C key)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath bag|r - " .. L("abre a mochila com o equipamento (tecla B)", "opens the bag with equipment (B key)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath map|r - " .. L("abre o mapa-múndi Azaath (tecla M)", "opens the Azaath world map (M key)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath blizz [actionbars|player|target|pet|minimap|buffs]|r - " .. L("restaura/oculta frames da Blizzard (recarrega)", "restores/hides Blizzard frames (reloads)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath perf|r - " .. L("mostra a memória e a CPU que o AzaathUI usa", "shows AzaathUI memory and CPU usage"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. L("/azaath erros|r [tudo|copiar|on|off|limpar] - erros de Lua da sessão, por addon (/azaath erros copiar copia o texto)", "/azaath errors|r [all|copy|on|off|clear] - session Lua errors by addon (/azaath errors copy copies the text)"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath cd [" .. L("nome", "name") .. "]|r - " .. L("diagnóstico da recarga dos botões das barras", "action bar cooldown diagnostics"))
+    DEFAULT_CHAT_FRAME:AddMessage(c .. "/azaath reset|r - " .. L("volta as configurações DESTE personagem ao padrão (recarrega)", "resets THIS character's settings to default (reloads)"))
 end
 
 --------------------------------------------------------------------------------

@@ -410,7 +410,7 @@ end
 
 -- Teste fora de combate: até onde o cliente aceita o cameraFov (faixa 50..90)
 function Cam.ProbeFov()
-    if _G.InCombatLockdown and _G.InCombatLockdown() then return "saia do combate para testar" end
+    if _G.InCombatLockdown and _G.InCombatLockdown() then return Azaath.L("saia do combate para testar", "leave combat to test") end
     local orig = ReadCVarNumber("cameraFov")
     local function try(v)
         AC.SetCVar("cameraFov", v)
@@ -418,7 +418,7 @@ function Cam.ProbeFov()
     end
     local hi, lo = try(90), try(50)
     if orig then AC.SetCVar("cameraFov", orig) end
-    return format("cameraFov atual=%s aceita de %s a %s", tostring(orig), tostring(lo), tostring(hi))
+    return format(Azaath.L("cameraFov atual=%s aceita de %s a %s", "cameraFov current=%s accepts %s to %s"), tostring(orig), tostring(lo), tostring(hi))
 end
 
 function Cam.GetZoom(layer)
@@ -478,11 +478,11 @@ end
 if Azaath.commands then
     Azaath.commands.camera = function(arg)
         if arg == "fov" then
-            Azaath:Print("câmera: " .. Cam.ProbeFov())
+            Azaath:Print(Azaath.L("câmera: ", "camera: ") .. Cam.ProbeFov())
             return
         end
         if arg == "test" then
-            Azaath:Print("câmera test: 1) ombro +1.5 (1s), 2) pitch 1.0 (1s), 3) zoom -2.5 (1s)")
+            Azaath:Print(Azaath.L("câmera test: 1) ombro +1.5 (1s), 2) pitch 1.0 (1s), 3) zoom -2.5 (1s)", "camera test: 1) shoulder +1.5 (1s), 2) pitch 1.0 (1s), 3) zoom -2.5 (1s)"))
             Cam.SetOffset("diag", "shoulder", 1.5)
             _G.C_Timer.After(1.0, function()
                 Cam.SetOffset("diag", "shoulder", nil)
@@ -494,12 +494,12 @@ if Azaath.commands then
                     _G.C_Timer.After(0.6, function()
                         Cam.SetZoom("diag", nil)
                         Cam.SetZoomSpeed(nil)
-                        Azaath:Print("câmera test: concluído")
+                        Azaath:Print(Azaath.L("câmera test: concluído", "camera test: done"))
                     end)
                 end)
             end)
             return
         end
-        Azaath:Print("câmera: " .. Cam.Diag())
+        Azaath:Print(Azaath.L("câmera: ", "camera: ") .. Cam.Diag())
     end
 end

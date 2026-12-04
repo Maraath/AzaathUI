@@ -429,12 +429,12 @@ function M:Diag()
             if b.auraIndex then activeN = activeN + 1 end
         end
     end
-    local vis = holder and holder:IsVisible() and "sim" or "não"
+    local vis = holder and holder:IsVisible() and Azaath.L("sim", "yes") or Azaath.L("não", "no")
     local cx, cy
     if holder and holder.GetCenter then cx, cy = holder:GetCenter() end
-    Azaath:Print("AuraWatch diag: classe=%s | enabled=%s | showMissing=%s | watchList=%d | selfBuffsConhecidos=%d (%s) | ativos=%d | exibidos=%d | visível=%s | pos=(%s,%s)",
+    Azaath:Print(Azaath.L("AuraWatch diag: classe=%s | enabled=%s | showMissing=%s | watchList=%d | selfBuffsConhecidos=%d (%s) | ativos=%d | exibidos=%d | visível=%s | pos=(%s,%s)", "AuraWatch diag: class=%s | enabled=%s | showMissing=%s | watchList=%d | knownSelfBuffs=%d (%s) | active=%d | shown=%d | visible=%s | pos=(%s,%s)"),
         tostring(cls), tostring(db.enabled), tostring(db.showMissing), #watchList, knownSelf,
-        #names > 0 and table.concat(names, ", ") or "nenhum",
+        #names > 0 and table.concat(names, ", ") or Azaath.L("nenhum", "none"),
         activeN, shownN, vis,
         cx and format("%.0f", cx) or "nil", cy and format("%.0f", cy) or "nil")
 end

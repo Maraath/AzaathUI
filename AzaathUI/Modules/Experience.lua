@@ -163,12 +163,12 @@ function M.ShowTooltip(self)
         local cur, max = UnitXP("player"), UnitXPMax("player")
         local restedXP = GetXPExhaustion() or 0
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:AddLine(format("Nível %d", UnitLevel("player")), c.cream[1], c.cream[2], c.cream[3])
+        GameTooltip:AddLine(format(Azaath.L("Nível %d", "Level %d"), UnitLevel("player")), c.cream[1], c.cream[2], c.cream[3])
         GameTooltip:AddLine(format("XP: %s / %s (%.1f%%)", Azaath.Thousands(cur), Azaath.Thousands(max),
             max > 0 and cur / max * 100 or 0), 1, 1, 1)
-        GameTooltip:AddLine(format("Faltam: %s", Azaath.Thousands(max - cur)), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(format(Azaath.L("Faltam: %s", "Remaining: %s"), Azaath.Thousands(max - cur)), 0.8, 0.8, 0.8)
         if restedXP / max >= 0.005 then
-            GameTooltip:AddLine(format("Descansado: %s", Azaath.Thousands(restedXP)), c.accent[1], c.accent[2], c.accent[3])
+            GameTooltip:AddLine(format(Azaath.L("Descansado: %s", "Rested: %s"), Azaath.Thousands(restedXP)), c.accent[1], c.accent[2], c.accent[3])
         end
         GameTooltip:Show()
 end

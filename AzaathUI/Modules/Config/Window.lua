@@ -856,6 +856,7 @@ local function PaintLang()
 end
 
 function U.Relocalize()
+    if Azaath.RelocalizeAll then Azaath.RelocalizeAll() end
     if not window then return end
     header.title:SetText(Azaath.Upper and Azaath.Upper(L("ui.title")) or L("ui.title"))
     header.sub:SetText(L("ui.subtitle") .. "   |cff5c7388·|r   v" .. tostring(Azaath.version))

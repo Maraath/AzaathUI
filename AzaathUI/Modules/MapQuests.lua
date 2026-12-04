@@ -233,14 +233,14 @@ function M:List()
                 if type(objText) == "string" and objText ~= "" then sub = objText end
             end
             local tagLabel
-            if type(tagOrGrp) == "number" and tagOrGrp >= 2 then tagLabel = "Grupo"
+            if type(tagOrGrp) == "number" and tagOrGrp >= 2 then tagLabel = Azaath.L("Grupo", "Group")
             elseif type(tagOrGrp) == "string" and tagOrGrp ~= "" then tagLabel = tagOrGrp end
             out[#out + 1] = {
                 questID = questID, index = i, title = title, level = level,
                 zone = zone or "", done = done, objectives = objs, tag = tagLabel,
                 kind = done and "turnin" or (need > 0 and "progress" or "new"),
                 pct = need > 0 and (have / need) or nil,
-                sub = done and "Pronta para entregar" or sub,
+                sub = done and Azaath.L("Pronta para entregar", "Ready to turn in") or sub,
             }
         end
     end
@@ -285,9 +285,9 @@ end
 
 if StaticPopupDialogs and not StaticPopupDialogs["AZAATH_ABANDON_QUEST"] then
     StaticPopupDialogs["AZAATH_ABANDON_QUEST"] = {
-        text = ABANDON_QUEST_CONFIRM or "Abandonar \"%s\"?",
-        button1 = ACCEPT or "Sim",
-        button2 = CANCEL or "Não",
+        text = ABANDON_QUEST_CONFIRM or Azaath.L("Abandonar \"%s\"?", "Abandon \"%s\"?"),
+        button1 = ACCEPT or Azaath.L("Sim", "Yes"),
+        button2 = CANCEL or Azaath.L("Não", "No"),
         OnAccept = function(_, data)
             if not data then return end
             if QL and QL.SetSelectedQuest then Safe(QL.SetSelectedQuest, data.questID) end
@@ -550,7 +550,7 @@ local function QuestRow(i)
     end)
     watch:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText(IsWatched(FindEntry(r.questID)) and "Parar de acompanhar" or "Acompanhar no rastreador")
+        GameTooltip:SetText(IsWatched(FindEntry(r.questID)) and Azaath.L("Parar de acompanhar", "Untrack quest") or Azaath.L("Acompanhar no rastreador", "Track quest"))
         GameTooltip:Show()
     end)
     watch:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -577,7 +577,7 @@ local function QuestRow(i)
     end)
     focus:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Mostrar e focar no mapa")
+        GameTooltip:SetText(Azaath.L("Mostrar e focar no mapa", "Show & focus on map"))
         GameTooltip:Show()
     end)
     focus:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -670,7 +670,7 @@ function M:Refresh()
     U.data = list
     local maxCap = _G.MAX_QUESTLOG_QUESTS or (Azaath.IS_MODERN and 40 or 25)
     if U.counter then
-        U.counter:SetText(format("Missões: %d/%d", #list, maxCap))
+        U.counter:SetText(format(Azaath.L("Missões: %d/%d", "Quests: %d/%d"), #list, maxCap))
     end
     local rows = Rows(list)
     U.rows = rows
@@ -694,7 +694,7 @@ function M:Refresh()
             hd:ClearAllPoints()
             hd:SetPoint("TOPLEFT", U.content, "TOPLEFT", 0, -y)
             hd:SetPoint("TOPRIGHT", U.content, "TOPRIGHT", 0, -y)
-            local zName = item.head ~= "" and item.head or "Outras"
+            local zName = item.head ~= "" and item.head or Azaath.L("Outras", "Other")
             hd.fs:SetText(st == "azaath" and (Azaath.Upper and Azaath.Upper(zName) or zName) or zName)
             local isCol = DB().questCollapsed[item.head]
             if st == "blizzard" then
@@ -799,7 +799,7 @@ function M:Refresh()
 
     if U.empty then
         U.empty:SetShown(#rows == 0)
-        U.empty:SetText(#list == 0 and "Nenhuma missão no diário." or "Nenhuma missão encontrada.")
+        U.empty:SetText(#list == 0 and Azaath.L("Nenhuma missão no diário.", "No quests in log.") or Azaath.L("Nenhuma missão encontrada.", "No matching quests found."))
     end
     if U.detail and U.detail:IsShown() and U.sel then self:ShowDetail(U.sel) end
 end
@@ -964,11 +964,11 @@ function M:ShowDetail(questID)
 
     Text(Azaath.Upper and Azaath.Upper(q.title) or q.title, st == "blizzard" and 16 or 15, inkTitle, true, 6, true)
     if st ~= "blizzard" then
-        local meta = ((q.level and q.level > 0) and ("Nível " .. q.level) or "") .. (q.zone ~= "" and ("  ·  " .. q.zone) or "")
+        local meta = ((q.level and q.level > 0) and (Azaath.L("Nível ", "Level ") .. q.level) or "") .. (q.zone ~= "" and ("  ·  " .. q.zone) or "")
         Text(meta, 11.5, pal.accent, false, 8)
     end
     if q.done then
-        Text("Pronta para entregar.", 12.5, (st == "blizzard") and { 0.10, 0.42, 0.12 } or pal.ready, true, 6)
+        Text(Azaath.L("Pronta para entregar.", "Ready to turn in."), 12.5, (st == "blizzard") and { 0.10, 0.42, 0.12 } or pal.ready, true, 6)
     end
     Text(objText, 12.5, inkBody, false, 8)
     if #q.objectives > 0 then
@@ -980,7 +980,7 @@ function M:ShowDetail(questID)
     end
     if desc and desc ~= "" then
         y = y + 4
-        Text(st == "blizzard" and "DESCRIÇÃO" or "Descrição", st == "blizzard" and 15 or 13, inkTitle, true, 6, true)
+        Text(st == "blizzard" and Azaath.L("DESCRIÇÃO", "DESCRIPTION") or Azaath.L("Descrição", "Description"), st == "blizzard" and 15 or 13, inkTitle, true, 6, true)
         Text(desc, 12.5, inkBody, false, 10)
     end
 
@@ -1033,15 +1033,15 @@ function M:ShowDetail(questID)
         end
 
         if (nCho or 0) > 0 then
-            RLine("Você poderá escolher uma destas recompensas:", 11.5, pal.cream, false)
+            RLine(Azaath.L("Você poderá escolher uma destas recompensas:", "You will be able to choose one of these rewards:"), 11.5, pal.cream, false)
             DrawItemGrid("choice", nCho, GetQuestLogChoiceInfo)
         end
         if (nRew or 0) > 0 then
-            RLine("Você receberá:", 11.5, pal.cream, false)
+            RLine(Azaath.L("Você receberá:", "You will receive:"), 11.5, pal.cream, false)
             DrawItemGrid("reward", nRew, GetQuestLogRewardInfo)
         end
         if (xp or 0) > 0 or (money or 0) > 0 then
-            RLine("Você também receberá:", 11.5, pal.cream, false)
+            RLine(Azaath.L("Você também receberá:", "You will also receive:"), 11.5, pal.cream, false)
             if (xp or 0) > 0 then
                 d.xpBadge:ClearAllPoints()
                 d.xpBadge:SetPoint("TOPLEFT", 0, -ry)
@@ -1067,7 +1067,7 @@ function M:ShowDetail(questID)
         d.scroll:SetPoint("BOTTOMRIGHT", d.footer, "TOPRIGHT", st == "blizzard" and -26 or -14, 4)
     end
 
-    SetBtnLabel(d.track, IsWatched(q) and "Não rastrear" or "Rastrear")
+    SetBtnLabel(d.track, IsWatched(q) and Azaath.L("Não rastrear", "Untrack") or Azaath.L("Rastrear", "Track"))
     d.track:SetScript("OnClick", function() SetWatched(q, not IsWatched(q)); M:ShowDetail(questID) end)
     d.share:SetScript("OnClick", function() ShareQuest(q) end)
     d.show:SetScript("OnClick", function() M:Locate(questID) end)
@@ -1143,8 +1143,9 @@ function M:Build(f, v, mapApi)
         eb = CreateFrame("EditBox", "AzaathMapQuestSearch", p, "SearchBoxTemplate")
         eb:SetPoint("TOPLEFT", 12, -8)
         eb:SetHeight(22)
-        if eb.Instructions then eb.Instructions:SetText("Buscar Registro de Missões") end
+        if eb.Instructions then eb.Instructions:SetText(Azaath.L("Buscar Registro de Missões", "Search Quest Log")) end
         U.sb = eb
+        U.searchEb = eb
     else
         local sb = CreateFrame("Frame", nil, p)
         sb:SetPoint("TOPLEFT", 10, -10)
@@ -1165,7 +1166,8 @@ function M:Build(f, v, mapApi)
         eb:SetTextColor(pal.cream[1], pal.cream[2], pal.cream[3])
         local ph = sb:CreateFontString(nil, "OVERLAY"); SetFont(ph, 11.5)
         ph:SetPoint("LEFT", 24, 0)
-        ph:SetText("Buscar Registro de Missões")
+        ph:SetText(Azaath.L("Buscar Registro de Missões", "Search Quest Log"))
+        U.searchPh = ph
         ph:SetTextColor(pal.muted[1], pal.muted[2], pal.muted[3])
         local clr = CreateFrame("Button", nil, sb)
         clr:SetSize(16, 16); clr:SetPoint("RIGHT", -4, 0)
@@ -1238,7 +1240,7 @@ function M:Build(f, v, mapApi)
 
     U.empty = p:CreateFontString(nil, "OVERLAY"); SetFont(U.empty, 13)
     U.empty:SetPoint("TOP", sf, "TOP", 0, -18)
-    U.empty:SetText("Nenhuma missão no diário.")
+    U.empty:SetText(Azaath.L("Nenhuma missão no diário.", "No quests in log."))
     U.empty:SetTextColor(pal.muted[1], pal.muted[2], pal.muted[3])
 
     p:Hide()
@@ -1282,7 +1284,7 @@ function M:Build(f, v, mapApi)
         ico:SetTexture(iconPath); ico:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0.25, 0.2)
         b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(tip); GameTooltip:Show()
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(type(tip) == "function" and tip() or tip); GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         return b
@@ -1296,9 +1298,9 @@ function M:Build(f, v, mapApi)
         if C.SetActive then C:SetActive(nil) else M:SetShown(false) end
     end)
     U.dx = x
-    d.topShare = SmallIconBtn("Interface\\Icons\\INV_Letter_15", "Compartilhar missão", x, -6)
-    d.topTrack = SmallIconBtn("Interface\\Icons\\INV_Misc_Note_02", "Acompanhar / Remover", d.topShare, -4)
-    d.show = SmallIconBtn("Interface\\Icons\\INV_Misc_Spyglass_03", "Ver no mapa", d.topTrack, -4)
+    d.topShare = SmallIconBtn("Interface\\Icons\\INV_Letter_15", function() return Azaath.L("Compartilhar missão", "Share quest") end, x, -6)
+    d.topTrack = SmallIconBtn("Interface\\Icons\\INV_Misc_Note_02", function() return Azaath.L("Acompanhar / Remover", "Track / Untrack") end, d.topShare, -4)
+    d.show = SmallIconBtn("Interface\\Icons\\INV_Misc_Spyglass_03", function() return Azaath.L("Ver no mapa", "View on map") end, d.topTrack, -4)
 
     -- Rodapé com 3 botões (Abandonar | Compartilhar | Não rastrear)
     local footer = CreateFrame("Frame", nil, d)
@@ -1308,9 +1310,9 @@ function M:Build(f, v, mapApi)
     fBg:SetColorTexture(st == "blizzard" and 0.11 or pal.headBg1[1], st == "blizzard" and 0.095 or pal.headBg1[2], st == "blizzard" and 0.08 or pal.headBg1[3], 0.96)
     d.footer = footer
 
-    d.abandon = Btn(footer, "Abandonar", 92)
-    d.share   = Btn(footer, "Compartilhar", 96)
-    d.track   = Btn(footer, "Não rastrear", 96)
+    d.abandon = Btn(footer, Azaath.L("Abandonar", "Abandon"), 92)
+    d.share   = Btn(footer, Azaath.L("Compartilhar", "Share"), 96)
+    d.track   = Btn(footer, Azaath.L("Não rastrear", "Untrack"), 96)
 
     -- Seção RECOMPENSAS acima do rodapé
     local rewBox = CreateFrame("Frame", nil, d)
@@ -1342,7 +1344,8 @@ function M:Build(f, v, mapApi)
     local rewTitle = rewHead:CreateFontString(nil, "OVERLAY")
     SetFont(rewTitle, st == "blizzard" and 14 or 12.5, true, true)
     rewTitle:SetPoint("CENTER", 0, 0)
-    rewTitle:SetText(Azaath.Upper and Azaath.Upper("Recompensas") or "RECOMPENSAS")
+    rewTitle:SetText(Azaath.Upper and Azaath.Upper(Azaath.L("Recompensas", "Rewards")) or Azaath.L("RECOMPENSAS", "REWARDS"))
+    d.rewTitle = rewTitle
     rewTitle:SetTextColor(st == "blizzard" and 0.90 or pal.gold[1], st == "blizzard" and 0.84 or pal.gold[2], st == "blizzard" and 0.72 or pal.gold[3])
 
     local rewContent = CreateFrame("Frame", nil, rewBox)
@@ -1456,6 +1459,20 @@ function M:Build(f, v, mapApi)
 
     local WM = Azaath:GetModule("WorldMap")
     if WM then WM.onQuestClick = function(questID) M:Open(questID, false) end end
+
+    Azaath:RegisterRelocalize(function()
+        if U.searchEb and U.searchEb.Instructions then U.searchEb.Instructions:SetText(Azaath.L("Buscar Registro de Missões", "Search Quest Log")) end
+        if U.searchPh then U.searchPh:SetText(Azaath.L("Buscar Registro de Missões", "Search Quest Log")) end
+        if U.detail then
+            if U.detail.abandon then SetBtnLabel(U.detail.abandon, Azaath.L("Abandonar", "Abandon")) end
+            if U.detail.share then SetBtnLabel(U.detail.share, Azaath.L("Compartilhar", "Share")) end
+            if U.detail.rewTitle then U.detail.rewTitle:SetText(Azaath.Upper and Azaath.Upper(Azaath.L("Recompensas", "Rewards")) or Azaath.L("RECOMPENSAS", "REWARDS")) end
+        end
+        if U.panelShown then
+            M:Refresh()
+            if U.sel then M:ShowDetail(U.sel) end
+        end
+    end)
 
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("QUEST_LOG_UPDATE")

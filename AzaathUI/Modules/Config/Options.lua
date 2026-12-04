@@ -279,13 +279,13 @@ local POPUPS = {
     AZAATHUI_PROFILE_COPY  = { text = "pop.profileCopy", yes = "pop.yes", no = "pop.no",
                                  accept = function(_, data)
                                      if data and data.from and Azaath.CopyProfile and Azaath:CopyProfile(data.from) then
-                                         Azaath:Print("perfil '%s' copiado para o atual.", data.from)
+                                         Azaath:Print(Azaath.L("perfil '%s' copiado para o atual.", "profile '%s' copied to current."), data.from)
                                      end
                                  end },
     AZAATHUI_PROFILE_DELETE = { text = "pop.profileDelete", yes = "pop.yes", no = "pop.no",
                                  accept = function(_, data)
                                      if data and data.target and Azaath.DeleteProfile and Azaath:DeleteProfile(data.target) then
-                                         Azaath:Print("perfil '%s' apagado.", data.target)
+                                         Azaath:Print(Azaath.L("perfil '%s' apagado.", "profile '%s' deleted."), data.target)
                                          if data.onDone then data.onDone() end
                                          if U.RefreshVisible then U.RefreshVisible() end
                                      end
@@ -447,6 +447,11 @@ U.PAGES = {
             { t = "button", key = "btn.factoryReset", danger = true,
               run = function() U.ShowPopup("AZAATHUI_RESET") end },
         } },
+        { key = "sec.language", rows = {
+            { t = "choice", path = "config.lang",
+              options = { { v = "auto" }, { v = "ptBR" }, { v = "enUS" } },
+              apply = function() if U.Relocalize then U.Relocalize() end end },
+        } },
         { key = "sec.moduleHub", noReset = true, rows = {
             { t = "modulegrid", key = "modulegrid.hub", modules = HUB_MODULES },
         } },
@@ -590,7 +595,7 @@ U.PAGES = {
               get = function() return Azaath.CurrentProfile and Azaath:CurrentProfile() or "Default" end,
               set = function(v)
                   if Azaath.SetProfile and Azaath:SetProfile(v) then
-                      Azaath:Print("perfil ativo: '%s'.", v)
+                      Azaath:Print(Azaath.L("perfil ativo: '%s'.", "active profile: '%s'."), v)
                   end
               end,
               options = AllProfiles },
@@ -598,7 +603,7 @@ U.PAGES = {
               get = function() return "" end,
               run = function(txt)
                   if Azaath.CreateProfile and Azaath:CreateProfile(txt, true) then
-                      Azaath:Print("novo perfil '%s' criado e ativado.", txt)
+                      Azaath:Print(Azaath.L("novo perfil '%s' criado e ativado.", "new profile '%s' created and activated."), txt)
                       return true
                   end
                   return false
@@ -631,7 +636,7 @@ U.PAGES = {
                   if grp == "__all__" then
                       U.ShowPopup("AZAATHUI_PROFILE_COPY", { from = src }, src)
                   elseif Azaath.CopyProfileModule and Azaath:CopyProfileModule(src, grp) then
-                      Azaath:Print("área '%s' copiada de '%s'.", U.L("o.profile.group=" .. grp), src)
+                      Azaath:Print(Azaath.L("área '%s' copiada de '%s'.", "section '%s' copied from '%s'."), U.L("o.profile.group=" .. grp), src)
                   end
               end },
             { t = "select", key = "profile.deleteSelect",

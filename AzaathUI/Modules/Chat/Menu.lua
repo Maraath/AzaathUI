@@ -105,12 +105,12 @@ local function BuildBlizzardChatRoot(root)
     local box = GetMainEditBox()
 
     local items = {
-        { label = _G.SAY or "Dizer",                  cmd = "/s",     type = "SAY" },
-        { label = _G.PARTY or "Bate-papo do grupo",   cmd = "/p",     type = "PARTY" },
-        { label = _G.RAID or "Raide",                 cmd = "/raide", type = "RAID" },
-        { label = _G.INSTANCE_CHAT or "Instância",    cmd = "/i",     type = "INSTANCE_CHAT" },
-        { label = _G.GUILD or "Bate-papo da guilda",  cmd = "/g",     type = "GUILD" },
-        { label = _G.YELL or "Gritar",                cmd = "/y",     type = "YELL" },
+        { label = _G.SAY or Azaath.L("Dizer", "Say"),                  cmd = "/s",                                         type = "SAY" },
+        { label = _G.PARTY or Azaath.L("Bate-papo do grupo", "Party"), cmd = "/p",                                         type = "PARTY" },
+        { label = _G.RAID or Azaath.L("Raide", "Raid"),                cmd = _G.SLASH_RAID1 or Azaath.L("/raide", "/raid"), type = "RAID" },
+        { label = _G.INSTANCE_CHAT or Azaath.L("Instância", "Instance"), cmd = "/i",                                       type = "INSTANCE_CHAT" },
+        { label = _G.GUILD or Azaath.L("Bate-papo da guilda", "Guild"), cmd = "/g",                                        type = "GUILD" },
+        { label = _G.YELL or Azaath.L("Gritar", "Yell"),               cmd = "/y",                                         type = "YELL" },
     }
 
     for _, item in ipairs(items) do
@@ -121,7 +121,7 @@ local function BuildBlizzardChatRoot(root)
     end
 
     -- Sussurrar (/w)
-    local whisperBtn = root:CreateButton(_G.WHISPER or "Sussurrar", function()
+    local whisperBtn = root:CreateButton(_G.WHISPER or Azaath.L("Sussurrar", "Whisper"), function()
         if _G.UnitExists and _G.UnitIsPlayer and _G.UnitIsFriend
            and _G.UnitExists("target") and _G.UnitIsPlayer("target") and _G.UnitIsFriend("player", "target") then
             local tName = _G.GetUnitName and _G.GetUnitName("target", true) or _G.UnitName("target")
@@ -167,9 +167,9 @@ local function BuildBlizzardChatRoot(root)
     AddShortcutRightText(macroBtn, "/macro")
 
     -- Expressão (/e ▶)
-    local emoteSub = root:CreateButton(_G.EMOTE or "Expressão")
+    local emoteSub = root:CreateButton(_G.EMOTE or Azaath.L("Expressão", "Emote"))
     AddShortcutRightText(emoteSub, "/e")
-    emoteSub:CreateButton("Expressão personalizada (/e)", function()
+    emoteSub:CreateButton(Azaath.L("Expressão personalizada (/e)", "Custom Emote (/e)"), function()
         SetEditBoxChannel("EMOTE")
     end)
     emoteSub:CreateDivider()
@@ -250,7 +250,7 @@ local function BuildBlizzardChatRoot(root)
             end
         end
     else
-        langSub:CreateButton("Padrão", function() end)
+        langSub:CreateButton(Azaath.L("Padrão", "Default"), function() end)
     end
 end
 
@@ -277,23 +277,23 @@ function C.OpenChatSettingsMenu(anchorFrame, tabId)
         if tab then
             root:CreateTitle(tab.name)
             if not tab.isCombatLog and not tab.isWhisperTab then
-                root:CreateButton("Configurar canais desta aba...", function()
+                root:CreateButton(Azaath.L("Configurar canais desta aba...", "Configure tab channels..."), function()
                     C.OpenTabEditor(tab.id)
                 end)
             end
             if tab.isCustom then
-                root:CreateButton("Excluir aba \"" .. tab.name .. "\"", function()
+                root:CreateButton(string.format(Azaath.L("Excluir aba \"%s\"", "Delete tab \"%s\""), tab.name), function()
                     C.DeleteCustomTab(tab.id)
                 end)
             end
-            root:CreateButton("Nova aba de chat (+)", function()
+            root:CreateButton(Azaath.L("Nova aba de chat (+)", "New chat tab (+)"), function()
                 C.OpenTabEditor(nil)
             end)
             root:CreateDivider()
         end
 
-        root:CreateTitle("Opções do Chat")
-        root:CreateButton("Configurações da Janela (Blizzard)...", function()
+        root:CreateTitle(Azaath.L("Opções do Chat", "Chat Options"))
+        root:CreateButton(Azaath.L("Configurações da Janela (Blizzard)...", "Window Settings (Blizzard)..."), function()
             local cf = (tab and tab.isCombatLog and _G.ChatFrame2) or _G.ChatFrame1
             if _G.ChatConfigFrame then
                 if _G.ChatConfigFrame:IsShown() then
@@ -308,13 +308,13 @@ function C.OpenChatSettingsMenu(anchorFrame, tabId)
                 _G.FCF_OpenChatConfig(cf)
             end
         end)
-        root:CreateButton("Canais de Conversa...", function()
+        root:CreateButton(Azaath.L("Canais de Conversa...", "Chat Channels..."), function()
             if _G.ToggleChannelFrame then
                 _G.ToggleChannelFrame()
             end
         end)
 
-        local fontMenu = root:CreateButton("Tamanho da Fonte")
+        local fontMenu = root:CreateButton(Azaath.L("Tamanho da Fonte", "Font Size"))
         for _, sz in ipairs({ 11, 12, 13, 14, 15, 16, 18 }) do
             fontMenu:CreateRadio(sz .. " pt", function()
                 return (M.db.fontSize or 13) == sz
@@ -324,12 +324,12 @@ function C.OpenChatSettingsMenu(anchorFrame, tabId)
             end)
         end
 
-        local alphaMenu = root:CreateButton("Opacidade do Texto em Repouso")
+        local alphaMenu = root:CreateButton(Azaath.L("Opacidade do Texto em Repouso", "Idle Text Opacity"))
         for _, opt in ipairs({
-            { v = 0.50, t = "50% (Mais discreto)" },
-            { v = 0.65, t = "65% (Padrão)" },
-            { v = 0.80, t = "80% (Translúcido)" },
-            { v = 1.00, t = "100% (Opaco)" },
+            { v = 0.50, t = Azaath.L("50% (Mais discreto)", "50% (Subtle)") },
+            { v = 0.65, t = Azaath.L("65% (Padrão)", "65% (Default)") },
+            { v = 0.80, t = Azaath.L("80% (Translúcido)", "80% (Translucent)") },
+            { v = 1.00, t = Azaath.L("100% (Opaco)", "100% (Opaque)") },
         }) do
             alphaMenu:CreateRadio(opt.t, function()
                 return (M.db.idleTextAlpha or 0.65) == opt.v
@@ -338,33 +338,34 @@ function C.OpenChatSettingsMenu(anchorFrame, tabId)
             end)
         end
 
-        root:CreateCheckbox("Hora nas mensagens", function()
+        root:CreateCheckbox(Azaath.L("Hora nas mensagens", "Timestamps"), function()
             return M.db.showTimestamps ~= false
         end, function()
             M.db.showTimestamps = (M.db.showTimestamps == false)
         end)
 
-        root:CreateCheckbox("Ícone de classe e nível", function()
+        root:CreateCheckbox(Azaath.L("Ícone de classe e nível", "Class icon & level"), function()
             return M.db.showClassLevel ~= false
         end, function()
             M.db.showClassLevel = (M.db.showClassLevel == false)
         end)
 
-        root:CreateCheckbox("Notificação de sussurro acima do chat", function()
+        root:CreateCheckbox(Azaath.L("Notificação de sussurro acima do chat", "Whisper toast above chat"), function()
             return M.db.whisperToast ~= false
         end, function()
             M.db.whisperToast = (M.db.whisperToast == false)
             if C.UpdateWhisperToast then C.UpdateWhisperToast() end
         end)
 
-        root:CreateCheckbox("Som ao receber sussurro", function()
+        root:CreateCheckbox(Azaath.L("Som ao receber sussurro", "Sound on whisper"), function()
             return M.db.whisperSound ~= false
         end, function()
             M.db.whisperSound = (M.db.whisperSound == false)
         end)
 
         if type(C.WHISPER_SOUNDS) == "table" then
-            local soundSub = root:CreateButton("Som do alerta de sussurro")
+            if C.SyncChatLocale then C.SyncChatLocale() end
+            local soundSub = root:CreateButton(Azaath.L("Som do alerta de sussurro", "Whisper alert sound"))
             for _, opt in ipairs(C.WHISPER_SOUNDS) do
                 soundSub:CreateRadio(opt.label, function()
                     return (M.db.whisperSoundType or "ping") == opt.key
@@ -378,37 +379,37 @@ function C.OpenChatSettingsMenu(anchorFrame, tabId)
             end
         end
 
-        root:CreateCheckbox("Card ao passar o mouse em links", function()
+        root:CreateCheckbox(Azaath.L("Card ao passar o mouse em links", "Link hover card"), function()
             return M.db.hoverLinks ~= false
         end, function()
             M.db.hoverLinks = (M.db.hoverLinks == false)
         end)
 
         root:CreateDivider()
-        root:CreateButton("Copiar mensagens desta aba...", function()
+        root:CreateButton(Azaath.L("Copiar mensagens desta aba...", "Copy messages from this tab..."), function()
             local tabId = tab and tab.id or M.activeTabId
             local txt = C.GetCopyableTabText and C.GetCopyableTabText(tabId) or ""
             if txt == "" then
                 txt = C.GetPlainHistoryText and C.GetPlainHistoryText() or ""
             end
             if txt ~= "" and C.CopyTextToClipboardAndBox then
-                C.CopyTextToClipboardAndBox(txt, "COPIAR CHAT (" .. (tab and tab.name or "Geral") .. ")")
+                C.CopyTextToClipboardAndBox(txt, Azaath.L("COPIAR CHAT (", "COPY CHAT (") .. (tab and tab.name or Azaath.L("Geral", "General")) .. ")")
             end
         end)
         if type(C.clipboardText) == "string" and C.clipboardText ~= "" then
-            root:CreateButton("Colar mensagem copiada no chat", function()
+            root:CreateButton(Azaath.L("Colar mensagem copiada no chat", "Paste copied message into chat"), function()
                 if C.PasteTextIntoChat then C.PasteTextIntoChat(C.clipboardText) end
             end)
         end
-        root:CreateButton("Limpar Janela Atual", function()
+        root:CreateButton(Azaath.L("Limpar Janela Atual", "Clear Current Window"), function()
             local cf = (tab and tab.isCombatLog and _G.ChatFrame2) or _G.ChatFrame1
             if cf and cf.Clear then cf:Clear() end
         end)
-        root:CreateButton("Opções AzaathUI (/azaath)", function()
+        root:CreateButton(Azaath.L("Opções AzaathUI (/azaath)", "AzaathUI Options (/azaath)"), function()
             local config = Azaath:GetModule("Config")
             if config and config.Open then config:Open() end
         end)
-        root:CreateButton("Modo de Edição (/azaath edit)", function()
+        root:CreateButton(Azaath.L("Modo de Edição (/azaath edit)", "Edit Mode (/azaath edit)"), function()
             if Azaath.commands and Azaath.commands.edit then
                 Azaath.commands.edit()
             end
@@ -467,7 +468,8 @@ local function EnsureTabEditor()
     nameLabel:SetFont(media.font, 11, "")
     nameLabel:SetPoint("TOPLEFT", 16, -42)
     nameLabel:SetTextColor(0.78, 0.82, 0.88)
-    nameLabel:SetText("Nome da Aba:")
+    nameLabel:SetText(Azaath.L("Nome da Aba:", "Tab Name:"))
+    f.nameLabel = nameLabel
 
     local nameBox = CreateFrame("EditBox", nil, f)
     nameBox:SetSize(308, 26)
@@ -490,7 +492,8 @@ local function EnsureTabEditor()
     catLabel:SetFont(media.font, 11, "")
     catLabel:SetPoint("TOPLEFT", 16, -96)
     catLabel:SetTextColor(0.78, 0.82, 0.88)
-    catLabel:SetText("Quais canais devem aparecer nesta aba:")
+    catLabel:SetText(Azaath.L("Quais canais devem aparecer nesta aba:", "Channels to show in this tab:"))
+    f.catLabel = catLabel
 
     f.checks = {}
     local y = -118
@@ -523,6 +526,8 @@ local function EnsureTabEditor()
         lbl:SetText(cat.label)
 
         row.catKey = cat.key
+        row.cat = cat
+        row.lbl = lbl
         row.checked = false
         row.SetChecked = function(self, state)
             self.checked = state and true or false
@@ -566,14 +571,16 @@ local function EnsureTabEditor()
         t:SetPoint("CENTER")
         t:SetTextColor(c.cream[1], c.cream[2], c.cream[3])
         t:SetText(text)
+        b.txt = t
         b:SetScript("OnEnter", function() b:SetBackdropBorderColor(1, 0.9, 0.5, 1) end)
         b:SetScript("OnLeave", function() b:SetBackdropBorderColor(c.gold[1] * 0.8, c.gold[2] * 0.8, c.gold[3] * 0.8, 0.85) end)
         return b
     end
 
-    local saveBtn = MakeActionBtn("Salvar", 110)
+    local saveBtn = MakeActionBtn(Azaath.L("Salvar", "Save"), 110)
     saveBtn:SetPoint("BOTTOMRIGHT", -16, 14)
-    local cancelBtn = MakeActionBtn("Cancelar", 96)
+    local cancelBtn = MakeActionBtn(Azaath.L("Cancelar", "Cancel"), 96)
+    f.saveBtn, f.cancelBtn = saveBtn, cancelBtn
     cancelBtn:SetPoint("RIGHT", saveBtn, "LEFT", -8, 0)
     cancelBtn:SetScript("OnClick", function() f:Hide() end)
 
@@ -600,13 +607,31 @@ local function EnsureTabEditor()
     return f
 end
 
+function C.RefreshTabEditorLocale()
+    local f = tabEditorFrame
+    if not f then return end
+    if f.nameLabel then f.nameLabel:SetText(Azaath.L("Nome da Aba:", "Tab Name:")) end
+    if f.catLabel then f.catLabel:SetText(Azaath.L("Quais canais devem aparecer nesta aba:", "Channels to show in this tab:")) end
+    if f.saveBtn and f.saveBtn.txt then f.saveBtn.txt:SetText(Azaath.L("Salvar", "Save")) end
+    if f.cancelBtn and f.cancelBtn.txt then f.cancelBtn.txt:SetText(Azaath.L("Cancelar", "Cancel")) end
+    for _, row in pairs(f.checks or {}) do
+        if row.lbl and row.cat then row.lbl:SetText(row.cat.label) end
+    end
+    local existing = f.editingTabId and C.GetTabById(f.editingTabId) or nil
+    if f.title then
+        f.title:SetText(existing and (Azaath.L("CONFIGURAR ABA: ", "CONFIGURE TAB: ") .. existing.name:upper()) or Azaath.L("NOVA ABA DE CHAT", "NEW CHAT TAB"))
+    end
+end
+
 function C.OpenTabEditor(tabId)
     local f = EnsureTabEditor()
+    if C.SyncChatLocale then C.SyncChatLocale() end
     local existing = tabId and C.GetTabById(tabId) or nil
     f.editingTabId = existing and existing.id or nil
+    C.RefreshTabEditorLocale()
 
     if existing then
-        f.title:SetText("CONFIGURAR ABA: " .. existing.name:upper())
+        f.title:SetText(Azaath.L("CONFIGURAR ABA: ", "CONFIGURE TAB: ") .. existing.name:upper())
         f.nameBox:SetText(existing.name)
         if existing.isDefault then
             f.nameBox:Disable()
@@ -619,7 +644,7 @@ function C.OpenTabEditor(tabId)
             row:SetChecked(existing.filters and existing.filters[k] == true)
         end
     else
-        f.title:SetText("NOVA ABA DE CHAT")
+        f.title:SetText(Azaath.L("NOVA ABA DE CHAT", "NEW CHAT TAB"))
         f.nameBox:Enable()
         f.nameBox:SetAlpha(1)
         f.nameBox:SetText("")

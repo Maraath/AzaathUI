@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.1.9
+
+### English (enUS)
+
+#### Full English (enUS) Support
+- **Whole addon localized (`Core`, `Modules/`, `Config`):** every slash command, chat message, tooltip, popup, dialog, options page, character sheet tab (Attributes, Skills, Reputation, PvP, Sanctuary, Dungeons, Drops), loot roll/celebration, world map, quest tracker/navigation, professions, merchant, inventory, nameplates, chat and Olho de Azaath now renders in English when the addon language is `enUS`. Portuguese keeps working exactly as before.
+- **New `Azaath.L(pt, en)` helper (`Core`):** single source of truth for runtime strings, driven by `Azaath.db.config.lang` (`Azaath.LangCode`), falling back to the game client when set to `auto`.
+- **Live language switch:** the existing language choice now changes the **entire addon** on the spot — no `/reload` needed. Modules register `Azaath:RegisterRelocalize` callbacks (`Core`) so open windows, tabs, bar labels, tooltips and prices refresh immediately.
+- **Language option moved to *General & Modules*:** `config.lang` (`auto` / `ptBR` / `enUS`) now lives in the general page, with clearer labels explaining that it affects the whole addon instead of just the panel.
+- **Layout recalculated on switch:** sheet navigation tabs, mobile window tabs, professions lanes/filters, bag labels and other measured elements recompute their widths after a language change, so English labels never overlap.
+- **TOC:** `## Notes` is now English and a new `## Notes-ptBR` carries the Portuguese description for the ptBR client.
+- **English strings for gameplay data:** profession verbs (`SMELT`, `FORGE`, `TRANSMUTE`...), difficulty/skill-up labels, stat and telemetry headers, money format (`gold`/`silver`/`copper`) and the built-in Lua error report were all translated; tooltip edge-case translations for DataTexts panels were added.
+
+#### Fixes & Improvements
+- **Blizzard & skin parity in English:** Blizzard-framed bags, drop panels, sheet headers and tooltips now keep the same casing and spacing in both languages.
+- **Minor:** chat, minimap, combat text and action bars no longer print leftover Portuguese in English mode.
+
+---
+
+### Português (ptBR)
+
+#### Suporte Completo a Inglês (enUS)
+- **Addon inteiro localizado (`Core`, `Modules/`, `Config`):** todo comando de barra, mensagem no chat, tooltip, popup, diálogo, página de opções, aba da ficha (Atributos, Perícias, Reputação, JxJ, Santuário, Masmorras, Drops), rolagem/celebração de loot, mapa-múndi, rastreador e navegação de missões, profissões, mercador, mochila, placas de nome, chat e Olho de Azaath agora aparecem em inglês quando o idioma do addon é `enUS`. O português continua funcionando exatamente como antes.
+- **Novo helper `Azaath.L(pt, en)` (`Core`):** fonte única dos textos em tempo de execução, controlada por `Azaath.db.config.lang` (`Azaath.LangCode`), com fallback para o idioma do cliente quando está em `auto`.
+- **Troca de idioma ao vivo:** a escolha de idioma agora muda o **addon inteiro** na hora — sem `/reload`. Os módulos registram callbacks em `Azaath:RegisterRelocalize` (`Core`) para atualizar janelas abertas, abas, rótulos de barras, tooltips e preços imediatamente.
+- **Opção de idioma movida para *Geral & Módulos*:** `config.lang` (`auto` / `ptBR` / `enUS`) agora fica na página geral, com textos mais claros explicando que vale para todo o addon e não só para o painel.
+- **Layout recalculado na troca:** abas da ficha, abas da janela mobile, pistas/filtros de profissões, rótulos das bolsas e outros elementos medidos recalculam a largura após mudar o idioma, então rótulos em inglês não se sobrepõem.
+- **TOC:** `## Notes` agora está em inglês e um novo `## Notes-ptBR` traz a descrição em português para o cliente ptBR.
+- **Textos de jogo em inglês:** verbos de profissão (`SMELT`, `FORGE`, `TRANSMUTE`...), rótulos de dificuldade/skill-up, cabeçalhos de atributos e telemetria, formato de dinheiro (`gold`/`silver`/`copper`) e o relatório de erros de Lua foram traduzidos; adicionadas traduções de tooltip para os painéis de DataTexts.
+
+#### Correções e Melhorias
+- **Paridade Blizzard e skins em inglês:** bolsas, painéis de drops, cabeçalhos da ficha e tooltips no estilo Blizzard mantêm a mesma caixa alta e espaçamento nos dois idiomas.
+- **Diversos:** chat, minimapa, texto de combate e barras de ação não mostram mais português residual no modo inglês.
+
 ## 0.1.8
 
 ### English (enUS)

@@ -41,91 +41,115 @@ local function SpellPower()
 end
 
 local ATTR_CARDS_DEF = {
-    { name = "FORÇA",     stat = "STR", id = 1, icon = "Interface\\Icons\\Spell_Nature_Strength",     color = { 0.96, 0.42, 0.32 }, desc = "Aumenta o Poder de Ataque corpo a corpo e a mitigação com escudos." },
-    { name = "AGILIDADE", stat = "AGI", id = 2, icon = "Interface\\Icons\\Ability_Rogue_Sprint",      color = { 0.35, 0.95, 0.58 }, desc = "Aumenta o Poder de Ataque à distância, Crítico, Armadura e Esquiva." },
-    { name = "VIGOR",     stat = "STA", id = 3, icon = "Interface\\Icons\\Spell_Holy_WordFortitude",  color = { 0.98, 0.82, 0.38 }, desc = "Expande a vitalidade máxima e a resistência física do seu herói." },
-    { name = "INTELECTO", stat = "INT", id = 4, icon = "Interface\\Icons\\Spell_Holy_MagicalSentry",  color = { 0.38, 0.86, 1.00 }, desc = "Aumenta o reservatório de Mana, o Crítico Mágico e o Poder Arcano." },
-    { name = "ESPÍRITO",  stat = "SPI", id = 5, icon = "Interface\\Icons\\Spell_Holy_DivineSpirit",   color = { 0.82, 0.58, 1.00 }, desc = "Acelera a regeneração natural de Vida e Mana dentro e fora de combate." },
+    { id = 1, stat = "STR", icon = "Interface\\Icons\\Spell_Nature_Strength",    color = { 0.96, 0.42, 0.32 },
+      ptName = "FORÇA",     enName = "STRENGTH",
+      ptDesc = "Aumenta o Poder de Ataque corpo a corpo e a mitigação com escudos.",
+      enDesc = "Increases melee Attack Power and shield block mitigation." },
+    { id = 2, stat = "AGI", icon = "Interface\\Icons\\Ability_Rogue_Sprint",     color = { 0.35, 0.95, 0.58 },
+      ptName = "AGILIDADE", enName = "AGILITY",
+      ptDesc = "Aumenta o Poder de Ataque à distância, Crítico, Armadura e Esquiva.",
+      enDesc = "Increases ranged Attack Power, Critical Strike, Armor, and Dodge." },
+    { id = 3, stat = "STA", icon = "Interface\\Icons\\Spell_Holy_WordFortitude", color = { 0.98, 0.82, 0.38 },
+      ptName = "VIGOR",     enName = "STAMINA",
+      ptDesc = "Expande a vitalidade máxima e a resistência física do seu herói.",
+      enDesc = "Increases maximum Health and physical resilience." },
+    { id = 4, stat = "INT", icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", color = { 0.38, 0.86, 1.00 },
+      ptName = "INTELECTO", enName = "INTELLECT",
+      ptDesc = "Aumenta o reservatório de Mana, o Crítico Mágico e o Poder Arcano.",
+      enDesc = "Increases maximum Mana, Spell Critical Strike, and Arcane Power." },
+    { id = 5, stat = "SPI", icon = "Interface\\Icons\\Spell_Holy_DivineSpirit",  color = { 0.82, 0.58, 1.00 },
+      ptName = "ESPÍRITO",  enName = "SPIRIT",
+      ptDesc = "Acelera a regeneração natural de Vida e Mana dentro e fora de combate.",
+      enDesc = "Accelerates natural Health and Mana regeneration in and out of combat." },
 }
 
 local TELEMETRY_TABS = {
     {
         key = "offense",
-        label = "OFENSIVA",
-        header = "TELEMETRIA OFENSIVA",
+        ptLabel = "OFENSIVA", enLabel = "OFFENSE",
+        ptHeader = "TELEMETRIA OFENSIVA", enHeader = "OFFENSIVE TELEMETRY",
         heroes = {
             {
-                label = "DANO PRINCIPAL",
+                ptLabel = "DANO PRINCIPAL", enLabel = "MAIN DAMAGE",
                 fn = function() local lo, hi = Call(_G.UnitDamage, "player"); return DamageRange(lo, hi) end,
-                desc = "Dano físico causado por cada golpe da arma principal.",
+                ptDesc = "Dano físico causado por cada golpe da arma principal.",
+                enDesc = "Physical damage dealt per swing of your main-hand weapon.",
             },
             {
-                label = "PODER DE ATAQUE",
+                ptLabel = "PODER DE ATAQUE", enLabel = "ATTACK POWER",
                 fn = function() return AP(_G.UnitAttackPower) end,
-                desc = "Intensifica o dano físico de todas as armas corpo a corpo.",
+                ptDesc = "Intensifica o dano físico de todas as armas corpo a corpo.",
+                enDesc = "Increases physical damage dealt with all melee weapons.",
             },
         },
         gauges = {
             {
-                label = "CRÍTICO FÍSICO",
+                ptLabel = "CRÍTICO FÍSICO", enLabel = "MELEE CRIT",
                 fn = function()
                     local v = Num(Call(_G.GetCritChance), 0)
                     return Pct(v), min(1, max(0.03, v / 40))
                 end,
-                desc = "Probabilidade de desferir ataques corpo a corpo com dano crítico.",
+                ptDesc = "Probabilidade de desferir ataques corpo a corpo com dano crítico.",
+                enDesc = "Chance for melee attacks to land critical strikes.",
             },
             {
-                label = "VELOCIDADE",
+                ptLabel = "VELOCIDADE", enLabel = "ATTACK SPEED",
                 fn = function()
                     local s = Num(Call(_G.UnitAttackSpeed, "player"), nil)
                     if not s then return "—", 0.05 end
                     local ratio = min(1, max(0.08, (4.0 - min(3.8, s)) / 2.8))
                     return format("%.2fs", s), ratio
                 end,
-                desc = "Intervalo em segundos entre golpes consecutivos da arma.",
+                ptDesc = "Intervalo em segundos entre golpes consecutivos da arma.",
+                enDesc = "Interval in seconds between consecutive weapon swings.",
             },
             {
-                label = "TAXA DE ACERTO",
+                ptLabel = "TAXA DE ACERTO", enLabel = "HIT CHANCE",
                 fn = function()
                     local v = Rating(_G.CR_HIT_MELEE or 6)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 15)) or 0
                 end,
-                desc = "Reduz a chance de errar golpes contra inimigos de nível superior.",
+                ptDesc = "Reduz a chance de errar golpes contra inimigos de nível superior.",
+                enDesc = "Reduces the chance to miss attacks against higher-level enemies.",
             },
             {
-                label = "PENETRAÇÃO",
+                ptLabel = "PENETRAÇÃO", enLabel = "ARMOR PEN.",
                 fn = function()
                     local v = Rating(_G.CR_ARMOR_PENETRATION or 25)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 50)) or 0
                 end,
-                desc = "Ignora uma fração da armadura física do oponente.",
+                ptDesc = "Ignora uma fração da armadura física do oponente.",
+                enDesc = "Ignores a fraction of your opponent's physical armor.",
             },
         },
         chips = {
             {
-                label = "MAESTRIA",
+                ptLabel = "MAESTRIA", enLabel = "EXPERTISE",
                 fn = function() local ep = Call(_G.GetExpertise); return ep and tostring(ep) or "0" end,
-                desc = "Reduz a chance de o alvo esquivar ou aparar seus golpes.",
+                ptDesc = "Reduz a chance de o alvo esquivar ou aparar seus golpes.",
+                enDesc = "Reduces the chance for targets to dodge or parry your attacks.",
             },
             {
-                label = "LONGO ALCANCE",
+                ptLabel = "LONGO ALCANCE", enLabel = "RANGED DAMAGE",
                 fn = function() local _, lo, hi = Call(_G.UnitRangedDamage, "player"); return DamageRange(lo, hi, "–") end,
-                desc = "Dano causado por arcos, bestas, armas de fogo e varinhas.",
+                ptDesc = "Dano causado por arcos, bestas, armas de fogo e varinhas.",
+                enDesc = "Damage dealt by bows, crossbows, guns, and wands.",
             },
         },
     },
     {
         key = "defense",
-        label = "DEFESA & GUARDA",
-        header = "TELEMETRIA DEFENSIVA",
+        ptLabel = "DEFESA & GUARDA", enLabel = "DEFENSE & GUARD",
+        ptHeader = "TELEMETRIA DEFENSIVA", enHeader = "DEFENSIVE TELEMETRY",
         heroes = {
             {
-                label = "ARMADURA",
+                ptLabel = "ARMADURA", enLabel = "ARMOR",
                 fn = function() local _, eff = UnitArmor("player"); return eff and tostring(eff) or "0" end,
-                desc = "Mitiga diretamente todo o dano físico recebido.",
+                ptDesc = "Mitiga diretamente todo o dano físico recebido.",
+                enDesc = "Directly mitigates all incoming physical damage.",
             },
             {
-                label = "DEFESA",
+                ptLabel = "DEFESA", enLabel = "DEFENSE",
                 fn = function()
                     local base, mod = Call(_G.UnitDefense, "player")
                     base, mod = Num(base, nil), Num(mod, 0)
@@ -136,124 +160,139 @@ local TELEMETRY_TABS = {
                     end
                     return "—"
                 end,
-                desc = "Reduz a probabilidade de sofrer acertos críticos de chefes.",
+                ptDesc = "Reduz a probabilidade de sofrer acertos críticos de chefes.",
+                enDesc = "Reduces the chance to suffer critical hits from bosses.",
             },
         },
         gauges = {
             {
-                label = "ESQUIVA",
+                ptLabel = "ESQUIVA", enLabel = "DODGE",
                 fn = function()
                     local v = Num(Call(_G.GetDodgeChance), 0)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 35)) or 0
                 end,
-                desc = "Probabilidade de evitar completamente um ataque físico.",
+                ptDesc = "Probabilidade de evitar completamente um ataque físico.",
+                enDesc = "Chance to completely avoid an incoming physical attack.",
             },
             {
-                label = "APARO",
+                ptLabel = "APARO", enLabel = "PARRY",
                 fn = function()
                     local v = Num(Call(_G.GetParryChance), 0)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 30)) or 0
                 end,
-                desc = "Probabilidade de defletir um golpe frontal com sua arma.",
+                ptDesc = "Probabilidade de defletir um golpe frontal com sua arma.",
+                enDesc = "Chance to deflect a frontal melee strike with your weapon.",
             },
             {
-                label = "BLOQUEIO",
+                ptLabel = "BLOQUEIO", enLabel = "BLOCK",
                 fn = function()
                     local v = Num(Call(_G.GetBlockChance), 0)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 35)) or 0
                 end,
-                desc = "Probabilidade de absorver dano com seu escudo.",
+                ptDesc = "Probabilidade de absorver dano com seu escudo.",
+                enDesc = "Chance to absorb incoming damage with your shield.",
             },
             {
-                label = "RESILIÊNCIA",
+                ptLabel = "RESILIÊNCIA", enLabel = "RESILIENCE",
                 fn = function()
                     local r = Num(Call(_G.GetCombatRating, _G.CR_RESILIENCE_CRIT_TAKEN or 15), 0)
                     return tostring(r), r > 0 and min(1, max(0.04, r / 800)) or 0
                 end,
-                desc = "Reduz o dano recebido de outros jogadores e seus acertos críticos.",
+                ptDesc = "Reduz o dano recebido de outros jogadores e seus acertos críticos.",
+                enDesc = "Reduces damage taken from players and their critical strikes.",
             },
         },
         chips = {
             {
-                label = "MOBILIDADE",
+                ptLabel = "MOBILIDADE", enLabel = "MOVEMENT",
                 fn = function()
                     local _, run = Call(_G.GetUnitSpeed, "player")
                     run = Num(run, nil)
                     return run and format("%d%%", floor(run / 7 * 100 + 0.5)) or "100%"
                 end,
-                desc = "Velocidade atual de deslocamento do personagem.",
+                ptDesc = "Velocidade atual de deslocamento do personagem.",
+                enDesc = "Current movement speed of your character.",
             },
             {
-                label = "MITIGAÇÃO BLOQ.",
+                ptLabel = "MITIGAÇÃO BLOQ.", enLabel = "BLOCK VALUE",
                 fn = function()
                     local bv = Num(Call(_G.GetShieldBlock), 0)
                     return tostring(bv)
                 end,
-                desc = "Quantidade de dano físico absorvida ao bloquear com escudo.",
+                ptDesc = "Quantidade de dano físico absorvida ao bloquear com escudo.",
+                enDesc = "Amount of physical damage absorbed when blocking with a shield.",
             },
         },
     },
     {
         key = "arcane",
-        label = "ARCANO",
-        header = "TELEMETRIA ARCANA",
+        ptLabel = "ARCANO", enLabel = "ARCANE",
+        ptHeader = "TELEMETRIA ARCANA", enHeader = "ARCANE TELEMETRY",
         heroes = {
             {
-                label = "PODER MÁGICO",
+                ptLabel = "PODER MÁGICO", enLabel = "SPELL POWER",
                 fn = SpellPower,
-                desc = "Aumenta o dano causado por todos os seus feitiços elementais e arcanos.",
+                ptDesc = "Aumenta o dano causado por todos os seus feitiços elementais e arcanos.",
+                enDesc = "Increases damage dealt by all your elemental and arcane spells.",
             },
             {
-                label = "PODER DE CURA",
+                ptLabel = "PODER DE CURA", enLabel = "HEALING POWER",
                 fn = function() return Num(Call(_G.GetSpellBonusHealing), 0) end,
-                desc = "Amplifica a restauração de vida de todos os feitiços de cura.",
+                ptDesc = "Amplifica a restauração de vida de todos os feitiços de cura.",
+                enDesc = "Amplifies health restored by all healing spells.",
             },
         },
         gauges = {
             {
-                label = "CRÍTICO MÁGICO",
+                ptLabel = "CRÍTICO MÁGICO", enLabel = "SPELL CRIT",
                 fn = function()
                     local v = Num(Call(_G.GetSpellCritChance, 2), 0)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 40)) or 0
                 end,
-                desc = "Probabilidade de feitiços causarem efeito crítico devastador.",
+                ptDesc = "Probabilidade de feitiços causarem efeito crítico devastador.",
+                enDesc = "Chance for spells to deal a critical strike.",
             },
             {
-                label = "ACERTO MÁGICO",
+                ptLabel = "ACERTO MÁGICO", enLabel = "SPELL HIT",
                 fn = function()
                     local v = Rating(_G.CR_HIT_SPELL or 8)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 17)) or 0
                 end,
-                desc = "Garante que seus feitiços não sejam resistidos pelo alvo.",
+                ptDesc = "Garante que seus feitiços não sejam resistidos pelo alvo.",
+                enDesc = "Reduces the chance your spells are resisted by the target.",
             },
             {
-                label = "ACELERAÇÃO",
+                ptLabel = "ACELERAÇÃO", enLabel = "SPELL HASTE",
                 fn = function()
                     local v = Rating(_G.CR_HASTE_SPELL or 20)
                     return Pct(v), v > 0 and min(1, max(0.04, v / 40)) or 0
                 end,
-                desc = "Reduz o tempo de conjuração e o tempo de recarga global.",
+                ptDesc = "Reduz o tempo de conjuração e o tempo de recarga global.",
+                enDesc = "Reduces spell cast time and the global cooldown.",
             },
             {
-                label = "REGEN. DE MANA",
+                ptLabel = "REGEN. DE MANA", enLabel = "MANA REGEN",
                 fn = function()
                     local base = Num(Call(_G.GetManaRegen), nil)
                     if not base then return "0.0 / s", 0 end
                     return format("%.1f / s", base), base > 0 and min(1, max(0.04, base / 120)) or 0
                 end,
-                desc = "Mana restaurada por segundo fora de conjuração.",
+                ptDesc = "Mana restaurada por segundo fora de conjuração.",
+                enDesc = "Mana restored per second while not casting.",
             },
         },
         chips = {
             {
-                label = "CRÍTICO DIST.",
+                ptLabel = "CRÍTICO DIST.", enLabel = "RANGED CRIT",
                 fn = function() return Pct(Call(_G.GetRangedCritChance)) end,
-                desc = "Probabilidade de acerto crítico com armas de longo alcance.",
+                ptDesc = "Probabilidade de acerto crítico com armas de longo alcance.",
+                enDesc = "Critical strike chance with ranged weapons.",
             },
             {
-                label = "PODER DISTÂNCIA",
+                ptLabel = "PODER DISTÂNCIA", enLabel = "RANGED POWER",
                 fn = function() return AP(_G.UnitRangedAttackPower) end,
-                desc = "Intensifica o dano de disparos de longo alcance.",
+                ptDesc = "Intensifica o dano de disparos de longo alcance.",
+                enDesc = "Increases damage dealt by ranged attacks.",
             },
         },
     },
@@ -475,20 +514,43 @@ local TELE_HEADERS = { offense = "TELEMETRIA DE COMBATE OFENSIVA", defense = "TE
 
 -- Vértices da constelação (ordem e cores do conceito: Força no topo)
 local CONSTELLATION = {
-    { id = 1, label = "FORÇA",     cx = 384,   cy = 352.5, r = 34, valCol = "dark",  size = "orbTop", lx = 425, ly = 351,   la = "L", gold = true },
-    { id = 3, label = "VIGOR",     cx = 528,   cy = 454.5, r = 30, valCol = "gold",  size = "orb",    lx = 570, ly = 454.5, la = "L", gold = true },
-    { id = 4, label = "INTELECTO", cx = 477.5, cy = 622.5, r = 30, valCol = "white", size = "orb",    lx = 478, ly = 670.5, la = "C" },
-    { id = 5, label = "ESPÍRITO",  cx = 289,   cy = 622.5, r = 30, valCol = "white", size = "orb",    lx = 289, ly = 670.5, la = "C" },
-    { id = 2, label = "AGILIDADE", cx = 238.5, cy = 454,   r = 30, valCol = "white", size = "orb",    lx = 197, ly = 454.5, la = "R" },
+    { id = 1, pt = "FORÇA",     en = "STRENGTH",  label = "FORÇA",     cx = 384,   cy = 352.5, r = 34, valCol = "dark",  size = "orbTop", lx = 425, ly = 351,   la = "L", gold = true },
+    { id = 3, pt = "VIGOR",     en = "STAMINA",   label = "VIGOR",     cx = 528,   cy = 454.5, r = 30, valCol = "gold",  size = "orb",    lx = 570, ly = 454.5, la = "L", gold = true },
+    { id = 4, pt = "INTELECTO", en = "INTELLECT", label = "INTELECTO", cx = 477.5, cy = 622.5, r = 30, valCol = "white", size = "orb",    lx = 478, ly = 670.5, la = "C" },
+    { id = 5, pt = "ESPÍRITO",  en = "SPIRIT",    label = "ESPÍRITO",  cx = 289,   cy = 622.5, r = 30, valCol = "white", size = "orb",    lx = 289, ly = 670.5, la = "C" },
+    { id = 2, pt = "AGILIDADE", en = "AGILITY",   label = "AGILIDADE", cx = 238.5, cy = 454,   r = 30, valCol = "white", size = "orb",    lx = 197, ly = 454.5, la = "R" },
 }
 
 local RESIST_ORBS = {
-    { id = 3, label = "Natureza", cx = 197, cy = 1232, color = { 0.32, 0.95, 0.50 } },
-    { id = 2, label = "Fogo",     cx = 290, cy = 1248, color = { 0.98, 0.55, 0.22 } },
-    { id = 6, label = "Arcano",   cx = 384, cy = 1253, color = { 0.55, 0.56, 1.00 } },
-    { id = 4, label = "Gelo",     cx = 477, cy = 1248, color = { 0.45, 0.88, 1.00 } },
-    { id = 5, label = "Sombra",   cx = 571, cy = 1232, color = { 0.78, 0.48, 1.00 } },
+    { id = 3, pt = "Natureza", en = "Nature", label = "Natureza", cx = 197, cy = 1232, color = { 0.32, 0.95, 0.50 } },
+    { id = 2, pt = "Fogo",     en = "Fire",   label = "Fogo",     cx = 290, cy = 1248, color = { 0.98, 0.55, 0.22 } },
+    { id = 6, pt = "Arcano",   en = "Arcane", label = "Arcano",   cx = 384, cy = 1253, color = { 0.55, 0.56, 1.00 } },
+    { id = 4, pt = "Gelo",     en = "Frost",  label = "Gelo",     cx = 477, cy = 1248, color = { 0.45, 0.88, 1.00 } },
+    { id = 5, pt = "Sombra",   en = "Shadow", label = "Sombra",   cx = 571, cy = 1232, color = { 0.78, 0.48, 1.00 } },
 }
+
+local function SyncAttrTables()
+    local pt = Azaath.IsPT()
+    for _, d in ipairs(ATTR_CARDS_DEF) do
+        d.name = pt and d.ptName or d.enName
+        d.desc = pt and d.ptDesc or d.enDesc
+    end
+    for _, t in ipairs(TELEMETRY_TABS) do
+        t.label = pt and t.ptLabel or t.enLabel
+        t.header = pt and t.ptHeader or t.enHeader
+        for _, grp in ipairs({ t.heroes, t.gauges, t.chips }) do
+            for _, item in ipairs(grp) do
+                item.label = pt and item.ptLabel or item.enLabel
+                item.desc = pt and item.ptDesc or item.enDesc
+            end
+        end
+    end
+    TELE_HEADERS.offense = pt and "TELEMETRIA DE COMBATE OFENSIVA" or "OFFENSIVE COMBAT TELEMETRY"
+    TELE_HEADERS.defense = pt and "TELEMETRIA DE COMBATE DEFENSIVA" or "DEFENSIVE COMBAT TELEMETRY"
+    TELE_HEADERS.arcane  = pt and "TELEMETRIA DE COMBATE ARCANA"    or "ARCANE COMBAT TELEMETRY"
+    for _, v in ipairs(CONSTELLATION) do v.label = pt and v.pt or v.en end
+    for _, r in ipairs(RESIST_ORBS) do r.label = pt and r.pt or r.en end
+end
 
 local function RefreshTelemetry()
     local layer = card.attr
@@ -533,11 +595,12 @@ end
 local function BuildAttributes(layer)
     local c = Azaath.colors
     card.attr = layer
+    SyncAttrTables()
 
     -- 1) SINAIS VITAIS -------------------------------------------------------
-    CardHeader(layer, 384, 154.5, "SINAIS VITAIS")
+    card.hdrVitals = CardHeader(layer, 384, 154.5, Azaath.L("SINAIS VITAIS", "VITALS"))
     card.healthLabel = CardText(layer, 110, 183.5, FS.label, CARD_COL.label, "L")
-    card.healthLabel:SetText("VITALIDADE")
+    card.healthLabel:SetText(Azaath.L("VITALIDADE", "HEALTH"))
     card.healthValue = CardText(layer, 370, 183, FS.label, CARD_COL.white, "R")
     card.powerLabel = CardText(layer, 397, 183.5, FS.label, CARD_COL.label, "L")
     card.powerValue = CardText(layer, 656, 183, FS.label, CARD_COL.white, "R")
@@ -548,7 +611,7 @@ local function BuildAttributes(layer)
     card.journey = CardText(layer, 384, 239.5, FS.sub, CARD_COL.gray, "C")
     local jHover = CardHover(layer, 200, 228, 568, 251, function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Jornada", 0.38, 0.92, 1.0)
+        GameTooltip:SetText(Azaath.L("Jornada", "Journey"), 0.38, 0.92, 1.0)
         if self.xpTip then GameTooltip:AddLine(self.xpTip, 0.92, 0.95, 1.0, true) end
         if self.duraTip then GameTooltip:AddLine(self.duraTip, 0.45, 0.95, 0.68, true) end
         GameTooltip:Show()
@@ -556,7 +619,7 @@ local function BuildAttributes(layer)
     card.journeyHover = jHover
 
     -- 2) CONSTELAÇÃO ALQUÍMICA -----------------------------------------------
-    CardHeader(layer, 384, 289.5, "CONSTELAÇÃO ALQUÍMICA")
+    card.hdrConst = CardHeader(layer, 384, 289.5, Azaath.L("CONSTELAÇÃO ALQUÍMICA", "ALCHEMICAL CONSTELLATION"))
     card.attrNodes = {}
     for _, v in ipairs(CONSTELLATION) do
         local def
@@ -577,6 +640,8 @@ local function BuildAttributes(layer)
         node.value = CardText(layer, v.cx, v.cy, FS[v.size], CARD_COL[v.valCol], "C")
         local lbl = CardText(layer, v.lx, v.ly, FS.label, CARD_COL.label, v.la)
         lbl:SetText(v.label)
+        node.labelFs = lbl
+        node.vert = v
         node.def = def
 
         node:SetScript("OnEnter", function(self)
@@ -688,8 +753,9 @@ local function BuildAttributes(layer)
     end
 
     -- 5) SELO ELEMENTAL --------------------------------------------------------
-    CardHeader(layer, 384, 1150, "SELO ELEMENTAL")
-    CardText(layer, 383.5, 1184, FS.label, CARD_COL.gray, "C"):SetText("RESISTÊNCIAS ELEMENTAIS")
+    card.hdrElem = CardHeader(layer, 384, 1150, Azaath.L("SELO ELEMENTAL", "ELEMENTAL SEAL"))
+    card.subElem = CardText(layer, 383.5, 1184, FS.label, CARD_COL.gray, "C")
+    card.subElem:SetText(Azaath.L("RESISTÊNCIAS ELEMENTAIS", "ELEMENTAL RESISTANCES"))
     card.resists = {}
     for _, r in ipairs(RESIST_ORBS) do
         local node = CreateFrame("Frame", nil, layer)
@@ -707,8 +773,8 @@ local function BuildAttributes(layer)
         node:SetScript("OnEnter", function(self)
             glow:Show()
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText("Resistência a " .. r.label .. ": " .. (self.total or 0), r.color[1], r.color[2], r.color[3])
-            GameTooltip:AddLine("Mitiga o dano mágico recebido de feitiços e efeitos de " .. r.label .. ".", 0.9, 0.9, 0.95, true)
+            GameTooltip:SetText(format(Azaath.L("Resistência a %s: %d", "%s Resistance: %d"), r.label, self.total or 0), r.color[1], r.color[2], r.color[3])
+            GameTooltip:AddLine(format(Azaath.L("Mitiga o dano mágico recebido de feitiços e efeitos de %s.", "Mitigates magical damage taken from %s spells and effects."), r.label), 0.9, 0.9, 0.95, true)
             GameTooltip:Show()
         end)
         node:SetScript("OnLeave", function() glow:Hide(); GameTooltip:Hide() end)
@@ -735,7 +801,7 @@ local function UpdateAttributes()
             node.value:SetText(floor(stat + 0.5))
             local base = floor(stat - bonus + 0.5)
             if bonus ~= 0 then
-                node.tooltipBonus = format("Base: %d   ·   Bônus: %s%d", base, bonus > 0 and "+" or "", floor(bonus + 0.5))
+                node.tooltipBonus = format(Azaath.L("Base: %d   ·   Bônus: %s%d", "Base: %d   ·   Bonus: %s%d"), base, bonus > 0 and "+" or "", floor(bonus + 0.5))
             else
                 node.tooltipBonus = format("Base: %d", base)
             end
@@ -770,7 +836,7 @@ local function UpdateVitals()
         card.power:SetFillColor(min(1, col[1] * 1.25), min(1, col[2] * 1.25), min(1, col[3] * 1.25))
     end
     SetVital(card.power, pcur, pmax)
-    local pname = (not Azaath.IsSecret(ptoken) and ptoken and _G[ptoken]) or "Recurso"
+    local pname = (not Azaath.IsSecret(ptoken) and ptoken and _G[ptoken]) or Azaath.L("Recurso", "Resource")
     card.powerLabel:SetText(Azaath.Upper(pname))
     card.powerValue:SetText(Azaath.IsSecret(pcur) and pcur or Azaath.Thousands(pcur or 0))
 
@@ -778,27 +844,46 @@ local function UpdateVitals()
     local xmax = UnitXPMax("player")
     local xpLabel, xpVal, xpTip
     if Azaath.API.MaxLevel() <= level or not xmax or Azaath.IsSecret(xmax) or xmax <= 0 then
-        xpLabel, xpVal, xpTip = "NÍVEL", "MÁX", "Experiência: nível máximo alcançado"
+        xpLabel, xpVal, xpTip = Azaath.L("NÍVEL", "LEVEL"), Azaath.L("MÁX", "MAX"), Azaath.L("Experiência: nível máximo alcançado", "Experience: maximum level reached")
     else
         local xp = UnitXP("player") or 0
         if Azaath.IsSecret(xp) then
-            xpLabel, xpVal, xpTip = "EXP", "", "Experiência atual"
+            xpLabel, xpVal, xpTip = "EXP", "", Azaath.L("Experiência atual", "Current experience")
         else
             local rested = Num(Call(_G.GetXPExhaustion), 0)
             local pct = floor(xp / xmax * 100)
-            xpLabel = rested > 0 and "DESCANSADO" or "EXP"
+            xpLabel = rested > 0 and Azaath.L("DESCANSADO", "RESTED") or "EXP"
             xpVal = format("%d%%", rested > 0 and min(150, floor(rested / xmax * 100 + 0.5)) or pct)
-            xpTip = format("Experiência: %s / %s (%d%%)%s", Azaath.Thousands(xp), Azaath.Thousands(xmax), pct,
-                rested > 0 and ("  ·  Descansado: " .. Azaath.Thousands(rested)) or "")
+            xpTip = format(Azaath.L("Experiência: %s / %s (%d%%)%s", "Experience: %s / %s (%d%%)%s"), Azaath.Thousands(xp), Azaath.Thousands(xmax), pct,
+                rested > 0 and (Azaath.L("  ·  Descansado: ", "  ·  Rested: ") .. Azaath.Thousands(rested)) or "")
         end
     end
     local cm = Char()
     local d = (cm and cm.Durability and cm.Durability()) or 1
     local dPct = floor(d * 100 + 0.5)
-    card.journey:SetText(format("%s %s%s|r  •  INTEGRIDADE %s%d%%|r", xpLabel, HEX_WHITE, xpVal, HEX_WHITE, dPct))
+    card.journey:SetText(format(Azaath.L("%s %s%s|r  •  INTEGRIDADE %s%d%%|r", "%s %s%s|r  •  DURABILITY %s%d%%|r"), xpLabel, HEX_WHITE, xpVal, HEX_WHITE, dPct))
     card.journeyHover.xpTip = xpTip
-    card.journeyHover.duraTip = format("Integridade do equipamento: %d%%", dPct)
+    card.journeyHover.duraTip = format(Azaath.L("Integridade do equipamento: %d%%", "Equipment durability: %d%%"), dPct)
 end
+
+function U.RelocalizeAttributes()
+    SyncAttrTables()
+    if card.hdrVitals then card.hdrVitals:SetHeader(Azaath.L("SINAIS VITAIS", "VITALS")) end
+    if card.healthLabel then card.healthLabel:SetText(Azaath.L("VITALIDADE", "HEALTH")) end
+    if card.hdrConst then card.hdrConst:SetHeader(Azaath.L("CONSTELAÇÃO ALQUÍMICA", "ALCHEMICAL CONSTELLATION")) end
+    for _, node in ipairs(card.attrNodes or {}) do
+        if node.labelFs and node.vert then node.labelFs:SetText(node.vert.label) end
+    end
+    for i, t in ipairs(TELEMETRY_TABS) do
+        if card.pillText and card.pillText[i] then card.pillText[i]:SetText(t.label) end
+    end
+    if card.hdrElem then card.hdrElem:SetHeader(Azaath.L("SELO ELEMENTAL", "ELEMENTAL SEAL")) end
+    if card.subElem then card.subElem:SetText(Azaath.L("RESISTÊNCIAS ELEMENTAIS", "ELEMENTAL RESISTANCES")) end
+    UpdateAttributes()
+    UpdateVitals()
+end
+U.SyncAttrTables = SyncAttrTables
+Azaath:RegisterRelocalize(function() U.RelocalizeAttributes() end)
 
 -- compartilhado com os outros arquivos da ficha
 U.BuildAttributes, U.CARD_COL, U.CARD_H, U.CARD_TEX_H = BuildAttributes, CARD_COL, CARD_H, CARD_TEX_H

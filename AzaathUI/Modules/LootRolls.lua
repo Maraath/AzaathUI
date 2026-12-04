@@ -23,12 +23,13 @@ local LINGER = 12 -- segundos depois de tudo decidido
 
 -- estado da rolagem (Enum.EncounterLootDropRollState): 0/1 necessidade, 2 transmog, 3 ganância, 4 sem escolha, 5 passou
 local CHOICE = {
-    [0] = { "lootroll-icon-need", "Necessidade", 3 },
-    [1] = { "lootroll-icon-need", "Necessidade", 3 },
-    [2] = { "lootroll-icon-transmog", "Transmog", 2 },
-    [3] = { "lootroll-icon-greed", "Ganância", 2 },
-    [5] = { "lootroll-icon-pass", "Passou", 1 },
+    [0] = { "lootroll-icon-need", "Necessidade", 3, "Need" },
+    [1] = { "lootroll-icon-need", "Necessidade", 3, "Need" },
+    [2] = { "lootroll-icon-transmog", "Transmog", 2, "Transmog" },
+    [3] = { "lootroll-icon-greed", "Ganância", 2, "Greed" },
+    [5] = { "lootroll-icon-pass", "Passou", 1, "Pass" },
 }
+local function ChoiceText(ch) return ch and Azaath.L(ch[2], ch[4]) end
 
 local frame, cards = nil, {}
 local current       -- { key, title, drops }
@@ -282,15 +283,15 @@ local function PaintCard(card, drop)
     local lead, final = Leader(drop)
     if final then
         local ch = CHOICE[lead.state]
-        card.status:SetText(format("|cff6fe06fVencedor:|r |c%s%s|r%s", ClassHex(V(lead.playerClass)), lead.playerName,
-            V(lead.roll) and format("  (%s %d)", ch and ch[2] or "", lead.roll) or ""))
+        card.status:SetText(format(Azaath.L("|cff6fe06fVencedor:|r |c%s%s|r%s", "|cff6fe06fWinner:|r |c%s%s|r%s"), ClassHex(V(lead.playerClass)), lead.playerName,
+            V(lead.roll) and format("  (%s %d)", ChoiceText(ch) or "", lead.roll) or ""))
     elseif V(drop.allPassed) then
-        card.status:SetText("Todos passaram")
+        card.status:SetText(Azaath.L("Todos passaram", "Everyone passed"))
     elseif lead then
-        card.status:SetText(format("Rolando %d/%d  ·  na frente: |c%s%s|r %d", chose, total,
+        card.status:SetText(format(Azaath.L("Rolando %d/%d  ·  na frente: |c%s%s|r %d", "Rolling %d/%d  ·  leading: |c%s%s|r %d"), chose, total,
             ClassHex(V(lead.playerClass)), lead.playerName, V(lead.roll) or 0))
     else
-        card.status:SetText(total > 0 and format("Escolhendo %d/%d", chose, total) or "Aguardando rolagens")
+        card.status:SetText(total > 0 and format(Azaath.L("Escolhendo %d/%d", "Choosing %d/%d"), chose, total) or Azaath.L("Aguardando rolagens", "Waiting for rolls"))
     end
 
     local shown = min(#list, MAX_LINES)
@@ -313,7 +314,7 @@ local function PaintCard(card, drop)
                 l.icon:SetAlpha(0.7)
             end
             l.name:SetText(format("|c%s%s|r", ClassHex(V(r.playerClass)), r.playerName))
-            l.choice:SetText(ch and ch[2] or "escolhendo...")
+            l.choice:SetText(ChoiceText(ch) or Azaath.L("escolhendo...", "choosing..."))
             local roll = V(r.roll)
             l.roll:SetText(roll and tostring(roll) or "")
             if V(r.isWinner) then l.roll:SetTextColor(c.accent[1], c.accent[2], c.accent[3])
@@ -331,7 +332,7 @@ local function Paint()
         return
     end
     Build()
-    frame.title:SetText(Azaath.Upper(current.title or "Rolagens"))
+    frame.title:SetText(Azaath.Upper((current.previewTitle and Azaath.L("Exemplo de rolagens", "Loot Roll Preview")) or current.title or Azaath.L("Rolagens", "Rolls")))
     local y, done = HEAD_H + 6, 0
     for i = 1, max(#cards, MAX_DROPS) do
         local drop = current.drops[i]
@@ -347,7 +348,7 @@ local function Paint()
     end
     for _, d in ipairs(current.drops) do if Decided(d) then done = done + 1 end end
     local extra = #current.drops - MAX_DROPS
-    frame.sub:SetText(format("%d/%d decididos%s", done, #current.drops, extra > 0 and format("  ·  +%d", extra) or ""))
+    frame.sub:SetText(format(Azaath.L("%d/%d decididos%s", "%d/%d decided%s"), done, #current.drops, extra > 0 and format("  ·  +%d", extra) or ""))
     frame:SetHeight(y + PAD - GAP + 4)
     if done == #current.drops then
         decidedAt = decidedAt or GetTime()
@@ -390,7 +391,7 @@ local function FromHistory(encounterID)
         title = ok2 and type(info) == "table" and V(info.encounterName) or nil
     end
     if not (current and current.key == key) then decidedAt = nil end
-    current = { key = key, title = title or "Rolagens", drops = list }
+    current = { key = key, title = title, drops = list }
     Paint()
 end
 
@@ -403,7 +404,7 @@ function M:Preview()
     end
     local me, cls = UnitName("player"), select(2, UnitClass("player"))
     local function r(n, c, s, roll, win) return { playerName = n, playerClass = c, state = s, roll = roll, isWinner = win } end
-    current = { key = "preview", title = "Exemplo de rolagens", drops = {
+    current = { key = "preview", previewTitle = true, drops = {
         { itemHyperlink = link(7717, "Ravager", 4), winner = r(me, cls, 0, 87, true),
           rollInfos = { r(me, cls, 0, 87, true), r("Thalia", "PRIEST", 0, 23), r("Borgar", "WARRIOR", 3, 64), r("Nimi", "MAGE", 5) } },
         { itemHyperlink = link(10330, "Scarlet Leggings", 3),
@@ -423,6 +424,7 @@ function M:OnInitialize()
 end
 
 function M:OnEnable()
+    Azaath:RegisterRelocalize(function() if frame and frame:IsShown() then Paint() end end)
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "LOOT_HISTORY_UPDATE_ENCOUNTER", "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_CLEAR_HISTORY" }) do
         pcall(ev.RegisterEvent, ev, e)

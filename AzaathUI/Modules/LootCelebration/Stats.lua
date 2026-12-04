@@ -20,11 +20,7 @@ local tsort = table.sort
 -- Idioma & Utilidades
 --------------------------------------------------------------------------------
 function LC.IsPT()
-    local cfg = Azaath.ConfigUI
-    if cfg and cfg.LangCode then
-        return cfg.LangCode() == "ptBR"
-    end
-    return _G.GetLocale and _G.GetLocale() == "ptBR"
+    return Azaath.IsPT()
 end
 
 function LC.L(pt, en)

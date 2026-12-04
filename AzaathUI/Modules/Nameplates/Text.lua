@@ -765,10 +765,10 @@ function Text:Preview(f, st)
     local cfg = f.cfg
     local n = cfg.name
     if n.enabled then
-        local sample = f.kind == "enemynpc" and (st.boss and "Chefe de Masmorra" or "Guardião Sombrio")
+        local sample = f.kind == "enemynpc" and (st.boss and Azaath.L("Chefe de Masmorra", "Dungeon Boss") or Azaath.L("Guardião Sombrio", "Shadow Guardian"))
             or f.kind == "enemyplayer" and "Arthas"
             or f.kind == "friendlyplayer" and "Jaina"
-            or "Ferreiro Aldric"
+            or Azaath.L("Ferreiro Aldric", "Blacksmith Aldric")
         if n.tracked and Azaath.Tracked then sample = Azaath.Tracked(sample) end
         f.name:SetText(sample)
         local bs = NP.Prof(f).style.barStyle or "modern"
@@ -784,7 +784,7 @@ function Text:Preview(f, st)
         SetNameColor(f, NP.RGBA(col))
         f.name:Show()
         if cfg.guild and cfg.guild.enabled then
-            SetSub(f.rpTitle, f.kind:find("npc") and "Reparos e Armaduras" or "Ordem de Azaath")
+            SetSub(f.rpTitle, f.kind:find("npc") and Azaath.L("Reparos e Armaduras", "Repairs & Armor") or Azaath.L("Ordem de Azaath", "Order of Azaath"))
             f.rpTitle:SetTextColor(NP.RGBA(cfg.guild.color))
             f.rpTitle:Show()
         else

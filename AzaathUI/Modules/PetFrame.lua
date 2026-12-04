@@ -103,7 +103,7 @@ local function QueryPetHappiness()
 end
 
 local function TooltipHasDiet()
-    local prefix = (_G.PET_DIET_TEMPLATE and _G.PET_DIET_TEMPLATE:match("^([^%%]+)")) or "Dieta:"
+    local prefix = (_G.PET_DIET_TEMPLATE and _G.PET_DIET_TEMPLATE:match("^([^%%]+)")) or Azaath.L("Dieta:", "Diet:")
     local n = GameTooltip:NumLines() or 0
     for i = 1, n do
         local fs = _G["GameTooltipTextLeft" .. i]
@@ -151,9 +151,9 @@ local function AddDietLine()
     if #clean == 0 then return end
     local delim = _G.PET_FOOD_DELIMIT or ", "
     local list = table.concat(clean, delim)
-    local fmt = _G.PET_DIET_TEMPLATE or "Dieta: %s"
+    local fmt = _G.PET_DIET_TEMPLATE or Azaath.L("Dieta: %s", "Diet: %s")
     local okFmt, line = pcall(format, fmt, list)
-    GameTooltip:AddLine(okFmt and line or ("Dieta: " .. list), 1, 0.82, 0)
+    GameTooltip:AddLine(okFmt and line or (Azaath.L("Dieta: ", "Diet: ") .. list), 1, 0.82, 0)
 end
 
 local function Happiness_OnEnter(self)
@@ -169,17 +169,17 @@ local function Happiness_OnEnter(self)
     if not h then return end
 
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    local fallback = (h == 3 and "Feliz") or (h == 2 and "Contente") or "Infeliz"
+    local fallback = (h == 3 and Azaath.L("Feliz", "Happy")) or (h == 2 and Azaath.L("Contente", "Content")) or Azaath.L("Infeliz", "Unhappy")
     local title = _G["PET_HAPPINESS" .. h] or fallback
     GameTooltip:SetText(title, 1, 1, 1)
     if dmgPct and not Azaath.IsSecret(dmgPct) then
-        local fmt = _G.PET_DAMAGE_PERCENTAGE or "Dano: %d%%"
+        local fmt = _G.PET_DAMAGE_PERCENTAGE or Azaath.L("Dano: %d%%", "Damage: %d%%")
         local ok, line = pcall(format, fmt, dmgPct)
-        GameTooltip:AddLine(ok and line or format("Dano: %d%%", dmgPct), 1, 0.82, 0)
+        GameTooltip:AddLine(ok and line or format(Azaath.L("Dano: %d%%", "Damage: %d%%"), dmgPct), 1, 0.82, 0)
     end
     if loyaltyRate and not Azaath.IsSecret(loyaltyRate) and loyaltyRate ~= 0 then
-        local ltxt = loyaltyRate > 0 and (_G.GAINING_LOYALTY or "Ganhando lealdade")
-            or (_G.LOSING_LOYALTY or "Perdendo lealdade")
+        local ltxt = loyaltyRate > 0 and (_G.GAINING_LOYALTY or Azaath.L("Ganhando lealdade", "Gaining loyalty"))
+            or (_G.LOSING_LOYALTY or Azaath.L("Perdendo lealdade", "Losing loyalty"))
         GameTooltip:AddLine(ltxt, 1, 0.82, 0)
     end
     AddDietLine()
@@ -723,7 +723,7 @@ local function UpdateHealth(instant)
     if not Azaath.IsSecret(cur) then s.lastHealth = cur else s.lastHealth = nil end
 
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("pet") then
-        s.healthText:SetText("Morto")
+        s.healthText:SetText(Azaath.L("Morto", "Dead"))
     elseif not UnitIsConnected("pet") then
         s.healthText:SetText("Offline")
     elseif Azaath.AnySecret(cur, maxV) then
@@ -809,7 +809,7 @@ local function UpdateInfo()
         if Azaath.IsSecret(lvl) then
             pcall(s.levelText.SetFormattedText, s.levelText, "%s", lvl)
         elseif lvl and lvl > 0 then
-            s.levelText:SetText(s.skin == "bdo" and tostring(lvl) or ("Nv. " .. lvl))
+            s.levelText:SetText(s.skin == "bdo" and tostring(lvl) or (Azaath.L("Nv. ", "Lv. ") .. lvl))
         else
             s.levelText:SetText("")
         end
@@ -823,9 +823,9 @@ local function ShowPreview()
     if s.portrait and _G.SetPortraitTexture then
         pcall(_G.SetPortraitTexture, s.portrait, "player")
     end
-    s.nameText:SetText("Ajudante")
+    s.nameText:SetText(Azaath.L("Ajudante", "Pet"))
     if s.levelText then
-        s.levelText:SetText(s.skin == "bdo" and "80" or "Nv. 80")
+        s.levelText:SetText(s.skin == "bdo" and "80" or Azaath.L("Nv. 80", "Lv. 80"))
     end
     s.health:SetMinMaxValues(0, 100)
     s.health:SetValue(85)

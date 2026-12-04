@@ -371,10 +371,13 @@ local BUTTON_DEFS = {
     {
         key      = "character",
         label    = "Ficha do Personagem",
+        labelEN  = "Character Sheet",
         desc     = "Inspecione atributos, equipamentos, reputação e inventário do seu personagem.",
+        descEN   = "Inspect your character's attributes, equipment, reputation and inventory.",
         binding  = "TOGGLECHARACTER0",
         icon     = MEDIA_DIR .. "Character.tga",
         hint     = "Clique esquerdo: Santuário (Azaath) · Clique direito: Ficha padrão da Blizzard",
+        hintEN   = "Left-click: Sanctuary (Azaath) · Right-click: Default Blizzard Character",
         group    = "main",
         onClick  = ToggleCharacterAndInventory,
         isOpen   = function()
@@ -386,10 +389,13 @@ local BUTTON_DEFS = {
     {
         key      = "spellbook",
         label    = "Livro de Feitiços",
+        labelEN  = "Spellbook",
         desc     = "Consulte suas magias, habilidades de classe, profissões e passivas aprendidas.",
+        descEN   = "Browse your learned spells, class abilities, professions and passives.",
         binding  = "TOGGLESPELLBOOK",
         icon     = MEDIA_DIR .. "Spellbook.tga",
         hint     = "Clique esquerdo: Grimório (Azaath) · Clique direito: Livro padrão da Blizzard",
+        hintEN   = "Left-click: Grimoire (Azaath) · Right-click: Default Blizzard Spellbook",
         group    = "main",
         secure   = true,
         grimoire = true,
@@ -412,16 +418,19 @@ local BUTTON_DEFS = {
     {
         key      = "talents",
         label    = "Talentos & Especialização",
+        labelEN  = "Talents & Specialization",
         desc     = "Distribua pontos de talento, alterne especializações e personalize sua build.",
+        descEN   = "Spend talent points, switch specializations and customize your build.",
         binding  = "TOGGLETALENTS",
         icon     = MEDIA_DIR .. "Talents.tga",
         hint     = "Clique esquerdo: Crisol (Azaath) · Clique direito: Janela padrão do jogo",
+        hintEN   = "Left-click: Crucible (Azaath) · Right-click: Default game window",
         group    = "main",
         badge    = GetUnspentTalentsCount,
         statusFn = function()
             local n = GetUnspentTalentsCount()
             if n > 0 then
-                return format("Pontos disponíveis: |cff5ce1e6%d|r", n)
+                return format(Azaath.L("Pontos disponíveis: |cff5ce1e6%d|r", "Available points: |cff5ce1e6%d|r"), n)
             end
         end,
         onClick  = ToggleTalentsWindow,
@@ -437,7 +446,9 @@ local BUTTON_DEFS = {
     {
         key      = "drops",
         label    = "Relicário (Drops)",
+        labelEN  = "Reliquary (Drops)",
         desc     = "Procure equipamentos, receitas e consumíveis por categoria, veja de onde caem e a chance de drop.",
+        descEN   = "Browse gear, recipes and consumables by category, see drop sources and drop rates.",
         icon     = MEDIA_DIR .. "Drops.tga",
         group    = "main",
         onClick  = function() OpenSheetTab("drops") end,
@@ -446,7 +457,9 @@ local BUTTON_DEFS = {
     {
         key      = "dungeons",
         label    = "Masmorras & Raides",
+        labelEN  = "Dungeons & Raids",
         desc     = "Catálogo das masmorras e raides com os chefes e o espólio de cada um.",
+        descEN   = "Catalog of dungeons and raids with bosses and their loot tables.",
         icon     = MEDIA_DIR .. "Dungeons.tga",
         group    = "main",
         onClick  = function() OpenSheetTab("dungeons") end,
@@ -455,7 +468,9 @@ local BUTTON_DEFS = {
     {
         key      = "achievements",
         label    = "Conquistas",
+        labelEN  = "Achievements",
         desc     = "Acompanhe seus feitos, títulos, pontos de conquista e progresso de exploração.",
+        descEN   = "Track your feats, titles, achievement points and exploration progress.",
         binding  = "TOGGLEACHIEVEMENT",
         icon     = MEDIA_DIR .. "Achievements.tga",
         group    = "main",
@@ -467,16 +482,19 @@ local BUTTON_DEFS = {
     {
         key      = "quests",
         label    = "Registro de Missões",
+        labelEN  = "Quest Log",
         desc     = "Veja todas as missões ativas, objetivos detalhados e recompensas da jornada.",
+        descEN   = "View all active quests, detailed objectives and journey rewards.",
         binding  = "TOGGLEQUESTLOG",
         icon     = MEDIA_DIR .. "Quests.tga",
         hint     = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Registro da Blizzard",
+        hintEN   = "Left-click: World Map (Azaath) · Right-click: Blizzard Quest Log",
         group    = "main",
         badge    = GetActiveQuestsCount,
         statusFn = function()
             local n = GetActiveQuestsCount()
             if n > 0 then
-                return format("Missões no diário: |cff5ce1e6%d|r", n)
+                return format(Azaath.L("Missões no diário: |cff5ce1e6%d|r", "Quests in log: |cff5ce1e6%d|r"), n)
             end
         end,
         onClick  = ToggleQuestLogWindow,
@@ -487,7 +505,9 @@ local BUTTON_DEFS = {
     {
         key      = "social",
         label    = "Social & Amigos",
+        labelEN  = "Social & Friends",
         desc     = "Gerencie sua lista de amigos, jogadores próximos e convites de grupo.",
+        descEN   = "Manage your friends list, nearby players and party invites.",
         binding  = "TOGGLESOCIAL",
         icon     = MEDIA_DIR .. "Social.tga",
         group    = "main",
@@ -495,7 +515,7 @@ local BUTTON_DEFS = {
         statusFn = function()
             local n = GetOnlineFriendsCount()
             if n > 0 then
-                return format("Amigos conectados: |cff5ce1e6%d|r", n)
+                return format(Azaath.L("Amigos conectados: |cff5ce1e6%d|r", "Friends online: |cff5ce1e6%d|r"), n)
             end
         end,
         onClick  = ToggleSocialWindow,
@@ -506,7 +526,9 @@ local BUTTON_DEFS = {
     {
         key      = "guild",
         label    = "Guilda",
+        labelEN  = "Guild",
         desc     = "Acesse a lista de membros, notícias, banco e atividades da sua guilda.",
+        descEN   = "Access your guild's member list, news, bank and activities.",
         binding  = "TOGGLEGUILDTAB",
         icon     = MEDIA_DIR .. "Guild.tga",
         group    = "main",
@@ -514,7 +536,7 @@ local BUTTON_DEFS = {
         statusFn = function()
             local n = GetOnlineGuildCount()
             if n > 0 then
-                return format("Membros online: |cff5ce1e6%d|r", n)
+                return format(Azaath.L("Membros online: |cff5ce1e6%d|r", "Members online: |cff5ce1e6%d|r"), n)
             end
         end,
         onClick  = ToggleGuildWindow,
@@ -526,10 +548,13 @@ local BUTTON_DEFS = {
     {
         key      = "lfd",
         label    = "Localizador de Grupos",
+        labelEN  = "Group Finder",
         desc     = "Entre na fila do Localizador de Grupos para masmorras, raides, campos de batalha e arenas.",
+        descEN   = "Queue in the Group Finder for dungeons, raids, battlegrounds and arenas.",
         binding  = { "TOGGLEGROUPFINDER", "TOGGLELFGPARENT" },
         icon     = MEDIA_DIR .. "GroupFinder.tga",
         hint     = "Clique esquerdo: Localizador de Grupos · Clique direito: JxJ",
+        hintEN   = "Left-click: Group Finder · Right-click: PvP",
         group    = "main",
         onClick  = ToggleGroupFinderWindow,
         isOpen   = function()
@@ -541,7 +566,9 @@ local BUTTON_DEFS = {
     {
         key      = "collections",
         label    = "Montarias & Mascotes",
+        labelEN  = "Mounts & Pets",
         desc     = "Gerencie suas montarias, mascotes de companhia, brinquedos e aparências.",
+        descEN   = "Manage your mounts, companion pets, toys and appearances.",
         binding  = "TOGGLECOLLECTIONS",
         icon     = MEDIA_DIR .. "Collections.tga",
         group    = "main",
@@ -554,7 +581,9 @@ local BUTTON_DEFS = {
     {
         key      = "toggle",
         label    = "Recolher / Expandir Menu",
+        labelEN  = "Collapse / Expand Menu",
         desc     = "Alterna a exibição dos atalhos principais da barra de utilidades.",
+        descEN   = "Toggles the main shortcuts on the utility bar.",
         isToggle = true,
         icon     = MEDIA_DIR .. "ToggleClose.tga",
         onClick  = function()
@@ -565,10 +594,13 @@ local BUTTON_DEFS = {
     {
         key      = "map",
         label    = "Mapa-Múndi",
+        labelEN  = "World Map",
         desc     = "Explore o mapa de Azeroth, rotas de missão, pontos de coleta e mestres de voo.",
+        descEN   = "Explore the map of Azeroth, quest routes, gathering nodes and flight masters.",
         binding  = "TOGGLEWORLDMAP",
         icon     = MEDIA_DIR .. "Map.tga",
         hint     = "Clique esquerdo: Mapa-Múndi (Azaath) · Clique direito: Mapa padrão da Blizzard",
+        hintEN   = "Left-click: World Map (Azaath) · Right-click: Default Blizzard Map",
         group    = "sys",
         onClick  = ToggleWorldMapWindow,
         isOpen   = function()
@@ -580,7 +612,9 @@ local BUTTON_DEFS = {
     {
         key      = "help",
         label    = "Ajuda & Suporte",
+        labelEN  = "Help & Support",
         desc     = "Abra a central de suporte, envie tickets de atendimento ou reporte problemas.",
+        descEN   = "Open the support center, submit help tickets or report issues.",
         icon     = MEDIA_DIR .. "Help.tga",
         group    = "sys",
         onClick  = ToggleHelpWindow,
@@ -591,10 +625,13 @@ local BUTTON_DEFS = {
     {
         key      = "menu",
         label    = "Configurar Jogo",
+        labelEN  = "Game Menu",
         desc     = "Veja o menu do jogo onde pode alterar gráficos, áudio, teclas e configurações AzaathUI.",
+        descEN   = "Open the game menu for graphics, audio, keybindings and AzaathUI settings.",
         binding  = "TOGGLEGAMEMENU",
         icon     = MEDIA_DIR .. "Menu.tga",
         hint     = "Clique esquerdo: Opções AzaathUI · Clique direito: Menu do Jogo (Blizzard)",
+        hintEN   = "Left-click: AzaathUI Options · Right-click: Game Menu (Blizzard)",
         group    = "sys",
         isSys    = true,
         onClick  = ToggleMainMenuWindow,
@@ -907,9 +944,11 @@ local function ShowPlacard(btn)
     local cfg = STYLES[style]
     ApplyPlacardTheme(f, style, cfg)
 
-    local titleText = def.label
+    local titleText = Azaath.L(def.label, def.labelEN or def.label)
     if def.isToggle then
-        titleText = (M.db and M.db.collapsed) and "Expandir Micro Menu" or "Recolher Micro Menu"
+        titleText = (M.db and M.db.collapsed)
+            and Azaath.L("Expandir Micro Menu", "Expand Micro Menu")
+            or Azaath.L("Recolher Micro Menu", "Collapse Micro Menu")
     end
 
     local texPath, rot = ResolveIconTex(def, style, cfg)
@@ -953,7 +992,7 @@ local function ShowPlacard(btn)
         f.tabFrame:Hide()
     end
 
-    f.desc:SetText(def.desc or "")
+    f.desc:SetText(Azaath.L(def.desc or "", def.descEN or def.desc or ""))
 
     local accent = cfg.accentHex or "5ce1e6"
     local extraLines = {}
@@ -967,10 +1006,10 @@ local function ShowPlacard(btn)
         local fps = floor((GetFramerate() or 0) + 0.5)
         local _, _, homeMS, worldMS = GetNetStats()
         local ms = worldMS or homeMS or 0
-        extraLines[#extraLines + 1] = format("FPS: |cff%s%d|r    Latência: |cff%s%d|r ms", accent, fps, accent, ms)
+        extraLines[#extraLines + 1] = format(Azaath.L("FPS: |cff%s%d|r    Latência: |cff%s%d|r ms", "FPS: |cff%s%d|r    Latency: |cff%s%d|r ms"), accent, fps, accent, ms)
     end
     if def.hint then
-        extraLines[#extraLines + 1] = def.hint
+        extraLines[#extraLines + 1] = Azaath.L(def.hint, def.hintEN or def.hint)
     end
 
     local hasExtra = #extraLines > 0

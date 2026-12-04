@@ -19,9 +19,9 @@ local bar
 local slotButtons = {}
 
 local DATA_CATALOG = {
-    none = { label = "Vazio", events = {} },
+    none = { label = "Vazio", labelEN = "Empty", events = {} },
     gold = {
-        label = "Ouro",
+        label = "Ouro", labelEN = "Gold",
         events = { "PLAYER_MONEY", "PLAYER_ENTERING_WORLD" },
         update = function()
             local money = (GetMoney and GetMoney()) or 0
@@ -41,13 +41,13 @@ local DATA_CATALOG = {
             local g = floor(money / 10000)
             local s = floor((money % 10000) / 100)
             local c = money % 100
-            tt:AddLine("Ouro do Personagem", 0.96, 0.78, 0.38)
-            tt:AddLine(format("%d Ouro · %d Prata · %d Cobre", g, s, c), 1, 1, 1)
-            tt:AddLine("Clique para abrir as bolsas.", 0.65, 0.72, 0.80)
+            tt:AddLine(Azaath.L("Ouro do Personagem", "Character Gold"), 0.96, 0.78, 0.38)
+            tt:AddLine(format(Azaath.L("%d Ouro · %d Prata · %d Cobre", "%d Gold · %d Silver · %d Copper"), g, s, c), 1, 1, 1)
+            tt:AddLine(Azaath.L("Clique para abrir as bolsas.", "Click to open bags."), 0.65, 0.72, 0.80)
         end,
     },
     bags = {
-        label = "Bolsas",
+        label = "Bolsas", labelEN = "Bags",
         events = { "BAG_UPDATE", "PLAYER_ENTERING_WORLD" },
         update = function()
             local free, total = 0, 0
@@ -61,19 +61,19 @@ local DATA_CATALOG = {
                 end
             end
             local col = (free <= 4) and "|cffff6b57" or "|cffd6e0ec"
-            return format("Bolsas: %s%d|r/%d", col, free, total)
+            return format(Azaath.L("Bolsas: %s%d|r/%d", "Bags: %s%d|r/%d"), col, free, total)
         end,
         click = function()
             local inv = Azaath:GetModule("Inventory")
             if inv and inv.Toggle then inv:Toggle() elseif _G.ToggleAllBags then _G.ToggleAllBags() end
         end,
         tooltip = function(tt)
-            tt:AddLine("Espaço nas Bolsas", 0.96, 0.78, 0.38)
-            tt:AddLine("Clique para abrir ou fechar o inventário.", 0.65, 0.72, 0.80)
+            tt:AddLine(Azaath.L("Espaço nas Bolsas", "Bag Space"), 0.96, 0.78, 0.38)
+            tt:AddLine(Azaath.L("Clique para abrir ou fechar o inventário.", "Click to open or close inventory."), 0.65, 0.72, 0.80)
         end,
     },
     durability = {
-        label = "Durabilidade",
+        label = "Durabilidade", labelEN = "Durability",
         events = { "UPDATE_INVENTORY_DURABILITY", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" },
         update = function()
             local curSum, maxSum, lowest = 0, 0, 100
@@ -96,13 +96,13 @@ local DATA_CATALOG = {
             if _G.ToggleCharacter then _G.ToggleCharacter("PaperDollFrame") end
         end,
         tooltip = function(tt)
-            tt:AddLine("Durabilidade do Equipamento", 0.96, 0.78, 0.38)
-            tt:AddLine("Mostra a média atual de todas as peças equipadas.", 0.85, 0.88, 0.92)
-            tt:AddLine("Clique para abrir a Ficha do Personagem.", 0.65, 0.72, 0.80)
+            tt:AddLine(Azaath.L("Durabilidade do Equipamento", "Equipment Durability"), 0.96, 0.78, 0.38)
+            tt:AddLine(Azaath.L("Mostra a média atual de todas as peças equipadas.", "Shows the current average across all equipped gear."), 0.85, 0.88, 0.92)
+            tt:AddLine(Azaath.L("Clique para abrir a Ficha do Personagem.", "Click to open Character Sheet."), 0.65, 0.72, 0.80)
         end,
     },
     ilvl = {
-        label = "Item Level",
+        label = "Item Level", labelEN = "Item Level",
         events = { "PLAYER_EQUIPMENT_CHANGED", "PLAYER_AVG_ITEM_LEVEL_UPDATE", "PLAYER_ENTERING_WORLD" },
         update = function()
             if GetAverageItemLevel then
@@ -132,7 +132,7 @@ local DATA_CATALOG = {
         end,
     },
     latency = {
-        label = "FPS / Latência",
+        label = "FPS / Latência", labelEN = "FPS / Latency",
         tick = true,
         update = function()
             local fps = floor((GetFramerate and GetFramerate() or 0) + 0.5)
@@ -144,14 +144,14 @@ local DATA_CATALOG = {
         tooltip = function(tt)
             local fps = floor((GetFramerate and GetFramerate() or 0) + 0.5)
             local _, _, home, world = GetNetStats()
-            tt:AddLine("Desempenho e Rede", 0.96, 0.78, 0.38)
-            tt:AddDoubleLine("Quadros por segundo:", format("%d FPS", fps), 0.85, 0.88, 0.92, 1, 1, 1)
-            tt:AddDoubleLine("Latência local:", format("%d ms", home or 0), 0.85, 0.88, 0.92, 1, 1, 1)
-            tt:AddDoubleLine("Latência mundo:", format("%d ms", world or 0), 0.85, 0.88, 0.92, 1, 1, 1)
+            tt:AddLine(Azaath.L("Desempenho e Rede", "Performance & Network"), 0.96, 0.78, 0.38)
+            tt:AddDoubleLine(Azaath.L("Quadros por segundo:", "Frames per second:"), format("%d FPS", fps), 0.85, 0.88, 0.92, 1, 1, 1)
+            tt:AddDoubleLine(Azaath.L("Latência local:", "Home latency:"), format("%d ms", home or 0), 0.85, 0.88, 0.92, 1, 1, 1)
+            tt:AddDoubleLine(Azaath.L("Latência mundo:", "World latency:"), format("%d ms", world or 0), 0.85, 0.88, 0.92, 1, 1, 1)
         end,
     },
     time = {
-        label = "Relógio",
+        label = "Relógio", labelEN = "Clock",
         tick = true,
         update = function()
             return date and date("%H:%M") or "--:--"
@@ -165,14 +165,14 @@ local DATA_CATALOG = {
         end,
         tooltip = function(tt)
             local h, m = GetGameTime()
-            tt:AddLine("Relógio", 0.96, 0.78, 0.38)
-            tt:AddDoubleLine("Horário local:", date and date("%H:%M") or "--:--", 0.85, 0.88, 0.92, 1, 1, 1)
-            tt:AddDoubleLine("Horário do servidor:", format("%02d:%02d", h or 0, m or 0), 0.85, 0.88, 0.92, 1, 1, 1)
-            tt:AddLine("Clique: cronômetro · Direito: calendário", 0.65, 0.72, 0.80)
+            tt:AddLine(Azaath.L("Relógio", "Clock"), 0.96, 0.78, 0.38)
+            tt:AddDoubleLine(Azaath.L("Horário local:", "Local time:"), date and date("%H:%M") or "--:--", 0.85, 0.88, 0.92, 1, 1, 1)
+            tt:AddDoubleLine(Azaath.L("Horário do servidor:", "Server time:"), format("%02d:%02d", h or 0, m or 0), 0.85, 0.88, 0.92, 1, 1, 1)
+            tt:AddLine(Azaath.L("Clique: cronômetro · Direito: calendário", "Click: stopwatch · Right: calendar"), 0.65, 0.72, 0.80)
         end,
     },
     friends = {
-        label = "Amigos",
+        label = "Amigos", labelEN = "Friends",
         events = { "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED", "PLAYER_ENTERING_WORLD" },
         update = function()
             local on = 0
@@ -186,26 +186,26 @@ local DATA_CATALOG = {
                 local _, bnOnline = BNGetNumFriends()
                 on = on + (bnOnline or 0)
             end
-            return format("Amigos: |cff6ee7b7%d|r", on)
+            return format(Azaath.L("Amigos: |cff6ee7b7%d|r", "Friends: |cff6ee7b7%d|r"), on)
         end,
         click = function()
             if _G.ToggleFriendsFrame then _G.ToggleFriendsFrame(1) end
         end,
     },
     guild = {
-        label = "Guilda",
+        label = "Guilda", labelEN = "Guild",
         events = { "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "PLAYER_ENTERING_WORLD" },
         update = function()
-            if not (IsInGuild and IsInGuild()) then return "Sem guilda" end
+            if not (IsInGuild and IsInGuild()) then return Azaath.L("Sem guilda", "No guild") end
             local _, online = GetNumGuildMembers()
-            return format("Guilda: |cff6ee7b7%d|r", online or 0)
+            return format(Azaath.L("Guilda: |cff6ee7b7%d|r", "Guild: |cff6ee7b7%d|r"), online or 0)
         end,
         click = function()
             if _G.ToggleGuildFrame then _G.ToggleGuildFrame() elseif _G.ToggleFriendsFrame then _G.ToggleFriendsFrame(3) end
         end,
     },
     coords = {
-        label = "Coordenadas",
+        label = "Coordenadas", labelEN = "Coordinates",
         tick = true,
         update = function()
             if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return "--, --" end
@@ -220,22 +220,22 @@ local DATA_CATALOG = {
         end,
     },
     mail = {
-        label = "Correio",
+        label = "Correio", labelEN = "Mail",
         events = { "UPDATE_PENDING_MAIL", "MAIL_CLOSED", "PLAYER_ENTERING_WORLD" },
         update = function()
             local has = HasNewMail and HasNewMail()
-            return has and "|cfffbbf24Novo Correio!|r" or "|cff788492Sem correio|r"
+            return has and Azaath.L("|cfffbbf24Novo Correio!|r", "|cfffbbf24New Mail!|r") or Azaath.L("|cff788492Sem correio|r", "|cff788492No mail|r")
         end,
     },
     xp = {
-        label = "Experiência",
+        label = "Experiência", labelEN = "Experience",
         events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD" },
         update = function()
             local lvl = UnitLevel and UnitLevel("player") or 1
             local cur, mx = UnitXP("player") or 0, UnitXPMax("player") or 1
             if mx <= 0 then mx = 1 end
             local pct = floor((cur / mx) * 100 + 0.5)
-            return format("Nv %d (%d%%)", lvl, pct)
+            return format(Azaath.L("Nv %d (%d%%)", "Lv %d (%d%%)"), lvl, pct)
         end,
     },
 }
@@ -248,7 +248,8 @@ local DATA_ORDER = {
 function Azaath.GetDataTextOptions()
     local map = {}
     for _, k in ipairs(DATA_ORDER) do
-        map[k] = DATA_CATALOG[k].label
+        local e = DATA_CATALOG[k]
+        map[k] = Azaath.L(e.label, e.labelEN or e.label)
     end
     return map, DATA_ORDER
 end
@@ -411,6 +412,12 @@ end
 Azaath:RegisterAccent(function()
     if bar and bar:IsShown() then RefreshAll() end
 end)
+
+if Azaath.RegisterRelocalize then
+    Azaath:RegisterRelocalize(function()
+        if bar and bar:IsShown() then RefreshAll() end
+    end)
+end
 
 function M:OnInitialize()
     self.db = Azaath.db.datatexts

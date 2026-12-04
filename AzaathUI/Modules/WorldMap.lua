@@ -1147,7 +1147,7 @@ local function QuestTip(questID)
             lines[#lines + 1] = o.finished and { o.text, 0.5, 0.85, 0.5 } or { o.text, 0.85, 0.85, 0.85 }
         end
     end
-    return title or ("Missão " .. tostring(questID)), lines, counted
+    return title or (Azaath.L("Missão ", "Quest ") .. tostring(questID)), lines, counted
 end
 
 -- localizador de grupo do jogo: por mapa de instância, { name, wings = { {name, min, max} }, raid }
@@ -1242,8 +1242,8 @@ local function InstancePlaces()
                 if px >= c.x0 and px <= c.x1 and py >= c.y0 and py <= c.y1 then
                     local z = ZoneAt(px, py)
                     if z and z.cont == c then
-                        local name = info and info.name or Safe(GetRealZoneText, mapID) or ("Instância " .. mapID)
-                        local lines = { info and info.raid and "Raide" or "Masmorra" }
+                        local name = info and info.name or Safe(GetRealZoneText, mapID) or (Azaath.L("Instância ", "Instance ") .. mapID)
+                        local lines = { info and info.raid and Azaath.L("Raide", "Raid") or Azaath.L("Masmorra", "Dungeon") }
                         for _, w in ipairs(info and info.wings or {}) do
                             local lv = (w[2] and w[3] and w[2] > 0) and (" (" .. w[2] .. "-" .. w[3] .. ")") or ""
                             lines[#lines + 1] = { w[1] .. lv, 0.85, 0.85, 0.85 }
@@ -1438,13 +1438,13 @@ local function LayoutPOI()
                         if unread then new = n.isUndiscovered or a:find("Undiscovered") or a:find("Gr[ae]y") end
                         if new then
                             Add(c.x0 + nx * (c.x1 - c.x0), c.y0 + ny * (c.y1 - c.y0), "taxiNew", nil, n.name,
-                                { "Mestre de voo", "|cffff4d38Ainda não coletado|r", { "Clique: traçar rota", 0.6, 0.6, 0.6 } })
+                                { Azaath.L("Mestre de voo", "Flight Master"), Azaath.L("|cffff4d38Ainda não coletado|r", "|cffff4d38Undiscovered|r"), { Azaath.L("Clique: traçar rota", "Click: set route"), 0.6, 0.6, 0.6 } })
                         else
                             -- continente sem mestre de voo aberto ainda: o jogo não diz se você tem este ponto
                             Add(c.x0 + nx * (c.x1 - c.x0), c.y0 + ny * (c.y1 - c.y0), "taxi", n.atlasName, n.name,
-                                unread and { "Mestre de voo", "|cffaaaaaaAbra um mestre de voo neste continente|r",
-                                             "|cffaaaaaapara marcar os que faltam.|r", { "Clique: traçar rota", 0.6, 0.6, 0.6 } }
-                                        or { "Mestre de voo", { "Clique: traçar rota", 0.6, 0.6, 0.6 } })
+                                unread and { Azaath.L("Mestre de voo", "Flight Master"), Azaath.L("|cffaaaaaaAbra um mestre de voo neste continente|r", "|cffaaaaaaVisit a flight master on this continent|r"),
+                                             Azaath.L("|cffaaaaaapara marcar os que faltam.|r", "|cffaaaaaato mark missing nodes.|r"), { Azaath.L("Clique: traçar rota", "Click: set route"), 0.6, 0.6, 0.6 } }
+                                        or { Azaath.L("Mestre de voo", "Flight Master"), { Azaath.L("Clique: traçar rota", "Click: set route"), 0.6, 0.6, 0.6 } })
                         end
                     end
                 end
@@ -1468,7 +1468,7 @@ local function LayoutPOI()
                         local nx, ny = pos:GetXY()
                         local raid = (d.atlasName or ""):lower():find("raid") and true or false
                         Add(zone.x0 + nx * zw, zone.y0 + ny * zh, raid and "raid" or "dungeon", d.atlasName, d.name,
-                            { raid and "Raide" or "Masmorra", d.description or "", { "Clique: traçar rota", 0.6, 0.6, 0.6 } })
+                            { raid and Azaath.L("Raide", "Raid") or Azaath.L("Masmorra", "Dungeon"), d.description or "", { Azaath.L("Clique: traçar rota", "Click: set route"), 0.6, 0.6, 0.6 } })
                     end
                 end
             end
@@ -1477,7 +1477,7 @@ local function LayoutPOI()
                     if q.x and q.y and q.questID then
                         local done = Safe(C_QuestLog.IsComplete, q.questID)
                         local title, lines, counted = QuestTip(q.questID)
-                        if done then table.insert(lines, 1, { "Pronta para entregar", 0.5, 0.85, 0.5 }) end
+                        if done then table.insert(lines, 1, { Azaath.L("Pronta para entregar", "Ready to turn in"), 0.5, 0.85, 0.5 }) end
                         local kind = done and "questDone" or (counted and "questProg" or "questNew")
                         -- em andamento: área dos objetivos (QuestAreas.lua); a posição do jogo erra em algumas
                         local qx, qy = q.x, q.y
@@ -1507,10 +1507,10 @@ local function LayoutPOI()
                         if item.status == "available" and q and not q.noStarter and q.sMap == zone.id
                            and q.sX and q.sX > 0 and q.sY and q.sY > 0 then
                             local kind = q.repeatable and "questRep" or "questNew"
-                            local tip = q.repeatable and "Missão repetível" or "Disponível para pegar"
+                            local tip = q.repeatable and Azaath.L("Missão repetível", "Repeatable quest") or Azaath.L("Disponível para pegar", "Available to pick up")
                             local tc = q.repeatable and { 0.35, 0.82, 1.00 } or { 0.98, 0.80, 0.30 }
                             Add(zone.x0 + (q.sX / 100) * zw, zone.y0 + (q.sY / 100) * zh, kind, nil, item.title,
-                                { { string.format("Nv. %d · %s", q.level or 0, tip), tc[1], tc[2], tc[3] } }, q.id)
+                                { { string.format(Azaath.L("Nv. %d · %s", "Lv. %d · %s"), q.level or 0, tip), tc[1], tc[2], tc[3] } }, q.id)
                         end
                     end
                 end
@@ -1552,8 +1552,8 @@ local function LayoutPOI()
         end
     end
     if S.customPin and S.customPin.x and S.customPin.y then
-        Add(S.customPin.x, S.customPin.y, "mark", nil, S.customPin.label or "Destino marcado",
-            { { S.customPin.sub or "Ponto marcado", 0.37, 0.89, 0.90 }, { "Clique: seguir com o caminho mágico", 0.6, 0.6, 0.6 } }, -999999)
+        Add(S.customPin.x, S.customPin.y, "mark", nil, S.customPin.label or Azaath.L("Destino marcado", "Marked destination"),
+            { { S.customPin.sub or Azaath.L("Ponto marcado", "Marked point"), 0.37, 0.89, 0.90 }, { Azaath.L("Clique: seguir com o caminho mágico", "Click: follow with magic path"), 0.6, 0.6, 0.6 } }, -999999)
     end
     -- pins personalizados: ficam no mapa até serem removidos (independem da missão selecionada);
     -- o "questID" deles é -(1000000 + índice), para o clique saber qual é
@@ -1563,9 +1563,9 @@ local function LayoutPOI()
             local lines = {}
             if up.name and up.name ~= "" then lines[#lines + 1] = { up.label or "", 0.62, 0.62, 0.62 } end
             if up.note and up.note ~= "" then lines[#lines + 1] = { up.note, 0.95, 0.92, 0.82 } end
-            lines[#lines + 1] = { "Clique: seguir · Botão direito: editar · Ctrl+clique: remover", 0.6, 0.6, 0.6 }
+            lines[#lines + 1] = { Azaath.L("Clique: seguir · Botão direito: editar · Ctrl+clique: remover", "Click: follow · Right-click: edit · Ctrl+click: remove"), 0.6, 0.6, 0.6 }
             Add(uz.x0 + up.nx * (uz.x1 - uz.x0), uz.y0 + up.ny * (uz.y1 - uz.y0), "userPin", nil,
-                (up.name and up.name ~= "") and up.name or (up.label or "Ponto marcado"), lines, -(1000000 + i))
+                (up.name and up.name ~= "") and up.name or (up.label or Azaath.L("Ponto marcado", "Marked point")), lines, -(1000000 + i))
         end
     end
     if db.poiDungeons ~= false then
@@ -1638,7 +1638,7 @@ local function UpdateGroup()
             e._x, e._y = x, y
             e.title = UnitName(u)
             local lv = UnitLevel(u)
-            e.lines = { (lv and lv > 0 and ("Nível " .. lv .. " ") or "") .. (UnitClass(u) or "") }
+            e.lines = { (lv and lv > 0 and (Azaath.L("Nível ", "Level ") .. lv .. " ") or "") .. (UnitClass(u) or "") }
         end
     end
 end
@@ -2959,14 +2959,17 @@ local function EditUserPin(i)
         end
         local hdr = FS(15, 0.92, 0.76, 0.36)
         hdr:SetPoint("TOPLEFT", 16, -14)
-        hdr:SetText("PIN PERSONALIZADO")
+        hdr:SetText(Azaath.L("PIN PERSONALIZADO", "CUSTOM PIN"))
+        p.hdr = hdr
         p.where = FS(11, 0.6, 0.6, 0.6)
         p.where:SetPoint("TOPLEFT", 16, -34)
-        local l1 = FS(11, 0.8, 0.8, 0.8); l1:SetPoint("TOPLEFT", 16, -56); l1:SetText("Nome")
+        local l1 = FS(11, 0.8, 0.8, 0.8); l1:SetPoint("TOPLEFT", 16, -56); l1:SetText(Azaath.L("Nome", "Name"))
+        p.lbl1 = l1
         local b1, e1 = Box(26)
         b1:SetPoint("TOPLEFT", 16, -72)
         e1:SetMaxLetters(40)
-        local l2 = FS(11, 0.8, 0.8, 0.8); l2:SetPoint("TOPLEFT", 16, -106); l2:SetText("Anotações")
+        local l2 = FS(11, 0.8, 0.8, 0.8); l2:SetPoint("TOPLEFT", 16, -106); l2:SetText(Azaath.L("Anotações", "Notes"))
+        p.lbl2 = l2
         local b2, e2 = Box(74, true)
         b2:SetPoint("TOPLEFT", 16, -122)
         e2:SetMaxLetters(300)
@@ -2981,7 +2984,7 @@ local function EditUserPin(i)
             b:SetScript("OnClick", fn)
             return b
         end
-        p.save = Btn("Salvar", 16, function()
+        p.save = Btn(Azaath.L("Salvar", "Save"), 16, function()
             local cur = UserPins()[p.idx]
             if cur then
                 cur.name = strtrim(p.name:GetText() or "")
@@ -2991,13 +2994,13 @@ local function EditUserPin(i)
             S.poiCache = nil
             LayoutPOI(); LayoutAreas()
         end)
-        Btn("Remover", 108, function()
+        p.rmvBtn = Btn(Azaath.L("Remover", "Remove"), 108, function()
             RemoveUserPin(p.idx)
             p:Hide()
             S.poiCache = nil
             LayoutPOI(); LayoutAreas()
         end)
-        Btn("Cancelar", 200, function() p:Hide() end)
+        p.cancelBtn = Btn(Azaath.L("Cancelar", "Cancel"), 200, function() p:Hide() end)
         p:SetScript("OnHide", function() p.name:ClearFocus(); p.note:ClearFocus() end)
         pinEd = p
         S.pinEd = pinEd
@@ -3138,7 +3141,8 @@ local function Build()
         local clr = CreateFrame("Button", nil, bn)
         clr:SetSize(48, 20); clr:SetPoint("RIGHT", -6, 0)
         local clrt = clr:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        clrt:SetAllPoints(); clrt:SetText("|cffff7060Limpar|r")
+        clrt:SetAllPoints(); clrt:SetText(Azaath.L("|cffff7060Limpar|r", "|cffff7060Clear|r"))
+        S.route.clearText = clrt
         clr:SetScript("OnClick", function()
             local qn = Azaath:GetModule("QuestNav")
             if qn then
@@ -3151,7 +3155,8 @@ local function Build()
         local avd = CreateFrame("Button", nil, bn)
         avd:SetSize(46, 20); avd:SetPoint("RIGHT", clr, "LEFT", -4, 0)
         local avdt = avd:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        avdt:SetAllPoints(); avdt:SetText("|cffd9b46aEvitar|r")
+        avdt:SetAllPoints(); avdt:SetText(Azaath.L("|cffd9b46aEvitar|r", "|cffd9b46aAvoid|r"))
+        S.route.avoidText = avdt
         avd:SetScript("OnClick", function()
             local qn = Azaath:GetModule("QuestNav")
             if qn and qn.AvoidAhead then qn:AvoidAhead() end
@@ -3162,7 +3167,7 @@ local function Build()
             local parts = {}
             if meta.remainingYds and meta.remainingYds > 0 then
                 local yd = meta.remainingYds
-                parts[#parts + 1] = yd >= 1000 and format("%.1f km", yd / 1000) or format("%d m", floor(yd + 0.5))
+                parts[#parts + 1] = yd >= 1000 and format("%.1f km", yd / 1000) or format(Azaath.L("%d m", "%d yd"), floor(yd + 0.5))
             end
             if meta.etaSeconds and meta.etaSeconds > 3 then
                 local s = floor(meta.etaSeconds + 0.5)
@@ -3182,7 +3187,7 @@ local function Build()
 
     S.empty = v:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     S.empty:SetPoint("CENTER")
-    S.empty:SetText("Sem mapa para este lugar.")
+    S.empty:SetText(Azaath.L("Sem mapa para este lugar.", "No map available for this area."))
     S.empty:Hide()
 
     v:SetScript("OnMouseDown", function(_, button)
@@ -3287,8 +3292,8 @@ local function Build()
                         if not label and hit.names then
                             label = next(hit.names)
                         end
-                        S.customPin = { mapID = place.id, x = hit._x, y = hit._y, label = label or "Destino", sub = "Rota marcada" }
-                        qn:SetCustomWaypoint(place.id, nx * 100, ny * 100, label or "Destino")
+                        S.customPin = { mapID = place.id, x = hit._x, y = hit._y, label = label or Azaath.L("Destino", "Destination"), sub = Azaath.L("Rota marcada", "Route marked") }
+                        qn:SetCustomWaypoint(place.id, nx * 100, ny * 100, label or Azaath.L("Destino", "Destination"))
                         PlaySound(_G.SOUNDKIT and SOUNDKIT.UI_MAP_WAYPOINT_CONTROL_CLICK or 856)
                     end
                     LayoutPOI(); LayoutAreas()
@@ -3504,8 +3509,8 @@ M.api = {
         S.customPin = {
             mapID = targetMap, x = px, y = py,
             label = label or name,
-            sub = spot.exact and (isRaid and "Entrada da raide" or "Entrada da masmorra")
-                              or "Região aproximada (portal exato não registrado)",
+            sub = spot.exact and (isRaid and Azaath.L("Entrada da raide", "Raid entrance") or Azaath.L("Entrada da masmorra", "Dungeon entrance"))
+                              or Azaath.L("Região aproximada (portal exato não registrado)", "Approximate region (exact portal not recorded)"),
         }
         local w = z and max(12, (z.x1 - z.x0) * 0.42) or 55
         Fit(px - w / 2, py - w / 3, px + w / 2, py + w / 3, true)
@@ -3623,7 +3628,7 @@ local function ReadGossipPin()
             local nx, ny = pos:GetXY()
             S.selQuest = nil
             S.customPin = { mapID = id, x = z.x0 + nx * (z.x1 - z.x0), y = z.y0 + ny * (z.y1 - z.y0),
-                            label = info.name or "Ponto de interesse", gossip = true }
+                            label = info.name or Azaath.L("Ponto de interesse", "Point of interest"), gossip = true }
             return true
         end
         local mi = Safe(C_Map.GetMapInfo, id)
@@ -3890,5 +3895,22 @@ function M:OnEnable()
         else
             M:Refresh()
         end
+    end)
+    Azaath:RegisterRelocalize(function()
+        S.poiCache = nil
+        if S.pinEd then
+            if S.pinEd.hdr then S.pinEd.hdr:SetText(Azaath.L("PIN PERSONALIZADO", "CUSTOM PIN")) end
+            if S.pinEd.lbl1 then S.pinEd.lbl1:SetText(Azaath.L("Nome", "Name")) end
+            if S.pinEd.lbl2 then S.pinEd.lbl2:SetText(Azaath.L("Anotações", "Notes")) end
+            if S.pinEd.save then S.pinEd.save:SetText(Azaath.L("Salvar", "Save")) end
+            if S.pinEd.rmvBtn then S.pinEd.rmvBtn:SetText(Azaath.L("Remover", "Remove")) end
+            if S.pinEd.cancelBtn then S.pinEd.cancelBtn:SetText(Azaath.L("Cancelar", "Cancel")) end
+        end
+        if S.route then
+            if S.route.clearText then S.route.clearText:SetText(Azaath.L("|cffff7060Limpar|r", "|cffff7060Clear|r")) end
+            if S.route.avoidText then S.route.avoidText:SetText(Azaath.L("|cffd9b46aEvitar|r", "|cffd9b46aAvoid|r")) end
+        end
+        if S.empty then S.empty:SetText(Azaath.L("Sem mapa para este lugar.", "No map available for this area.")) end
+        if M:IsOpen() then M:Refresh(); LayoutPOI(); LayoutAreas() end
     end)
 end
