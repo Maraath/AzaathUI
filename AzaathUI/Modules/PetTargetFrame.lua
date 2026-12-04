@@ -448,8 +448,10 @@ end
 local function Attach()
     if not frame then return end
     frame:ClearAllPoints()
-    local blizz = Azaath.IsBlizzSkin and Azaath.IsBlizzSkin()
-    local pet = blizz and _G.PetFrame or _G.AzaathUIPet
+    local pet = _G.AzaathUIPet
+    if not (pet and Azaath.PetFrameOn and Azaath.PetFrameOn()) then
+        pet = _G.PetFrame
+    end
     if pet then
         if Azaath.IsBDO and Azaath.IsBDO() then
             -- na skin Zerker o quadro do pet fica preso ao canto superior: o

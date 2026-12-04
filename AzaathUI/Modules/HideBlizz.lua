@@ -342,7 +342,7 @@ function Hide.petFrame()
         if pf.healthbar and pf.healthbar.UnregisterAllEvents then pcall(pf.healthbar.UnregisterAllEvents, pf.healthbar) end
         if pf.manabar and pf.manabar.UnregisterAllEvents then pcall(pf.manabar.UnregisterAllEvents, pf.manabar) end
     end
-    Silence("PetFrameHealthBar", "PetFrameManaBar", "PetFrameHappiness", "PetCastingBarFrame")
+    Silence("PetFrameHealthBar", "PetFrameManaBar", "PetCastingBarFrame")
 end
 
 -- No cliente moderno as barras do quadro de alvo ficam aninhadas (sem nome global), então o Silence por

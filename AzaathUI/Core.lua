@@ -1596,11 +1596,11 @@ function Azaath.IsBlizzPlates()
     local np = Azaath.db and Azaath.db.nameplates
     return np ~= nil and (np.enabled == false or np.style == "native")
 end
--- hideBlizzard[key] já descontando as opções "Blizzard" (alvo, pet e placas)
+-- hideBlizzard[key] já descontando as opções "Blizzard" (alvo e placas)
 function Azaath.HideBlizzOn(key)
     local hb = Azaath.db and Azaath.db.hideBlizzard
     if not (hb and hb[key]) then return false end
-    if (key == "targetFrame" or key == "petFrame") and Azaath.IsBlizzSkin() then return false end
+    if key == "targetFrame" and Azaath.IsBlizzSkin() then return false end
     -- "Ativar quadro do alvo" desligado: volta o quadro de alvo da Blizzard (em qualquer skin)
     if key == "targetFrame" and not Azaath.TargetFrameOn() then return false end
     if key == "petFrame" and not Azaath.PetFrameOn() then return false end
@@ -1613,10 +1613,10 @@ function Azaath.TargetFrameOn()
     return t ~= nil and t.enabled ~= false and not Azaath.IsBlizzSkin()
 end
 
--- quadro de pet do Azaath (PetFrame): ligado no menu e fora da skin Blizzard
+-- quadro de pet do Azaath (PetFrame): ligado no menu em todas as skins (incluindo Blizzard)
 function Azaath.PetFrameOn()
     local p = Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.pet
-    return p ~= nil and p.enabled ~= false and not Azaath.IsBlizzSkin()
+    return p ~= nil and p.enabled ~= false
 end
 
 -- Skin BDO: HUD própria em BDOHUD.lua
@@ -2065,6 +2065,12 @@ events:SetScript("OnEvent", function(self, event, arg1)
             local pt = AzaathUIDB.unitframes and AzaathUIDB.unitframes.pet
             if pt and Azaath.IsBDO() then
                 pt.offsetX, pt.offsetY = 122, -100
+            end
+        end
+        if not AzaathUIDB.blizzPetFrameV1 then
+            AzaathUIDB.blizzPetFrameV1 = true
+            if Azaath.IsBlizzSkin() and Azaath.PetFrameOn() and AzaathUIDB.hideBlizzard then
+                AzaathUIDB.hideBlizzard.petFrame = true
             end
         end
         if not AzaathUIDB.ammoFrameV1 then

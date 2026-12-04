@@ -488,13 +488,13 @@ Azaath.SKIN_PRESETS = {
                     enabled = true, width = 230, healthHeight = 32, powerHeight = 5,
                     healthFont = 12, powerFont = 10, scale = 1,
                     offsetX = 0, offsetY = 98, customPos = false,
-                    fadeOutOfCombat = false, healthTag = "[health:current]",
+                    fadeOutOfCombat = false, healthTag = "[health:cur]",
                 },
                 target = {
                     enabled = true, width = 230, healthHeight = 32, powerHeight = 5,
                     healthFont = 12, powerFont = 0, nameFont = 12, scale = 1,
                     offsetX = 0, offsetY = -90, customPos = false,
-                    nameTag = "[classcolor][name]", healthTag = "[health:current]",
+                    nameTag = "[classcolor][name]", healthTag = "[health:cur]",
                 },
             },
             experience = {
@@ -611,7 +611,7 @@ Azaath.SKIN_PRESETS = {
             skin = "blizzard",
             hideBlizzard = {
                 actionBars = true, playerFrame = true, targetFrame = false,
-                petFrame = false, buffs = true, minimap = true,
+                petFrame = true, buffs = true, minimap = true,
                 partyFrames = false, questTracker = true,
             },
             theme = {

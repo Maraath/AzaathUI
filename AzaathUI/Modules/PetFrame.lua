@@ -32,6 +32,11 @@ local GetPetHappiness = _G.GetPetHappiness
 local PS = 0.58 -- escala da arte Zerker/BDO para o quadro do pet
 
 local HAPPINESS_TEX = "Interface\\PetPaperDollFrame\\UI-PetHappiness"
+local HAPPINESS_ATLAS = {
+    [1] = "UI-PetMad",
+    [2] = "UI-PetNeutral",
+    [3] = "UI-PetHappiness",
+}
 local HAPPINESS_COORDS = {
     [1] = { 0.375, 0.5625, 0, 0.359375 }, -- Infeliz
     [2] = { 0.1875, 0.375, 0, 0.359375 }, -- Contente
@@ -63,6 +68,7 @@ local function BDOTex(n) return Azaath.media.path .. "BDO\\" .. n end
 local function TargetTex(n) return Azaath.media.path .. "Target\\" .. n end
 
 local function CurrentSkin()
+    if Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() then return "blizzard" end
     if Azaath.IsBDO and Azaath.IsBDO() and Azaath.BDO then return "bdo" end
     return "modern"
 end
@@ -85,30 +91,98 @@ end
 --------------------------------------------------------------------------------
 -- Ícone de felicidade (compartilhado entre as skins)
 --------------------------------------------------------------------------------
-local function Happiness_OnEnter(self)
-    local h, dmgPct, loyaltyRate
-    if GetPetHappiness then
-        local ok, a, b, c = pcall(GetPetHappiness)
-        if ok then h, dmgPct, loyaltyRate = a, b, c end
+local function QueryPetHappiness()
+    local fn = _G.GetPetHappiness or (_G.C_PetInfo and _G.C_PetInfo.GetPetHappiness)
+    if fn then
+        local ok, h, dmg, loy = pcall(fn)
+        if ok and h ~= nil and not Azaath.IsSecret(h) then
+            return h, (not Azaath.IsSecret(dmg)) and dmg or nil, (not Azaath.IsSecret(loy)) and loy or nil
+        end
     end
-    if Azaath.IsSecret(h) then h = nil end
-    if not h and M.editing then h, dmgPct = 3, 125 end
+    return nil, nil, nil
+end
+
+local function TooltipHasDiet()
+    local prefix = (_G.PET_DIET_TEMPLATE and _G.PET_DIET_TEMPLATE:match("^([^%%]+)")) or "Dieta:"
+    local n = GameTooltip:NumLines() or 0
+    for i = 1, n do
+        local fs = _G["GameTooltipTextLeft" .. i]
+        local txt = fs and fs:GetText()
+        if txt and not Azaath.IsSecret(txt) and txt:find(prefix, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function SetHappinessVisual(icon, h)
+    local atlas = HAPPINESS_ATLAS[h]
+    if atlas and icon.SetAtlas then
+        local ok = pcall(icon.SetAtlas, icon, atlas, false)
+        if ok and icon:GetAtlas() then
+            icon:SetTexCoord(0, 1, 0, 1)
+            return true
+        end
+    end
+    local coords = HAPPINESS_COORDS[h]
+    if coords then
+        icon:SetTexture(HAPPINESS_TEX)
+        icon:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+        return true
+    end
+    return false
+end
+
+local function AddDietLine()
+    if TooltipHasDiet() then return end
+    local fn = (_G.C_PetInfo and _G.C_PetInfo.GetPetFoodTypes) or _G.GetPetFoodTypes
+    if not fn then return end
+    local ok, res = pcall(function() return { fn() } end)
+    if not (ok and res) then return end
+    -- C_PetInfo.GetPetFoodTypes() retorna uma tabela { "Carne", "Peixe" };
+    -- a antiga GetPetFoodTypes() retornava múltiplos strings soltos.
+    local src = (type(res[1]) == "table") and res[1] or res
+    local clean = {}
+    for _, f in ipairs(src) do
+        if type(f) == "string" and not Azaath.IsSecret(f) and f ~= "" then
+            clean[#clean + 1] = f
+        end
+    end
+    if #clean == 0 then return end
+    local delim = _G.PET_FOOD_DELIMIT or ", "
+    local list = table.concat(clean, delim)
+    local fmt = _G.PET_DIET_TEMPLATE or "Dieta: %s"
+    local okFmt, line = pcall(format, fmt, list)
+    GameTooltip:AddLine(okFmt and line or ("Dieta: " .. list), 1, 0.82, 0)
+end
+
+local function Happiness_OnEnter(self)
+    local h, dmgPct, loyaltyRate = QueryPetHappiness()
+    if not h then
+        local blizzHap = _G.PetFrameHappiness
+        local td = blizzHap and blizzHap.tooltipData
+        if td and td.happiness then
+            h, dmgPct, loyaltyRate = td.happiness, td.damagePercentage, td.loyaltyRate
+        end
+    end
+    if not h and M.editing and not UnitExists("pet") then h, dmgPct = 3, 125 end
     if not h then return end
 
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local fallback = (h == 3 and "Feliz") or (h == 2 and "Contente") or "Infeliz"
     local title = _G["PET_HAPPINESS" .. h] or fallback
-    GameTooltip:SetText(title)
+    GameTooltip:SetText(title, 1, 1, 1)
     if dmgPct and not Azaath.IsSecret(dmgPct) then
         local fmt = _G.PET_DAMAGE_PERCENTAGE or "Dano: %d%%"
         local ok, line = pcall(format, fmt, dmgPct)
-        GameTooltip:AddLine(ok and line or format("Dano: %d%%", dmgPct), 1, 1, 1)
+        GameTooltip:AddLine(ok and line or format("Dano: %d%%", dmgPct), 1, 0.82, 0)
     end
     if loyaltyRate and not Azaath.IsSecret(loyaltyRate) and loyaltyRate ~= 0 then
         local ltxt = loyaltyRate > 0 and (_G.GAINING_LOYALTY or "Ganhando lealdade")
             or (_G.LOSING_LOYALTY or "Perdendo lealdade")
-        GameTooltip:AddLine(ltxt, 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(ltxt, 1, 0.82, 0)
     end
+    AddDietLine()
     GameTooltip:Show()
 end
 
@@ -132,6 +206,9 @@ local function CreateHappinessWidget(parent, size, style)
         if Azaath.PixelBorder then
             Azaath.PixelBorder(box, box, { 0.34, 0.32, 0.28, 0.9 })
         end
+    elseif style == "blizzard" then
+        -- Na skin Blizzard usa o atlas nativo (24x23 já traz a moldura dourada)
+        box:SetSize(24, 23)
     else
         local bg = box:CreateTexture(nil, "BACKGROUND")
         bg:SetTexture(UFTex("HudEmpty"))
@@ -142,12 +219,11 @@ local function CreateHappinessWidget(parent, size, style)
         end
     end
 
-    local pad = 2
+    local pad = (style == "blizzard") and 0 or 2
     local icon = box:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(HAPPINESS_TEX)
     icon:SetPoint("TOPLEFT", box, "TOPLEFT", pad, -pad)
     icon:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -pad, pad)
-    icon:SetTexCoord(0, 0.1875, 0, 0.359375)
+    SetHappinessVisual(icon, 3)
     box.icon = icon
     box:Hide()
     return box
@@ -155,21 +231,44 @@ end
 
 local function UpdateHappiness(s)
     if not s or not s.happiness then return end
-    local h
-    if GetPetHappiness then
-        local ok, v = pcall(GetPetHappiness)
-        if ok and not Azaath.IsSecret(v) then h = v end
+    local h = QueryPetHappiness()
+    if not h then
+        local blizzHap = _G.PetFrameHappiness
+        local td = blizzHap and blizzHap.tooltipData
+        if td and td.happiness then h = td.happiness end
     end
     if not h and M.editing and not UnitExists("pet") then
         h = 3
     end
-    local coords = h and HAPPINESS_COORDS[h]
-    if coords then
-        s.happiness.icon:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+    if h and SetHappinessVisual(s.happiness.icon, h) then
         s.happiness:Show()
-    else
-        s.happiness:Hide()
+        return
     end
+    local blizzHap = _G.PetFrameHappiness
+    if UnitExists("pet") and blizzHap and blizzHap.IsShown and blizzHap:IsShown() then
+        local tex = _G.PetFrameHappinessTexture or blizzHap.Texture
+        if tex and tex.GetAtlas then
+            local ok, atlas = pcall(tex.GetAtlas, tex)
+            if ok and atlas and s.happiness.icon.SetAtlas then
+                pcall(s.happiness.icon.SetAtlas, s.happiness.icon, atlas, false)
+                s.happiness:Show()
+                return
+            end
+        end
+        if tex and tex.GetTexCoord then
+            local ok, l, r, t, b = pcall(tex.GetTexCoord, tex)
+            if ok and l and r and t and b then
+                s.happiness.icon:SetTexture(HAPPINESS_TEX)
+                s.happiness.icon:SetTexCoord(l, r, t, b)
+                s.happiness:Show()
+                return
+            end
+        end
+        SetHappinessVisual(s.happiness.icon, 3)
+        s.happiness:Show()
+        return
+    end
+    s.happiness:Hide()
 end
 
 --------------------------------------------------------------------------------
@@ -293,10 +392,135 @@ local function BuildModern(parent)
     s.levelText:SetPoint("BOTTOMRIGHT", bars, "TOPRIGHT", -1, 3)
     s.levelText:SetTextColor(0.79, 0.66, 0.42)
 
-    -- Felicidade ao lado do quadro, à esquerda (mesma disposição do quadro do
-    -- pet da Blizzard: o ícone fica do lado de fora, junto ao topo do quadro)
+    -- Felicidade ao lado direito do quadro do pet (como no quadro oficial)
     s.happiness = CreateHappinessWidget(s, 20, "modern")
-    s.happiness:SetPoint("RIGHT", s, "LEFT", -3, 2)
+    s.happiness:SetPoint("LEFT", s, "RIGHT", 4, 0)
+    s:Hide()
+    return s
+end
+
+--------------------------------------------------------------------------------
+-- Skin 1b: Blizzard (fiel ao PetFrame oficial c60 da Blizzard)
+--------------------------------------------------------------------------------
+local BLZ_PET_W, BLZ_PET_H = 120, 49
+
+local function FindBlizzPetAtlas(frameTex)
+    local pf = _G.PetFrame
+    local src = (pf and pf.PetFrameContainer and pf.PetFrameContainer.FrameTexture) or _G.PetFrameTexture
+    if src and src.GetAtlas then
+        local ok, atlas = pcall(src.GetAtlas, src)
+        if ok and atlas and frameTex.SetAtlas and pcall(frameTex.SetAtlas, frameTex, atlas, true) and frameTex:GetAtlas() then
+            return true
+        end
+    end
+    for _, atlas in ipairs({
+        "UI-HUD-UnitFrame-TargetofTarget-PortraitOn",
+        "UI-HUD-UnitFrame-Target-MinusMob-PortraitOn",
+        "UI-HUD-UnitFrame-Target-Pet-PortraitOn",
+        "UI-HUD-UnitFrame-Pet-PortraitOn",
+    }) do
+        if frameTex.SetAtlas and pcall(frameTex.SetAtlas, frameTex, atlas, true) and frameTex:GetAtlas() then
+            return true
+        end
+    end
+    return false
+end
+
+local function BuildBlizzard(parent)
+    local s = CreateFrame("Frame", nil, parent)
+    s:SetAllPoints(parent)
+    s.skin = "blizzard"
+    s.trailSt = { active = false, has = false, last = nil }
+
+    local portBg = s:CreateTexture(nil, "BACKGROUND", nil, 0)
+    portBg:SetSize(33, 33)
+    portBg:SetPoint("TOPLEFT", s, "TOPLEFT", 6, -8)
+    portBg:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+    portBg:SetVertexColor(0.03, 0.03, 0.04, 0.94)
+
+    local port = s:CreateTexture(nil, "BACKGROUND", nil, 1)
+    port:SetSize(33, 33)
+    port:SetPoint("TOPLEFT", s, "TOPLEFT", 6, -8)
+    if s.CreateMaskTexture and port.AddMaskTexture then
+        local mask = s:CreateMaskTexture()
+        mask:SetPoint("CENTER", port, "CENTER", 0, 0)
+        mask:SetSize(33, 33)
+        if not (mask.SetAtlas and pcall(mask.SetAtlas, mask, "UI-HUD-UnitFrame-Player-Portrait-Mask", false) and mask:GetAtlas()) then
+            mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask")
+        end
+        port:AddMaskTexture(mask)
+    end
+    s.portrait = port
+
+    local frameArt = CreateFrame("Frame", nil, s)
+    frameArt:SetAllPoints(s)
+    frameArt:SetFrameLevel(s:GetFrameLevel() + 1)
+    local frameTex = frameArt:CreateTexture(nil, "ARTWORK")
+    frameTex:SetPoint("CENTER", s, "CENTER", 0, 0)
+    if not FindBlizzPetAtlas(frameTex) then
+        frameTex:SetSize(BLZ_PET_W, BLZ_PET_H)
+        frameTex:SetTexture("Interface\\TargetingFrame\\UI-SmallTargetingFrame")
+        frameTex:SetTexCoord(0, 0.9375, 0, 0.765625)
+    end
+
+    local blizzTex = "Interface\\TargetingFrame\\UI-StatusBar"
+    local bars = CreateFrame("Frame", nil, s)
+    bars:SetPoint("TOPLEFT", s, "TOPLEFT", 44, -20)
+    bars:SetSize(70, 20)
+    bars:SetFrameLevel(s:GetFrameLevel() + 2)
+    s.bars = bars
+
+    local trail = CreateFrame("StatusBar", nil, bars)
+    trail:SetStatusBarTexture(blizzTex)
+    trail:SetStatusBarColor(1, 1, 1)
+    trail:SetAlpha(0)
+    trail:SetMinMaxValues(0, 1)
+    trail:SetValue(1)
+    trail:SetPoint("TOPLEFT", bars, "TOPLEFT", 0, 0)
+    trail:SetSize(70, 11)
+    trail:SetFrameLevel(bars:GetFrameLevel() + 1)
+
+    local health = CreateFrame("StatusBar", nil, bars)
+    health:SetPoint("TOPLEFT", bars, "TOPLEFT", 0, 0)
+    health:SetSize(70, 11)
+    health:SetFrameLevel(bars:GetFrameLevel() + 2)
+    local hTex = health:GetStatusBarTexture()
+    if not (hTex and hTex.SetAtlas and pcall(hTex.SetAtlas, hTex, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health") and hTex:GetAtlas()) then
+        health:SetStatusBarTexture(blizzTex)
+        health:SetStatusBarColor(0.18, 0.78, 0.16)
+    else
+        health:SetStatusBarColor(1, 1, 1, 1)
+    end
+    health:SetMinMaxValues(0, 1)
+    health:SetValue(1)
+    s.health, s.healthTrail = health, trail
+
+    local power = CreateFrame("StatusBar", nil, bars)
+    power:SetPoint("TOPLEFT", bars, "TOPLEFT", 0, -13)
+    power:SetSize(70, 7)
+    power:SetFrameLevel(bars:GetFrameLevel() + 2)
+    power:SetStatusBarTexture(blizzTex)
+    power:SetMinMaxValues(0, 1)
+    power:SetValue(1)
+    s.power = power
+
+    local overlay = CreateFrame("Frame", nil, s)
+    overlay:SetAllPoints(s)
+    overlay:SetFrameLevel(s:GetFrameLevel() + 6)
+
+    s.healthText = CreateFS(overlay, Azaath.media.fontBold, 9, "OUTLINE", "CENTER")
+    s.healthText:SetPoint("CENTER", health, "CENTER", 0, 0)
+    s.healthText:SetTextColor(1, 1, 1)
+
+    s.nameText = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    s.nameText:SetJustifyH("LEFT")
+    s.nameText:SetPoint("TOPLEFT", s, "TOPLEFT", 44, -7)
+    s.nameText:SetSize(70, 12)
+    s.nameText:SetWordWrap(false)
+    s.nameText:SetTextColor(1, 0.82, 0)
+
+    s.happiness = CreateHappinessWidget(overlay, 24, "blizzard")
+    s.happiness:SetPoint("LEFT", s, "RIGHT", 0, -4)
     s:Hide()
     return s
 end
@@ -451,7 +675,7 @@ local function BuildBDO(parent)
     s.nameText:SetTextColor(0.95, 0.92, 0.82)
 
     s.happiness = CreateHappinessWidget(top, 20, "bdo")
-    s.happiness:SetPoint("RIGHT", s, "LEFT", -3, 6)
+    s.happiness:SetPoint("LEFT", s, "RIGHT", 4, 6)
 
     s:SetScript("OnUpdate", function(self, elapsed)
         for _, set in ipairs(self.sparkSets) do
@@ -574,6 +798,9 @@ end
 local function UpdateInfo()
     local s = ActiveSkinFrame()
     if not s or not UnitExists("pet") then return end
+    if s.portrait and _G.SetPortraitTexture then
+        pcall(_G.SetPortraitTexture, s.portrait, "pet")
+    end
     local ok, name = pcall(UnitName, "pet")
     if ok then pcall(s.nameText.SetText, s.nameText, name or "") end
 
@@ -593,6 +820,9 @@ end
 local function ShowPreview()
     local s = ActiveSkinFrame()
     if not s then return end
+    if s.portrait and _G.SetPortraitTexture then
+        pcall(_G.SetPortraitTexture, s.portrait, "player")
+    end
     s.nameText:SetText("Ajudante")
     if s.levelText then
         s.levelText:SetText(s.skin == "bdo" and "80" or "Nv. 80")
@@ -600,14 +830,14 @@ local function ShowPreview()
     s.health:SetMinMaxValues(0, 100)
     s.health:SetValue(85)
     if s.healthTrail then s.healthTrail:SetAlpha(0) end
-    s.healthText:SetText(s.skin == "modern" and "8.5k / 10.0k" or "8,500 / 10,000")
+    s.healthText:SetText(s.skin == "bdo" and "8,500 / 10,000" or "8.5k / 10.0k")
     if s.power then
         local ph = (s.skin == "bdo") and 1 or (M.db and M.db.powerHeight or 5)
         if ph > 0 then
             s.power:Show()
             if s.powerBg then s.powerBg:Show() end
             if s.powerBorder then for _, l in ipairs(s.powerBorder) do l:Show() end end
-            if s.skin == "modern" then
+            if s.skin ~= "bdo" then
                 s.power:SetStatusBarColor(POWER_COLORS[2][1], POWER_COLORS[2][2], POWER_COLORS[2][3])
             end
             s.power:SetMinMaxValues(0, 100)
@@ -642,6 +872,8 @@ local function EnsureSkin(skinName)
     if not petFrame.skins[skinName] then
         if skinName == "bdo" then
             petFrame.skins[skinName] = BuildBDO(petFrame)
+        elseif skinName == "blizzard" then
+            petFrame.skins[skinName] = BuildBlizzard(petFrame)
         else
             petFrame.skins[skinName] = BuildModern(petFrame)
         end
@@ -691,6 +923,7 @@ local function BuildPetFrame()
         if Azaath.IsSecret(cur) or petFrame.lastPower == nil or cur ~= petFrame.lastPower then
             UpdatePower()
         end
+        UpdateHappiness(ActiveSkinFrame())
     end)
     f:Hide()
     petFrame = f
@@ -701,6 +934,9 @@ local function LayoutSkinGeometry(s, cfg)
     if s.skin == "bdo" then
         local B = Azaath.BDO
         petFrame:SetSize(B.hud.w * PS, B.hud.h * PS)
+        return
+    elseif s.skin == "blizzard" then
+        petFrame:SetSize(BLZ_PET_W, BLZ_PET_H)
         return
     end
     local w = max(120, cfg.width or 180)
@@ -756,7 +992,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
             or event == "UNIT_FOCUS" or event == "UNIT_MAXFOCUS" or event == "UNIT_ENERGY"
             or event == "UNIT_MAXENERGY" or event == "UNIT_RAGE" or event == "UNIT_MAXRAGE" then
             UpdatePower()
-        elseif event == "UNIT_NAME_UPDATE" or event == "UNIT_LEVEL" then
+        elseif event == "UNIT_NAME_UPDATE" or event == "UNIT_LEVEL"
+            or event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED" then
             UpdateInfo()
         elseif event == "UNIT_FLAGS" or event == "UNIT_CONNECTION" then
             UpdateHealth(true)
@@ -772,6 +1009,7 @@ local PET_EVENTS = {
     "UNIT_MANA", "UNIT_MAXMANA", "UNIT_FOCUS", "UNIT_MAXFOCUS",
     "UNIT_ENERGY", "UNIT_MAXENERGY", "UNIT_RAGE", "UNIT_MAXRAGE",
     "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FLAGS", "UNIT_CONNECTION",
+    "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED",
 }
 
 local function EnsureEvents()
@@ -783,19 +1021,6 @@ local function EnsureEvents()
 end
 
 function M:ApplyLayout()
-    if Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() then
-        if petFrame then
-            Azaath:RunOutOfCombat(function()
-                if petFrame._azWatched then
-                    UnregisterUnitWatch(petFrame)
-                    petFrame._azWatched = false
-                end
-                petFrame:Hide()
-            end)
-        end
-        if Azaath.ApplyPetTarget then Azaath.ApplyPetTarget() end
-        return
-    end
     local db = (Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.pet) or self.db
     self.db = db
     if not db then return end
@@ -824,6 +1049,11 @@ function M:ApplyLayout()
         if skinName == "bdo" then
             local ox = (db.offsetX ~= nil) and db.offsetX or 122
             local oy = (db.offsetY ~= nil) and db.offsetY or -100
+            petFrame:SetPoint("TOPLEFT", Azaath.root, "TOPLEFT", ox, oy)
+        elseif skinName == "blizzard" then
+            local useSaved = db.offsetY ~= nil and db.offsetY <= 0
+            local ox = useSaved and (db.offsetX ~= nil and db.offsetX or 74) or 74
+            local oy = useSaved and db.offsetY or -106
             petFrame:SetPoint("TOPLEFT", Azaath.root, "TOPLEFT", ox, oy)
         else
             local ox = (db.offsetX ~= nil) and db.offsetX or 270

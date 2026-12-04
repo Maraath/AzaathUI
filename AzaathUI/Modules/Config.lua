@@ -761,12 +761,22 @@ local EDITOR_ELEMENTS = {
         isEnabled = function()
             return Azaath.PetFrameOn and Azaath.PetFrameOn()
         end,
-        scaleOnResize = function() return Azaath.IsBDO and Azaath.IsBDO() end,
-        getPoint = function() return (Azaath.IsBDO and Azaath.IsBDO()) and "TOPLEFT" or "BOTTOM" end,
+        scaleOnResize = function()
+            return (Azaath.IsBDO and Azaath.IsBDO()) or (Azaath.IsBlizzSkin and Azaath.IsBlizzSkin())
+        end,
+        getPoint = function()
+            if (Azaath.IsBDO and Azaath.IsBDO()) or (Azaath.IsBlizzSkin and Azaath.IsBlizzSkin()) then
+                return "TOPLEFT"
+            end
+            return "BOTTOM"
+        end,
         getPos = function()
             local p = Azaath.db.unitframes.pet or {}
             if Azaath.IsBDO and Azaath.IsBDO() then
                 return (p.offsetX ~= nil) and p.offsetX or 122, (p.offsetY ~= nil) and p.offsetY or -100
+            elseif Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() then
+                local useSaved = p.offsetY ~= nil and p.offsetY <= 0
+                return useSaved and (p.offsetX ~= nil and p.offsetX or 74) or 74, useSaved and p.offsetY or -106
             end
             return (p.offsetX ~= nil) and p.offsetX or 270, (p.offsetY ~= nil) and p.offsetY or 226
         end,
@@ -780,6 +790,9 @@ local EDITOR_ELEMENTS = {
             if Azaath.IsBDO and Azaath.IsBDO() and Azaath.BDO then
                 local sc = (p.scale and p.scale > 0) and p.scale or 1
                 return Azaath.BDO.hud.w * 0.58 * sc, Azaath.BDO.hud.h * 0.58 * sc
+            elseif Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() then
+                local sc = (p.scale and p.scale > 0) and p.scale or 1
+                return 120 * sc, 49 * sc
             end
             local ph = p.powerHeight or 5
             local barsH = (p.healthHeight or 14) + (ph > 0 and (ph + 1) or 0)
@@ -790,6 +803,9 @@ local EDITOR_ELEMENTS = {
             if Azaath.IsBDO and Azaath.IsBDO() and Azaath.BDO then
                 local bw, bh = Azaath.BDO.hud.w * 0.58, Azaath.BDO.hud.h * 0.58
                 p.scale = max(0.5, min(2.5, floor(max(w / bw, h / bh) * 20 + 0.5) / 20))
+                return
+            elseif Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() then
+                p.scale = max(0.5, min(2.5, floor(max(w / 120, h / 49) * 20 + 0.5) / 20))
                 return
             end
             local ph = p.powerHeight or 5
@@ -816,6 +832,9 @@ local EDITOR_ELEMENTS = {
             if Azaath.IsBDO and Azaath.IsBDO() then
                 Azaath.db.unitframes.pet.offsetX = 122
                 Azaath.db.unitframes.pet.offsetY = -100
+            elseif Azaath.IsBlizzSkin and Azaath.IsBlizzSkin() then
+                Azaath.db.unitframes.pet.offsetX = 74
+                Azaath.db.unitframes.pet.offsetY = -106
             end
             ApplyPetFrame()
         end,

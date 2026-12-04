@@ -48,6 +48,10 @@ Azaath:AddTag("health:cur", HP_EVENTS, function(u)
     if sec then return SECRET end
     return cur and Azaath.Thousands(cur) or ""
 end, "health", "tag.health:cur")
+if Tags and Tags.methods then
+    Tags.methods["health:current"] = Tags.methods["health:cur"]
+    Tags.compiled = {}
+end
 
 Azaath:AddTag("health:max", HP_EVENTS, function(u)
     local m, sec = Safe(UnitHealthMax(u))

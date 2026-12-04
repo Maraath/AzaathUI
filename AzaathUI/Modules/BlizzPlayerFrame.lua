@@ -301,13 +301,13 @@ local function ApplyModeGeometry()
         nameText:ClearAllPoints()
         nameText:SetPoint("TOPLEFT", f, "TOPLEFT", 89, -27)
 
-        healthBar:SetSize(124, 20)
+        healthBar:SetSize(122, 16)
         healthBar:ClearAllPoints()
-        healthBar:SetPoint("TOPLEFT", f, "TOPLEFT", 85, -40)
+        healthBar:SetPoint("TOPLEFT", f, "TOPLEFT", 86, -44)
 
-        manaBar:SetSize(124, 10)
+        manaBar:SetSize(120, 9)
         manaBar:ClearAllPoints()
-        manaBar:SetPoint("TOPLEFT", f, "TOPLEFT", 85, -61)
+        manaBar:SetPoint("TOPLEFT", f, "TOPLEFT", 86, -62)
 
         levelText:SetFont(Azaath.media.fontBold, 12, "OUTLINE")
         levelText:ClearAllPoints()
@@ -382,11 +382,11 @@ local function BuildFrame()
     barBackdrop:SetVertexColor(0.06, 0.04, 0.02, 0.92)
 
     healthBar = CreateFrame("StatusBar", nil, f)
-    healthBar:SetFrameLevel(f:GetFrameLevel() + 1)
+    healthBar:SetFrameLevel(f:GetFrameLevel() + 2)
     SetBarAtlasOrColor(healthBar, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health", 0.20, 0.78, 0.14)
 
     manaBar = CreateFrame("StatusBar", nil, f)
-    manaBar:SetFrameLevel(f:GetFrameLevel() + 1)
+    manaBar:SetFrameLevel(f:GetFrameLevel() + 2)
     SetBarAtlasOrColor(manaBar, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana", 0.08, 0.35, 0.85)
 
     -- Arte completa do conceito de Paladino
@@ -398,10 +398,10 @@ local function BuildFrame()
     palTex:SetTexture(Azaath.media.path .. "UnitFrames\\PaladinPlayerFrame")
     palTex:SetAllPoints(paladinArt)
 
-    -- Arte padrão Blizzard (c60) quando borda = none
+    -- Arte padrão Blizzard (c60) quando borda = none (atrás das barras para não escurecê-las)
     blizzArt = CreateFrame("Frame", nil, f)
     blizzArt:SetAllPoints(f)
-    blizzArt:SetFrameLevel(f:GetFrameLevel() + 4)
+    blizzArt:SetFrameLevel(f:GetFrameLevel() + 1)
 
     blizzFrameTex = blizzArt:CreateTexture(nil, "ARTWORK")
     blizzFrameTex:SetPoint("CENTER", f, "CENTER", 0, 0)
@@ -410,23 +410,23 @@ local function BuildFrame()
         blizzFrameTex:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame")
     end
 
-    statusTex = blizzArt:CreateTexture(nil, "OVERLAY", nil, 1)
+    -- Textos e emblemas acima da moldura
+    local topLayer = CreateFrame("Frame", nil, f)
+    topLayer:SetAllPoints(f)
+    topLayer:SetFrameLevel(f:GetFrameLevel() + 7)
+
+    statusTex = topLayer:CreateTexture(nil, "ARTWORK", nil, 1)
     statusTex:SetPoint("TOPLEFT", f, "TOPLEFT", 17, -14)
     if not TryAtlas(statusTex, "UI-HUD-UnitFrame-Player-PortraitOn-Status", true) then
         statusTex:SetSize(198, 71)
     end
     statusTex:Hide()
 
-    flashTex = blizzArt:CreateTexture(nil, "OVERLAY", nil, 2)
+    flashTex = topLayer:CreateTexture(nil, "ARTWORK", nil, 2)
     flashTex:SetPoint("CENTER", f, "CENTER", -1.5, 1)
     TryAtlas(flashTex, "UI-HUD-UnitFrame-Player-PortraitOn-InCombat", true)
     flashTex:SetVertexColor(1, 0.2, 0.2, 0.75)
     flashTex:Hide()
-
-    -- Textos e emblemas acima da moldura
-    local topLayer = CreateFrame("Frame", nil, f)
-    topLayer:SetAllPoints(f)
-    topLayer:SetFrameLevel(f:GetFrameLevel() + 7)
 
     nameText = topLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     nameText:SetJustifyH("CENTER")

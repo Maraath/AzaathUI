@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.8
+
+### English (enUS)
+
+#### Fixes & Improvements
+- **Pet Frame & Happiness Across All Skins (`PetFrame`, `Core`, `Profile`, `PetTargetFrame`, `Config`, `HideBlizz`):**
+  - The Azaath pet frame and happiness indicator now appear across **all** skins (**Modern**, **Elegancy**, **Black Desert / BDO**, and **Blizzard**).
+  - Added a faithful Blizzard pet frame layout using the client's native `UI-HUD-UnitFrame-TargetofTarget-PortraitOn` frame atlas, circular portrait, health bar above the resource bar, and the HD pet happiness indicator (`UI-PetHappiness` / `UI-PetNeutral` / `UI-PetMad`) on the right side, with Edit Mode and `PetTargetFrame` support.
+  - Fixed the pet happiness tooltip so **Diet** (`C_PetInfo.GetPetFoodTypes()` table return and legacy fallback) displays properly alongside happiness status, damage modifier, and loyalty rate.
+- **Blizzard Player Frame Colors (`BlizzPlayerFrame`):** Fixed the dark/muted health and mana bar colors on the default Blizzard player frame by layering `blizzArt` behind the status bars (`+1` vs `+2`, moving combat/resting overlays to `topLayer`) and aligning the bar slot bounds cleanly below the name divider.
+- **Elegancy Unit Frame Health Tag (`Profile`, `TagsCatalog`):** Fixed `[health:current]` rendering literally on Elegancy unit frames by switching the Elegancy preset to `[health:cur]` and adding `[health:current]` as an alias in `TagsCatalog`.
+
+---
+
+### Português (ptBR)
+
+#### Correções e Melhorias
+- **Quadro do Pet e Mostrador de Felicidade em Todas as Skins (`PetFrame`, `Core`, `Profile`, `PetTargetFrame`, `Config`, `HideBlizz`):**
+  - O quadro do pet e o indicador de felicidade agora aparecem em **todas** as skins (**Modern**, **Elegancy**, **Black Desert / BDO** e **Blizzard**).
+  - Adicionado layout fiel à Blizzard para o quadro do pet usando o atlas nativo `UI-HUD-UnitFrame-TargetofTarget-PortraitOn`, retrato circular, vida acima da barra de recurso, mostrador HD de felicidade (`UI-PetHappiness` / `UI-PetNeutral` / `UI-PetMad`) ao lado direito e suporte completo ao Modo de Edição e ao `PetTargetFrame`.
+  - Corrigido o card de informação da felicidade para exibir a **Dieta** do pet (compatível com o retorno em tabela de `C_PetInfo.GetPetFoodTypes()` e fallback legado), além do estado, dano e lealdade.
+- **Cores do Quadro de Jogador Blizzard (`BlizzPlayerFrame`):** Corrigidas as cores mortas/escuras das barras de vida e mana no quadro de jogador padrão da skin Blizzard, colocando `blizzArt` atrás das barras (`+1` contra `+2`, com overlays de combate/descanso em `topLayer`) e alinhando os limites das barras abaixo do divisor de nome.
+- **Tag de Vida da Skin Elegancy (`Profile`, `TagsCatalog`):** Corrigido o texto literal `[health:current]` nos quadros de unidade da skin Elegancy, ajustando o preset para `[health:cur]` e adicionando `[health:current]` como alias no `TagsCatalog`.
+
 ## 0.1.7
 
 ### English (enUS)
