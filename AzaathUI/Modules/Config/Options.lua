@@ -126,6 +126,10 @@ end
 -- personagem na hora; ligar vale na próxima vez que abrir.
 A.InventoryUnified = function(v)
     local db = Azaath.db.inventory
+    -- O antigo "unified" e o novo openMode precisam andar juntos: se ficar
+    -- unified=true, OpenMode() sempre voltava para "camera" e as opções
+    -- Painel Equipado / Só a mochila (inclusive pela skin Blizzard) não valiam.
+    db.unified = (v ~= false)
     if v ~= false then
         db.openMode = "camera"
     elseif db.openMode == "camera" then
@@ -160,13 +164,18 @@ A.Layout = function()
     end
 end
 A.SkinChoice = function()
-    if Azaath.IsElegancy and Azaath.IsElegancy() and Azaath.NP and Azaath.NP.ApplyBarStylePreset then
-        pcall(Azaath.NP.ApplyBarStylePreset, "elegancy", false)
+    -- A skin é o "tema" do painel: leva junto os estilos das barras, quadros,
+    -- grupo, castbar, mochila, menu, minimapa, mapa, rastreador e placas.
+    if Azaath.ApplySkinLook then
+        local ok, err = pcall(Azaath.ApplySkinLook)
+        if not ok and Azaath.LogError then Azaath.LogError("AzaathUI skin look: " .. tostring(err)) end
     end
     A.Layout()
     U.ShowPopup("AZAATHUI_SKIN_RELOAD")
 end
 A.BarChoice  = function() A.Layout(); U.ShowPopup("AZAATHUI_BARS_RELOAD") end
+-- Escolhas de aparência que só ficam completas depois de /reload
+A.ReloadPrompt = function() U.ShowPopup("AZAATHUI_STYLE_RELOAD") end
 
 A.MagicPath = function(v)
     local nav = Azaath:GetModule("QuestNav")
@@ -265,6 +274,10 @@ local function XPFixedWidth() return (Azaath.db.experience.width or 0) > 0 end
 --------------------------------------------------------------------------------
 local POPUPS = {
     AZAATHUI_SKIN_RELOAD   = { text = "pop.skin",    yes = "pop.reloadNow", no = "pop.later",
+                                 accept = function() ReloadUI() end },
+    AZAATHUI_BAG_RELOAD    = { text = "pop.bag",     yes = "pop.reloadNow", no = "pop.later",
+                                 accept = function() ReloadUI() end },
+    AZAATHUI_STYLE_RELOAD  = { text = "pop.style",   yes = "pop.reloadNow", no = "pop.later",
                                  accept = function() ReloadUI() end },
     AZAATHUI_BARS_RELOAD   = { text = "pop.bars",    yes = "pop.reloadNow", no = "pop.later",
                                  accept = function() ReloadUI() end },
@@ -425,7 +438,10 @@ local HUB_MODULES = {
 local function RunSkinPreset(skinKey)
     if Azaath.ApplySkinPreset then
         local ok, needReload = Azaath:ApplySkinPreset(skinKey)
-        if ok and needReload and U.MarkReload then U.MarkReload() end
+        if ok and needReload then
+            if U.MarkReload then U.MarkReload() end
+            if U.ShowPopup then U.ShowPopup("AZAATHUI_SKIN_RELOAD") end
+        end
     end
 end
 
@@ -489,6 +505,7 @@ U.PAGES = {
             { t = "choice", path = "skin", reload = true, onChange = A.SkinChoice,
               options = { { v = "modern" }, { v = "elegancy" }, { v = "bdo" }, { v = "blizzard" } } },
             { t = "choice", path = "unitframes.style", reload = true, apply = A.UnitFrames, when = IsModernSkin,
+              onChange = A.ReloadPrompt,
               options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" } } },
             -- Zerker (BDO)
             { t = "slider", path = "bdo.scale", min = 0.5, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.BDOHUD, when = IsBDO, geo = true },
@@ -497,6 +514,8 @@ U.PAGES = {
             -- Blizzard (Jogador)
             { t = "choice", path = "unitframes.blizzPlayer.border", apply = A.BlizzPlayer, when = IsBlizzSkin,
               options = { { v = "paladin" }, { v = "auto" }, { v = "none" } } },
+            { t = "choice", path = "unitframes.blizzPlayer.statusText", apply = A.BlizzPlayer, when = IsBlizzSkin,
+              options = { { v = "auto" }, { v = "none" }, { v = "percent" }, { v = "numeric" }, { v = "both" } } },
             { t = "slider", path = "unitframes.blizzPlayer.scale", min = 0.5, max = 2.0, step = 0.05, fmt = "%.2fx", apply = A.BlizzPlayer, when = IsBlizzSkin, geo = true },
             { t = "slider", path = "unitframes.blizzPlayer.offsetX", min = 0, max = 900, step = 2, fmt = "%d px", apply = A.BlizzPlayer, when = IsBlizzSkin, geo = true },
             { t = "slider", path = "unitframes.blizzPlayer.offsetY", neg = true, min = 0, max = 700, step = 2, fmt = "%d px", apply = A.BlizzPlayer, when = IsBlizzSkin, geo = true },
@@ -688,6 +707,7 @@ U.PAGES = {
             { t = "choice", path = "actionbars.layout", onChange = A.BarChoice,
               options = { { v = "az" }, { v = "split" }, { v = "blizzard" } } },
             { t = "choice", path = "actionbars.style", reload = true, apply = A.ActionBars, when = NotBlizzBars,
+              onChange = A.ReloadPrompt,
               options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "bdo" } } },
             { t = "choice", path = "actionbars.blizzEndCap", apply = A.ActionBars, when = IsBlizzBars,
               options = { { v = "gryphon" }, { v = "paladin" }, { v = "auto" }, { v = "none" } } },
@@ -716,6 +736,22 @@ U.PAGES = {
                   local c = Azaath.db.actionbars and Azaath.db.actionbars.blizzCols
                   return (c and c > 0) and c or 12
               end,
+              apply = A.ActionBars },
+            { t = "slider", path = "actionbars.bar1.numButtons", min = 1, max = 12, step = 1, fmt = "%d", needs = "actionbars.enabled",
+              get = function() return Azaath.GetBarButtonCount(1) end,
+              set = function(v) Azaath.db.actionbars.bar1.numButtons = v end,
+              apply = A.ActionBars },
+            { t = "slider", path = "actionbars.bar2.numButtons", min = 1, max = 12, step = 1, fmt = "%d", needs = "actionbars.enabled",
+              get = function() return Azaath.GetBarButtonCount(2) end,
+              set = function(v) Azaath.db.actionbars.bar2.numButtons = v end,
+              apply = A.ActionBars },
+            { t = "slider", path = "actionbars.bar3.numButtons", min = 1, max = 12, step = 1, fmt = "%d", needs = "actionbars.enabled",
+              get = function() return Azaath.GetBarButtonCount(3) end,
+              set = function(v) Azaath.db.actionbars.bar3.numButtons = v end,
+              apply = A.ActionBars },
+            { t = "slider", path = "actionbars.bar4.numButtons", min = 1, max = 12, step = 1, fmt = "%d", needs = "actionbars.enabled",
+              get = function() return Azaath.GetBarButtonCount(4) end,
+              set = function(v) Azaath.db.actionbars.bar4.numButtons = v end,
               apply = A.ActionBars },
             { t = "slider", path = "actionbars.bar1.offsetX", min = -800, max = 800, step = 2, fmt = "%d px", apply = A.ActionBars, needs = "actionbars.enabled", when = IsBlizzBars, geo = true },
             { t = "slider", path = "actionbars.bar1.offsetY", min = 0, max = 800, step = 2, fmt = "%d px", apply = A.ActionBars, needs = "actionbars.enabled", when = IsBlizzBars, geo = true },
@@ -826,6 +862,7 @@ U.PAGES = {
             { t = "note", key = "note.party" },
             { t = "toggle", path = "party.enabled", half = true, reload = true, onChange = SyncBlizz("partyFrames") },
             { t = "choice", path = "party.style", reload = true, needs = "party.enabled",
+              onChange = A.ReloadPrompt,
               options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" } } },
             { t = "toggle", path = "party.classColor", half = true, apply = A.Party, needs = "party.enabled" },
             { t = "toggle", path = "party.showInRaid", half = true, apply = A.Party, needs = "party.enabled" },
@@ -847,6 +884,7 @@ U.PAGES = {
     { key = "combat", domain = "domain.hud", icon = ICON .. "Spell_Fire_FlameBolt", sections = {
         { key = "sec.castBars", rows = {
             { t = "choice", path = "castbar.player.style", reload = true, needs = "castbar.player.enabled",
+              onChange = A.ReloadPrompt,
               options = { { v = "ring" }, { v = "bar" } } },
             { t = "toggle", path = "castbar.player.enabled", half = true, reload = true },
             { t = "toggle", path = "castbar.player.effects", half = true, apply = A.CastBar, needs = "castbar.player.enabled" },
@@ -941,7 +979,6 @@ U.PAGES = {
               options = { { v = "diamond" }, { v = "ring" }, { v = "dot" }, { v = "cross" }, { v = "star" } } },
             { t = "toggle", path = "actioncam.crosshair", half = true, apply = A.ActionCam },
             { t = "toggle", path = "actioncam.crosshairSteadyAim", half = true, apply = A.ActionCam, needs = "actioncam.crosshair" },
-            { t = "toggle", path = "actioncam.crosshairCastFeedback", half = true, apply = A.ActionCam, needs = "actioncam.crosshair" },
             { t = "toggle", path = "actioncam.interactionHUD", half = true, apply = A.ActionCam },
             { t = "toggle", path = "actioncam.interactionHUDPlayers", half = true, apply = A.ActionCam, needs = "actioncam.interactionHUD" },
             { t = "toggle", path = "actioncam.crosshairTargetPreview", half = true, apply = A.ActionCam },
@@ -1031,6 +1068,7 @@ U.PAGES = {
         { key = "sec.worldmap", rows = {
             { t = "toggle", path = "worldmap.enabled", half = true, reload = true },
             { t = "choice", path = "worldmap.style", reload = true, needs = "worldmap.enabled",
+              onChange = A.ReloadPrompt,
               options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "blizzard" } } },
             { t = "toggle", path = "worldmap.taxiMap", half = true, needs = "worldmap.enabled" },
             { t = "toggle", path = "worldmap.terrain", half = true, needs = "worldmap.enabled" },
@@ -1070,6 +1108,7 @@ U.PAGES = {
             { t = "toggle", path = "questroute.autoQuest", half = true },
             { t = "toggle", path = "questtracker.enabled", half = true, reload = true, onChange = SyncBlizz("questTracker") },
             { t = "choice", path = "questtracker.style", reload = true, apply = A.QuestTracker, needs = "questtracker.enabled",
+              onChange = A.ReloadPrompt,
               options = { { v = "auto" }, { v = "azaath" }, { v = "elegancy" }, { v = "blizzard" } } },
             { t = "toggle", path = "questtracker.showAchievements", half = true, apply = A.QuestTracker, needs = "questtracker.enabled" },
             { t = "toggle", path = "questtracker.customPos", half = true, apply = A.QuestTracker, needs = "questtracker.enabled" },
@@ -1141,8 +1180,13 @@ U.PAGES = {
     { key = "inventory", domain = "domain.social", icon = ICON .. "INV_Misc_Bag_08", sections = {
         { key = "sec.inventory", rows = {
             { t = "choice", path = "inventory.style", reload = true, needs = "inventory.enabled",
+              onChange = function() if U.ShowPopup then U.ShowPopup("AZAATHUI_BAG_RELOAD") end end,
               options = { { v = "auto" }, { v = "classic" }, { v = "azaath" }, { v = "elegancy" }, { v = "blizzard" } } },
-            { t = "choice", path = "inventory.viewMode", reload = true, needs = "inventory.enabled",
+            { t = "choice", path = "inventory.viewMode", needs = "inventory.enabled",
+              apply = function()
+                  local inv = Azaath:GetModule("Inventory")
+                  if inv and inv.Refresh then inv:Refresh() end
+              end,
               options = { { v = "az" }, { v = "bags" }, { v = "unified" } } },
             { t = "choice", path = "inventory.openMode", resetPaths = { "inventory.openMode", "inventory.unified" },
               apply = function(v)

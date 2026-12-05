@@ -1,5 +1,121 @@
 # Changelog
 
+## 0.1.10
+
+### English (enUS)
+
+#### English (enUS) support
+
+- **Full English support, kept in this build:** every window, options page, tooltip, popup, chat message and slash command is localized (introduced in 0.1.9), and every new option and message of this release — bar button count, Blizzard status text, castbar style labels, clickable chat channels, bag view mode and reload popups — is bilingual too, switching live with the addon language.
+
+#### Theme: the skin now changes the whole look
+
+- **One skin, one theme (`ApplySkinLook`):** picking a skin now also switches action bars, unit frames, party, bag, utility menu, minimap shape, world map, quest tracker and nameplates at once, without touching the sizes and positions you set.
+- **Skin presets** (Azaath/Elegancy/Zerker/Blizzard) now ask for the reload and start from a clean state instead of inheriting the Blizzard bar-layout/party backup.
+- **Castbar shape is a player choice in every theme:** "Circular (spiral)" or "Linear (bar)" stays as you set it when you change skin or apply a preset.
+- **Reload prompts** for the appearance choices that are only complete after `/reload` (unit frame, party, action bars, world map, tracker and castbar styles).
+
+#### Action bars
+
+- **Button count per bar:** `actionbars.barN.numButtons` (1–12; utility bars 6) is available in the options and in the Edit Mode Inspector for every skin and layout. Extra buttons are hidden and the bar shrinks to fit, so a 6-button bar no longer reserves 12 slots.
+- **Blizzard bar replica** computes rows/columns from that count, hides the unused buttons and only stacks/detaches the utility bars when they need the space.
+
+#### Blizzard player frame
+
+- **Status text option** (`unitframes.blizzPlayer.statusText`): automatic (Blizzard), off, percentage, numeric or both (e.g. `12,345 (56%)`). Percentages come from the client's `UnitHealthPercent`/`UnitPowerPercent` curves, so they keep working with secret values in combat.
+
+#### Chat
+
+- **Clickable channel tags:** `[Party]`, `[Guild]`, `[Raid]`, `[Instance]`, `[Officers]` and numbered channels are links that open the chat box already pointed at that channel — no typing `/p`, `/g` or `/ra`.
+- **Full channel names by default:** old Elegancy profiles had "short channels" forced on; it is turned off once, and the option remains for those who prefer `[P]`/`[G]`/`[Gu]`.
+
+#### Auras and Edit Mode
+
+- **Buffs no longer get stuck behind the action bars:** the context system no longer stores player buff/debuff positions, and a one-time repair (`RepairAuraPins`) unpins the profiles (and layout snapshots) already affected.
+- **Edit Mode:** buffs/debuffs are no longer "restored" to an absolute position when another element is moved, and the scaled buff container converts coordinates correctly.
+
+#### Bags
+
+- **Bag art follows the bag setting:** `inventory.style` (not the main skin) decides the Blizzard/Azaath/Elegancy art, so "Blizzard skin + Azaath bag" no longer mixes the Blizzard bag strip and Equip panel.
+- **Open mode works:** "Equipped panel" and "Bags only" apply again even with the legacy `unified` flag left on; view-mode changes apply live and the bag rises above Blizzard's combined bag window.
+- **`/azaath bagdiag`** prints the bag state for troubleshooting.
+
+#### Action camera
+
+- **Crosshair cleanup:** the cast-progress ring on the crosshair (and its option) was removed, and the camera module no longer listens to five cast events.
+
+#### Magic path (Nav): corrupt route data no longer breaks it
+
+- **`DecompressString(): internal decompression error` (thousands per session) on the magic path (`Nav`):** the two data files of map 2991 (Zephras Isle, `Modules/Nav/Nav/Nav2991_1.lua` and `Nav2991_2.lua`) had been saved as UTF-8 text at some point, so every compressed byte above 127 was replaced by the UTF-8 replacement character and the client's `DecompressString` raised on every search, flooding the error log and tainting actions ("A ação falhou devido a um AddOn"). Both files were rebuilt from the source data (same 2026-11-16 generation, same clusters), with `floor` included: the vertical data now lives in the source's region pages (`Region2991_*.lua`) instead of the old `packed.floor`, and those blocks were copied back, so the map is complete (surfaces above and below the base) and every search decodes.
+- **A corrupt route file can no longer spam errors (`PathGrid`):** decompressing a packed block is now isolated; a block the client refuses drops that map from the router once (the magic path points straight there and `/azaath caminho` reports `DECODE <field>`) instead of raising again on every frame. `API` also checks `Enum.CompressionMethod.Zlib` before keeping the maps.
+- **`.gitattributes`:** the three raw-binary 2991 route files are marked `-text` like the route addons, so no tool converts their line endings again.
+- **Automation (`tools/`):** `Validar-Nav.js` decompresses every route block, compares the fields with each map's `counts` and flags the UTF-8 corruption signature; it runs on every push/PR touching route data and **before packaging**, so a broken map blocks the release. `Atualizar-Nav2991.js` rebuilds map 2991 (parts + `floor`) from an installed Polestar in one command; with `--check` it only compares and says whether the installed pack changed (exit 1) or is still the one in the addon. End users need nothing: the finished files ship inside the AzaathUI zip and the addon never reads Polestar's files at runtime.
+
+#### Data and internals
+
+- **Client build 1.60.1.71309:** map data regenerated; quest database and dungeon quests refreshed, with pt-BR text fixes (leftover "rápido/rápida", wrong counts and duplicated titles).
+- **Lua 5.1 limits:** bag build constants moved to the module table, so the 60-upvalue limit cannot take the whole file down.
+- **Combat safety:** profile/theme/context changes queued in combat now go through the shared `RunOutOfCombat` path.
+- **CI:** route data is validated on every push/PR and before packaging; `Tools/Atualizar-Nav2991.js --check` tells whether the installed Polestar pack changed.
+
+---
+
+### Português (ptBR)
+
+#### Suporte a inglês (enUS)
+
+- **Suporte completo a inglês, mantido nesta versão:** toda janela, página de opções, tooltip, popup, mensagem de chat e comando de barra é localizada (introduzido na 0.1.9), e toda opção e mensagem nova desta versão — total de botões das barras, texto de status do quadro Blizzard, rótulos do estilo de conjuração, canais clicáveis no chat, modo de exibição da mochila e avisos de recarga — também é bilíngue, trocando na hora com o idioma do addon.
+
+#### Tema: a skin agora muda o visual inteiro
+
+- **Uma skin, um tema (`ApplySkinLook`):** escolher a skin também troca barras de ação, quadros de unidade, grupo, mochila, menu de utilidades, forma do minimapa, mapa-múndi, rastreador e placas de uma vez, sem mexer nos tamanhos e posições que você definiu.
+- **Conjuntos de skin** (Azaath/Elegancy/Zerker/Blizzard) agora pedem a recarga e começam do zero em vez de herdar o backup de layout de barras/grupo da skin Blizzard.
+- **A forma da conjuração é escolha do jogador em todos os temas:** "Círculo (espiral)" ou "Linear (barra)" continua como você deixou ao trocar de skin ou aplicar um conjunto.
+- **Avisos de recarga** para as escolhas de aparência que só ficam completas depois de `/reload` (estilos de quadro, grupo, barras, mapa-múndi, rastreador e conjuração).
+
+#### Barras de ação
+
+- **Total de botões por barra:** `actionbars.barN.numButtons` (1–12; barras de utilidades 6) está nas opções e no Inspetor do Modo de Edição, em qualquer skin ou disposição. Os botões que sobram ficam escondidos e a barra encolhe para caber — uma barra de 6 botões não reserva mais 12 espaços.
+- **Réplica Blizzard** calcula linhas/colunas por essa contagem, esconde os botões sem uso e só empilha/desacopla as barras de utilidades quando precisam de espaço.
+
+#### Quadro Blizzard do jogador
+
+- **Opção de texto de status** (`unitframes.blizzPlayer.statusText`): automático (Blizzard), desligado, porcentagem, número ou os dois (ex.: `12.345 (56%)`). As porcentagens vêm das curvas `UnitHealthPercent`/`UnitPowerPercent` do cliente, então continuam funcionando com valores secretos em combate.
+
+#### Chat
+
+- **Tags de canal clicáveis:** `[Grupo]`, `[Guilda]`, `[Raide]`, `[Instância]`, `[Oficiais]` e canais numerados são links que abrem a caixa de chat já apontada para aquele canal — sem digitar `/p`, `/g` ou `/ra`.
+- **Nomes completos de canal por padrão:** perfis antigos da Elegancy tinham "canais abreviados" forçado; a opção é desligada uma única vez e continua disponível para quem preferir `[P]`/`[G]`/`[Gu]`.
+
+#### Auras e Modo de Edição
+
+- **Buffs não ficam mais presos atrás das barras de ação:** o sistema de contextos não guarda mais a posição dos buffs/debuffs do jogador, e um reparo único (`RepairAuraPins`) desprende os perfis (e as fotos de layout) já afetados.
+- **Modo de Edição:** buffs/debuffs não são mais "restaurados" para uma posição absoluta ao mover outro elemento, e o contêiner de buffs com escala converte as coordenadas corretamente.
+
+#### Mochila
+
+- **A arte da mochila segue a opção da mochila:** `inventory.style` (e não a skin principal) decide a arte Blizzard/Azaath/Elegancy, então "skin Blizzard + mochila Azaath" não mistura mais a faixa de bolsas e o painel Equipado da Blizzard.
+- **Modo de abertura funciona:** "Painel Equipado" e "Só a mochila" voltam a valer mesmo com o antigo `unified` ligado; a troca do modo de exibição aplica na hora e a mochila sobe acima da janela combinada da Blizzard.
+- **`/azaath bagdiag`** imprime o estado da mochila para diagnóstico.
+
+#### Câmera Action
+
+- **Limpeza da mira:** o anel de progresso de conjuração na mira (e sua opção) foi removido, e o módulo de câmera não escuta mais cinco eventos de conjuração.
+
+#### Caminho mágico (Nav): dados de rota corrompidos não quebram mais
+
+- **`DecompressString(): internal decompression error` (milhares por sessão) no caminho mágico (`Nav`):** os dois arquivos de dados do mapa 2991 (Zephras, `Modules/Nav/Nav/Nav2991_1.lua` e `Nav2991_2.lua`) tinham sido salvos como texto UTF-8 em algum momento, então todo byte comprimido acima de 127 virou o caractere de substituição do UTF-8 e o `DecompressString` do cliente passou a estourar a cada busca — enchendo o log de erros e contaminando ações ("A ação falhou devido a um AddOn"). Os dois arquivos foram refeitos dos dados de origem (mesma geração de 2026-11-16, mesmos clusters), com o `floor` incluído: os dados verticais agora vivem nas páginas de região da origem (`Region2991_*.lua`) em vez do antigo `packed.floor`, e esses blocos foram copiados de volta — o mapa fica completo (superfícies acima e abaixo da base) e toda busca decodifica.
+- **Arquivo de rota corrompido não gera mais enxurrada de erros (`PathGrid`):** a descompressão de um bloco empacotado agora é isolada; um bloco que o cliente recusa tira aquele mapa do roteador uma única vez (o caminho mágico aponta reto ali e o `/azaath caminho` mostra `DECODE <campo>`), em vez de estourar de novo a cada quadro. O `API` também confere `Enum.CompressionMethod.Zlib` antes de manter os mapas.
+- **`.gitattributes`:** os três arquivos de rota 2991 com bytes crus ficam marcados `-text`, como os addons de rota, para nenhuma ferramenta converter as quebras de linha deles de novo.
+- **Automação (`tools/`):** o `Validar-Nav.js` descomprime cada bloco de rota, compara os campos com os `counts` de cada mapa e acusa a assinatura da corrupção UTF-8; ele roda em todo push/PR que mexa nos dados de rota e **antes do empacotamento**, então um mapa quebrado barra o release. O `Atualizar-Nav2991.js` refaz o mapa 2991 (partes + `floor`) de um Polestar instalado em um comando; com `--check` ele só compara e diz se o pack instalado mudou (sai com 1) ou se ainda é o que está no addon. O usuário final não precisa de nada: os arquivos prontos vão no zip do AzaathUI e o addon nunca lê os arquivos do Polestar em tempo de execução.
+
+#### Dados e bastidores
+
+- **Cliente 1.60.1.71309:** dados do mapa regerados; base de missões e missões de masmorra atualizadas, com correções de texto em pt-BR (sobras de "rápido/rápida", contagens erradas e títulos duplicados).
+- **Limites do Lua 5.1:** constantes da mochila passaram para a tabela do módulo, então o limite de 60 upvalues não derruba mais o arquivo inteiro.
+- **Segurança em combate:** trocas de perfil/tema/contexto enfileiradas em combate passam pelo caminho único `RunOutOfCombat`.
+- **CI:** os dados de rota são validados em todo push/PR e antes do empacotamento; `Tools/Atualizar-Nav2991.js --check` diz se o pack do Polestar instalado mudou.
+
 ## 0.1.9
 
 ### English (enUS)

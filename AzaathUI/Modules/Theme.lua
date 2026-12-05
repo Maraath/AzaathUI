@@ -257,7 +257,7 @@ local function RunBatched(tbl, fn)
     local idx = 1
     local function Step()
         if InCombatLockdown and InCombatLockdown() then
-            Azaath.QueueCombat(Step)
+            Azaath:RunOutOfCombat(Step)
             return
         end
         local stop = math.min(total, idx + BATCH_SIZE - 1)

@@ -67,6 +67,10 @@ local SPACING      = 4
 local THROTTLE     = 0.1
 local FIRST_BAG, LAST_BAG = 0, 4
 
+-- Build() fica no limite de 60 upvalues do Lua 5.1; expor estas medidas no
+-- módulo evita que mais um local vire upvalue e derrube o arquivo inteiro.
+M.PAD, M.FOOTER_H, M.COL_GAP = PAD, FOOTER_H, COL_GAP
+
 local function GetInvStyle()
     local inv = M.db or (Azaath.db and Azaath.db.inventory)
     if inv and inv.style == ("elv" .. "ui") then return "elegancy" end
@@ -213,7 +217,7 @@ local USE_SECURE = false
 local secureUse
 local toggleButton, bindOwner, lastBindingSig, combatDirty
 
-local TOGGLE_SNIPPET = [[
+M.TOGGLE_SNIPPET = [[
     local f = self:GetFrameRef("inv")
     if not f or not PlayerInCombat() then return end
     if f:IsShown() then f:Hide() else f:Show() end
@@ -1458,7 +1462,7 @@ end
 --------------------------------------------------------------------------------
 -- Dinheiro: [ouro] 12  [prata] 34  [cobre] 56
 --------------------------------------------------------------------------------
-local COIN_TEX = {
+M.COIN_TEX = {
     "Interface\\MoneyFrame\\UI-GoldIcon",
     "Interface\\MoneyFrame\\UI-SilverIcon",
     "Interface\\MoneyFrame\\UI-CopperIcon",
@@ -2301,7 +2305,7 @@ local function Build()
     local blizzInv = IsBlizzInv()
     local pad, headH, footH, bodyTop = InvPad(), InvHeaderH(), InvFooterH(), InvBodyTop()
 
-    frame:SetWidth(ColumnWidth() * 2 + COL_GAP + pad * 2)
+    frame:SetWidth(ColumnWidth() * 2 + M.COL_GAP + pad * 2)
     frame:SetHeight(400)
     frame:Hide()
     SetEscCloses(true)
@@ -2358,7 +2362,7 @@ local function Build()
         sortBagsBtn:SetBackdropBorderColor(0.55, 0.45, 0.25, 0.95)
     else
         sortBagsBtn:SetSize(108, 22)
-        sortBagsBtn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -PAD, -14)
+        sortBagsBtn:SetPoint("TOPRIGHT", header, "TOPRIGHT", -M.PAD, -14)
         Azaath.SetBackdrop(sortBagsBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
         sortBagsBtn:SetBackdropColor(COL.searchBg[1], COL.searchBg[2], COL.searchBg[3], 0.92)
         sortBagsBtn:SetBackdropBorderColor(COL.sepHead[1], COL.sepHead[2], COL.sepHead[3], 0.9)
@@ -2436,7 +2440,7 @@ local function Build()
         searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", 54, -32)
         searchBox:SetPoint("RIGHT", sortBagsBtn, "LEFT", -8, 0)
     else
-        searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", PAD, -68)
+        searchBox:SetPoint("TOPLEFT", header, "TOPLEFT", M.PAD, -68)
         searchBox:SetPoint("RIGHT", sortLabel, "LEFT", -22, 0)
     end
 
@@ -2484,7 +2488,7 @@ local function Build()
     local IB = Azaath.InventoryBags
     if IB then
         M.bagBarH = IB.HEIGHT
-        IB.Build(frame, pad, headH + (blizzInv and 4 or 8), ColumnWidth() * 2 + COL_GAP, FIRST_BAG, LAST_BAG, function()
+        IB.Build(frame, pad, headH + (blizzInv and 4 or 8), ColumnWidth() * 2 + M.COL_GAP, FIRST_BAG, LAST_BAG, function()
             DetachSecure()
             scroll:SetVerticalScroll(0)
             dirty = true
@@ -2515,7 +2519,7 @@ local function Build()
     scroll:SetScrollChild(child)
 
     -- Rodapé: dinheiro
-    local footY = blizzInv and 19 or floor(FOOTER_H / 2 + 5)
+    local footY = blizzInv and 19 or floor(M.FOOTER_H / 2 + 5)
 
     moneyBox = CreateFrame("Frame", nil, frame)
     moneyBox:SetFrameLevel(frame:GetFrameLevel() + 5)
@@ -2524,12 +2528,12 @@ local function Build()
     if blizzInv then
         moneyBox:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -12, footY)
     else
-        moneyBox:SetPoint("LEFT", frame, "BOTTOMLEFT", PAD + 2, footY)
+        moneyBox:SetPoint("LEFT", frame, "BOTTOMLEFT", M.PAD + 2, footY)
     end
     moneyBox.coins = {}
     for i = 1, 3 do
         local icon = moneyBox:CreateTexture(nil, "ARTWORK")
-        icon:SetTexture(COIN_TEX[i])
+        icon:SetTexture(M.COIN_TEX[i])
         icon:SetWidth(blizzInv and 12 or 14)
         icon:SetHeight(blizzInv and 12 or 14)
         local text = Text(moneyBox, blizzInv and media.fontBold or media.fontTitleB, blizzInv and 13 or 17, blizzInv and { 1, 1, 1 } or COL.number)
@@ -2553,7 +2557,7 @@ local function Build()
         miniRadialBtn:SetPoint("LEFT", frame, "BOTTOMLEFT", 14, footY)
     else
         miniRadialBtn:SetSize(96, 22)
-        miniRadialBtn:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -PAD, footY)
+        miniRadialBtn:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -M.PAD, footY)
     end
     Azaath.SetBackdrop(miniRadialBtn, { bgFile = media.blank, edgeFile = media.blank, edgeSize = 1 })
     if blizzInv then
@@ -2871,7 +2875,7 @@ local function Build()
              sortButtons = sortButtons, sortBagsBtn = sortBagsBtn, sortBagsText = sbText,
              viewTabs = viewTabs, scroll = scroll, money = moneyBox,
              radialBtn = miniRadialBtn, radialText = mrBtnText, radialIcon = mrBtnIcon,
-             headerTex = headerTex, bodyTex = bodyTex, footerTex = footerTex, pad = PAD, footerH = FOOTER_H }
+             headerTex = headerTex, bodyTex = bodyTex, footerTex = footerTex, pad = M.PAD, footerH = M.FOOTER_H }
     local skin = Azaath.InventorySkin
     if skin and skin.Active() then skin.Apply(M) end
 
@@ -2958,7 +2962,7 @@ local function Build()
     if USE_SECURE and M.db and M.db.combatUse and not toggleButton then
         toggleButton = CreateFrame("Button", "AzaathUIInventoryToggle", UIParent, "SecureHandlerClickTemplate")
         toggleButton:SetFrameRef("inv", frame)
-        toggleButton:SetAttribute("_onclick", TOGGLE_SNIPPET)
+        toggleButton:SetAttribute("_onclick", M.TOGGLE_SNIPPET)
         toggleButton:RegisterForClicks("AnyUp")
         toggleButton:SetScript("PostClick", function()
             if not InCombatLockdown() then M:Toggle() end
@@ -3010,8 +3014,11 @@ end
 -- Forma de abrir: "camera" (personagem no mundo), "panel" (painel Equipado ao
 -- lado) ou "bags" (só a mochila). "unified" continua valendo para a câmera.
 function M:OpenMode()
-    if self.db.unified ~= false then return "camera" end
-    return self.db.openMode == "panel" and "panel" or "bags"
+    -- "panel"/"bags" são escolhas explícitas: valem mesmo que o antigo
+    -- "unified" (abrir com o personagem) tenha ficado ligado de outra versão.
+    local m = self.db.openMode
+    if m == "panel" or m == "bags" then return m end
+    return self.db.unified ~= false and "camera" or "bags"
 end
 
 function M:SyncEquipPanel()
@@ -3062,7 +3069,10 @@ local function Sync()
     if frame and frame.azClosing then return end
     if InCombatLockdown() and USE_SECURE and M.db.combatUse then return end
     if AnyBagOpen() then
-        if not frame:IsShown() then frame:Show() end
+        if not frame:IsShown() then
+            frame:Show()
+            if frame.Raise then frame:Raise() end -- acima da janela combinada da Blizzard
+        end
     elseif frame:IsShown() then
         frame:Hide()
     end
@@ -3329,6 +3339,31 @@ function M:OnEnable()
     end
     for _, fn in ipairs(BAG_FUNCTIONS) do
         if _G[fn] then hooksecurefunc(fn, ScanBagFrames) end
+    end
+
+    -- Diagnóstico rápido: /azaath bagdiag (também fica em AzaathUIDB.bagDiag)
+    if Azaath.commands and not Azaath.commands.bagdiag then
+        Azaath.commands.bagdiag = function()
+            local f = frame
+            local cb = _G.ContainerFrameCombinedBags
+            local d = {
+                skin = tostring(Azaath.db and Azaath.db.skin),
+                style = tostring(GetInvStyle()),
+                enabled = tostring(M.db and M.db.enabled),
+                viewMode = tostring(M.db and M.db.viewMode),
+                openMode = tostring(M.db and M.db.openMode),
+                unified = tostring(M.db and M.db.unified),
+                frame = tostring(f ~= nil),
+                shown = tostring(f and f:IsShown() or false),
+                blizzShown = tostring(cb and cb:IsShown() or false),
+                blizzAlpha = tostring(cb and cb:GetAlpha() or -1),
+            }
+            if Azaath.db then Azaath.db.bagDiag = d end
+            for _, k in ipairs({ "skin", "style", "enabled", "viewMode", "openMode", "unified",
+                                 "frame", "shown", "blizzShown", "blizzAlpha" }) do
+                Azaath:Print("bagdiag " .. k .. " = " .. tostring(d[k]))
+            end
+        end
     end
 
     for _, e in ipairs({ "BAG_UPDATE", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY",

@@ -118,7 +118,11 @@ T.PAGES = {
                { v = "zerker", img = "plates_zerker" },
                { v = "minimal", img = "plates_minimal" } } },
     { key = "frames", group = 2, kind = "variant", img = "frames_azaath",
-      path = "skin", reload = true, onSet = function() A.Layout() end,
+      path = "skin", reload = true,
+      onSet = function()
+          if Azaath.ApplySkinLook then Azaath.ApplySkinLook() end
+          A.Layout()
+      end,
       opts = { { v = "modern", img = "frames_azaath" },
                { v = "bdo", img = "frames_zerker" },
                { v = "blizzard", img = "frames_blizzard" } } },

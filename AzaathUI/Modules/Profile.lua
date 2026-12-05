@@ -196,6 +196,8 @@ end
 
 function Azaath:ApplyProfileLive()
     RefreshModuleDBs()
+    -- um perfil antigo só é reparado na primeira vez que fica ativo
+    if Azaath.RepairAuraPins then pcall(Azaath.RepairAuraPins) end
     if Azaath.EnforceSkinBars then Azaath.EnforceSkinBars() end
     if Azaath.InitLayoutProfiles then Azaath.InitLayoutProfiles() end
     if Azaath.ApplyAccent then Azaath:ApplyAccent() end
@@ -220,7 +222,7 @@ function Azaath:ApplyProfileLive()
     end
 
     if InCombatLockdown and InCombatLockdown() then
-        Azaath.QueueCombat(ApplyModules)
+        Azaath:RunOutOfCombat(ApplyModules)
     else
         ApplyModules()
     end
@@ -423,7 +425,7 @@ Azaath.SKIN_PRESETS = {
             },
             castbar = {
                 player = {
-                    enabled = true, style = "ring", ringSize = 56, width = 300, height = 14, scale = 1,
+                    enabled = true, ringSize = 56, width = 300, height = 14, scale = 1,
                     offsetX = 0, offsetY = 18, customPos = false, showLatency = true,
                     ticks = true, showIcon = true, hideName = false, format = "REMAINING", holdTime = 0.4,
                 },
@@ -447,7 +449,7 @@ Azaath.SKIN_PRESETS = {
                 activeAlpha = 0.88, idleAlpha = 0.0, width = 420, height = 290, offsetX = 28, offsetY = 48, scale = 1,
             },
             party = { enabled = true, style = "azaath", width = 190, barHeight = 9, classColor = true },
-            inventory = { enabled = true, style = "azaath" },
+            inventory = { enabled = true, style = "azaath", columns = 8, slotSize = 44 },
             micromenu = { enabled = true, style = "azaath" },
             minimap = { enabled = true, shape = "square" },
             worldmap = { enabled = true, style = "azaath" },
@@ -496,6 +498,10 @@ Azaath.SKIN_PRESETS = {
                     offsetX = 0, offsetY = -90, customPos = false,
                     nameTag = "[classcolor][name]", healthTag = "[health:cur]",
                 },
+                pet = {
+                    enabled = true, width = 180, healthHeight = 14, powerHeight = 5,
+                    scale = 1, offsetX = 270, offsetY = 226, customPos = false,
+                },
             },
             experience = {
                 enabled = true, showBadge = false, width = 520, height = 6, segments = 20,
@@ -503,7 +509,7 @@ Azaath.SKIN_PRESETS = {
             },
             castbar = {
                 player = {
-                    enabled = true, style = "bar", width = 260, height = 16, scale = 1,
+                    enabled = true, width = 260, height = 16, scale = 1,
                     offsetX = 0, offsetY = 14, customPos = false, showLatency = true,
                     ticks = true, showIcon = true, hideName = false, format = "REMAINING", holdTime = 0.3,
                 },
@@ -514,7 +520,8 @@ Azaath.SKIN_PRESETS = {
                 },
             },
             auras = {
-                playerBuffs = { enabled = true, size = 24, spacing = 4, perRow = 12 },
+                playerBuffs = { enabled = true, size = 24, spacing = 4, perRow = 12,
+                                offsetX = -12, offsetY = -52, customPos = false },
             },
             aurawatch = {
                 enabled = true, showMissing = true, size = 28, spacing = 4, scale = 1, offsetX = 0, offsetY = 175,
@@ -528,11 +535,11 @@ Azaath.SKIN_PRESETS = {
             },
             chat = {
                 enabled = true, backdrop = true, cleanTabs = true, cleanEditBox = true, hideButtons = true,
-                urlLinks = true, shortChannels = true,
+                urlLinks = true, shortChannels = false,
                 activeAlpha = 0.88, idleAlpha = 0.18, width = 410, height = 190, offsetX = 10, offsetY = 34, scale = 1,
             },
             party = { enabled = true, style = "elegancy", width = 180, barHeight = 10, classColor = true },
-            inventory = { enabled = true, style = "elegancy" },
+            inventory = { enabled = true, style = "elegancy", columns = 8, slotSize = 44 },
             micromenu = { enabled = true, style = "elegancy" },
             minimap = { enabled = true, shape = "square" },
             worldmap = { enabled = true, style = "elegancy" },
@@ -586,7 +593,7 @@ Azaath.SKIN_PRESETS = {
             },
             castbar = {
                 player = {
-                    enabled = true, style = "ring", ringSize = 56, width = 300, height = 14, scale = 1,
+                    enabled = true, ringSize = 56, width = 300, height = 14, scale = 1,
                     offsetX = 0, offsetY = 18, customPos = false,
                 },
                 target = {
@@ -594,8 +601,12 @@ Azaath.SKIN_PRESETS = {
                     offsetX = 0, offsetY = -8, customPos = false,
                 },
             },
+            auras = {
+                playerBuffs = { enabled = true, size = 24, spacing = 6, perRow = 10,
+                                offsetX = -12, offsetY = -52, customPos = false },
+            },
             party = { enabled = true, style = "azaath", width = 190, barHeight = 9, classColor = true },
-            inventory = { enabled = true, style = "azaath" },
+            inventory = { enabled = true, style = "azaath", columns = 8, slotSize = 44 },
             micromenu = { enabled = true, style = "bdo" },
             minimap = { enabled = true, shape = "square" },
             worldmap = { enabled = true, style = "azaath" },
@@ -635,7 +646,7 @@ Azaath.SKIN_PRESETS = {
             },
             castbar = {
                 player = {
-                    enabled = true, style = "bar", width = 260, height = 16, scale = 1,
+                    enabled = true, width = 260, height = 16, scale = 1,
                     offsetX = 0, offsetY = 14, customPos = false, showLatency = true,
                 },
                 target = {
@@ -644,7 +655,7 @@ Azaath.SKIN_PRESETS = {
                 },
             },
             party = { enabled = false, style = "azaath" },
-            inventory = { enabled = true, style = "blizzard", columns = 10, slotSize = 38, viewMode = "unified" },
+            inventory = { enabled = true, style = "blizzard", columns = 10, slotSize = 38 },
             micromenu = { enabled = true, style = "tabletop" },
             minimap = { enabled = true, shape = "round" },
             worldmap = { enabled = true, style = "blizzard" },
@@ -653,6 +664,95 @@ Azaath.SKIN_PRESETS = {
         },
     },
 }
+
+--------------------------------------------------------------------------------
+-- Estilos que acompanham a skin principal ("tema" do painel).
+-- Trocar a skin leva barras, quadros, grupo, castbar, mochila, menu, minimapa,
+-- mapa-múndi, rastreador e placas junto (medidas/posições continuam por conta
+-- do jogador e dos Conjuntos de Skin, que também as reposicionam).
+--------------------------------------------------------------------------------
+local SKIN_LOOK_PATHS = {
+    { "unitframes", "style" },
+    { "actionbars", "style" },
+    { "party", "style" },
+    -- Conjuração (anel/barra) NÃO entra aqui: `castbar.player.style` é
+    -- escolha do jogador e vale em todas as skins e conjuntos.
+    { "inventory", "style" },
+    { "micromenu", "style" },
+    { "minimap", "shape" },
+    { "worldmap", "style" },
+    { "questtracker", "style" },
+    { "nameplates", "style" },
+}
+
+local function LookGet(root, keys)
+    local t = root
+    for _, k in ipairs(keys) do
+        if type(t) ~= "table" then return nil end
+        t = t[k]
+    end
+    return t
+end
+
+local function LookSet(root, keys, value)
+    local t = root
+    for i = 1, #keys - 1 do
+        local k = keys[i]
+        if type(t[k]) ~= "table" then t[k] = {} end
+        t = t[k]
+    end
+    t[keys[#keys]] = value
+end
+
+function Azaath.ApplySkinLook(skinKey)
+    local db = Azaath.db
+    local skin = skinKey or (Azaath.GetSkin and Azaath.GetSkin())
+    local preset = Azaath.SKIN_PRESETS[skin]
+    if not (db and preset) then return false end
+    for _, keys in ipairs(SKIN_LOOK_PATHS) do
+        local v = LookGet(preset.patch, keys)
+        if v ~= nil then LookSet(db, keys, v) end
+    end
+    -- O preset Blizzard não mexe em unitframes.style (usa a réplica do jogo).
+    if LookGet(preset.patch, { "unitframes", "style" }) == nil and db.unitframes then
+        db.unitframes.style = "auto"
+    end
+    -- Barras: a skin Blizzard usa o layout "blizzard"; as outras voltam ao
+    -- layout que o jogador usava antes (az ou split), nunca ao da Blizzard.
+    local ab = db.actionbars
+    if ab then
+        if skin == "blizzard" then
+            if ab.layout ~= "blizzard" then
+                ab.layoutBeforeBlizz = ab.layout
+                ab.layout = "blizzard"
+            end
+        elseif ab.layout == "blizzard" then
+            ab.layout = (ab.layoutBeforeBlizz == "split") and "split" or "az"
+            ab.layoutBeforeBlizz = nil
+        end
+    end
+    -- Grupo: na skin Blizzard vale o quadro do jogo (como no Conjunto Blizzard);
+    -- as outras skins devolvem o quadro do AzaathUI.
+    if skin == "blizzard" then
+        if db.party and db.party.enabled ~= false then
+            db.blizzParty = {
+                enabled = db.party.enabled,
+                hide = db.hideBlizzard and db.hideBlizzard.partyFrames,
+            }
+            db.party.enabled = false
+            if db.hideBlizzard then db.hideBlizzard.partyFrames = false end
+        end
+    elseif db.blizzParty then
+        if db.party then db.party.enabled = db.blizzParty.enabled end
+        if db.hideBlizzard then db.hideBlizzard.partyFrames = db.blizzParty.hide end
+        db.blizzParty = nil
+    end
+    if preset.npStyle and Azaath.NP and Azaath.NP.ApplyBarStylePreset then
+        pcall(Azaath.NP.ApplyBarStylePreset, preset.npStyle, false)
+    end
+    db.themeLookV1 = true
+    return true
+end
 
 function Azaath:ApplySkinPreset(skinKey, profileName)
     local preset = Azaath.SKIN_PRESETS[skinKey]
@@ -670,10 +770,14 @@ function Azaath:ApplySkinPreset(skinKey, profileName)
     local oldUfStyle = Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.style
     local oldCastStyle = Azaath.db and Azaath.db.castbar and Azaath.db.castbar.player and Azaath.db.castbar.player.style
     local oldInvStyle = Azaath.db and Azaath.db.inventory and Azaath.db.inventory.style
+    local oldInvView = Azaath.db and Azaath.db.inventory and Azaath.db.inventory.viewMode
     local oldPartyStyle = Azaath.db and Azaath.db.party and Azaath.db.party.style
     local oldPartyEnabled = Azaath.db and Azaath.db.party and Azaath.db.party.enabled
     local oldNpStyle = Azaath.db and Azaath.db.nameplates and Azaath.db.nameplates.style
     local oldMapStyle = Azaath.db and Azaath.db.worldmap and Azaath.db.worldmap.style
+    local oldMmStyle = Azaath.db and Azaath.db.micromenu and Azaath.db.micromenu.style
+    local oldMiniShape = Azaath.db and Azaath.db.minimap and Azaath.db.minimap.shape
+    local oldQtStyle = Azaath.db and Azaath.db.questtracker and Azaath.db.questtracker.style
 
     if cur ~= profileName then
         if Azaath.SaveLayoutProfile then pcall(Azaath.SaveLayoutProfile) end
@@ -686,7 +790,12 @@ function Azaath:ApplySkinPreset(skinKey, profileName)
 
     local db = Azaath.db
     db.layoutProfiles = nil
+    -- O Conjunto define tudo de uma vez: descarta o estado transitório da troca
+    -- de skin (layout/grupo guardados para voltar ao sair da skin Blizzard).
+    db.blizzParty = nil
+    if type(db.actionbars) == "table" then db.actionbars.layoutBeforeBlizz = nil end
     MergePresetTable(db, preset.patch)
+    db.themeLookV1 = true -- o conjunto já é o tema completo; não normalizar de novo no login
     if Azaath.private then Azaath.private.skin = preset.patch.skin end
 
     if preset.npStyle and Azaath.NP and Azaath.NP.ApplyBarStylePreset then
@@ -702,10 +811,14 @@ function Azaath:ApplySkinPreset(skinKey, profileName)
         or (oldUfStyle ~= (db.unitframes and db.unitframes.style))
         or (oldCastStyle ~= (db.castbar and db.castbar.player and db.castbar.player.style))
         or (oldInvStyle ~= (db.inventory and db.inventory.style))
+        or (oldInvView ~= (db.inventory and db.inventory.viewMode))
         or (oldPartyStyle ~= (db.party and db.party.style))
         or (oldPartyEnabled ~= (db.party and db.party.enabled))
         or (oldNpStyle ~= (db.nameplates and db.nameplates.style))
         or (oldMapStyle ~= (db.worldmap and db.worldmap.style))
+        or (oldMmStyle ~= (db.micromenu and db.micromenu.style))
+        or (oldMiniShape ~= (db.minimap and db.minimap.shape))
+        or (oldQtStyle ~= (db.questtracker and db.questtracker.style))
 
     if needsReload then
         Azaath:Print(Azaath.L("perfil '%s' ativado com a predefinição %s! Dê |cffe3c78b/reload|r para aplicar toda a skin.", "profile '%s' activated with the %s preset! Run |cffe3c78b/reload|r to apply the full skin."), profileName, preset.profile)

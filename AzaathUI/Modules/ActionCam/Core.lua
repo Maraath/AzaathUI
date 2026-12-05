@@ -120,11 +120,6 @@ function M:OnEnable()
         "GLOBAL_MOUSE_DOWN",
         "UNIT_SPELLCAST_SENT",
         "UPDATE_MOUSEOVER_UNIT",
-        "UNIT_SPELLCAST_START",
-        "UNIT_SPELLCAST_STOP",
-        "UNIT_SPELLCAST_CHANNEL_START",
-        "UNIT_SPELLCAST_CHANNEL_STOP",
-        "UNIT_SPELLCAST_INTERRUPTED",
         "NAME_PLATE_UNIT_ADDED",
         "NAME_PLATE_UNIT_REMOVED",
         "GROUP_ROSTER_UPDATE",
@@ -167,14 +162,6 @@ function M:OnEnable()
             end
             AC.OnTooltipModifierChanged(event)
             if AC.UpdateCrosshairReaction then AC.UpdateCrosshairReaction() end
-        elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
-            if arg1 == "player" then
-                if AC.UpdateCrosshairCastFeedback then AC.UpdateCrosshairCastFeedback(true) end
-            end
-        elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED" then
-            if arg1 == "player" then
-                if AC.UpdateCrosshairCastFeedback then AC.UpdateCrosshairCastFeedback(false) end
-            end
         elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
             if AC.UpdateFocusNameplateMarker then AC.UpdateFocusNameplateMarker() end
         elseif event == "GROUP_ROSTER_UPDATE" then

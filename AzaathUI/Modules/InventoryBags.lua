@@ -78,10 +78,12 @@ local function Text(parent, font, size, color)
 end
 
 local function IsBlizzInv()
-    if Azaath.ResolveModuleStyle then
-        return Azaath.ResolveModuleStyle("inventory", "classic") == "blizzard"
-    end
-    local s = Azaath.db and Azaath.db.inventory and Azaath.db.inventory.style
+    -- O visual da mochila é escolhido em inventory.style; "auto" segue a skin.
+    -- (Antes a skin principal era consultada no lugar da mochila, então skin
+    -- Blizzard + mochila Azaath/Elegancy deixava a faixa de bolsas e o painel
+    -- Equipado com a arte da Blizzard, misturando os temas.)
+    local inv = Azaath.db and Azaath.db.inventory
+    local s = (Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(inv)) or (inv and inv.style)
     return s == "blizzard"
 end
 

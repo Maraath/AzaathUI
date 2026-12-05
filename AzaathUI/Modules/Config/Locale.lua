@@ -101,8 +101,10 @@ P["mod.state.azaath"]   = "Ativo: Visual AzaathUI"
 P["mod.state.blizz"]    = "Ativo: Padrão Blizzard"
 
 -- Diálogos e mensagens
-P["pop.skin"]      = "A skin muda o visual dos quadros e só fica completa depois de recarregar a interface.\nRecarregar agora?"
+P["pop.skin"]      = "A skin muda o tema inteiro (barras, quadros, grupo, mochila, placas, menu, mapa e rastreador) e só fica completa depois de recarregar a interface.\nRecarregar agora?"
 P["pop.bars"]      = "A disposição das barras muda a forma dos botões e só fica completa depois de recarregar a interface.\nRecarregar agora?"
+P["pop.bag"]       = "O visual da mochila só é montado de novo depois de recarregar a interface.\nRecarregar agora?"
+P["pop.style"]     = "Essa escolha de aparência só fica completa depois de recarregar a interface.\nRecarregar agora?"
 P["pop.reset"]     = "Restaurar TODAS as configurações do AzaathUI deste personagem para o padrão?\nA interface será recarregada."
 P["pop.resetElements"] = "Voltar a posição e o tamanho de todos os elementos para o padrão?"
 P["pop.section"]   = "Restaurar os padrões da seção \"%s\"?"
@@ -119,7 +121,7 @@ P["msg.sectionReset"] = "Seção \"%s\" restaurada."
 P["why.bdo"]       = "Só vale com a skin Zerker."
 P["why.notBdo"]    = "Na skin Zerker, o tamanho do quadro é ajustado só pela escala."
 P["why.xpAuto"]    = "Desligue a largura automática para definir uma largura fixa."
-P["why.ring"]      = "Só vale com o estilo Espiral."
+P["why.ring"]      = "Só vale com o estilo Círculo (espiral)."
 P["why.bar"]       = "Só vale com o estilo Barra horizontal."
 P["why.blizzBars"] = "Só vale com a disposição Blizzard."
 P["why.blizzSkin"] = "Só vale com a skin Blizzard."
@@ -206,8 +208,8 @@ P["btn.reload"]      = { "Recarregar a interface", "Aplica as mudanças marcadas
 P["btn.factoryReset"] = { "Restaurar padrões de fábrica", "Apaga TODAS as configurações da AzaathUI e recarrega. Use se algo ficou estranho e você quer começar do zero.", "Restaurar tudo" }
 
 -- Personagem -------------------------------------------------------------------
-P["sec.skin"]        = { "Skin", "Visual da barra de tarefas e do quadro do personagem." }
-P["skin"]            = { "Skin da Azaath UI", "Alterna o visual entre Azaath, Elegancy (skin completa minimalista), Zerker ou Blizzard. Recarrega ao trocar." }
+P["sec.skin"]        = { "Skin (tema completo)", "A troca de skin leva junto barras, quadros, grupo, mochila, menu, minimapa, mapa, rastreador e placas." }
+P["skin"]            = { "Skin da Azaath UI", "Troca o tema inteiro entre Azaath, Elegancy (minimalista), Zerker ou Blizzard, aplicando o estilo combinado de cada parte. Recarrega ao trocar." }
 P["o.skin=modern"]   = { "Azaath", "Recurso e vida no centro inferior, losango de nível e XP sob a vida." }
 P["o.skin=elegancy"] = { "Elegancy", "Skin completa minimalista escura (bordas 1px, barras retas e limpas em toda a interface: barras, quadros de vida, bolsa, chat, placas, minimapa, mapa e rastreador)." }
 P["o.skin=blizzard"] = { "Blizzard", "Cópia fiel do quadro de jogador da Blizzard (com borda de Paladino) e alvo padrão do jogo." }
@@ -225,6 +227,12 @@ P["unitframes.blizzPlayer.border"]  = { "Borda do retrato", "Moldura estilo Elit
 P["o.unitframes.blizzPlayer.border=paladin"] = { "Paladino", "Asa dourada, Punho de Prata, libram e martelo rúnico envolvendo o retrato." }
 P["o.unitframes.blizzPlayer.border=auto"]    = { "Por classe", "Mostra a borda de Paladino ao jogar de Paladino e o círculo simples nas demais classes." }
 P["o.unitframes.blizzPlayer.border=none"]    = { "Clássica", "Mantém o anel circular padrão da Blizzard sem borda extra." }
+P["unitframes.blizzPlayer.statusText"] = { "Texto de status (vida e mana)", "Mostra a vida e a mana do jogador na barra: porcentagem, número real ou os dois." }
+P["o.unitframes.blizzPlayer.statusText=auto"]    = { "Automático (Blizzard)", "Como antes: aparece ao passar o mouse ou quando o texto de status da Blizzard está ligado." }
+P["o.unitframes.blizzPlayer.statusText=none"]    = { "Desligado", "Sem texto nas barras de vida e mana." }
+P["o.unitframes.blizzPlayer.statusText=percent"] = { "Porcentagem", "Ex.: 56%." }
+P["o.unitframes.blizzPlayer.statusText=numeric"] = { "Número", "Quantidade real de vida/mana, com separador de milhar (ex.: 12,345)." }
+P["o.unitframes.blizzPlayer.statusText=both"]    = { "Ambos", "Número real e porcentagem juntos (ex.: 12,345 (56%))." }
 P["unitframes.blizzPlayer.scale"]   = { "Escala do quadro", "Tamanho do quadro Blizzard do jogador." }
 P["unitframes.blizzPlayer.offsetX"] = { "Distância da borda esquerda", "Afasta o quadro da borda esquerda da tela." }
 P["unitframes.blizzPlayer.offsetY"] = { "Distância do topo", "Afasta o quadro do topo da tela." }
@@ -338,12 +346,16 @@ P["actionbars.offsetY"]     = { "Distância da base", "Altura das barras em rela
 P["sec.barsEach"]    = { "Ajuste por barra", "Escala e quantidade de botões por linha ou fileira de cada barra. No Modo de Edição você arrasta cada barra livremente." }
 P["actionbars.bar1.scale"] = { "Barra 1: escala", "Tamanho só da barra 1." }
 P["actionbars.bar1.cols"]  = { "Barra 1: botões por linha/fileira", "Quantos botões por linha (ou por coluna, na vertical) na barra 1." }
+P["actionbars.bar1.numButtons"] = { "Barra 1: total de botões", "Quantos botões a barra 1 mostra (1 a 12), em qualquer skin ou disposição." }
 P["actionbars.bar2.scale"] = { "Barra 2: escala", "Tamanho só da barra 2." }
 P["actionbars.bar2.cols"]  = { "Barra 2: botões por linha/fileira", "Quantos botões por linha (ou por coluna, na vertical) na barra 2." }
+P["actionbars.bar2.numButtons"] = { "Barra 2: total de botões", "Quantos botões a barra 2 mostra (1 a 12)." }
 P["actionbars.bar3.scale"] = { "Barra 3: escala", "Tamanho só da barra 3." }
 P["actionbars.bar3.cols"]  = { "Barra 3: botões por linha/fileira", "Quantos botões por linha (ou por coluna, na vertical) na barra 3." }
+P["actionbars.bar3.numButtons"] = { "Barra 3: total de botões", "Quantos botões a barra 3 mostra (1 a 12)." }
 P["actionbars.bar4.scale"] = { "Barra 4: escala", "Tamanho só da barra 4." }
 P["actionbars.bar4.cols"]  = { "Barra 4: botões por linha/fileira", "Quantos botões por linha (ou por coluna, na vertical) na barra 4." }
+P["actionbars.bar4.numButtons"] = { "Barra 4: total de botões", "Quantos botões a barra 4 mostra (1 a 12)." }
 P["sec.stancePet"]   = { "Postura e pet", "Barras de forma/postura e de comandos do ajudante." }
 P["actionbars.stance.enabled"]    = { "Barra de postura/forma", "Botões de posturas do guerreiro, formas do druida, presenças etc." }
 P["actionbars.stance.buttonSize"] = { "Tamanho dos botões de postura", "Tamanho de cada botão de postura." }
@@ -410,9 +422,9 @@ P["btn.testPlates"]  = { "Testar placas", "Simula uma conjuração nas placas vi
 -- Combate ----------------------------------------------------------------------
 P["sec.castPlayer"]  = { "Conjuração do jogador", "Barra ou espiral que mostra suas magias sendo lançadas." }
 P["castbar.player.enabled"]  = { "Ativar conjuração do jogador", "Mostra o progresso das suas magias no estilo AzaathUI." }
-P["castbar.player.style"]    = { "Estilo", "Espiral (como no Azaath) ou barra horizontal. Recarrega ao trocar." }
-P["o.castbar.player.style=ring"] = { "Espiral", "Anel que se preenche em volta do ícone da magia." }
-P["o.castbar.player.style=bar"]  = { "Barra horizontal", "Barra reta com ícone e zona de latência." }
+P["castbar.player.style"]    = { "Estilo", "Círculo (anel/espiral) ou barra linear; vale em todas as skins. Recarrega ao trocar." }
+P["o.castbar.player.style=ring"] = { "Círculo (espiral)", "Anel que se preenche em volta do ícone da magia." }
+P["o.castbar.player.style=bar"]  = { "Linear (barra)", "Barra reta com ícone e zona de latência." }
 P["castbar.player.effects"]  = { "Efeitos da escola de magia", "Brilho com a cor da escola (luz, fogo, gelo, sombra...) durante a conjuração." }
 P["castbar.player.ringSize"] = { "Tamanho da espiral", "Diâmetro do anel de conjuração." }
 P["castbar.player.showLatency"] = { "Mostrar latência", "Pinta o fim da barra com a sua latência: pode apertar a próxima magia quando entrar nessa zona." }
@@ -734,7 +746,6 @@ P["o.actioncam.crosshairStyle=star"]    = { "Estrela" }
 P["actioncam.crosshairScale"]        = { "Escala da mira", "Tamanho da mira (não afeta o texto de interação)." }
 P["actioncam.crosshairY"]            = { "Altura da mira", "Sobe ou desce a mira (útil com ombro deslocado)." }
 P["actioncam.crosshairSteadyAim"]    = { "Estabilizar câmera na mira", "Zera o balanço de cabeça da câmera para manter o retículo firme em alvos pequenos." }
-P["actioncam.crosshairCastFeedback"] = { "Anel de conjuração na mira", "A mira mostra o progresso da conjuração." }
 P["actioncam.interactionHUD"]        = { "HUD de interação", "Ao lado da mira, mostra o nome do que você pode interagir." }
 P["actioncam.interactionHUDScale"]   = { "Escala do texto da mira", "Tamanho do texto e ícone de interação ao lado da mira (independente da escala da mira)." }
 P["actioncam.interactionHUDPlayers"] = { "Jogadores na HUD de interação", "Inclui jogadores na HUD de interação." }
@@ -825,8 +836,8 @@ P["theme.statusbar"]      = { "Textura padrão de barras", "Textura aplicada às
 P["theme.panelHairline"]  = { "Borda dupla nítida (Hairline)", "Desenha uma linha interna preta de 1px nos painéis modernos para contraste máximo." }
 P["btn.applyFontAll"]     = { "Aplicar fonte a tudo", "Propaga fonte, tamanho e contorno atuais para o chat, painéis e textos registrados.", "Aplicar agora" }
 P["sec.skinPresets"]     = { "Predefinições de Skin (Conjunto Completo)", "Aplica um conjunto coordenado (quadros, barras, mochila, menu de utilidades, grupo, placas e tema) em um perfil próprio, sem apagar suas outras configurações. Depois você pode ajustar qualquer elemento individualmente." }
-P["btn.presetModern"]     = { "Conjunto Azaath", "Cria e ativa o perfil 'Azaath' com HUD central, losango de XP, anel de conjuração, mochila Azaath, menu arcano e placas Azaath.", "Aplicar conjunto" }
-P["btn.presetElegancy"]   = { "Conjunto Elegancy", "Cria e ativa o perfil 'Elegancy' com textura lisa, bordas 1px, cor de classe, barras alinhadas, tags limpas, mochila Elegancy e barra de conjuração horizontal.", "Aplicar conjunto" }
+P["btn.presetModern"]     = { "Conjunto Azaath", "Cria e ativa o perfil 'Azaath' com HUD central, losango de XP, mochila Azaath, menu arcano e placas Azaath.", "Aplicar conjunto" }
+P["btn.presetElegancy"]   = { "Conjunto Elegancy", "Cria e ativa o perfil 'Elegancy' com textura lisa, bordas 1px, cor de classe, barras alinhadas, tags limpas e mochila Elegancy.", "Aplicar conjunto" }
 P["btn.presetBdo"]        = { "Conjunto Zerker (BDO)", "Cria e ativa o perfil 'Zerker' com HUD no canto superior esquerdo, placas Zerker, menu minimalista e mochila Azaath.", "Aplicar conjunto" }
 P["btn.presetBlizzard"]   = { "Conjunto Blizzard", "Cria e ativa o perfil 'Blizzard' com barras clássicas, quadro estilo Blizzard, minimapa redondo e placas padrão do jogo.", "Aplicar conjunto" }
 
@@ -1189,8 +1200,10 @@ E["ui.moveOnScreen"]    = "Move on Screen"
 E["mod.state.azaath"]   = "Active: AzaathUI Look"
 E["mod.state.blizz"]    = "Active: Blizzard Default"
 
-E["pop.skin"]      = "The skin changes how the frames are built and is only complete after reloading the interface.\nReload now?"
+E["pop.skin"]      = "The skin switches the whole theme (bars, frames, party, bag, nameplates, menu, map and tracker) and is only complete after reloading the interface.\nReload now?"
 E["pop.bars"]      = "The bar layout changes the button shapes and is only complete after reloading the interface.\nReload now?"
+E["pop.bag"]       = "The bag look is only rebuilt after reloading the interface.\nReload now?"
+E["pop.style"]     = "This appearance choice is only complete after reloading the interface.\nReload now?"
 E["pop.reset"]     = "Restore ALL AzaathUI settings of this character to their defaults?\nThe interface will reload."
 E["pop.resetElements"] = "Restore the position and size of every element to the default?"
 E["pop.section"]   = "Restore the defaults of the \"%s\" section?"
@@ -1206,7 +1219,7 @@ E["msg.sectionReset"] = "Section \"%s\" restored."
 E["why.bdo"]       = "Only applies to the Zerker skin."
 E["why.notBdo"]    = "With the Zerker skin, the frame size is adjusted using scale only."
 E["why.xpAuto"]    = "Turn off automatic width to set a fixed width."
-E["why.ring"]      = "Only applies to the Spiral style."
+E["why.ring"]      = "Only applies to the Circular style."
 E["why.bar"]       = "Only applies to the Horizontal bar style."
 E["why.blizzBars"] = "Only applies to the Blizzard layout."
 E["why.blizzSkin"] = "Only applies to the Blizzard skin."
@@ -1290,8 +1303,8 @@ E["sec.maintenance"] = { "Maintenance", "Reload and restore." }
 E["btn.reload"]      = { "Reload the interface", "Applies changes marked with the orange diamond (same as /reload).", "Reload" }
 E["btn.factoryReset"] = { "Restore factory defaults", "Erases ALL AzaathUI settings and reloads. Use it if something looks wrong and you want a fresh start.", "Restore all" }
 
-E["sec.skin"]        = { "Skin", "Look of the action bars and the character frame." }
-E["skin"]            = { "Azaath UI skin", "Switches look between Azaath, Elegancy (full pixel-clean skin), Zerker or Blizzard. Reloads on change." }
+E["sec.skin"]        = { "Skin (full theme)", "Changing the skin also switches action bars, unit frames, party, bag, menu, minimap, map, tracker and nameplates." }
+E["skin"]            = { "Azaath UI skin", "Switches the whole theme between Azaath, Elegancy (minimal), Zerker or Blizzard, applying each part's matching style. Reloads on change." }
 E["o.skin=modern"]   = { "Azaath", "Resource and health at the bottom center, level diamond and XP below health." }
 E["o.skin=elegancy"] = { "Elegancy", "Full dark pixel-clean skin (1px borders, flat bars across action bars, unit frames, bags, chat, nameplates, minimap, map and tracker)." }
 E["unitframes.style"] = { "Unit frame style", "Lets you pick Azaath or Elegancy player/target frames independently from the main skin. Reloads on change." }
@@ -1309,6 +1322,12 @@ E["unitframes.blizzPlayer.border"]  = { "Portrait border", "Elite-style frame wr
 E["o.unitframes.blizzPlayer.border=paladin"] = { "Paladin", "Golden wing, Silver Hand crest, libram and runic warhammer wrapping the portrait." }
 E["o.unitframes.blizzPlayer.border=auto"]    = { "By class", "Uses the Paladin border on Paladin characters and the plain circle on other classes." }
 E["o.unitframes.blizzPlayer.border=none"]    = { "Classic", "Keeps Blizzard's plain circular portrait ring with no extra border." }
+E["unitframes.blizzPlayer.statusText"] = { "Status text (health & power)", "Shows player health and power on the bars as a percentage, the real number, or both." }
+E["o.unitframes.blizzPlayer.statusText=auto"]    = { "Automatic (Blizzard)", "As before: shows on hover or when Blizzard's status text is enabled." }
+E["o.unitframes.blizzPlayer.statusText=none"]    = { "Off", "No text on the health and power bars." }
+E["o.unitframes.blizzPlayer.statusText=percent"] = { "Percentage", "E.g. 56%." }
+E["o.unitframes.blizzPlayer.statusText=numeric"] = { "Numeric", "Real health/power amount with thousands separator (e.g. 12,345)." }
+E["o.unitframes.blizzPlayer.statusText=both"]    = { "Both", "Real number and percentage together (e.g. 12,345 (56%))." }
 E["unitframes.blizzPlayer.scale"]   = { "Frame scale", "Size of the Blizzard player frame." }
 E["unitframes.blizzPlayer.offsetX"] = { "Distance from left edge", "Moves the frame away from the left edge of the screen." }
 E["unitframes.blizzPlayer.offsetY"] = { "Distance from top", "Moves the frame away from the top of the screen." }
@@ -1421,12 +1440,16 @@ E["actionbars.offsetY"]     = { "Distance from bottom", "Height of the bars from
 E["sec.barsEach"]    = { "Per bar", "Scale and number of buttons per row or column on each bar. In Edit Mode you can drag each bar freely." }
 E["actionbars.bar1.scale"] = { "Bar 1: scale", "Size of bar 1 only." }
 E["actionbars.bar1.cols"]  = { "Bar 1: buttons per row/column", "How many buttons per row (or per column, when vertical) on bar 1." }
+E["actionbars.bar1.numButtons"] = { "Bar 1: button count", "How many buttons bar 1 shows (1 to 12), on any skin or layout." }
 E["actionbars.bar2.scale"] = { "Bar 2: scale", "Size of bar 2 only." }
 E["actionbars.bar2.cols"]  = { "Bar 2: buttons per row/column", "How many buttons per row (or per column, when vertical) on bar 2." }
+E["actionbars.bar2.numButtons"] = { "Bar 2: button count", "How many buttons bar 2 shows (1 to 12)." }
 E["actionbars.bar3.scale"] = { "Bar 3: scale", "Size of bar 3 only." }
 E["actionbars.bar3.cols"]  = { "Bar 3: buttons per row/column", "How many buttons per row (or per column, when vertical) on bar 3." }
+E["actionbars.bar3.numButtons"] = { "Bar 3: button count", "How many buttons bar 3 shows (1 to 12)." }
 E["actionbars.bar4.scale"] = { "Bar 4: scale", "Size of bar 4 only." }
 E["actionbars.bar4.cols"]  = { "Bar 4: buttons per row/column", "How many buttons per row (or per column, when vertical) on bar 4." }
+E["actionbars.bar4.numButtons"] = { "Bar 4: button count", "How many buttons bar 4 shows (1 to 12)." }
 E["sec.stancePet"]   = { "Stance and pet", "Stance/form bar and pet command bar." }
 E["actionbars.stance.enabled"]    = { "Stance/form bar", "Warrior stances, druid forms, presences and so on." }
 E["actionbars.stance.buttonSize"] = { "Stance button size", "Size of each stance button." }
@@ -1491,9 +1514,9 @@ E["btn.testPlates"]  = { "Test nameplates", "Simulates a cast on visible namepla
 
 E["sec.castPlayer"]  = { "Player cast bar", "Bar or spiral showing your spells being cast." }
 E["castbar.player.enabled"]  = { "Enable player cast bar", "Shows your spell progress in AzaathUI style." }
-E["castbar.player.style"]    = { "Style", "Spiral (like Azaath) or horizontal bar. Reloads on change." }
-E["o.castbar.player.style=ring"] = { "Spiral", "Ring that fills around the spell icon." }
-E["o.castbar.player.style=bar"]  = { "Horizontal bar", "Straight bar with icon and latency zone." }
+E["castbar.player.style"]    = { "Style", "Circular (ring/spiral) or linear bar; works in every skin. Reloads on change." }
+E["o.castbar.player.style=ring"] = { "Circular (spiral)", "Ring that fills around the spell icon." }
+E["o.castbar.player.style=bar"]  = { "Linear (bar)", "Straight bar with icon and latency zone." }
 E["castbar.player.effects"]  = { "Spell school effects", "Glow in the school color (holy, fire, frost, shadow...) while casting." }
 E["castbar.player.ringSize"] = { "Spiral size", "Diameter of the cast ring." }
 E["castbar.player.showLatency"] = { "Show latency", "Paints the end of the bar with your latency: you can queue the next spell once inside it." }
@@ -1808,7 +1831,6 @@ E["o.actioncam.crosshairStyle=star"]    = { "Star" }
 E["actioncam.crosshairScale"]        = { "Crosshair scale", "Size of the crosshair (does not affect interaction text)." }
 E["actioncam.crosshairY"]            = { "Crosshair height", "Raises or lowers the crosshair (useful with shoulder offset)." }
 E["actioncam.crosshairSteadyAim"]    = { "Steady camera aim", "Disables camera head-bob sway so the reticle stays rock-steady on small targets." }
-E["actioncam.crosshairCastFeedback"] = { "Cast ring on crosshair", "The crosshair shows cast progress." }
 E["actioncam.interactionHUD"]        = { "Interaction HUD", "Next to the crosshair, shows the name of what you can interact with." }
 E["actioncam.interactionHUDScale"]   = { "Crosshair text scale", "Size of the interaction text and icon next to the crosshair (independent of crosshair scale)." }
 E["actioncam.interactionHUDPlayers"] = { "Players in interaction HUD", "Includes players in the interaction HUD." }
@@ -1897,8 +1919,8 @@ E["theme.statusbar"]      = { "Default statusbar texture", "Texture applied to s
 E["theme.panelHairline"]  = { "Crisp hairline border", "Draws a 1px black inner border on modern panels for sharp contrast." }
 E["btn.applyFontAll"]     = { "Apply font to all", "Propagates font, size and outline to chat, panels and registered texts.", "Apply now" }
 E["sec.skinPresets"]     = { "Skin Presets (Full Set)", "Applies a coordinated set (frames, bars, bags, utility menu, party, nameplates and theme) into its own profile without overwriting your other setups. You can customize any part individually afterward." }
-E["btn.presetModern"]     = { "Azaath Set", "Creates and activates the 'Azaath' profile with central HUD, XP diamond, ring castbar, Azaath bags, arcane menu and Azaath plates.", "Apply set" }
-E["btn.presetElegancy"]   = { "Elegancy Set", "Creates and activates the 'Elegancy' profile with flat textures, 1px borders, class accent, aligned bars, clean tags, Elegancy bags and horizontal castbar.", "Apply set" }
+E["btn.presetModern"]     = { "Azaath Set", "Creates and activates the 'Azaath' profile with central HUD, XP diamond, Azaath bags, arcane menu and Azaath plates.", "Apply set" }
+E["btn.presetElegancy"]   = { "Elegancy Set", "Creates and activates the 'Elegancy' profile with flat textures, 1px borders, class accent, aligned bars, clean tags and Elegancy bags.", "Apply set" }
 E["btn.presetBdo"]        = { "Zerker (BDO) Set", "Creates and activates the 'Zerker' profile with top-left HUD, Zerker plates, minimalist menu and Azaath bags.", "Apply set" }
 E["btn.presetBlizzard"]   = { "Blizzard Set", "Creates and activates the 'Blizzard' profile with classic bars, Blizzard player frame, round minimap and default game nameplates.", "Apply set" }
 
@@ -2182,12 +2204,13 @@ ED["Barra de Ação 4"] = "Action Bar 4"
 ED["Tamanho dos Botões"] = "Button Size"
 ED["Colunas (Botões por linha)"] = "Columns (Buttons per row)"
 ED["Botões por linha ou fileira"] = "Buttons per row or column"
+ED["Botões na barra"] = "Buttons on the bar"
 ED["Barras de Ação"] = "Action Bars"
 ED["Barras"] = "Bars"
 ED["Direção"] = "Direction"
 ED["Horizontal"] = "Horizontal"
 ED["Vertical"] = "Vertical"
-ED["Botões por linha: use o Inspetor."] = "Buttons per row: use the Inspector."
+ED["Botões por linha e total de botões: use o Inspetor."] = "Buttons per row and button count: use the Inspector."
 ED["Mochila"] = "Bag"
 ED["Tamanho do Botão"] = "Button Size"
 ED["Barra de Postura"] = "Stance Bar"

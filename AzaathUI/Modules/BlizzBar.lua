@@ -898,9 +898,11 @@ local function ComputeLayout(db)
     btnSz = max(24, min(64, floor(btnSz + 0.5)))
     local btnGap = (btnSz == BTN_SIZE) and BTN_GAP or max(1, min(3, floor(btnSz / 16 + 0.5)))
 
+    local n1 = Azaath.GetBarButtonCount(1, db)
     local cols = (db.blizzCols and db.blizzCols > 0) and db.blizzCols or 12
     cols = max(4, min(12, floor(cols + 0.5)))
-    local rows = ceil(12 / cols)
+    cols = min(cols, n1)
+    local rows = ceil(n1 / cols)
 
     local bar1W = cols * btnSz + (cols - 1) * btnGap
     local bar1H = rows * btnSz + (rows - 1) * btnGap
@@ -928,7 +930,7 @@ local function ComputeLayout(db)
     local stackMinW = padL + bar1W + 12 + stackUtilW + padR
 
     local customW = (db.blizzWidth and db.blizzWidth > 0) and db.blizzWidth or nil
-    local utilStacked = (not detached) and (cols < 12)
+    local utilStacked = (not detached) and (rows > 1)
     local neededW = detached and (padL + bar1W + padR)
         or (utilStacked and stackMinW or oneRowMinW)
     local baseW = (detached and max(BAR_W, oneRowMinW)) or BAR_W
@@ -1076,7 +1078,6 @@ function BlizzBar.DetachModules()
         end
     end
     local L = ComputeLayout(ab)
-    local utilCols = (12 * L.btnSz + 11 * L.btnGap + 16 <= L.mainW) and 12 or L.cols
     for id = 1, 4 do
         local cfg = ab["bar" .. id]
         local f = _G["AzaathUIBar" .. id]
@@ -1084,7 +1085,9 @@ function BlizzBar.DetachModules()
             Capture(cfg, f)
             if not (cfg.buttonSize and cfg.buttonSize > 0) then cfg.buttonSize = L.btnSz end
             if not (cfg.cols and cfg.cols > 0) then
-                cfg.cols = (id == 1) and L.cols or utilCols
+                local n = Azaath.GetBarButtonCount(id, ab)
+                local fit = (n * L.btnSz + (n - 1) * L.btnGap + 16 <= L.mainW)
+                cfg.cols = (id == 1) and L.cols or (fit and n or max(1, min(n, L.cols)))
             end
         end
     end
@@ -1329,7 +1332,7 @@ local function LayoutMainFrame(db)
             bgFill:Show()
         end
         for _, s in ipairs(artSlices) do s.tex:Show() end
-        if L.cols == 12 and L.btnSz == BTN_SIZE and not L.utilStacked and L.mainW >= 900 then
+        if L.rows == 1 and L.btnSz == BTN_SIZE and not L.utilStacked and L.mainW >= 900 then
             local leftW = min(L.mainW - 472, max(L.bar1W + 26, floor(L.mainW * 0.51)))
             local rightW = L.mainW - leftW
             local widths = { leftW * 0.5, leftW * 0.5, rightW * 0.55, rightW * 0.45 }
@@ -1450,9 +1453,9 @@ function BlizzBar.PlaceBar(bar, id, db)
     local useCols, useRows
     local detached = BlizzBar.IsDetached()
     local bcfg = db["bar" .. id] or {}
+    local nBtn = Azaath.GetBarButtonCount(id, db)
 
     if id >= 5 then
-        local nBtn = 6
         btnSz = (bcfg.buttonSize and bcfg.buttonSize > 0) and max(24, min(64, floor(bcfg.buttonSize + 0.5))) or btnSz
         btnGap = max(1, min(3, floor(btnSz / 16 + 0.5)))
         useCols = (bcfg.cols and bcfg.cols > 0) and max(1, min(nBtn, floor(bcfg.cols + 0.5))) or nBtn
@@ -1480,12 +1483,16 @@ function BlizzBar.PlaceBar(bar, id, db)
         SetTrayVisible(bar, false)
         if bar.buttons then
             for i, b in ipairs(bar.buttons) do
-                local r, c = floor((i - 1) / useCols), (i - 1) % useCols
-                b:SetSize(btnSz, btnSz)
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (btnSz + btnGap), -r * (btnSz + btnGap))
-                BlizzBar.SkinButton(b, btnSz, false)
-                b:Show()
+                if i > nBtn then
+                    b:Hide()
+                else
+                    local r, c = floor((i - 1) / useCols), (i - 1) % useCols
+                    b:SetSize(btnSz, btnSz)
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (btnSz + btnGap), -r * (btnSz + btnGap))
+                    BlizzBar.SkinButton(b, btnSz, false)
+                    b:Show()
+                end
             end
         end
         return
@@ -1494,15 +1501,16 @@ function BlizzBar.PlaceBar(bar, id, db)
     if detached then
         btnSz = (bcfg.buttonSize and bcfg.buttonSize > 0) and max(24, min(64, floor(bcfg.buttonSize + 0.5))) or btnSz
         btnGap = max(1, min(3, floor(btnSz / 16 + 0.5)))
-        useCols = (bcfg.cols and bcfg.cols > 0) and max(1, min(12, floor(bcfg.cols + 0.5))) or L.cols
-        useRows = ceil(12 / useCols)
+        useCols = (bcfg.cols and bcfg.cols > 0) and max(1, min(nBtn, floor(bcfg.cols + 0.5))) or min(nBtn, L.cols)
+        useRows = ceil(nBtn / useCols)
     elseif id == 1 then
         useCols, useRows = L.cols, L.rows
     else
-        if 12 * btnSz + 11 * btnGap + 16 <= L.mainW then
-            useCols, useRows = 12, 1
+        if nBtn * btnSz + (nBtn - 1) * btnGap + 16 <= L.mainW then
+            useCols, useRows = nBtn, 1
         else
-            useCols, useRows = L.cols, L.rows
+            useCols = max(1, min(nBtn, L.cols))
+            useRows = ceil(nBtn / useCols)
         end
     end
 
@@ -1588,12 +1596,16 @@ function BlizzBar.PlaceBar(bar, id, db)
     if bar.buttons then
         local isMainBar = (id == 1)
         for i, b in ipairs(bar.buttons) do
-            local r, c = floor((i - 1) / useCols), (i - 1) % useCols
-            b:SetSize(btnSz, btnSz)
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (btnSz + btnGap), -r * (btnSz + btnGap))
-            BlizzBar.SkinButton(b, btnSz, isMainBar)
-            b:Show()
+            if i > nBtn then
+                b:Hide()
+            else
+                local r, c = floor((i - 1) / useCols), (i - 1) % useCols
+                b:SetSize(btnSz, btnSz)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", bar, "TOPLEFT", c * (btnSz + btnGap), -r * (btnSz + btnGap))
+                BlizzBar.SkinButton(b, btnSz, isMainBar)
+                b:Show()
+            end
         end
     end
 

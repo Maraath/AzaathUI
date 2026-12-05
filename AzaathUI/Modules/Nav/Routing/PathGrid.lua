@@ -247,6 +247,32 @@ end
 
 local states = {}
 
+-- Um bloco que o cliente não descomprime (arquivo corrompido, gerado por outra versão ou salvo como texto) tira o
+-- mapa inteiro do roteador, como API.lua já faz no carregamento: sem isso a busca voltava a decodificar o mesmo
+-- bloco a cada quadro e o cliente registrava milhares de "DecompressString(): internal decompression error" por
+-- sessão (o taint desse erro ainda bloqueava ações do jogo). O caminho mágico passa a apontar reto naquele mapa e o
+-- motivo fica no diagnóstico (/azaath caminho, QuestNav.NoDataStatus).
+local function Drop(data, field)
+	if data.corrupt then
+		return
+	end
+	data.corrupt = tostring(field)
+	Path.partDiag = Path.partDiag or {}
+	for map, D in pairs(Path.Data or {}) do
+		if D == data then
+			Path.partDiag[map] = { part = D.part or "Nav", loaded = true, reason = "DECODE " .. tostring(field) }
+			Path.Data[map] = nil
+			states[map] = nil
+		end
+	end
+end
+
+-- One packed block decompressed, isolated: bad bytes raise from the client's C function, and the caller must survive.
+local function decodeBlock(block, zlib)
+	local compressed = zlib and block or C_EncodingUtil.DecodeBase64(block)
+	return C_EncodingUtil.DecompressString(compressed, Enum.CompressionMethod.Zlib)
+end
+
 -- A field's string for cluster key (k + 1), decoded on first use; nil when the map lacks it (format 1 has no class
 -- field) or the cluster has none.
 local function unpackField(data, field, key)
@@ -268,12 +294,12 @@ local function unpackField(data, field, key)
 		return nil
 	end
 	local chunks = {}
+	local zlib = data.blocks == "zlib" -- maps format 5 may carry the zlib bytes themselves instead of base64
 	for i, block in ipairs(blocks) do
 		slice()
-		-- Maps format 5 may carry the zlib bytes themselves (D.blocks == "zlib") instead of base64.
-		local compressed = data.blocks == "zlib" and block or C_EncodingUtil.DecodeBase64(block)
-		local raw = compressed and C_EncodingUtil.DecompressString(compressed, Enum.CompressionMethod.Zlib)
-		if not raw then
+		local ok, raw = pcall(decodeBlock, block, zlib)
+		if not ok or type(raw) ~= "string" then
+			Drop(data, field)
 			return nil
 		end
 		chunks[i] = raw

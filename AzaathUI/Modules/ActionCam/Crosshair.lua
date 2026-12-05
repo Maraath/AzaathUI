@@ -49,7 +49,7 @@ local DEFAULT_COLORS = {
     support    = { 0.25, 0.88, 0.68, 0.95 },
 }
 
-local crosshairFrame, crosshairTex, castRingTex, lockInAnim
+local crosshairFrame, crosshairTex, lockInAnim
 local interactHUD, interactIcon, interactKeyBg, interactKeyText, interactLabel
 local assistFrame, assistIcon, assistKey
 local focusMarkerFrame
@@ -70,14 +70,6 @@ local function EnsureCrosshair()
     crosshairTex = crosshairFrame:CreateTexture(nil, "ARTWORK")
     crosshairTex:SetPoint("CENTER", crosshairFrame, "CENTER", 0, 0)
     crosshairTex:SetSize(24, 24)
-
-    castRingTex = crosshairFrame:CreateTexture(nil, "OVERLAY")
-    castRingTex:SetPoint("CENTER", crosshairFrame, "CENTER", 0, 0)
-    castRingTex:SetSize(36, 36)
-    castRingTex:SetTexture(Azaath.media.path .. "CastRingThin.tga")
-    castRingTex:SetVertexColor(0.96, 0.78, 0.38, 0.85)
-    castRingTex:SetBlendMode("ADD")
-    castRingTex:Hide()
 
     local ag = crosshairFrame:CreateAnimationGroup()
     local s1 = ag:CreateAnimation("Scale")
@@ -241,18 +233,6 @@ function AC.ShowCrosshairLockIn()
     end
 end
 
-function AC.UpdateCrosshairCastFeedback(casting)
-    if not crosshairFrame or not castRingTex then return end
-    local db = AC.DB()
-    local isWorldInteract = (_G.AzaathUICastBarWorld and _G.AzaathUICastBarWorld:IsShown())
-        or UnitExists("softinteract")
-    if casting and not isWorldInteract and db and db.crosshairCastFeedback and crosshairFrame:IsShown() then
-        castRingTex:Show()
-    else
-        castRingTex:Hide()
-    end
-end
-
 local function SafeUnitName(unit)
     local name = UnitName(unit)
     if Azaath.IsSecret(name) or type(name) ~= "string" or name == "" then
@@ -279,10 +259,6 @@ function AC.UpdateCrosshairReaction()
     if not f or not f:IsShown() then return end
     local db = AC.DB()
     if not db then return end
-
-    if castRingTex and castRingTex:IsShown() and ((_G.AzaathUICastBarWorld and _G.AzaathUICastBarWorld:IsShown()) or UnitExists("softinteract")) then
-        castRingTex:Hide()
-    end
 
     local styleKey = db.crosshairStyle or "diamond"
     if EvalSituational(db) then

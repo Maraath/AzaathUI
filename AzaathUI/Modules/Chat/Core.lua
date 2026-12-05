@@ -447,6 +447,71 @@ local function ShortenChannel(prefix)
     return prefix
 end
 
+--------------------------------------------------------------------------------
+-- Tag de canal clicável ([Grupo], [Guilda], [Raide], [Instância]...)
+-- O link "azchan:<comando>" é tratado em Modules/Chat/Window.lua: abre a caixa
+-- de chat já apontada para o canal, sem precisar digitar /grupo, /g etc.
+--------------------------------------------------------------------------------
+local CHANNEL_TAG_INFO = {
+    PARTY        = { pt = "Grupo",          en = "Party",        short = "P",  cmd = "/p"  },
+    INSTANCE     = { pt = "Instância",      en = "Instance",     short = "I",  cmd = "/i"  },
+    RAID         = { pt = "Raide",          en = "Raid",         short = "R",  cmd = "/ra" },
+    RAID_WARNING = { pt = "Aviso de Raide", en = "Raid Warning", short = "AR", cmd = "/rw" },
+    GUILD        = { pt = "Guilda",         en = "Guild",        short = "Gu", cmd = "/g"  },
+    OFFICER      = { pt = "Oficiais",       en = "Officers",     short = "O",  cmd = "/o"  },
+}
+
+local function StripChatMarkup(str)
+    if type(str) ~= "string" or str == "" then return "" end
+    local s = str:gsub("|H[^|]*|h(.-)|h", "%1")
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    s = s:gsub("|T.-|t", "")
+    return s
+end
+
+local function ChannelTagKey(cat, plainPrefix)
+    local low = (plainPrefix or ""):lower()
+    if cat == "PARTY" then
+        if low:find("inst", 1, true) or low:find("masmorra", 1, true) then
+            return "INSTANCE"
+        end
+        return "PARTY"
+    elseif cat == "RAID" then
+        if low:find("warning", 1, true) or low:find("aviso", 1, true) then
+            return "RAID_WARNING"
+        end
+        return "RAID"
+    elseif cat == "GUILD" then
+        if low:find("officer", 1, true) or low:find("oficia", 1, true) then
+            return "OFFICER"
+        end
+        return "GUILD"
+    end
+    return nil
+end
+
+local function BuildChannelTag(cat, prefix, db, colorHex)
+    local plain = StripChatMarkup(prefix or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local key = ChannelTagKey(cat, plain)
+    if key then
+        local info = CHANNEL_TAG_INFO[key]
+        local label = (db and db.shortChannels) and info.short or Azaath.L(info.pt, info.en)
+        return "|cff" .. colorHex .. "|Hazchan:" .. info.cmd .. "|h[" .. label .. "]|h|r"
+    end
+
+    -- Canais numerados (/1 Geral, /2 Comércio, /4 LFG, /5+): mantém o rótulo do
+    -- cliente e adiciona o link para abrir a caixa já naquele canal.
+    if cat and cat:sub(1, 8) == "CHANNEL_" then
+        local num = (prefix or ""):lower():match("channel:channel:(%d+)") or plain:match("^%[(%d+)%.")
+        if not num then return nil end
+        local label = plain ~= "" and plain or num
+        if label:sub(1, 1) ~= "[" then label = "[" .. label .. "]" end
+        if db and db.shortChannels then label = "[" .. num .. "]" end
+        return "|cff" .. colorHex .. "|Hazchan:/" .. num .. "|h" .. label .. "|h|r"
+    end
+    return nil
+end
+
 local function LinkifyURLs(str)
     if type(str) ~= "string" or str == "" or str:find("|H", 1, true) then return str end
     return str:gsub("(%f[%S]https?://[^%s<>\"']+)", "|Hazurl:%1|h|cff60a5fa%1|r|h")
@@ -539,7 +604,12 @@ function C.FormatChatMessage(text, r, g, b)
         if isWhisperOut then
             cleanPrefix = cleanPrefix:gsub("%s*[Tt]o%s*$", ""):gsub("%s*[Pp]ara%s*$", ""):gsub("%s+$", "")
         end
-        if db.shortChannels and cleanPrefix ~= "" then
+
+        local msgColorHex = ColorToHex(r, g, b)
+        local chanTag = BuildChannelTag(cat, cleanPrefix, db, msgColorHex)
+        if chanTag then
+            cleanPrefix = chanTag
+        elseif db.shortChannels and cleanPrefix ~= "" then
             cleanPrefix = ShortenChannel(cleanPrefix)
         end
 
@@ -572,7 +642,6 @@ function C.FormatChatMessage(text, r, g, b)
             }
         end
 
-        local msgColorHex = ColorToHex(r, g, b)
         local authorHex = (pInfo and pInfo.classToken and C.GetClassColorHex and C.GetClassColorHex(pInfo.classToken))
             or prefixClassHex
             or msgColorHex
@@ -733,6 +802,14 @@ function M:OnInitialize()
     if self.db.showClassLevel == nil then self.db.showClassLevel = true end
     if self.db.whisperToast == nil then self.db.whisperToast = true end
     if self.db.whisperSound == nil then self.db.whisperSound = true end
+
+    -- Perfis antigos (preset elegancy) herdaram "Canais abreviados" ligado, o que
+    -- trocava [Grupo]/[Guilda] por [G]/[Gu] e tirava o clique da tag. Volta ao
+    -- nome completo uma única vez; quem quiser reativar usa a opção no /azaath.
+    if not self.db.channelTagsFullV1 then
+        self.db.channelTagsFullV1 = true
+        if self.db.shortChannels then self.db.shortChannels = false end
+    end
 
     -- Migra perfil antigo (FEED/GERAL/etc.) para a nova aba "geral"
     if not self.db.activeTab or self.db.channelFilter == "FEED" then

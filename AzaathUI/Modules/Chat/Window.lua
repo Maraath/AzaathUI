@@ -1393,6 +1393,7 @@ M.HOVER_SKIP_LINKS = {
     player = true, playerCommunity = true, BNplayer = true,
     channel = true, clubTicket = true, community = true, url = true,
     censoredmessage = true, reportcensoredmessage = true, addon = true,
+    azchan = true,
 }
 
 function M:ShowHyperlinkTooltip(chatFrame, link)
@@ -1446,6 +1447,66 @@ function M:HideHyperlinkTooltip(chatFrame)
     if _G.BattlePetTooltip and _G.BattlePetTooltip:IsShown() then _G.BattlePetTooltip:Hide() end
     local tt = _G.GameTooltip
     if tt and tt.IsOwned and tt:IsOwned(chatFrame) then tt:Hide() end
+end
+
+local CHAT_CMD_TYPES = {
+    p  = "PARTY",
+    i  = "INSTANCE_CHAT",
+    ra = "RAID",
+    rw = "RAID_WARNING",
+    g  = "GUILD",
+    o  = "OFFICER",
+}
+
+function C.OpenChatChannel(cmd)
+    if type(cmd) ~= "string" or cmd == "" then return false end
+    local box = _G.ChatFrame1EditBox or (_G.ChatFrame1 and _G.ChatFrame1.editBox)
+    if not box then return false end
+    if M.isCollapsed and M.ToggleCollapse then M:ToggleCollapse() end
+    if M.container and M.container.inputBar and not M.container.inputBar:IsShown() then
+        M.container.inputBar:Show()
+        M.container.inputBar._tempShownForEdit = true
+    end
+
+    local draft = box.GetText and (box:GetText() or "") or ""
+    if draft:sub(1, 1) == "/" then draft = "" end
+    local text = cmd .. " " .. draft
+
+    if _G.ChatFrameUtil and type(_G.ChatFrameUtil.OpenChat) == "function" then
+        pcall(_G.ChatFrameUtil.OpenChat, text, _G.ChatFrame1)
+    elseif type(_G.ChatFrame_OpenChat) == "function" then
+        pcall(_G.ChatFrame_OpenChat, text, _G.ChatFrame1)
+    end
+
+    if not box:IsShown() then
+        if _G.ChatFrameUtil and type(_G.ChatFrameUtil.ActivateChat) == "function" then
+            pcall(_G.ChatFrameUtil.ActivateChat, box)
+        elseif type(_G.ChatEdit_ActivateChat) == "function" then
+            pcall(_G.ChatEdit_ActivateChat, box)
+        else
+            box:Show()
+        end
+    end
+
+    box:Show()
+    box:SetText(text)
+    box:SetFocus()
+    if box.SetCursorPosition then box:SetCursorPosition(#text) end
+
+    -- Deixa a pílula de canal do chat já apontando para o canal clicado
+    if box.SetAttribute then
+        local key = cmd:sub(1, 1) == "/" and cmd:sub(2) or cmd
+        local chatType = CHAT_CMD_TYPES[key]
+        local chanNum = tonumber(key)
+        if chatType then
+            box:SetAttribute("chatType", chatType)
+        elseif chanNum then
+            box:SetAttribute("chatType", "CHANNEL")
+            box:SetAttribute("channelTarget", tostring(chanNum))
+        end
+        if C.UpdateInputPillFromEditBox then C.UpdateInputPillFromEditBox(box) end
+    end
+    return true
 end
 
 function C.PasteTextIntoChat(text)
@@ -1734,7 +1795,11 @@ local function HandleCustomChatLink(link)
     if M.lastCopyLink == link and M.lastCopyLinkAt and (now - M.lastCopyLinkAt) < 0.08 then
         return true
     end
-    if link:sub(1, 6) == "azurl:" then
+    if link:sub(1, 7) == "azchan:" then
+        M.lastCopyLink, M.lastCopyLinkAt = link, now
+        if C.OpenChatChannel then C.OpenChatChannel(link:sub(8)) end
+        return true
+    elseif link:sub(1, 6) == "azurl:" then
         M.lastCopyLink, M.lastCopyLinkAt = link, now
         C.CopyTextToClipboardAndBox(link:sub(7), Azaath.L("COPIAR LINK (Ctrl+C)", "COPY LINK (Ctrl+C)"))
         return true

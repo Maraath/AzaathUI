@@ -131,6 +131,10 @@ PolestarPathData[2991] = {
 		[52850] = "Rohashi Spires",
 		[52851] = "Rohashi Spires",
 	},
+	-- AzaathUI (2026-12-04): os blocos de Nav2991_1/2 foram refeitos dos dados de origem (o arquivo tinha sido salvo
+	-- como UTF-8, trocando os bytes zlib por U+FFFD). O campo floor veio das páginas de região (Region2991_*.lua), onde
+	-- o Polestar 0.4.4.2 o guarda no lugar do antigo `packed.floor`: os blocos são os mesmos, então o mapa continua
+	-- completo, com as superfícies acima e abaixo da base.
 	counts = { graph = 30, grid = 31, height = 31, floor = 31, class = 29, area = 11, arc = 26 },
 	packed = { graph = {}, grid = {}, height = {}, floor = {}, class = {}, area = {}, arc = {} },
 }

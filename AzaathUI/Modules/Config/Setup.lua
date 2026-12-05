@@ -187,7 +187,6 @@ local function ApplyProfile(kind)
         Stage("micromenu.style", "tabletop", true)
         Stage("nameplates.style", "blizzard", true)
         Stage("minimap.shape", "round", true)
-        Stage("castbar.player.style", "bar", true)
         SetCamPreset("off", true)
     else
         for _, m in ipairs(MODULES) do SetModule(m, true, true) end
@@ -282,6 +281,9 @@ local function Commit()
     for _, c in ipairs(calls) do SafeApply(c[1], c[2]) end
     if S.staged.skin ~= nil then
         Write("skin", S.staged.skin)
+        -- O assistente já definiu o conjunto dele; a normalização única de
+        -- "skin = tema completo" (Core) não deve sobrescrever essas escolhas.
+        Azaath.db.themeLookV1 = true
         SafeApply(A.Layout)
     end
     if S.staged["actionbars.layout"] ~= nil then

@@ -170,6 +170,7 @@ Azaath.defaults = {
         -- Cópia Azaath do PlayerFrame da Blizzard (skin "blizzard")
         blizzPlayer = {
             border  = "paladin", -- "paladin" | "auto" | "none"
+            statusText = "auto", -- "auto" | "none" | "percent" | "numeric" | "both"
             scale   = 1,
             offsetX = 18,
             offsetY = -12,
@@ -255,12 +256,12 @@ Azaath.defaults = {
         blizzCapR     = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, size = 104, customPos = false },
         rangeInterval = 0.2,   -- throttle da checagem de alcance
 
-        bar1 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
-        bar2 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
-        bar3 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
-        bar4 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, buttonSize = 0, customPos = false },
-        bar5 = { enabled = true, scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 6, buttonSize = 0, customPos = false },
-        bar6 = { enabled = true, scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 6, buttonSize = 0, customPos = false },
+        bar1 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, numButtons = 12, buttonSize = 0, customPos = false },
+        bar2 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, numButtons = 12, buttonSize = 0, customPos = false },
+        bar3 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, numButtons = 12, buttonSize = 0, customPos = false },
+        bar4 = { scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 0, numButtons = 12, buttonSize = 0, customPos = false },
+        bar5 = { enabled = true, scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 6, numButtons = 6, buttonSize = 0, customPos = false },
+        bar6 = { enabled = true, scale = 1, scaleCustom = false, offsetX = 0, offsetY = 0, cols = 6, numButtons = 6, buttonSize = 0, customPos = false },
         bag  = { scale = 1, size = 42, offsetX = -24, offsetY = 30 },
 
         -- Postura/forma/aura/presença: alinhada à esquerda, acima da barra superior.
@@ -749,7 +750,6 @@ Azaath.defaults = {
         -- Mira (Crosshair)
         crosshair                  = true,
         crosshairStyle             = "diamond", -- "diamond" | "ring" | "dot" | "cross" | "star" | "hidden"
-        crosshairCastFeedback      = true,
         crosshairScale             = 1.0,
         crosshairY                 = 100,    -- deslocamento vertical em pixels
         crosshairSteadyAim         = false,  -- reduz/zera balanço de cabeça da câmera para mira firme
@@ -1610,6 +1610,22 @@ function Azaath.IsSixCols(layout)
     return Azaath.IsAzLayout(layout) or Azaath.IsSplitLayout(layout)
 end
 
+-- Quantos botões cada barra de ação mostra. "actionbars.barN.numButtons" vale
+-- para todas as skins/disposições (não entra no perfil de geometria): 0 ou
+-- ausente = padrão, 12 nas barras 1-4 e 6 nas barras 5/6 (utilidades).
+function Azaath.GetBarButtonCount(id, db)
+    db = db or (Azaath.db and Azaath.db.actionbars) or {}
+    local barID = id or 1
+    local maxBtn = (barID >= 5) and 6 or 12
+    local cfg = db["bar" .. barID]
+    local n = tonumber(cfg and cfg.numButtons)
+    if not n or n <= 0 then n = maxBtn end
+    n = math.floor(n + 0.5)
+    if n < 1 then n = 1 end
+    if n > maxBtn then n = maxBtn end
+    return n
+end
+
 function Azaath.GetSkin()
     local s = Azaath.db and Azaath.db.skin
     if s == "bdo"      then return "bdo" end
@@ -1853,6 +1869,44 @@ function Azaath.MigrateSkins()
             end
         end
     end
+end
+
+-- 05/12/2026: o sistema de contextos (Movers) gravava a posição dos buffs e
+-- debuffs do jogador e reaplicava ao entrar/sair de grupo. A barra ia parar
+-- atrás das barras de ação e ficava presa ali (customPos). Limpa as posições
+-- salvas e devolve a barra à âncora do layout, uma vez por perfil.
+local AURA_DERIVED = { "playerBuffs", "playerDebuffs" }
+
+function Azaath.RepairAuraPins()
+    local db = Azaath.db
+    if not db or db.aurasContextFix then return end
+    local touched = Azaath.Movers and Azaath.Movers.PurgeDerived and Azaath.Movers.PurgeDerived()
+    local function Reset(cfg, key)
+        local d = Azaath.defaults and Azaath.defaults.auras and Azaath.defaults.auras[key]
+        cfg.customPos = false
+        if d then
+            cfg.offsetX = d.offsetX or cfg.offsetX
+            cfg.offsetY = d.offsetY or cfg.offsetY
+        end
+    end
+    for _, key in ipairs(AURA_DERIVED) do
+        local cfg = db.auras and db.auras[key]
+        -- só desprende quando a posição veio do contexto (senão é escolha do jogador)
+        if cfg and cfg.customPos and touched and touched[key] then Reset(cfg, key) end
+    end
+    -- fotos de layout (troca de skin/disposição) também não podem trazer a barra presa
+    local lp = db.layoutProfiles
+    if type(lp) == "table" then
+        for _, prof in pairs(lp) do
+            if type(prof) == "table" then
+                for _, key in ipairs(AURA_DERIVED) do
+                    local s = prof["auras." .. key]
+                    if type(s) == "table" and s.customPos then Reset(s, key) end
+                end
+            end
+        end
+    end
+    db.aurasContextFix = true
 end
 
 -- 27/11/2026: a primeira versão da edição em módulos da barra Blizzard deixava
@@ -2152,6 +2206,8 @@ events:SetScript("OnEvent", function(self, event, arg1)
 
         if Azaath.InitProfiles then
             Azaath.InitProfiles()
+            -- 05/12/2026: contextos prendiam a barra de buffs atrás das barras de ação
+            if Azaath.RepairAuraPins then pcall(Azaath.RepairAuraPins) end
             if Azaath.db and Azaath.db.aurawatch and not Azaath.db.aurawatchMissingV1 then
                 Azaath.db.aurawatchMissingV1 = true
                 Azaath.db.aurawatch.showMissing = true
@@ -2162,6 +2218,20 @@ events:SetScript("OnEvent", function(self, event, arg1)
 
         for _, mod in Azaath:IterateModules() do
             SafeCall(mod, "OnInitialize")
+        end
+
+        -- 04/12/2026: a skin virou o "tema completo" (barras, quadros, grupo,
+        -- castbar, mochila, menu, minimapa, mapa, rastreador e placas). Normaliza
+        -- UMA vez o perfil atual para a skin escolhida; depois disso, ajustes
+        -- manuais do jogador em cada módulo continuam valendo.
+        if Azaath.ApplySkinLook and Azaath.db and not Azaath.db.themeLookV1 then
+            Azaath.db.themeLookV1 = true
+            local okLook, errLook = pcall(Azaath.ApplySkinLook)
+            if not okLook and Azaath.LogError then
+                Azaath.LogError("AzaathUI skin look: " .. tostring(errLook))
+            end
+            -- A skin/layout pode ter mudado: alinha o perfil de medidas ativo.
+            if Azaath.InitLayoutProfiles then pcall(Azaath.InitLayoutProfiles) end
         end
 
     elseif event == "PLAYER_LOGOUT" then

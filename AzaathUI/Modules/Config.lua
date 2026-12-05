@@ -94,19 +94,21 @@ local function BarElement(id)
     local isUtil = (id >= 5)
     local maxBtn = isUtil and 6 or 12
     local function Cfg() return Azaath.db.actionbars["bar" .. id] or {} end
+    local function BtnCount() return Azaath.GetBarButtonCount(id) end
     local function DetachedBar()
         return isUtil or BlizzDetached()
     end
     local function PerLine(ab)
         local b = ab["bar" .. id] or {}
+        local n = BtnCount()
         if isUtil then
-            return math.min(maxBtn, (b.cols and b.cols > 0) and b.cols or maxBtn)
+            return math.min(n, (b.cols and b.cols > 0) and b.cols or n)
         end
         local fallback = 6
         if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
             fallback = (ab.blizzCols and ab.blizzCols > 0) and ab.blizzCols or 12
         end
-        return math.min(12, (b.cols and b.cols > 0) and b.cols or fallback)
+        return math.min(n, (b.cols and b.cols > 0) and b.cols or fallback)
     end
     local function DefaultSize(ab)
         if Azaath.IsBlizzBars and Azaath.IsBlizzBars() then
@@ -121,10 +123,11 @@ local function BarElement(id)
         local L = Azaath.BlizzBar and Azaath.BlizzBar.ComputeLayout
             and Azaath.BlizzBar.ComputeLayout(ab) or {}
         local sz = (b.buttonSize and b.buttonSize > 0) and b.buttonSize or ((L.btnSz) or 36)
+        local n = BtnCount()
         local defCols = isUtil and maxBtn or ((L.cols) or 12)
-        local cols = (b.cols and b.cols > 0) and math.min(maxBtn, b.cols) or defCols
+        local cols = math.min(n, (b.cols and b.cols > 0) and math.min(maxBtn, b.cols) or defCols)
         local gap = BarGapFor(sz)
-        local rows = math.ceil(maxBtn / cols)
+        local rows = math.ceil(n / cols)
         return cols * sz + (cols - 1) * gap, rows * sz + (rows - 1) * gap, sz, cols, gap
     end
     local barLabel = (id == 5 and "Utilidades (Esq.)") or (id == 6 and "Utilidades (Dir.)") or ("Barra de Ação " .. id)
@@ -158,9 +161,10 @@ local function BarElement(id)
             local sz = (b.buttonSize and b.buttonSize > 0) and b.buttonSize or DefaultSize(ab)
             local sp = ab.spacing or 6
             local per = PerLine(ab)
+            local n = BtnCount()
             local vertical = ab.orientation == "vertical"
-            local nCols = vertical and math.ceil(maxBtn / per) or per
-            local nRows = vertical and per or math.ceil(maxBtn / per)
+            local nCols = vertical and math.ceil(n / per) or per
+            local nRows = vertical and per or math.ceil(n / per)
             return nCols * sz + (nCols - 1) * sp, nRows * (sz + sp + 21) - sp
         end,
         setSize = function(w)
@@ -174,8 +178,9 @@ local function BarElement(id)
             local b = ab["bar" .. id]
             local sp = ab.spacing or 6
             local per = PerLine(ab)
+            local n = BtnCount()
             local vertical = ab.orientation == "vertical"
-            local nCols = vertical and math.ceil(maxBtn / per) or per
+            local nCols = vertical and math.ceil(n / per) or per
             b.buttonSize = max(12, min(64, floor((w - (nCols - 1) * sp) / nCols + 0.5)))
         end,
         isEnabled = function()
@@ -203,6 +208,9 @@ local function BarElement(id)
         extraSpec = { label = "Botões por linha ou fileira", min = 1, max = maxBtn, step = 1,
                       get = function() return PerLine(Azaath.db.actionbars) end,
                       set = function(v) Azaath.db.actionbars["bar" .. id].cols = v end },
+        extra2Spec = { label = "Botões na barra", min = 1, max = maxBtn, step = 1,
+                       get = function() return BtnCount() end,
+                       set = function(v) Azaath.db.actionbars["bar" .. id].numButtons = v end },
         dirSpec = isUtil and {
             label = "Direção",
             options = {
@@ -1216,10 +1224,14 @@ local EDITOR_ELEMENTS = {
                         local cx, cy = f:GetCenter()
                         local rl, rr, rb = root:GetLeft(), root:GetRight(), root:GetBottom()
                         if fs and fs > 0 and rs and rs > 0 and cx and cy and rl and rr and rb then
-                            local ratio = rs / fs
+                            -- GetCenter devolve unidades do próprio quadro (escala 1.65x nos
+                            -- buffs); o SetPoint do contêiner usa unidades do root, então
+                            -- converte por fs/rs (antes a conta misturava os dois espaços)
+                            local ratio = fs / rs
                             local rx = (rl + rr) / 2
-                            return floor(cx - rx * ratio + 0.5),
-                                   floor(cy - (f:GetHeight() or 0) / 2 - rb * ratio + 0.5)
+                            local halfH = (f:GetHeight() or 0) / 2 * ratio
+                            return floor(cx * ratio - rx + 0.5),
+                                   floor((cy - halfH) * ratio - rb + 0.5)
                         end
                     end
                     return c.offsetX or 0, c.offsetY or 0
@@ -1876,7 +1888,11 @@ local function SnapshotOthers(moved)
     for _, e in ipairs(EDITOR_ELEMENTS) do
         local blizzModule = (e.key == "blizzMicro" or e.key == "blizzBags")
             or (e.key:sub(1, 9) == "actionBar" and e.key ~= "actionBar1")
-        if e ~= moved and e.getPos and e.setPos and e.apply
+        -- buffs/debuffs do jogador são ancorados pelo layout (quadro do jogador ou
+        -- minimapa) e devem seguir quem os move: "restaurar" a posição deles vira
+        -- uma posição absoluta (customPos) e prende a barra fora do lugar.
+        local auraElement = (e.key == "playerBuffs" or e.key == "playerDebuffs")
+        if e ~= moved and e.getPos and e.setPos and e.apply and not auraElement
             and (not e.isEnabled or e.isEnabled())
             and not (isTarget and e.key == "targetCastBar")
             and not (isBlizzBar and (e.key == "stanceBar" or e.key == "petBar" or blizzModule)) then
@@ -2278,7 +2294,7 @@ local function SyncBarPanel()
             barPanel.vBtn.selected = vert
             barPanel.vBtn.Paint(false)
         end
-        barPanel.hint:SetText(Tr("Botões por linha: use o Inspetor."))
+        barPanel.hint:SetText(Tr("Botões por linha e total de botões: use o Inspetor."))
     end
 
     -- barra selecionada que deixou de existir: fecha o Inspetor

@@ -99,7 +99,33 @@ local function MoversDB()
     return Azaath.db.movers
 end
 
+-- Elementos cuja posição nasce do layout (âncora do quadro do jogador/minimapa).
+-- Guardá-los por contexto prendia a barra de buffs num ponto absoluto e, a cada
+-- troca de contexto (entrar/sair de grupo), ela ia parar atrás das barras de ação.
+local DERIVED = { playerBuffs = true, playerDebuffs = true }
+
+-- Remove as posições por contexto desses elementos (usado na correção de perfis
+-- já presos). Devolve a lista de chaves que tinham posição salva.
+function Movers.PurgeDerived()
+    local m = MoversDB()
+    local touched
+    if not m then return touched end
+    for _, tbl in pairs(m) do
+        if type(tbl) == "table" then
+            for key in pairs(DERIVED) do
+                if tbl[key] ~= nil then
+                    tbl[key] = nil
+                    touched = touched or {}
+                    touched[key] = true
+                end
+            end
+        end
+    end
+    return touched
+end
+
 function Movers.SavePosition(key, x, y, point, ctx)
+    if DERIVED[key] then return end
     local m = MoversDB()
     if not (m and key) then return end
     ctx = ctx or Movers.ActiveContext()
@@ -146,7 +172,7 @@ end
 
 function Movers.ApplyContext(ctx)
     if InCombatLockdown and InCombatLockdown() then
-        Azaath.QueueCombat(function() Movers.ApplyContext(ctx) end)
+        Azaath:RunOutOfCombat(function() Movers.ApplyContext(ctx) end)
         return
     end
     ctx = ctx or Movers.ActiveContext()
@@ -155,7 +181,7 @@ function Movers.ApplyContext(ctx)
     if type(tbl) ~= "table" then return end
     for _, elem in ipairs(Movers.elements) do
         local str = tbl[elem.key]
-        if str and elem.setPos and elem.apply and not elem.lockedPos then
+        if str and elem.setPos and elem.apply and not elem.lockedPos and not DERIVED[elem.key] then
             local x, y = Movers.ParsePosition(str)
             if x and y then
                 elem.setPos(x, y)

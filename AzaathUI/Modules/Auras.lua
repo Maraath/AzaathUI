@@ -1071,6 +1071,10 @@ function M:SetEditing(editing)
     end
 end
 
+--------------------------------------------------------------------------------
+-- Perfis presos pelo sistema de contextos: a limpeza fica no Core
+-- (Azaath.RepairAuraPins), junto das demais migrações de perfil.
+--------------------------------------------------------------------------------
 function M:OnInitialize()
     self.db = Azaath.db.auras
 end

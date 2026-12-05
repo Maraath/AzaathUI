@@ -1,5 +1,5 @@
 -- Terreno do minimapa: as imagens do jogo por quadro e as cópias reduzidas para a vista de longe.
--- GERADO por tools/map-extract/extract.js a partir dos arquivos do cliente (build 1.60.1.71139).
+-- GERADO por tools/map-extract/extract.js a partir dos arquivos do cliente (build 1.60.1.71309).
 -- Não edite à mão: rode o extrator de novo (depois de cada patch do jogo).
 
 local _, Azaath = ...

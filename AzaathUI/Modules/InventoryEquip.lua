@@ -26,10 +26,10 @@ local S = {
 }
 
 local function IsBlizzInv()
-    if Azaath.ResolveModuleStyle then
-        return Azaath.ResolveModuleStyle("inventory", "classic") == "blizzard"
-    end
-    local s = Azaath.db and Azaath.db.inventory and Azaath.db.inventory.style
+    -- Mesmo critério de Inventory.lua/InventoryBags.lua: o visual da mochila
+    -- (inventory.style) decide, e "auto" segue a skin principal.
+    local inv = Azaath.db and Azaath.db.inventory
+    local s = (Azaath.ResolveModuleStyle and Azaath.ResolveModuleStyle(inv)) or (inv and inv.style)
     return s == "blizzard"
 end
 

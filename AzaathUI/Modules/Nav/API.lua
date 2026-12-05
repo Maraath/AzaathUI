@@ -42,18 +42,22 @@ end
 -- A map is used whole or not at all: one whose packed tables do not hold the
 -- entries its `counts` promise (a part file missing from the folder, or one
 -- that failed to load) is dropped, and so is every map when the client lacks
--- C_EncodingUtil's DecodeBase64 or DecompressString (the engine would raise
--- a Lua error decoding the first cluster). Path.HasData is then false for
--- that map and Polestar's arrow points straight. A part's bytes are not
--- checked here: the shipped files are pinned by sha256. A map whose parts ship in
--- their own load-on-demand addon (D.part, maps format 5) is checked the same
--- way once that addon loads (Routing/PathGrid.lua EnsurePart).
+-- C_EncodingUtil's DecodeBase64 or DecompressString, or the Zlib method of
+-- Enum.CompressionMethod (the engine would raise a Lua error decoding the first
+-- cluster). Path.HasData is then false for that map and Polestar's arrow points
+-- straight. A part's bytes are not checked here: the shipped files are pinned by
+-- sha256. A map whose parts ship in their own load-on-demand addon (D.part, maps
+-- format 5) is checked the same way once that addon loads (Routing/PathGrid.lua
+-- EnsurePart).
 local enc = C_EncodingUtil
+local method = type(Enum) == "table" and type(Enum.CompressionMethod) == "table" and Enum.CompressionMethod.Zlib
 local decodes = type(enc) == "table" and type(enc.DecodeBase64) == "function" and type(enc.DecompressString) == "function"
+	and method ~= nil
 local maps = Path.Data or {}
 -- diagnóstico: por que um mapa foi descartado (lido pelo QuestNav no pathDiag)
 ns.navLoadDiag = { decodes = decodes, enc = type(enc), b64 = type(enc) == "table" and type(enc.DecodeBase64) or "-",
-	zlib = type(enc) == "table" and type(enc.DecompressString) or "-", data = type(Path.Data), maps = "", dropped = "" }
+	zlib = type(enc) == "table" and type(enc.DecompressString) or "-", method = tostring(method),
+	data = type(Path.Data), maps = "", dropped = "" }
 for map in pairs(maps) do
 	ns.navLoadDiag.maps = ns.navLoadDiag.maps .. tostring(map) .. " "
 end

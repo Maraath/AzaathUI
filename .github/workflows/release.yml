@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      # Dados de rota quebrados não podem ir para o zip: qualquer bloco que não descomprima barra o release.
+      - name: Validar dados de rota
+        run: node tools/Validar-Nav.js
       - uses: BigWigsMods/packager@v2
         with:
           args: -p ${{ secrets.CF_PROJECT_ID }} -n "{package-name}-{project-version}:{package-name}-{project-version}"

@@ -1,0 +1,33 @@
+name: Validar dados de rota
+
+# Os arquivos Nav*.lua carregam zlib cru dentro de strings Lua. Já quebrou uma vez: o arquivo foi salvo como texto
+# UTF-8, os bytes viraram U+FFFD e o cliente passou a registrar "DecompressString(): internal decompression error"
+# em toda busca do caminho mágico. Este job descomprime cada bloco e confere os `counts` a cada push/PR.
+on:
+  push:
+    paths:
+      - "AzaathUI/Modules/Nav/**"
+      - "AzaathUI_Nav_EK/**"
+      - "AzaathUI_Nav_Kalimdor/**"
+      - "tools/Validar-Nav.js"
+      - "tools/Atualizar-Nav2991.js"
+      - ".github/workflows/validar.yml"
+  pull_request:
+    paths:
+      - "AzaathUI/Modules/Nav/**"
+      - "AzaathUI_Nav_EK/**"
+      - "AzaathUI_Nav_Kalimdor/**"
+      - "tools/Validar-Nav.js"
+      - "tools/Atualizar-Nav2991.js"
+      - ".github/workflows/validar.yml"
+  workflow_dispatch:
+
+jobs:
+  nav:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Todo bloco descomprime e os counts batem
+        run: node tools/Validar-Nav.js

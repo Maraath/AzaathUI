@@ -1657,34 +1657,37 @@ local function SplitDeco(bar, size, spacing, left)
 end
 
 --[[ Geometria flexível ("Edição Inteligente") --------------------------------
-    Cada barra tem buttonSize, cols, scale, offsetX e offsetY. "cols" é quantos
-    botões por linha (horizontal) ou por fileira/coluna (vertical), escolhido
-    barra a barra; actionbars.orientation decide a direção do crescimento.
-    A posição de fábrica vem da disposição ("az"/"split") e o deslocamento
-    livre do Modo de Edição (offsetX/offsetY) é somado por cima dela.
+    Cada barra tem buttonSize, cols, numButtons, scale, offsetX e offsetY. "cols"
+    é quantos botões por linha (horizontal) ou por fileira/coluna (vertical),
+    escolhido barra a barra; "numButtons" é o total de botões que a barra mostra
+    (1 a 12, vale em todas as skins) e actionbars.orientation decide a direção do
+    crescimento. A posição de fábrica vem da disposição ("az"/"split") e o
+    deslocamento livre do Modo de Edição (offsetX/offsetY) é somado por cima dela.
 --------------------------------------------------------------------------- ]]
 local KEY_STEP = KEYBOX_H + 3
 
 -- Medidas de uma barra (tamanho do botão, grade e caixa final).
 local function BarMetrics(id, db)
     local bcfg = db["bar" .. id] or {}
+    local nBtn = Azaath.GetBarButtonCount(id, db)
     local defSize = ((id == 1) and (db.buttonSize or 46)) or (db.smallSize or 36)
     local size = (bcfg.buttonSize and bcfg.buttonSize > 0) and bcfg.buttonSize or defSize
     if size < 12 then size = 12 end
     local spacing = db.spacing or 6
-    local perLine = (bcfg.cols and bcfg.cols > 0) and math.min(NUM_BUTTONS, bcfg.cols) or 6
+    local perLine = (bcfg.cols and bcfg.cols > 0) and math.min(nBtn, bcfg.cols) or math.min(nBtn, 6)
     local vertical = (db.orientation == "vertical")
     local cols, rows
     if vertical then
         rows = perLine                    -- botões por fileira (coluna)
-        cols = math.ceil(NUM_BUTTONS / rows)
+        cols = math.ceil(nBtn / rows)
     else
         cols = perLine                    -- botões por linha
-        rows = math.ceil(NUM_BUTTONS / cols)
+        rows = math.ceil(nBtn / cols)
     end
     local keyStep = IsElegancyBars(db) and 0 or KEY_STEP
     local cellW, cellH = size + spacing, size + spacing + keyStep
     return {
+        nBtn = nBtn,
         size = size, perLine = perLine, spacing = spacing, vertical = vertical,
         cols = cols, rows = rows, cellW = cellW, cellH = cellH, keyH = keyStep,
         width = cols * cellW - spacing,
@@ -1754,7 +1757,9 @@ local function LayoutBar(bar, id, db)
                 Azaath.StyleCooldown(b, m.size)
             end
         end
-        b:Show()
+        -- estilo aplicado em todos (troca de skin com botões ocultos não deixa
+        -- os que voltarem com a arte antiga); só os primeiros m.nBtn aparecem
+        if i <= m.nBtn then b:Show() else b:Hide() end
     end
     -- arte da faixa de vidro (split): horizontal mantém a faixa inclinada;
     -- na vertical fica só o anel octogonal de cada botão.

@@ -79,7 +79,20 @@ local function ActiveUnit()
     return "player"
 end
 
+-- Texto de status da vida/mana, como na Blizzard:
+-- "auto" (só no hover / CVar statusText), "none", "percent", "numeric" ou "both"
+local STATUS_MODES = { auto = true, none = true, percent = true, numeric = true, both = true }
+
+local function StatusMode()
+    local db = Azaath.db and Azaath.db.unitframes and Azaath.db.unitframes.blizzPlayer
+    local mode = db and db.statusText
+    if type(mode) == "string" and STATUS_MODES[mode] then return mode end
+    return "auto"
+end
+
 local function ShouldShowTexts()
+    local mode = StatusMode()
+    if mode ~= "auto" then return mode ~= "none" end
     if isHovered then return true end
     if GetCVar then
         local st = GetCVar("statusText")
@@ -109,6 +122,92 @@ local function SetPairText(fs, cur, max)
     end
 end
 
+-- Porcentagem de vida/recurso. Em combate o valor pode vir secreto (o Lua não
+-- pode comparar), então pedimos a curva ao cliente (UnitHealthPercent /
+-- UnitPowerPercent), que devolve a porcentagem já calculada por ele.
+local function StatusPercent(unit, cur, max, isPower)
+    local fn
+    if isPower then
+        fn = _G.UnitPowerPercent
+    else
+        fn = _G.UnitHealthPercent
+    end
+    local curve = _G.CurveConstants and _G.CurveConstants.ScaleTo100
+    if fn and curve then
+        local ok, pct
+        if isPower then
+            ok, pct = pcall(fn, unit, nil, true, curve)
+        else
+            ok, pct = pcall(fn, unit, true, curve)
+        end
+        if not ok then pct = nil end
+        if pct ~= nil then return pct end
+    end
+    if not Azaath.AnySecret(cur, max) and max and max > 0 then
+        return math.floor((cur / max) * 100 + 0.5)
+    end
+end
+
+-- Porcentagem protegida: o cliente formata o valor; "%.0f" arredonda (sem isso
+-- o valor sai com todos os decimais: "98.812126159668%").
+local function SetSecretPercent(fs, pct)
+    if pcall(fs.SetFormattedText, fs, "%.0f%%", pct) then return end
+    if pcall(fs.SetFormattedText, fs, "%d%%", pct) then return end
+    pcall(fs.SetFormattedText, fs, "%s%%", pct)
+end
+
+local function SetSecretBoth(fs, cur, pct)
+    if pcall(fs.SetFormattedText, fs, "%s (%.0f%%)", cur, pct) then return end
+    if pcall(fs.SetFormattedText, fs, "%s (%d%%)", cur, pct) then return end
+    pcall(fs.SetFormattedText, fs, "%s (%s%%)", cur, pct)
+end
+
+-- Vida/mana no formato escolhido (porcentagem, número real ou ambos)
+local function SetStatusText(fs, unit, cur, max, mode, isPower)
+    if mode == "auto" then
+        SetPairText(fs, cur, max)
+        return
+    end
+
+    local secret = Azaath.AnySecret(cur, max)
+    local pct = StatusPercent(unit, cur, max, isPower)
+    local pctSecret = pct ~= nil and Azaath.IsSecret(pct) or false
+    local pctNum
+    if pct ~= nil and not pctSecret then pctNum = math.floor(pct + 0.5) end
+
+    if mode == "percent" then
+        if pctSecret then
+            SetSecretPercent(fs, pct)
+        elseif pctNum then
+            fs:SetText(pctNum .. "%")
+        elseif secret then
+            pcall(fs.SetFormattedText, fs, "%s", cur)
+        else
+            fs:SetText(Azaath.Thousands(cur))
+        end
+    elseif mode == "numeric" then
+        if secret then
+            pcall(fs.SetFormattedText, fs, "%s", cur)
+        else
+            fs:SetText(Azaath.Thousands(cur))
+        end
+    else -- both
+        if secret then
+            if pctSecret then
+                SetSecretBoth(fs, cur, pct)
+            elseif pctNum then
+                pcall(fs.SetFormattedText, fs, "%s (" .. pctNum .. "%%)", cur)
+            else
+                pcall(fs.SetFormattedText, fs, "%s", cur)
+            end
+        elseif pctNum then
+            fs:SetText(Azaath.Thousands(cur) .. " (" .. pctNum .. "%)")
+        else
+            fs:SetText(Azaath.Thousands(cur))
+        end
+    end
+end
+
 local function UpdateHealth()
     if not healthBar then return end
     local u = ActiveUnit()
@@ -119,7 +218,7 @@ local function UpdateHealth()
     end
     if healthText then
         if ShouldShowTexts() then
-            SetPairText(healthText, cur, max)
+            SetStatusText(healthText, u, cur, max, StatusMode(), false)
             healthText:Show()
         else
             healthText:Hide()
@@ -146,7 +245,7 @@ local function UpdatePower()
     end
     if manaText then
         if ShouldShowTexts() then
-            SetPairText(manaText, cur, max)
+            SetStatusText(manaText, u, cur, max, StatusMode(), true)
             manaText:Show()
         else
             manaText:Hide()
